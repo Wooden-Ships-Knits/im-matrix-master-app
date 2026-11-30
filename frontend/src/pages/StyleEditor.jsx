@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Search, Camera, Shirt, Box, BadgeDollarSign, PackageOpen, Truck, Ruler, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { cascadeChannel, channelOf } from '../channel.js';
-import { colorwayPhoto } from '../photo.js';
 import { roundFixed } from '../format.js';
 import {
   Field, TextInput, PriceInput, CheckBox, Combo, ConfirmDialog, useToast,
@@ -254,17 +253,18 @@ export default function StyleEditor() {
   // is the top of the BOM, and falls back to it if that colourway is renamed
   // or removed while it is selected.
   const colorNames = form.colorways.map((cw) => cw.name).filter(Boolean);
-  // '' is the garment's own photo — styles.photo_url, what the Matrix card
-  // and the printed sheet draw. A colourway name is that COLOUR's photo,
-  // which only the SY-AV sheet draws. Two pictures of two different things,
-  // so neither is ever shown in place of the other: a colour with no photo
-  // says so rather than borrowing the garment's and implying it was shot.
+  // The dropdown is a list of colours, and nothing else. There is no
+  // separate "main photo": the garment's photo IS the first colourway's,
+  // which is the colour the team shoots, so picking the first colour shows
+  // and sets `styles.photo_url` — the picture the Matrix card and the
+  // printed sheet draw. Every other colour has its own.
   //
-  // Defaulting to the garment matters. Every colourway photo is empty until
-  // the team starts taking them, so defaulting to the first colour would
-  // make every style in the database look as though its photo had gone.
-  const activeColor = colorNames.includes(preview) ? preview : '';
+  // A style with no colourways yet has nowhere to put a picture by colour,
+  // so it falls back to the garment's own and the select says so.
+  const activeColor = colorNames.includes(preview) ? preview : (colorNames[0] || '');
   const activeCw = form.colorways.find((cw) => cw.name === activeColor);
+  // Whether the colour on screen is the one the main photo is of.
+  const isMainColor = !!activeColor && activeColor === colorNames[0];
 
   const primaryColor = form.colorways[0]?.name ?? '';
   const setPrimaryColor = (name) => {
@@ -410,14 +410,15 @@ export default function StyleEditor() {
   const shotUrl = useMemo(
     () => (pendingShot ? URL.createObjectURL(pendingShot) : null), [pendingShot]);
 
-  const imgSrc = activeColor
-    // The first colourway's picture IS the main photo — see colorwayPhoto.
-    // So picking it shows the garment rather than an empty frame, and the
-    // button below still offers to give that colour one of its own.
-    ? (shotUrl || colorwayPhoto(activeCw?.photo_url,
-                                activeColor === colorNames[0], serverImage)
-       || null)
-    : (previewUrl || serverImage);
+  // The first colour and the garment are the same picture, so picking it
+  // reads and writes styles.photo_url rather than a colourway photo. Any
+  // other colour has one of its own.
+  const imgSrc = (isMainColor || !activeColor)
+    ? (previewUrl || serverImage)
+    : (shotUrl || activeCw?.photo_url || null);
+  const hasShot = (isMainColor || !activeColor)
+    ? !!(previewUrl || serverImage)
+    : !!(shotUrl || activeCw?.photo_url);
 
   return (
     <>
@@ -490,9 +491,11 @@ export default function StyleEditor() {
                         the photos arrived. */}
                     <select className="input" aria-label="Which photo"
                       value={activeColor}
+                      disabled={colorNames.length === 0}
                       onChange={(e) => setPreview(e.target.value)}>
-                      <option value="">Main photo — the garment</option>
-                      {colorNames.map((n) => <option key={n} value={n}>{n}</option>)}
+                      {colorNames.length === 0
+                        ? <option value="">No colourways yet</option>
+                        : colorNames.map((n) => <option key={n} value={n}>{n}</option>)}
                     </select>
                     {activeCw && (
                       <ul className="cw-yarns">
@@ -533,7 +536,7 @@ export default function StyleEditor() {
                     ) : (
                       <div className="placeholder">
                         <Shirt size={56} strokeWidth={1.4} />
-                        {activeColor
+                        {activeColor && !isMainColor
                           ? `No photo of ${activeColor} yet`
                           : 'No photo yet'}
                       </div>
@@ -545,17 +548,21 @@ export default function StyleEditor() {
                     <button type="button" className="photo-btn"
                       onClick={() => fileRef.current?.click()}>
                       <Camera size={16} />
-                      {/* What it does to the thing SELECTED, not to what
-                          is on screen: the first colour shows the main
-                          photo and still has none of its own. */}
-                      {' '}{(activeColor ? !!activeCw?.photo_url : !!serverImage)
-                        || shotUrl || previewUrl ? 'Change' : 'Add'}
-                      {' '}{activeColor ? `photo of ${activeColor}` : 'main photo'}
+                      {/* Named by the colour on screen. The first colour is
+                          the garment's photo, so it says so rather than
+                          pretending to be a second picture. */}
+                      {' '}{hasShot ? 'Change' : 'Add'}
+                      {' '}{activeColor && !isMainColor
+                        ? `photo of ${activeColor}` : 'photo'}
                     </button>
                     <input ref={fileRef} type="file" accept="image/*" hidden
                       onChange={(e) => {
                         const f = e.target.files?.[0];
-                        if (f && activeColor) {
+                        // The first colour and the garment are one picture,
+                        // so it goes to styles.photo_url — the one the
+                        // Matrix card and the printed sheet draw. Any other
+                        // colour gets its own.
+                        if (f && activeColor && !isMainColor) {
                           setPendingShots((was) => ({ ...was, [activeColor]: f }));
                         } else if (f) {
                           setPendingImage(f);

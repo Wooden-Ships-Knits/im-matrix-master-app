@@ -1735,6 +1735,20 @@ is(colorwayPhoto('/uploads/own.jpg', true, '/uploads/style.jpg'),
 is(colorwayPhoto('', true, ''), '',
    'and a style with no photo gives the first colour nothing');
 
+// The editor has no "main photo" entry: the dropdown is a list of colours
+// and nothing else, because the garment's photo IS the first colour's. So
+// picking the first colour reads and WRITES styles.photo_url — the picture
+// the Matrix card and the printed sheet draw — rather than making a second
+// one in the colourway column that would silently cover it.
+const phEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+is(/Main photo/.test(phEd), false, 'the editor offers no separate main photo');
+is(/const isMainColor = !!activeColor && activeColor === colorNames\[0\];/
+  .test(phEd), true, 'it knows which colour the garment\u2019s photo is of');
+is(/if \(f && activeColor && !isMainColor\) \{[\s\S]{0,120}setPendingShots/.test(phEd),
+   true, 'and only a colour that is NOT the first gets a photo of its own');
+is(/\} else if \(f\) \{\n\s*setPendingImage\(f\);/.test(phEd), true,
+   'the first colour writes the style photo instead');
+
 // FIRST means first in the STYLE's list, not first on the sheet drawing
 // it. The SY-AV sheet filters to the SY colours, and if the first
 // colourway is 000-only the colour at the top of that sheet is the second

@@ -185,13 +185,15 @@ are that style's SY colours, one framed photo each.
   It already chose which colourway's yarns to show; it now also chooses
   which picture the pane draws, and the button says which one it is about
   to replace — "Change photo of AZURE SLATE", not "Change photo".
-  - The first option is **Main photo — the garment**, and it is the
-    default. Defaulting to the first colour would make every style in the
-    database look as though its photo had gone, because no colourway photo
-    exists yet.
-  - **A consequence worth knowing:** the yarn list under the dropdown is
-    tied to the selected colour, so it is no longer showing when a style
-    opens. One click brings it back. Say if it should default the other way.
+  - **There is no separate "Main photo" entry.** The dropdown is a list of
+    colours and nothing else, because the garment's photo IS the first
+    colour's. Picking the first colour reads and **writes**
+    `styles.photo_url` — the picture the Matrix card and the printed sheet
+    draw — rather than making a second one in the colourway column that
+    would silently cover it. Only a colour that is not the first gets a
+    photo of its own.
+  - The first colour is the default, so the yarn list under the dropdown
+    shows on open exactly as it always did.
   - Colourway photos upload **after** the save, not on pick: a colour typed
     in this sitting has no row to attach to until the save creates it.
 - **One long colourway list no longer stretches a whole collection.** The
@@ -251,13 +253,16 @@ query, and a save carries `photo_url` over without ever reading it from the
 payload. Mutation-tested by making the filter accept any stated channel and
 by dropping `photo_url` from the save's carry-over — five pins failed.
 
-7 under *the main photo is the first colour's photo*: the first colour
+11 under *the main photo is the first colour's photo*: the first colour
 falls back to the garment's picture and no other colour does, a colour's
 own always wins, a style with no photo gives nothing away, the sheet asks
 the style's own list rather than its filtered column, and Add vs Replace is
-decided by the colour's own photo. Mutation-tested by letting every colour
-borrow the garment's, and by taking "first" from the sheet instead of the
-style.
+decided by the colour's own photo. Four more on the editor: it offers no
+separate main photo, it knows which colour the garment's picture is of,
+only a colour that is not the first gets one of its own, and the first
+writes the style photo instead. Mutation-tested three ways — letting every
+colour borrow the garment's, taking "first" from the sheet instead of the
+style, and letting the first colour make a second picture.
 
 4 under *a hidden file input is hidden by the browser*: every file input
 in the app carries the attribute, not just a class.
@@ -305,7 +310,7 @@ survives anywhere it is drawn.
 One existing pin was updated rather than added: the URL assertion named
 `pricing`, and there are three sheets now.
 
-**538 passing in all**, `npx vite build` clean.
+**542 passing in all**, `npx vite build` clean.
 
 The backend was exercised against the live database on a scratch style:
 a photo attaches to a named colour, a colour the style has not got is
