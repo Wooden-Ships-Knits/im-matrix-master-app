@@ -9,6 +9,7 @@ import Wordmark from '../components/Wordmark.jsx';
 // The same card the Matrix draws and the printer prints, so the figures
 // are read in the shape they will be handed over in.
 import SheetCard, { sum, numberCards, repeatVerdict } from '../sections/SheetCard.jsx';
+import LegendKey, { SALES_LEGEND } from '../sections/LegendKey.jsx';
 import { useSeason, writeSeason, seasonName } from '../season.js';
 
 // The other five matrices, so the row at the top of this page is the row
@@ -297,24 +298,18 @@ export default function Report() {
 
   return (
     <>
-      <header className="band">
+      {/* The same bar as the Matrix — the row of sheets, the season and
+          the collection — because this is one of those sheets and the
+          row is how you get between them. What stays on the page is the
+          part that is this screen's own question: over which weeks, and
+          above what.
+
+          The five band links are still hidden (30 Nov): the row of
+          sheets is how you get from here to the other matrices. */}
+      <header className="band mx-bar">
         <div className="band-row">
           <Wordmark />
-          {/* Hidden — 30 Nov 2026, the same way the Matrix hid them. The
-              row of sheets at the top of the page is how you get from
-              here to the other matrices now, and these five put the whole
-              app back in the band of a screen that is one click in. The
-              routes all still work; uncomment to put them back.
-          <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
-          <Link to="/browse" className="band-link"><Search size={18} /> Browse / Edit</Link>
-          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-          <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link> */}
-        </div>
-      </header>
 
-      <main className="page">
-        <section className="card card-pad">
           <div className="mx-sheets">
             {MATRICES.map(([sheet, label]) => (
               <Link key={label} className="card-title tab"
@@ -323,30 +318,39 @@ export default function Report() {
             <span className="card-title tab on">Sales Historical</span>
           </div>
 
-          <form className="form-grid" onSubmit={run} style={{ marginTop: 14 }}>
-              {/* Picked here, as on the Matrix, and it moves the whole app
-                  rather than this page alone. */}
-              <Field label="Season" hint={seasonName(season) || 'Required'}>
-                <select className="input" value={season} required
-                  onChange={(e) => writeSeason(e.target.value)}>
-                  <option value="">Choose a season…</option>
-                  {(meta?.seasons || []).map((x) => (
-                    <option key={x.code} value={x.code}>{x.code}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Collection"
-                hint={season ? `${collections.length} in ${season}` : ''}>
-                <select className="input" value={sales.collection}
-                  disabled={!season}
-                  onChange={(e) => setSales((x) => (
-                    { ...x, collection: e.target.value }))}>
-                  <option value="">
-                    {season ? `All collections in ${season}` : '—'}
-                  </option>
-                  {collections.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </Field>
+          <div className="mx-bar-pick">
+            {/* Picked here, as on the Matrix, and it moves the whole app
+                rather than this page alone. */}
+            <select className="input mx-bar-season" value={season}
+              aria-label="Season"
+              title={seasonName(season) || 'Choose a season'}
+              onChange={(e) => writeSeason(e.target.value)}>
+              <option value="">Season…</option>
+              {(meta?.seasons || []).map((x) => (
+                <option key={x.code} value={x.code}>{x.code}</option>
+              ))}
+            </select>
+
+            {/* The filter the sheet is actually drawn through. It was a
+                secret for a day — seeded from the last run with no field
+                on the page — so wherever it goes it goes in sight. */}
+            <select className="input mx-bar-coll" value={sales.collection}
+              disabled={!season} aria-label="Collection"
+              title={season ? `${collections.length} collections in ${season}` : ''}
+              onChange={(e) => setSales((x) => (
+                { ...x, collection: e.target.value }))}>
+              <option value="">
+                {season ? 'All collections' : '—'}
+              </option>
+              {collections.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+        </div>
+      </header>
+
+      <main className="page page-wide">
+        <section className="card card-pad">
+          <form className="form-grid" onSubmit={run}>
               <Field label="Sales period" className="span-2">
                 <DateRange value={sales.range}
                   onChange={(v) => setSales((s) => ({ ...s, range: v }))} />
@@ -395,6 +399,11 @@ export default function Report() {
               : 'Set a period and press Run for the figures.'}
           </p>
         )}
+
+        {/* The key, above the sheet rather than over it: a panel that
+            hovers is beside whichever cards it happens to cover. Shut
+            until it is wanted. */}
+        {sheetRows?.length > 0 && <LegendKey rows={SALES_LEGEND} flow />}
 
         <div className={`rep-sheet${busy ? ' is-busy' : ''}`} aria-busy={busy}>
         {blocks.map((g) => (

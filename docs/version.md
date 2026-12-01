@@ -13,6 +13,261 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
+## v1.1e — the sheet gets the screen
+
+**2026-12-01** · base `98f9d13` · commit hash to be filled in
+
+From the boss, having opened F26: *"when I go in — half the screen is
+taken up by headers… non-productive uses that I don't want… between a
+vertical loss of 50% and a horizontal loss of 50%, the widgets are only
+getting 25% of the usable space."* Correct, and worth quoting in full,
+because every item below is one of its consequences.
+
+It was **the front door** she was describing — read as the Matrix at
+first, and fixed there before the mistake came back. The Matrix had the
+same furniture and keeps the same treatment; the front door is the one
+the note was about.
+
+### Changed
+
+**The front door opens with one bar** — and this is the page the note
+was about. The arithmetic on a 1920×1080 screen: a 96px band, a 280px
+season panel and 44px of padding, about **420px before the first
+card**, which is 47% of the height; and the boards sat in an 880px
+column, 46% of the width. Half and half, which is where the 25% came
+from.
+
+- The band, the panel and the search are one line: the name, the
+  season, the search, the way out. About 52px.
+- The panel's one fact was which season, in 2.6rem type. The picker
+  says it in the bar and names it in full — FALL 27, not F27 — so the
+  fact is still on screen and the page starts with the boards.
+- The sections run the full width. 880px is a reading measure, right
+  for a column of text and wrong for a wall of cards; on a 1920px
+  screen it left 54% of the glass empty.
+- The search box printed its placeholder over its own magnifier for
+  an afternoon: the icon is drawn over the field and the field's
+  32px of left padding comes from `input.home-find-input` (0,1,1),
+  which the bar's own `.home-bar .input` padding (0,2,0) outweighed.
+  Fixed by claiming the room at the bar's own specificity. Moving a
+  control onto the dark bar means re-checking every rule that sized
+  it, not just the ones that coloured it.
+- The footer went: it put the name of the company under a page whose
+  top line carries it. So did `.season-hero` and the `--hero-*` tokens
+  — the season's weight is in the band now, which every screen wears,
+  rather than in one box on the front door.
+
+**The Matrix opens with one bar too.** The wordmark, the six sheets, the two
+views, the search, the season, the collection and Print are a single
+sticky dark line. They were a 75px band, a 230px card of labelled
+pickers and a tab row under it — about **300px of furniture above the
+first garment**, now about 52px, or 95px when the bar wraps on a
+narrower screen.
+
+- No labels on the pickers. A select showing `F26` over the word
+  "Season" spends a line naming what the value already says; the title
+  carries it for anyone who wants it spelled out.
+- The search was a card of its own holding one field — "Find a style"
+  written above a box whose placeholder said it again. It is in the bar.
+- Sticky rather than fixed, so the grid needs no space reserved for it,
+  and static below 900px where the bar is four blocks that each want a
+  line.
+
+**And the page runs the full width of the glass** (`.page-wide`): no
+1440px cap and 16px of side padding. That cap is right for a page of
+text — past about 90 characters a line is hard to track back from — and
+wrong for a grid of 160px cards, where every 160px thrown away is a
+garment somebody has to scroll for. On a 1920px monitor the grid gains
+about 480px, three more columns.
+
+**Layout is the first tab, and the one you land on.** It is what the
+team opens the Matrix for; Attributes is the filling-in job and is now
+asked for, in the bar or with `?tab=grid`. The address carries
+`tab=grid` rather than `tab=layout`, since what has to survive a reload
+is the tab that is *not* the default.
+
+**The front door opens on a season** rather than on a question — the
+third from the top of the list. The newest codes are made before the
+work reaches them (F28 and S28 exist while F27 is being filled in), so
+the newest season is the least likely to be wanted and the third is the
+one in hand. Fewer than three: the oldest there is. Only when nothing
+has been chosen — a season picked on purpose outlives a page load —
+and without the colour fade, since there is nothing to fade from on a
+page that has just appeared (`writeSeason(code, { fade: false })`).
+
+**The list is newest-first**, which is the order the server sends. It
+was being reversed on the way in, which put S25 at the top and the
+season in hand eight rows down.
+
+**The floating panels move.** The tray and the key hover over the sheet
+so the drop target and the meaning of a colour are where the eye
+already is; the cost is that they sit on top of cards, and which cards
+depends on the collection, the screen and the day. `FloatStack` gives
+them a grip: drag to place, double-click to put back, remembered per
+page in `localStorage`. A grip of its own rather than dragging by the
+panel headers, which are already the buttons that open and shut them —
+a header that drags *and* toggles has to guess which was meant from how
+far the pointer moved. A window made smaller drags the stack back into
+view, because a panel off the glass cannot be dragged back.
+
+**The TBD tray is hidden**, and **the key moved into the page** above
+the sheet. The tray held styles with no block yet, one short drag from
+one; there is nothing parked in the seasons being worked on, so it was
+a panel over the cards saying "nothing here". It is commented out, not
+removed — the parked styles still load.
+
+The key hovered so it would be beside the card being read. What it was
+actually beside was whichever cards it covered. In the page it covers
+nothing, takes the full width — where the keys fall into as many
+columns as fit rather than the two that fitted in a 520px panel — and
+starts **shut**, a bar the height of its own title, because a key open
+by default pushes the sheet down to explain marks nobody has asked
+about yet.
+
+**And the key itself was mostly white space.** Written flat — a
+heading, then the keys under it — it was drawn flat: every heading a
+line, every key a line in a column as wide as the longest label. At
+full width that made thirty keys into fourteen rows with the page
+empty to the right of them.
+
+Grouping the keys under their heading and running them across the row
+halved it and was still half empty: a section of three keys used a
+quarter of the width and the rest of the row was nothing. So the
+sections are **poured into two or three columns** (`columns: 400px 3`),
+which uses both directions at once.
+
+Multi-column rather than a grid, because grid rows align: one tall
+section would hold every other column open to its own height, which is
+the empty space again. `break-inside: avoid` keeps a section whole, and
+the bands under "Colourway font colour" are rendered inside their
+section rather than after it — "3 · BELOW THE RED RULE" alone at the
+top of the next column names a part of a sheet the reader has lost
+track of. Chips 15px rather than 18px, rules between sections instead
+of under every heading.
+
+With nothing left floating, `FloatStack` and its grip are gone, one day
+old. The `.float-stack` rules stay for whenever the tray comes back; the
+drag is in the history if a floating widget ever returns.
+
+**Checklist and Attributes are switches on the Layout tab**, as they
+have always been on the printed sheet (where the second is still
+labelled "Details" — the switch is the same, the word is not yet). The chips (IM, IM-P, Y%, P, S …) and
+the ten attribute rows are what make a card tall, and a sheet being
+read for its arrangement needs neither — but the screen drew every
+chip and every empty attribute row of 36 cards whatever the job was.
+
+- A third switch, **Editing**, puts away the handles rather than a
+  block: the pen, the highlighter and remove on every colourway, and
+  the + that adds one. Off, the sheet is the sheet — which is how it
+  is read, and how it is shown to somebody who should not be changing
+  it. It works by handing the card nothing to call rather than by
+  drawing a second kind of card, so there is one card, not two.
+  Dragging to rearrange stays: it has nothing on screen to hide.
+- On the bar's second line, at the left — the space a wrapped row was
+  leaving empty. The bar is written as two rows now rather than one
+  left to wrap: a wrapped row puts its tail wherever the width happens
+  to end it, so the switches trailed the tabs on one screen and led
+  the season on the next.
+- Only on Layout. The Attributes tab *is* the details, and a switch to
+  hide them there would empty the page.
+- Per browser (`im-master:mx-blocks`): it is how one person likes to
+  look at the sheet, not something to send anybody in a link.
+- **The print link carries the choice**, so a sheet set up with the
+  chips off prints with the chips off. The printed sheet has read
+  `checklist=0` / `details=0` since it was built; nothing on screen
+  used to send them.
+
+**S25 and F25 are in too**, as names and photos only (`--names`):
+322 and 310 styles, 631 photos, no colourways and no attributes. They
+are there for the garment history rather than to be worked on — 126 of
+S26's styles and 118 of F26's now have a run in a 25 season behind
+them, which is what makes EXACT REPEAT true and gives a sale a style
+to land on. Their colourways came from Salesforce the same afternoon:
+860 for S25, 782 for F25, which puts **4,601 colourways across six
+seasons**, every one of them Salesforce's.
+
+**A colourway row is grey until somebody marks it.** Yellow was the
+row nobody had touched, which was right while every colour had been
+typed in by hand and none of them was final. 2,959 colourways arrived
+from Salesforce in one go and the app became a wall of highlighter
+saying "not final yet" about every colour in the database. Grey is the
+row as it arrives now and yellow is the mark somebody applies, which
+is what a highlighter is for. One line — `DEFAULT_COLORWAY_HIGHLIGHT`
+— plus the two keys in the legend, which say which is which; nothing
+is stored on a row either way.
+
+**A note that is a paragraph folds to one line**, with *see more*
+beside it. One of F27's reads "So pls make this update: once there
+were OTHER new FALL colors…" for three sentences; on a 160px card that
+is three times the height of the photo above it, and every card in
+that row grows to match. Past about two lines (`LONG_NOTE = 64`) the
+card keeps one clipped line and the whole thing opens beside the card
+— the same place the editor writes notes, for the same reason: there
+is no room on the card and the card clips what overflows it. It opens
+the other way round for the last column, measured when it opens, since
+which column a card is in is the browser's decision.
+
+**On paper nothing is folded.** There is nothing to click on a printed
+sheet, and a note cut off mid-sentence there is worse than a tall card.
+
+**The sheet can be narrowed to one attribute**, from the bar: pick
+Sleeve category, pick Raglan, and the Layout blocks and the count
+follow. Two selects rather than a box to type in — the values are a
+closed list the season already has, and a typed "ragln" finds nothing
+while looking like an empty season.
+
+**Several at once**: Add filter puts another attribute and answer
+beside the first, so 1 Ply AND Raglan AND Cropped is one reading of
+the sheet rather than three. An attribute already being asked about is
+not offered again — two slots on one column would fight, the second
+winning silently — and changing a slot's attribute drops the question
+it used to ask. The button only appears once the last slot is
+answering something, because a row of empty pickers is a row of
+nothing.
+
+It writes the **same `colFilters` the Attributes grid has always had**,
+and the Layout tab now reads them too. They were the grid's alone
+before, which was defensible while the filter lived inside the grid
+and indefensible the moment it moved to the bar over both: a sheet
+narrowed to 1 Ply that goes back to 313 cards when you switch tab is
+two filters wearing one name. "Any" removes the filter rather than
+matching nothing, and Clear says how many columns the grid has set
+when it is more than this one.
+
+**The boards can be dragged into an order**, per browser. The running
+order of a collection is a decision the team makes together and lives
+on the style; which door you reach for first is personal, so this one
+is `localStorage` (`im-master:home-order`, labels per section) and
+nobody finds their front door rearranged because somebody tidied
+theirs.
+
+- **Within a section.** Dragging Shoot into Indexes would make the
+  headings lie, and the headings are what the sections are for.
+- **Not while the search is narrowing them.** A drop two places along
+  in a filtered list lands somewhere else once the box is cleared, so
+  the cards simply are not draggable until the box is empty.
+- A board added to the app after an order was saved sorts to the end
+  rather than vanishing: the order is a preference about a set that
+  keeps changing under it.
+- A section that has been moved grows a **Reset** beside its heading,
+  and only that section — a reset on an untouched one is a button that
+  does nothing, and one button for the page would drop an order the
+  person is not looking at.
+
+**Sales Historical wears the same bar.** It is one of the six sheets,
+so it carries the row that gets between them, and the two pickers that
+say which styles — the season and the collection. What stays on the
+page is the part that is this screen's own question: over which weeks,
+and above what. Its sheet runs the full width too.
+
+### Still open
+
+1. **None of this was seen in a browser.** There is no headless browser
+   on this machine, so the bar, the full-width grid and the drag are
+   verified by the build, the pins and the arithmetic above, not by eye.
+
+---
+
 ## v1.1d — one season, chosen once
 
 **2026-11-30** · base `98f9d13` · commit hash to be filled in
@@ -190,6 +445,30 @@ own, so a card cannot be green here and plain on paper. The test suite
 reads it from its new home — and did not say so for a few minutes,
 because a slice that cannot find its marker throws rather than failing,
 and a `grep FAIL` over a crashed run looks exactly like a clean one.
+
+**A key, floating over the sales sheet**, the same panel the Matrix
+has (`LegendKey` takes its rows as a prop now; the layout sheet's stay
+the default). Different sheet, different marks: no circles and no
+sample band here, and two the layout sheet does not have — the frame
+round the photo is SY and the highlight behind the name is WHS 000.
+
+The three colours are listed under both surfaces rather than once with
+a note: the colour says what, the surface says which channel, so one
+list teaches half of it. Drawn as the card draws them, a ring for the
+frame and a fill for the highlight, and pinned against `--mark-*` in
+styles.css — a key that disagrees with the card is worse than no key.
+The colourway pens are the Matrix's own rows, `BAND_PENS` and the
+three hand pens, read from the same arrays rather than copied — the
+pink pair included, which the first version dropped. Same colourway,
+same pens: a name written in red on one sheet and black on the other
+would read as two different things. Listed once rather than split into
+bands, because the sales card has no bands, only a table. The pink pair
+still describes the workbook rather than the screen, exactly as it does
+on the Matrix — see the note under `LEGEND`.
+
+The number's colours are in there too, which is overdue: the channel
+pills came off the cards on 30 Nov because the number already says it,
+and nothing said what the number says.
 
 **The collection filter is a field now.** The first thing the sheet did
 on screen was show nothing: the scope is seeded from the last filed

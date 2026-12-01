@@ -196,6 +196,40 @@ function SheetGrid({ children }) {
 // pure sort helpers above by slicing this file from `export const compare =`
 // to `const AttrRow = memo(`, and that slice has to stay free of JSX.
 
+/**
+ * Which blocks the cards carry on the Layout tab.
+ *
+ * The printed sheet has had these two switches since it was built: the
+ * checklist chips (IM, IM-P, Y%, P, S …) and the ten attribute rows
+ * under them are what makes a card tall, and a sheet read for the
+ * arrangement does not need either. The screen is read the same way and
+ * had no such switch, so the Layout tab drew every chip and every empty
+ * attribute row of 36 cards whatever the job was.
+ *
+ * In this browser rather than in the address: it is how one person
+ * likes to look at the sheet, not something to send anybody in a link.
+ * Every access is guarded — storage throws in a private window — and a
+ * sheet that cannot remember the choice simply draws both.
+ */
+const BLOCKS_KEY = 'im-master:mx-blocks';
+
+const readBlocks = () => {
+  try {
+    const raw = window.localStorage.getItem(BLOCKS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return {
+      checklist: parsed?.checklist !== false,
+      details: parsed?.details !== false,
+      editing: parsed?.editing !== false,
+    };
+  } catch { return { checklist: true, details: true, editing: true }; }
+};
+
+const writeBlocks = (value) => {
+  try { window.localStorage.setItem(BLOCKS_KEY, JSON.stringify(value)); }
+  catch { /* a sheet that cannot remember it still draws both */ }
+};
+
 export default function Matrix() {
   const toast = useToast();
   const navigate = useNavigate();
@@ -242,7 +276,29 @@ export default function Matrix() {
   // saved, and a sort applied over here must not silently reorder it.
   const [colFilters, setColFilters] = useState({});
   const [colSort, setColSort] = useState(null);
-  const [tab, setTab] = useState(params.get('tab') === 'layout' ? 'layout' : 'grid');
+  // Layout is the one the team opens the Matrix for — the sheet as it
+  // will be read — so it is the first tab and the one you land on.
+  // Attributes is the filling-in job, reached by asking for it, in the
+  // tab bar or with ?tab=grid.
+  const [tab, setTab] = useState(params.get('tab') === 'grid' ? 'grid' : 'layout');
+  // What each card carries on the Layout tab — see BLOCKS_KEY above.
+  const [blocks, setBlocks] = useState(readBlocks);
+  // Which attributes the bar is filtering on, in the order they were
+  // added — one empty slot to start with. The filters THEMSELVES are
+  // colFilters, the same ones the Attributes grid writes: one filter
+  // over two views, or narrowing the sheet and then switching tabs
+  // would quietly show a different set of styles.
+  //
+  // A list rather than one key because the questions are asked
+  // together: 1 Ply AND Raglan AND Cropped is the sheet somebody is
+  // actually looking for, and asking them one at a time means reading
+  // the answer three times.
+  const [filterKeys, setFilterKeys] = useState(['']);
+  const showBlock = (key) => (on) => {
+    const next = { ...blocks, [key]: on };
+    setBlocks(next);
+    writeBlocks(next);
+  };
   // Which of the two sheets the page is showing. The season and collection
   // pickers are shared, so this is a mode rather than another tab —
   // Attributes and Layout are two views of the Matrix Master, and the
@@ -293,7 +349,11 @@ export default function Matrix() {
   useEffect(() => {
     const next = new URLSearchParams(params);
     for (const [key, value] of [['season', season], ['collection', collection],
-                                ['tab', tab === 'layout' ? 'layout' : ''],
+                                // Layout is the default now, so it is
+                                // ATTRIBUTES that has to be written down:
+                                // the address carries what is not the
+                                // default, or a reload would undo it.
+                                ['tab', tab === 'grid' ? 'grid' : ''],
                                 ['sheet', sheet === 'master' ? '' : sheet]]) {
       if (value) next.set(key, value); else next.delete(key);
     }
@@ -441,9 +501,15 @@ export default function Matrix() {
 
   // Collections keep server order; only the cards inside one are arrangeable,
   // because which collection a style belongs to is data, not layout.
+  // Searched, then filtered. The Layout tab used to ignore the column
+  // filters entirely — they were the grid's — but the filter is now on
+  // the bar above both, so it has to mean the same thing on both.
+  const kept = useMemo(() => shown.filter((r) => passes(r)),
+    [shown, colFilters]);                        // eslint-disable-line
+
   const groups = useMemo(() => {
     const out = [];
-    for (const r of shown) {
+    for (const r of kept) {
       const name = r.collection || 'No collection';
       let g = out.find((x) => x.name === name);
       if (!g) { g = { name, items: [] }; out.push(g); }
@@ -458,7 +524,7 @@ export default function Matrix() {
     // only the rendered grid knows. SheetGrid measures that and rowMainRows
     // turns it into a figure per card.
     return out.map((g) => ({ ...g, numbers: numberCards(g.items) }));
-  }, [shown]);
+  }, [kept]);
 
   // Saved on blur rather than per keystroke: a cell is a thought, not a
   // stream, and a request per character would race itself.
@@ -945,37 +1011,43 @@ export default function Matrix() {
   };
 
 
+  // The printed sheet takes the same two switches in its address, so
+  // what was set up on screen is what comes out of the printer rather
+  // than a sheet with two blocks back on it.
   const printHref = `/print?${new URLSearchParams(
-    Object.entries({ season, collection }).filter(([, v]) => v))}`;
+    Object.entries({
+      season,
+      collection,
+      ...(blocks.checklist ? {} : { checklist: '0' }),
+      ...(blocks.details ? {} : { details: '0' }),
+    }).filter(([, v]) => v))}`;
 
   return (
     <>
-      <header className="band">
+      {/* One bar, not three.
+          .....................................................................
+          This screen used to open with a 75px band, a 230px card of
+          pickers and a tab row under that — some 300px of furniture
+          before the first garment, on top of a 1440px cap that left the
+          grid in the middle of a wide monitor with margins either side.
+          The sheet is the page; everything else is how you steer it, and
+          steering fits on one line.
+
+          So: the wordmark, the six sheets, the season, the collection,
+          the two views and the search are one dark bar, sticky, and the
+          grid starts under it and runs the full width of the glass.
+
+          Sticky rather than fixed: it scrolls like part of the page and
+          then stays, so nothing has to reserve space for it.
+          ..................................................................... */}
+      <header className="band mx-bar">
         <div className="band-row">
           <Wordmark />
-          {/* No "Add new" in the band — 30 Nov 2026. A style is added
-              from inside the sheet it will sit in, next to the styles it
-              belongs with (AddStyle, on the Matrix Master grid), which is
-              also where the season and collection are already decided.
-              /new still opens if you type it. */}
-          {/* Hidden while the rebuild is shown one screen at a time, same as
-              the home page's cards (Home.jsx, 26 Nov 2026). Matrix is one of
-              the two screens reachable from the front door, so leaving these
-              here would have put the whole app back in front of her one
-              click in. The routes still work — type /colors and it opens.
-          <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
-          <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link> */}
-        </div>
-      </header>
 
-      <main className="page">
-        <section className="card card-pad">
           {/* Two sheets over one season and collection. A switch rather
-              than two pages, because picking the season again to see what the
-              same styles cost is the kind of step that stops people looking. */}
+              than two pages, because picking the season again to see what
+              the same styles cost is the kind of step that stops people
+              looking. */}
           <div className="mx-sheets" role="tablist" aria-label="Which sheet">
             <button type="button" role="tab" aria-selected={sheet === 'master'}
               className={`card-title tab${sheet === 'master' ? ' on' : ''}`}
@@ -1001,89 +1073,230 @@ export default function Matrix() {
               title="Sales Historical — its own screen">Sales Historical</Link>
           </div>
 
-
-          <div className="chk-filters">
-            {/* The season is chosen at the front door and this agrees with
-                it: picking here moves the whole app, so the next screen
-                opens where this one was left. It is back on the sheet
-                because this is where seasons are compared — a sheet is
-                read against last year's, and going out to the front door
-                and back to do it is three clicks for one question.
-
-                Adding a season stayed at the front door. */}
-            <Field label="Season" hint={seasonName(season) || 'Required'}>
-              <select className="input" value={season} required
-                onChange={(e) => chooseSeason(e.target.value)}>
-                <option value="">Choose a season…</option>
-                {(meta?.seasons || []).map((x) => (
-                  <option key={x.code} value={x.code}>{x.code}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Collection"
-              hint={season ? `${collections.length} in ${season}` : 'No season chosen'}>
-              <div className="mx-season-pick">
-                {addingCollection ? (
-                  <>
-                    <input className="input" autoFocus value={newCollection}
-                      placeholder="e.g. CHRISTMAS COTTON" aria-label="New collection name"
-                      onChange={(e) => setNewCollection(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') { e.preventDefault(); addCollection(); }
-                        if (e.key === 'Escape') { setNewCollection(''); setAddingCollection(false); }
-                      }} />
-                    <button type="button" className="btn-chip" onClick={addCollection}>Add</button>
-                    <button type="button" className="btn-chip ghost"
-                      onClick={() => { setNewCollection(''); setAddingCollection(false); }}>
-                      Cancel
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <select className="input" value={collection} disabled={!season}
-                      onChange={(e) => setCollection(e.target.value)}>
-                      <option value="">
-                        {season ? `All collections in ${season}` : '—'}
-                      </option>
-                      {collections.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                    {/* Hidden rather than disabled before a season is chosen:
-                        there is nothing to add it to yet, and a button that
-                        refuses every click is worse than no button. */}
-                    {season && (
-                      <button type="button" className="mx-season-add"
-                        title={`Add a collection to ${season}`}
-                        aria-label={`Add a collection to ${season}`}
-                        onClick={() => setAddingCollection(true)}>
-                        <Plus size={15} strokeWidth={2.6} />
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            </Field>
-            {season && (
-              <Link className="btn-chip" to={printHref}>
-                <Printer size={15} /> Print this
-              </Link>
-            )}
-          </div>
-
+          {/* The two views of Matrix Master, beside the sheets rather than
+              on a row of their own: they are one level down from them and
+              a whole line for two words was most of what the old tab row
+              cost. */}
           {season && sheet === 'master' && (
-          <div className="rep-tabs" role="tablist" style={{ marginTop: 18 }}>
-            <button type="button" role="tab" aria-selected={tab === 'grid'}
-              className={`card-title tab${tab === 'grid' ? ' on' : ''}`}
-              onClick={() => setTab('grid')}>Attributes</button>
+          <div className="mx-bar-views" role="tablist" aria-label="Which view">
             <button type="button" role="tab" aria-selected={tab === 'layout'}
               className={`card-title tab${tab === 'layout' ? ' on' : ''}`}
               onClick={() => setTab('layout')}>Layout</button>
+            <button type="button" role="tab" aria-selected={tab === 'grid'}
+              className={`card-title tab${tab === 'grid' ? ' on' : ''}`}
+              onClick={() => setTab('grid')}>Attributes</button>
           </div>
           )}
-        </section>
-        {/* Searching narrows what is already on screen, which is a different
-            job from the season and collection above: those decide what gets
-            loaded at all. Hence its own bar, and only once there is something
-            to search. */}
+
+        </div>
+
+        {/* The second line: what the cards carry, at the left, and what
+            decides which cards, at the right. Two lines written as two
+            rather than one line left to wrap, because a wrapped row
+            puts its tail wherever the width happens to end it — and
+            the switches belong at the start of a line, not trailing
+            the tabs on one screen and leading the season on the next. */}
+        <div className="band-row mx-bar-line">
+          {/* What the cards carry. Only on Layout: the Attributes tab
+              IS the details, and a switch to hide them there would
+              empty the page. */}
+          {season && sheet === 'master' && tab === 'layout' && (
+          <div className="mx-bar-shows">
+            <CheckBox label="Checklist" checked={blocks.checklist}
+              onChange={showBlock('checklist')}
+              title="The prepared-steps chips: IM, IM-P, Y%, P, S …" />
+            {/* "Attributes", the word the sheet uses for those rows —
+                the same word as the tab above, which is the tab that
+                shows nothing but them. The prop stays `details`: it is
+                SheetCard's name for the block, and renaming a label is
+                not a reason to rename an interface. */}
+            <CheckBox label="Attributes" checked={blocks.details}
+              onChange={showBlock('details')}
+              title={'The attribute rows at the foot of the card: weight,'
+                + ' gauge, construction, base body, sleeve, ply, yarn'} />
+            {/* Not a block of the card but the handles ON one. Off, the
+                sheet is the sheet — which is how it is read, and how it
+                is shown to somebody who should not be changing it. */}
+            <CheckBox label="Editing" checked={blocks.editing}
+              onChange={showBlock('editing')}
+              title={'The controls on each colourway — the pen, the'
+                + ' highlighter, remove — and the + that adds one'} />
+          </div>
+          )}
+
+          {/* Narrow the sheet — every 1 Ply, every Raglan, both at
+              once. Selects rather than a box to type in: the values
+              are a closed list the season already has, and a typed
+              "ragln" finds nothing while looking like an empty season.
+
+              It writes the Attributes grid's own filters, so the two
+              views never disagree about which styles are being looked
+              at. */}
+          {season && sheet === 'master' && rows?.length > 0 && (
+          <div className="mx-bar-filter">
+            {filterKeys.map((key, slot) => (
+              // The slot's position is its identity: these are not
+              // reordered, and two empty slots are not the same slot.
+              // eslint-disable-next-line react/no-array-index-key
+              <span className="mx-bar-pair" key={slot}>
+                <select className="input" value={key}
+                  aria-label={`Filter ${slot + 1}, which attribute`}
+                  onChange={(e) => {
+                    const picked = e.target.value;
+                    setColFilters((was) => {
+                      const next = { ...was };
+                      // The attribute this slot used to ask about is
+                      // no longer being asked, so its answer goes too.
+                      if (key) delete next[key];
+                      return next;
+                    });
+                    setFilterKeys((was) => {
+                      const next = [...was];
+                      next[slot] = picked;
+                      // An emptied slot in the middle of the row is a
+                      // gap to nowhere; only the last one is kept, so
+                      // there is always somewhere to start.
+                      return picked || next.length === 1
+                        ? next : next.filter((_, i) => i !== slot);
+                    });
+                  }}>
+                  <option value="">Filter…</option>
+                  {columns.filter((c) => c.key !== 'name'
+                    && (c.key === key || !filterKeys.includes(c.key)))
+                    .map((c) => (
+                      <option key={c.key} value={c.key}>{c.label}</option>
+                    ))}
+                </select>
+
+                {key && (
+                  <select className="input mx-bar-value"
+                    value={(colFilters[key] || [])[0] ?? ''}
+                    aria-label={`${columns.find((c) => c.key === key)?.label} is`}
+                    onChange={(e) => setColFilters((was) => {
+                      const next = { ...was };
+                      // "Any" is not a value to keep — it is this
+                      // column saying nothing, which is the filter
+                      // removed.
+                      if (e.target.value === '') delete next[key];
+                      else next[key] = [e.target.value];
+                      return next;
+                    })}>
+                    <option value="">Any</option>
+                    {(colOptions[key] || []).map((v) => (
+                      <option key={v} value={v}>{v === '' ? '(blank)' : v}</option>
+                    ))}
+                  </select>
+                )}
+              </span>
+            ))}
+
+            {/* Only once the last slot is answering something: a row
+                of empty pickers is a row of nothing. */}
+            {filterKeys[filterKeys.length - 1] && (
+              <button type="button" className="btn-chip ghost"
+                onClick={() => setFilterKeys((was) => [...was, ''])}
+                title="Narrow it further">
+                <Plus size={14} /> Add filter
+              </button>
+            )}
+
+            {filterCount > 0 && (
+              <button type="button" className="btn-chip ghost"
+                onClick={() => { clearColumns(); setFilterKeys(['']); }}
+                title={filterCount === 1 ? 'Show every style again'
+                  : `${filterCount} filters — show every style again`}>
+                <X size={14} /> Clear{filterCount > 1 ? ` (${filterCount})` : ''}
+              </button>
+            )}
+          </div>
+          )}
+
+          {/* Everything that steers the sheet, at the right. No labels:
+              a select showing F26 over the word "Season" is the word
+              spending a line to name what the value already says. The
+              titles carry it for anyone who needs it spelled out. */}
+          <div className="mx-bar-pick">
+            {season && rows?.length > 0 && (
+              <span className="mx-bar-find">
+                <input className="input" type="search" value={query}
+                  placeholder="Find a style" aria-label="Find a style"
+                  onChange={(e) => setQuery(e.target.value)} />
+                <span className="result-count">
+                  {query.trim() || filterCount
+                    ? `${kept.length} of ${rows.length}`
+                    : `${rows.length} styles`}
+                </span>
+              </span>
+            )}
+
+            {/* The season is chosen at the front door and this agrees with
+                it: picking here moves the whole app, so the next screen
+                opens where this one was left. It is on the sheet because
+                this is where seasons are compared — a sheet is read
+                against last year's. Adding a season stayed at the front
+                door. */}
+            <select className="input mx-bar-season" value={season}
+              aria-label="Season"
+              title={seasonName(season) || 'Choose a season'}
+              onChange={(e) => chooseSeason(e.target.value)}>
+              <option value="">Season…</option>
+              {(meta?.seasons || []).map((x) => (
+                <option key={x.code} value={x.code}>{x.code}</option>
+              ))}
+            </select>
+
+            <span className="mx-season-pick">
+              {addingCollection ? (
+                <>
+                  <input className="input" autoFocus value={newCollection}
+                    placeholder="e.g. CHRISTMAS COTTON" aria-label="New collection name"
+                    onChange={(e) => setNewCollection(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') { e.preventDefault(); addCollection(); }
+                      if (e.key === 'Escape') { setNewCollection(''); setAddingCollection(false); }
+                    }} />
+                  <button type="button" className="btn-chip" onClick={addCollection}>Add</button>
+                  <button type="button" className="btn-chip ghost"
+                    onClick={() => { setNewCollection(''); setAddingCollection(false); }}>
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <select className="input mx-bar-coll" value={collection}
+                    disabled={!season} aria-label="Collection"
+                    title={season ? `${collections.length} collections in ${season}` : ''}
+                    onChange={(e) => setCollection(e.target.value)}>
+                    <option value="">
+                      {season ? 'All collections' : '—'}
+                    </option>
+                    {collections.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  {/* Hidden rather than disabled before a season is chosen:
+                      there is nothing to add it to yet, and a button that
+                      refuses every click is worse than no button. */}
+                  {season && (
+                    <button type="button" className="mx-season-add"
+                      title={`Add a collection to ${season}`}
+                      aria-label={`Add a collection to ${season}`}
+                      onClick={() => setAddingCollection(true)}>
+                      <Plus size={15} strokeWidth={2.6} />
+                    </button>
+                  )}
+                </>
+              )}
+            </span>
+
+            {season && (
+              <Link className="btn-chip" to={printHref}>
+                <Printer size={15} /> Print
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="page page-wide">
         {sheet === 'master' && tab === 'grid' && shown.length > 0 && (
           <section className="card card-pad mx-empty" style={{ marginTop: 18 }}>
             <AddStyle season={season} collections={collections}
@@ -1092,24 +1305,10 @@ export default function Matrix() {
           </section>
         )}
         
-        {season && rows?.length > 0 && (
-          <section className="card card-pad mx-search">
-            <Field label="Find a style">
-              <input className="input" type="search" value={query}
-                placeholder="e.g. CHRISTMAS, or K57C3W207"
-                onChange={(e) => setQuery(e.target.value)} />
-            </Field>
-            <span className="result-count">
-              {query.trim()
-                ? `${shown.length} of ${rows.length} styles`
-                : `${rows.length} styles`}
-            </span>
-            {query.trim() && (
-              <button type="button" className="btn-chip ghost"
-                onClick={() => setQuery('')}>Clear</button>
-            )}
-          </section>
-        )}
+        {/* The search moved into the bar — 1 Dec 2026. It was a card of
+            its own holding one field, which is 70px of page to say
+            "Find a style" above a box that says it again in its
+            placeholder. */}
         {!season && (
           <p className="result-count mx-waiting">
             No season chosen. The sheet is built one season at a time —
@@ -1205,6 +1404,13 @@ export default function Matrix() {
           ))
         )}
 
+        {/* The key, above the sheet rather than over it. What goes in
+            it is the LEGEND array in LegendKey.jsx — the rows are
+            written by hand, not read from the database. */}
+        {sheet === 'master' && tab === 'layout' && season && groups.length > 0 && (
+          <LegendKey flow />
+        )}
+
         {sheet === 'master' && tab === 'layout' && groups.map((g) => (
           <section className="card mx-sheet" key={g.name}>
             <div className="mx-layout-head">
@@ -1226,17 +1432,23 @@ export default function Matrix() {
                   style={r}
                   index={g.numbers[r.id]}
                   view="matrix"
-                  steps={steps}
+                  steps={blocks.checklist ? steps : []}
+                  details={blocks.details}
                   options={cardOptions}
                   onEdit={proxies.onEdit}
                   onChannel={proxies.onChannel}
-                  onMarkColour={proxies.onMarkColour}
-                  onHighlightColour={proxies.onHighlightColour}
+                  // The colourway controls are the Editing switch. A
+                  // card draws each of them because it was handed the
+                  // thing to call; handed nothing, it draws the colour
+                  // and no handles. Dragging to rearrange stays — it
+                  // has nothing on screen to hide.
+                  onMarkColour={blocks.editing ? proxies.onMarkColour : null}
+                  onHighlightColour={blocks.editing ? proxies.onHighlightColour : null}
                   onArrange={proxies.onArrange}
                   minMainRows={bandRows[i]}
-                  onRenameColour={proxies.onRenameColour}
-                  onAddColour={proxies.onAddColour}
-                  onDeleteColour={proxies.onDeleteColour}
+                  onRenameColour={blocks.editing ? proxies.onRenameColour : null}
+                  onAddColour={blocks.editing ? proxies.onAddColour : null}
+                  onDeleteColour={blocks.editing ? proxies.onDeleteColour : null}
                   onPhoto={proxies.onPhoto}
                   onOpen={proxies.onOpen}
                   focused={focused === r.id}
@@ -1512,35 +1724,31 @@ export default function Matrix() {
           </section>
         )}
 
-        {/* Only on the Layout tab, and only once a collection is chosen —
-            a parked style has to know which block it belongs to, and the
-            tray is for arranging, which is what that tab is for. The Legend
-            rides along under it: it explains the marks on the cards, which
-            is the same tab and the same moment.
+        {/* ------------------------------------------------------------
+            The TBD tray is hidden — 1 Dec 2026. It hovered over the
+            sheet at the top right, holding styles that have no block
+            yet so they are one short drag from one. Asked for off the
+            screen: there is nothing parked in the seasons being worked
+            on, so it was a panel over the cards saying "nothing here".
 
-            One stack, not two fixed widgets. The tray's height changes as
-            styles are parked, so anything pinned under it by its own top
-            would end up overlapping. */}
+            Nothing else changed: parked styles still load (`parked`
+            above), they are simply not shown. Uncomment to put it back
+            — but it will want a home that is not on top of the sheet,
+            which is what the Legend below just stopped doing.
+
         {sheet === 'master' && tab === 'layout' && season && (
-          <div className="float-stack">
-            <TbdTray
-              items={parked}
-              collection={collection}
-              season={season}
-              busy={creating || !collection}
-              onAdd={addParked}
-              // Deletes for real — the tray asks first, in the tray. Routing
-              // this through confirmDelete pointed it at a confirm that only
-              // the Attributes table can draw.
-              onDelete={deleteStyle}
-              onDragStart={setDragging}
-              onDragEnd={() => { setDragging(null); setOver(null); }}
-            />
-            {/* What goes in it is the LEGEND array in LegendKey.jsx — the
-                rows are written by hand, not read from the database. */}
-            <LegendKey />
-          </div>
+          <TbdTray
+            items={parked}
+            collection={collection}
+            season={season}
+            busy={creating || !collection}
+            onAdd={addParked}
+            onDelete={deleteStyle}
+            onDragStart={setDragging}
+            onDragEnd={() => { setDragging(null); setOver(null); }}
+          />
         )}
+            ------------------------------------------------------------ */}
 
         {/* Rendered once for the page, not once per block: it is a modal, and
             one per collection would be fifty identical dialogs in the tree

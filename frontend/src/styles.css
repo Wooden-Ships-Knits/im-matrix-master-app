@@ -39,9 +39,6 @@
 
   /* The panel at the top of the front door. Dark by default; each
      season re-reads these three. */
-  --hero-bg: #2B3732;
-  --hero-ink: #FFFFFF;
-  --hero-dim: rgba(255, 255, 255, 0.74);
 }
 
 /* ================= The two seasons =================
@@ -70,16 +67,14 @@
   --accent-rgb: 46, 107, 79;
   --tan: #35624B;
   --success: #6D8B74;
-  --hero-bg: #1F3D2E;
-  --hero-ink: #FFFFFF;
-  --hero-dim: rgba(234, 243, 229, 0.78);
 }
 
-/* The hero is deep in both seasons — spring's forest, fall's mocha —
-   so the front door carries the same weight whichever season it is in.
-   The oatmeal of the reference is still here, as the page and the light
-   band under it. The ink is a token of its own regardless: a lighter
-   panel has been tried once and may be again. */
+/* The band is deep in both seasons — spring's forest, fall's mocha — so
+   every page carries the same weight whichever season it is in. The
+   oatmeal of the reference is the page under it. (It was the front
+   door's season panel that set the tone here until 1 Dec 2026; the
+   panel went, the weight stayed, and it is on every screen now rather
+   than one box.) */
 :root[data-season="fall"] {
   --bg: #FAF4E8;            /* ivory */
   --band: #F3E8D7;          /* oatmeal */
@@ -91,9 +86,6 @@
   --accent-rgb: 139, 74, 43;
   --tan: #8B4A2B;
   --success: #7C8465;       /* olive */
-  --hero-bg: #412A20;       /* darker than the band it sits under */
-  --hero-ink: #FFF8F0;
-  --hero-dim: rgba(243, 232, 215, 0.76);
 }
 
 /* Changing season repaints the whole app, so it is worth watching rather
@@ -227,11 +219,9 @@ input, select, textarea { font-family: inherit; color: var(--text); }
 .band-out:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.42); color: #fff; }
 /* On the front door the wordmark is centred on the PAGE. Laid out in the
    row, the button would shift it left by half the button's width. */
-.home-band { position: relative; }
-.home-band .band-out {
-  position: absolute; right: 32px; top: 50%; transform: translateY(-50%);
-  margin-left: 0;
-}
+/* The front door's wordmark is no longer centred — it is the left end of
+   a nav bar — so Sign out is laid out in the row like everything else.
+   (1 Dec 2026, with the season panel.) */
 @media (max-width: 640px) {
   .band-out span { display: none; }
   .band-out { padding: 7px 10px; }
@@ -448,7 +438,6 @@ select.input {
 }
 
 /* ================= Home ================= */
-.home-band { padding: 26px 32px; }
 .home-wrap {
   flex: 1; display: flex; align-items: center; justify-content: center;
   gap: 56px; flex-wrap: wrap; padding: 60px 24px;
@@ -462,27 +451,36 @@ select.input {
    left edge. */
 .home-main {
   flex: 1;
-  display: flex; flex-direction: column; gap: 40px;
-  padding: 44px 24px 52px;
+  display: flex; flex-direction: column; gap: 26px;
+  padding: 18px 20px 36px;
 }
-.home-section { width: min(880px, calc(100% - 48px)); margin: 0 auto; }
+/* Full width, as the Matrix is. The 880px column was a reading measure
+   applied to a wall of cards: on a 1920px screen it left 54% of the
+   glass empty and the boards in a strip down the middle. */
+.home-section { width: 100%; margin: 0; }
 
-/* One box for the whole front door, at the right of the first section's
-   width so it hangs over the cards rather than floating in the page. */
-.home-find {
-  width: min(880px, calc(100% - 48px)); margin: -14px auto -14px;
-  display: flex; justify-content: flex-end;
-}
+/* What the season panel used to say, when there is anything to say. */
+.home-note { padding: 14px 20px 0; margin: 0; }
+
+/* In the bar, at the right, after the season. */
+.home-find { display: flex; margin-left: auto; }
 .home-find-box { position: relative; display: inline-flex; align-items: center; }
 .home-find-icon {
   position: absolute; left: 13px;
   color: var(--muted); pointer-events: none;
 }
 input.home-find-input {
-  width: 240px; max-width: 100%;
-  padding-left: 34px;
+  width: 210px; max-width: 100%;
+  padding-left: 32px;
   border-radius: 999px;
 }
+/* In the bar the box is smaller, so the magnifier sits closer in — and
+   the room for it has to be claimed here. `.home-bar .input` sets the
+   bar's own padding and outweighs `input.home-find-input` (0,2,0 against
+   0,1,1), so the 32px that kept the placeholder clear of the icon was
+   being thrown away and "Search" was printed over the glass. */
+.home-bar input.home-find-input { padding-left: 30px; }
+.home-bar .home-find-icon { left: 10px; color: rgba(240, 243, 238, 0.55); }
 /* Safari and Chrome draw their own clear button inside a search input,
    which lands on top of the right edge of the pill. */
 input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
@@ -511,6 +509,33 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   align-items: stretch;
   gap: 22px; padding: 0;
 }
+/* ---- Dragging the boards into an order ----
+   Per browser, per section. The cards do not move while the search is
+   narrowing them: a drop two places along in a filtered list lands
+   somewhere else once the box is cleared. */
+.home-card[draggable="true"] { cursor: grab; }
+.home-card.dragging { opacity: 0.4; cursor: grabbing; }
+/* The card the drop would land on. An outline rather than a border, so
+   nothing in the row shifts a pixel as the pointer crosses it. */
+.home-card.is-over {
+  outline: 2.5px dashed rgba(var(--accent-rgb), 0.6);
+  outline-offset: 3px;
+}
+/* Beside the heading, and only once that section has been moved. */
+.home-reset {
+  margin-left: 12px;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px;
+  font: inherit; font-size: 0.64rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border); border-radius: 999px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.home-reset:hover { color: var(--text); border-color: var(--border-strong); }
+
 /* The column decides the width now, so a row of one is as wide as a card
    in a row of three. */
 .home-section .home-card {
@@ -577,92 +602,20 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   font-size: 1.65rem; font-weight: 600; color: var(--tan); letter-spacing: 0.01em;
 }
 /* ---- The season panel ----
-   The first thing on the front door, because it is the first decision: no
-   board below it means anything until a season is chosen. It is also the
-   one place the season's palette is stated rather than implied, which is
-   why its three colours are tokens the season blocks redefine. */
-.season-hero {
-  /* A gutter on a narrow screen, where auto margins give none. The width
-     is the sections' too, so the page has one left edge. */
-  width: min(880px, calc(100% - 48px));
-  margin: 40px auto 0;
-  padding: 54px 40px 46px;
-  background: var(--hero-bg);
-  color: var(--hero-ink);
-  border-radius: 24px;
-  box-shadow: var(--shadow);
-  text-align: center;
-}
-.season-eyebrow {
-  display: block;
-  font-size: 0.72rem; font-weight: 700;
-  letter-spacing: 0.22em; text-transform: uppercase;
-  color: var(--hero-dim);
-}
-.season-title {
-  font-family: var(--display);
-  font-size: 2.6rem; font-weight: 600; letter-spacing: 0.01em;
-  margin: 14px 0 0;
-}
-.season-sub {
-  margin: 12px auto 0; max-width: 54ch;
-  color: var(--hero-dim); font-size: 1rem;
-}
-/* The control itself sits on white in both seasons. A select tinted to
-   match the panel is a select nobody is sure is a control. */
-.season-pick { margin-top: 26px; display: flex; justify-content: center; }
-/* select.season-select, not .season-select: `select.input` above is a
-   class AND an element, so a bare class loses to it and this would come
-   out full width with square corners. */
-select.season-select {
-  width: auto; min-width: 240px;
-  padding: 12px 20px;
-  font-size: 1.02rem; font-weight: 600;
-  background: #fff; color: var(--text);
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
-}
-/* Waiting on the season list, so the panel does not jump when it lands. */
-select.season-select:disabled { background: #fff; opacity: 0.6; }
-/* Typing a new code, in the picker's own place. */
-input.season-select {
-  width: auto; min-width: 180px;
-  padding: 12px 20px;
-  font-size: 1.02rem; font-weight: 600;
-  text-align: center; letter-spacing: 0.08em;
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
-}
-/* On the panel rather than on white: these are the panel's own buttons,
-   and a white pill beside the white picker would read as a second field. */
-.season-add {
-  min-width: 46px; min-height: 46px;
-  padding: 0 12px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: transparent;
-  color: var(--hero-ink);
-  border: 1.5px solid currentColor;
-  border-radius: 999px;
-  opacity: 0.72;
-  font-size: 0.95rem; font-weight: 600;
-  transition: opacity 0.18s var(--ease), background 0.18s var(--ease);
-}
-.season-add.is-wide { padding: 0 20px; }
+   Gone, 1 Dec 2026. It was the first thing on the front door and about
+   280px of it: an eyebrow, the season in 2.6rem type, and the picker.
+   The picker is in the bar now and its options are named in full, so
+   the panel's one fact is still on screen and the page starts with the
+   boards. The --hero-* tokens went with it; the season palette is
+   stated by the band and the accent instead. */
 .season-add:hover { opacity: 1; }
 .season-add:disabled { opacity: 0.4; cursor: default; }
 /* The one message the panel can carry: a code it will not accept. */
 .season-problem { font-weight: 600; }
 
-/* Before a season is picked there are no cards — but the footer still
-   belongs at the bottom of the window, so something has to hold the middle
-   open. An empty .home-wrap is that something. */
-.home-wrap.is-waiting { flex: 1; padding: 0; }
 
-.home-foot {
-  text-align: center; color: var(--muted); padding: 0 24px 40px;
-  font-size: 0.78rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.18em;
-}
+/* The footer went with the panel: it put the name of the company under
+   a page whose top line carries it. */
 
 /* ================= Editor layout ================= */
 .editor-grid {
@@ -1258,7 +1211,7 @@ input.season-select {
 @media print {
   /* The page box is the sheet; everything around it goes. */
   @page { size: A4 landscape; margin: 0; }
-  .sheet-bar, .band, .home-foot { display: none !important; }
+  .sheet-bar, .band { display: none !important; }
   .sheet-root { background: #fff; padding: 0; }
   .sheet {
     width: auto; min-height: auto; margin: 0; box-shadow: none; border: 0;
@@ -2464,6 +2417,54 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 /* Nothing to say: the space stays, the yellow does not. */
 .sheet-note.empty { background: transparent; border-color: transparent; }
+
+/* A paragraph of a note, folded to one line.
+   .........................................................................
+   Some notes are three sentences. Printed in full on a 160px card they
+   are three times the height of the photo above them, and every card
+   in the row grows to match. So: one line, clipped, and a "see more"
+   that opens the whole thing beside the card — the same place the
+   editor's note panel opens, because it is the same problem.
+
+   On PAPER nothing is folded. There is nothing to click on a printed
+   sheet, and a note cut off mid-sentence there is worse than a tall
+   card.
+   ......................................................................... */
+.sheet-note.is-long { display: flex; align-items: baseline; gap: 4px; }
+.sheet-note-line {
+  flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sheet-note-more {
+  flex: none;
+  padding: 0; border: 0; background: none;
+  font: inherit; font-weight: 700; text-decoration: underline;
+  color: #6b5d0f; cursor: pointer;
+}
+.sheet-note-more:hover { color: #1b1b1b; }
+
+/* Read, not written: the same panel as the editor's, without the box
+   to type in. */
+.sheet-note-panel.is-read { width: 260px; }
+/* The last column has no room to its right, so the panel opens the
+   other way. Which column a card is in is the browser's decision, so
+   the card is measured when the panel opens and says so with a class. */
+.sheet-card.note-left .sheet-note-panel {
+  left: auto; right: calc(100% + 8px);
+}
+.sheet-note-full {
+  margin: 0; text-align: left;
+  font-size: 0.78rem; line-height: 1.45; color: var(--text);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 50vh; overflow-y: auto;
+}
+
+@media print {
+  /* The whole note, and no button to open it with. */
+  .sheet-note.is-long { display: block; }
+  .sheet-note-line { white-space: normal; overflow: visible; }
+  .sheet-note-more, .sheet-note-panel { display: none; }
+}
 .mx-sheet .sheet-note { font-size: 0.68rem; }
 .sheet-grid.one-row .sheet-note { font-size: var(--body-pt, 4.5pt); }
 
@@ -2552,6 +2553,135 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .mx-del-gate .sheet-colour-no { width: 26px; height: 26px; border-radius: 6px; }
 
 /* Adding a season, beside the picker rather than inside it. */
+/* ===================== The Matrix bar =====================
+   One dark line holding everything that steers the sheet: the wordmark,
+   the six sheets, the two views, the search, the season, the collection
+   and Print. It replaced a 75px band, a 230px card of labelled pickers
+   and a tab row — about 300px of furniture above the first garment, on
+   a screen whose whole job is to show garments.
+
+   Sticky, not fixed: it scrolls with the page and then stays, so the
+   grid under it needs no top margin reserved for it. */
+.mx-bar, .home-bar {
+  position: sticky; top: 0; z-index: 45;
+  padding: 9px 16px;
+}
+/* The front door's own additions to the shared bar. */
+.home-bar-pick { display: flex; gap: 6px; align-items: center; }
+.home-bar-season { min-width: 150px; font-weight: 600; }
+.mx-bar .band-row, .home-bar .band-row { gap: 8px 16px; align-items: center; }
+/* The name, not the brand moment: on this screen it is a way home. */
+.mx-bar .logo-mark, .home-bar .logo-mark { font-size: 1.3rem; }
+.mx-bar .logo-expand { display: none; }
+/* The front door keeps the expansion: it is the one page that says what
+   the app is to somebody who has not met it. */
+.home-bar .logo-expand { font-size: 0.7rem; }
+
+.mx-bar .mx-sheets { gap: 15px; align-items: center; }
+.mx-bar .card-title.tab {
+  font-size: 0.92rem; padding-bottom: 3px;
+  color: rgba(240, 243, 238, 0.58);
+}
+.mx-bar .card-title.tab:hover { color: #fff; }
+/* White, not --text: --text is near-black and invisible on the band. The
+   underline stays the green accent, which reads against the dark. */
+.mx-bar .card-title.tab.on { color: #fff; border-bottom-color: var(--green-deep); }
+
+/* The bar's second line. The first holds the name and the tabs; this
+   one holds what the cards carry and what decides which cards. */
+.mx-bar-line { margin-top: 5px; }
+
+/* What the cards carry, at the left of that line — the space a wrapped
+   row left empty. Drawn for a dark bar: the box is white on the page
+   and would be a hole punched in the band at full strength. */
+.mx-bar-shows {
+  display: inline-flex; align-items: center; gap: 14px;
+}
+.mx-bar-shows .check {
+  font-size: 0.78rem; gap: 7px;
+  color: rgba(240, 243, 238, 0.72);
+}
+.mx-bar-shows .check:hover { color: #fff; }
+.mx-bar-shows .check .box {
+  width: 16px; height: 16px; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.mx-bar-shows .check .box svg { width: 12px; height: 12px; }
+
+/* One level down from the sheets, so a step quieter and set apart. */
+.mx-bar-views {
+  display: flex; gap: 13px; align-items: center;
+  padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+.mx-bar-views .card-title.tab { font-size: 0.82rem; }
+
+/* Narrow the sheet to one answer. Beside the two switches, because
+   all three are about what the cards in front of you show. */
+.mx-bar-filter {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+.mx-bar-filter { flex-wrap: wrap; }
+/* One attribute and its answer, kept together when the row wraps. */
+.mx-bar-pair { display: inline-flex; align-items: center; gap: 6px; }
+.mx-bar-filter .input { min-width: 120px; }
+/* The values are the season's own words — "Jersey + Intarsia 1x1" —
+   and they are longer than the attribute names. */
+.mx-bar-value { max-width: 240px; }
+
+/* Everything else goes right, and wraps as one block rather than
+   scattering the season to one line and the collection to the next. */
+.mx-bar-pick {
+  margin-left: auto;
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.mx-bar-find { display: inline-flex; gap: 8px; align-items: center; }
+.mx-bar-find .result-count { margin: 0; white-space: nowrap; color: rgba(240, 243, 238, 0.6); }
+
+/* The fields are on a dark band now, so they are drawn for one: a filled
+   white box here is a hole punched in the bar. min-height comes down
+   from the 44px touch target the page uses — this is a bar, and 44px of
+   select is half its height. */
+.mx-bar .input, .home-bar .input {
+  width: auto; min-height: 34px; padding: 5px 9px;
+  font-size: 0.86rem;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+.mx-bar .input:hover, .home-bar .input:hover { border-color: rgba(255, 255, 255, 0.45); }
+.mx-bar .input::placeholder, .home-bar .input::placeholder { color: rgba(240, 243, 238, 0.45); }
+/* The open list is drawn by the OS on its own white sheet, so its rows
+   have to go back to dark ink or they are white on white. */
+.mx-bar .input option, .home-bar .input option { color: #1b1b1b; }
+.mx-bar-season { min-width: 84px; }
+.mx-bar-coll { max-width: 230px; }
+.mx-bar-find .input { min-width: 150px; }
+.mx-bar .mx-season-add, .home-bar .mx-season-add {
+  width: 30px; height: 34px;
+  border-color: rgba(255, 255, 255, 0.24); color: rgba(240, 243, 238, 0.75);
+}
+.mx-bar .mx-season-add:hover, .home-bar .mx-season-add:hover { border-color: #fff; color: #fff; }
+.mx-bar .btn-chip, .home-bar .btn-chip {
+  background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.24);
+  color: #fff; min-height: 34px; padding: 4px 12px;
+}
+.mx-bar .btn-chip:hover, .home-bar .btn-chip:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* And the page under it runs the full width of the glass. The 1440px cap
+   is right for a form or a report — a line of text past about 90
+   characters is hard to track back from — but this page is a grid of
+   160px cards, and every 160px the cap throws away is a garment the
+   team has to scroll for. */
+.page-wide { max-width: none; padding: 14px 16px 48px; }
+
+@media (max-width: 900px) {
+  /* The bar is four blocks that each want a line of their own down here;
+     stickiness would then eat half the screen it was meant to save. */
+  .mx-bar, .home-bar { position: static; }
+}
+
 .mx-season-pick { display: flex; gap: 6px; align-items: center; }
 .mx-season-pick .input { flex: 1; min-width: 0; }
 .mx-season-add {
@@ -2624,6 +2754,13 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   pointer-events: none;
 }
 .float-stack > * { pointer-events: auto; }
+
+/* Nothing floats here today: the TBD tray is hidden and the Legend sits
+   in the page above the sheet (1 Dec 2026). The stack's rules stay for
+   whenever the tray comes back — it is the one widget that has to be a
+   short drag from the cards. Dragging the stack by a grip went with the
+   panels that needed it; it is in the history if a floating widget ever
+   returns. */
 
 /* ---- The TBD tray ----
    Styles that exist but have no place on the sheet yet. It hovers, because
@@ -2705,15 +2842,10 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 
 /* ---- The Legend ----
-   Says what the colours and marks on a card mean. Same shape as the tray
-   above it, deliberately: they are the same kind of thing. */
+   Says what the colours and marks on a card mean. It sits in the page
+   above the sheet; the width below is what it falls back to anywhere
+   that does not say otherwise, from the days when it floated. */
 .legend-key {
-  /* Much wider than the tray above it, and deliberately so. The tray holds
-     style names, which are short; the legend holds a sentence per key, and
-     at the tray's 236px nearly every one wrapped onto two or three lines.
-     At this width they sit on one line AND the keys fall into two columns
-     (below), which is what stops a thirty-row legend being a scroll.
-     min() so it still fits a phone, where the stack is bottom-anchored. */
   width: min(520px, calc(100vw - 28px));
   background: #fff;
   border: 1.5px solid var(--border);
@@ -2723,6 +2855,20 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   overflow: hidden;
 }
 .legend-key.shut { width: 150px; }
+
+/* In the page, above the sheet, rather than over it — and full width,
+   which is what lets each section be one line instead of a column. */
+.legend-key.in-flow {
+  width: 100%;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+/* Shut, it is a bar the width of its own title, like the floating one. */
+.legend-key.in-flow.shut { width: 170px; }
+/* Nothing above it is scrolling for it any more, so it need not scroll
+   for itself. */
+.legend-key.in-flow .legend-body { max-height: none; }
+
 
 .legend-head {
   display: flex; align-items: center; gap: 7px;
@@ -2734,52 +2880,68 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .legend-head:hover { background: rgba(63, 67, 69, 0.1); }
 .legend-title { flex: 1; letter-spacing: 0.04em; }
 
-/* Capped and scrolled: a long key must not push itself off the screen, and
-   the stack above it cannot scroll for it. The floor matters as much as the
-   cap — on a laptop in a meeting room 52vh is about seven keys, and a panel
-   that shows two is worse than one that scrolls. */
+/* Capped and scrolled wherever it is not in the page — a floating panel
+   must not push itself off the screen, and nothing above it can scroll
+   for it. In the page the cap is lifted (`.in-flow` above), because the
+   page scrolls. */
 .legend-body {
-  padding: 10px 11px 12px;
+  padding: 6px 12px 9px;
   max-height: max(260px, 52vh);
   overflow-y: auto;
 }
 .legend-empty { margin: 0; font-size: 0.74rem; color: var(--muted); line-height: 1.45; }
 
-.legend-list { list-style: none; margin: 0; padding: 0; }
-.legend-list li {
-  display: flex; align-items: flex-start; gap: 8px;
-  margin-bottom: 7px;
+/* Poured into columns, not stacked down the page.
+   .........................................................................
+   Flat, every key was a line of its own: thirty keys, thirty lines, and
+   the page empty to the right of them. Heading-at-the-left fixed the
+   worst of it and left the short sections — three keys under a heading —
+   using a quarter of the row.
+
+   Columns use both directions at once. Multi-column rather than a grid,
+   because grid rows align: a tall section would hold every other column
+   open to its own height, which is the empty space again. The browser
+   balances multicol by itself.
+
+   `break-inside: avoid` keeps a section whole. A band heading stranded
+   at the top of the next column — "3 · BELOW THE RED RULE", under
+   nothing — names a part of a sheet the reader has lost track of, which
+   is why the bands are rendered inside their section rather than after
+   it.
+   ......................................................................... */
+.legend-list {
+  list-style: none; margin: 0; padding: 0;
+  columns: 400px 3;
+  column-gap: 26px;
 }
-.legend-list li:last-child { margin-bottom: 0; }
+.legend-block {
+  break-inside: avoid;
+  padding: 5px 0 7px;
+  border-top: 1px solid var(--border);
+}
+/* A column's first block has no block above it, but it does have the
+   column beside it, so the rule is what lines the three columns up. */
+.legend-list li:first-child { border-top: 0; }
+.legend-keys {
+  display: flex; flex-wrap: wrap;
+  column-gap: 16px; row-gap: 4px;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 7px; }
+/* A band under its section: indented, so the eye can see it is a part
+   of the thing above it and not the next thing. */
+.legend-band { display: block; margin-top: 5px; padding-left: 9px; }
 
-/* Two columns once there is room for them. A grid rather than CSS columns,
-   because a heading has to run the full width and start a fresh row —
-   column-span is what CSS multi-column does worst, and a heading stranded
-   at the foot of the left column would label the wrong keys.
-
-   The keys read left to right, then down. Reading order and visual order
-   are the same, so a screen reader walks the list in the order it looks. */
-@media (min-width: 720px) {
-  .legend-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 16px;
-    align-items: start;
-  }
-  .legend-list li.legend-group { grid-column: 1 / -1; }
-  /* A key must not be the last thing in its row AND carry the bottom
-     margin that separates rows, or the two columns drift out of step. */
-  .legend-list li:last-child { margin-bottom: 7px; }
+@media (max-width: 700px) {
+  .legend-list { columns: auto; }
 }
 
 /* The chip is a fixed size whether it holds a colour or a letter, so the
    labels line up down the left edge. */
 .legend-swatch, .legend-mark {
   flex: none;
-  width: 18px; height: 18px;
-  margin-top: 1px;
+  width: 15px; height: 15px;
   border: 1.5px solid var(--border);
-  border-radius: 5px;
+  border-radius: 4px;
 }
 .legend-mark {
   display: flex; align-items: center; justify-content: center;
@@ -2805,9 +2967,9 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .legend-swatch.crossed::before { transform: translate(-50%, -50%) rotate(45deg); }
 .legend-swatch.crossed::after  { transform: translate(-50%, -50%) rotate(-45deg); }
 /* A ring is drawn outside the chip as a box-shadow, set inline per row. It
-   needs room, or the chip beside it sits on top of the ring: the shadow
+   needs room, or the key beside it sits on top of the ring: the shadow
    takes no space of its own in the layout. */
-.legend-list li { padding-left: 2px; }
+.legend-item { padding-left: 2px; }
 
 /* A divider, not a row: it has no chip, so it does not line up with the
    keys under it and should not pretend to.
@@ -2819,25 +2981,17 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    `.sub` below. */
 .legend-group {
   display: block;
-  margin: 13px 0 6px;
-  font-size: 0.66rem; font-weight: 700;
-  letter-spacing: 0.08em; text-transform: uppercase;
+  margin-bottom: 3px;
+  font-size: 0.64rem; font-weight: 700;
+  letter-spacing: 0.07em; text-transform: uppercase;
   color: var(--text);
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--border);
+  line-height: 1.3;
 }
-/* Under a section, not beside it: lighter, and no rule of its own, or the
-   three bands would each look like the start of a new section. */
-.legend-group.sub {
-  color: var(--muted);
-  padding-bottom: 0;
-  border-bottom: 0;
-  margin: 10px 0 5px;
-}
-.legend-list li.legend-group:first-child { margin-top: 0; }
+/* Under a section, not beside it: lighter, or the three bands would
+   each look like the start of a new section. */
+.legend-group.sub { color: var(--muted); font-weight: 700; }
 
-.legend-text { min-width: 0; }
-.legend-label { display: block; font-size: 0.76rem; font-weight: 600; }
+.legend-label { font-size: 0.75rem; font-weight: 600; }
 .legend-note {
   display: block; margin-top: 1px;
   font-size: 0.72rem; color: var(--muted); line-height: 1.4;

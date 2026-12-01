@@ -246,13 +246,17 @@ is(RING_MARKS.filter((m) => {
 
 console.log('\n-- the background behind a colourway name --');
 is(COLORWAY_HIGHLIGHTS, ['yellow', 'grey'], 'two backgrounds, no third');
-is(litOf(null), 'yellow', 'a row never touched reads as yellow');
-is(litOf(undefined), 'yellow', 'so does one with nothing stored');
-is(litOf('grey'), 'grey', 'a stored value is used as it stands');
-is(litOf('teal'), 'yellow', 'a value no longer in the palette falls back');
-is(nextColorwayHighlight(''), 'grey', 'the first click switches to grey');
-is(nextColorwayHighlight('yellow'), 'grey', 'yellow switches to grey');
-is(nextColorwayHighlight('grey'), 'yellow', 'and grey back to yellow');
+// Grey is the row nobody has said anything about — swapped with
+// yellow on 1 Dec 2026, when 2,959 colourways arrived from Salesforce
+// at once and the default made the whole app a wall of highlighter
+// that claimed every colour in it was "not final".
+is(litOf(null), 'grey', 'a row never touched reads as grey');
+is(litOf(undefined), 'grey', 'so does one with nothing stored');
+is(litOf('yellow'), 'yellow', 'a stored value is used as it stands');
+is(litOf('teal'), 'grey', 'a value no longer in the palette falls back');
+is(nextColorwayHighlight(''), 'yellow', 'the first click marks it yellow');
+is(nextColorwayHighlight('grey'), 'yellow', 'grey switches to yellow');
+is(nextColorwayHighlight('yellow'), 'grey', 'and yellow back to grey');
 is([nextColorwayHighlight(''), nextColorwayHighlight('grey')].includes(''), false,
    'it never switches to nothing — every row keeps a background');
 
@@ -630,7 +634,7 @@ is(['whls_line_price_usd', 'whls_retail_price_usd', 'finishing_location',
 // The switch, not a third tab: Attributes and Layout are two views of the
 // Matrix Master, and the Pricing Matrix is not a third view of it.
 is(/sheet === 'pricing'/.test(pxPage), true, 'the page knows which sheet it is on');
-is(/\{season && sheet === 'master' && \(\s*\n\s*<div className="rep-tabs"/.test(pxPage),
+is(/\{season && sheet === 'master' && \(\s*\n\s*<div className="mx-bar-views"/.test(pxPage),
    true, 'Attributes and Layout belong to the Matrix Master only');
 // Left where it was, rather than reset: coming back to the Matrix Master
 // should land on the tab it was left on.
@@ -1047,6 +1051,10 @@ const PAGE_ROUTE = {
   'Matrix.jsx': '/matrix', 'Browse.jsx': '/browse', 'Checklist.jsx': '/checklist',
   'Report.jsx': '/report', 'Design.jsx': '/design', 'StyleEditor.jsx': null,
   'ColorTable.jsx': '/colors',
+  // The front door grew a band of its own on 1 Dec, when the season
+  // panel became a line: the wordmark, the season, the search, the way
+  // out. It links to no page — the cards under it are the links.
+  'Home.jsx': '/',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1058,7 +1066,7 @@ is(banded.filter((f) => !(f in PAGE_ROUTE)), [],
 // still fails. The hidden links are still in the file as comments, which
 // read as links to a regex, so the comments come out first.
 const BARE_BAND = {
-  'Matrix.jsx': [], 'Browse.jsx': [], 'Report.jsx': [],
+  'Matrix.jsx': [], 'Browse.jsx': [], 'Report.jsx': [], 'Home.jsx': [],
   // The editor keeps its one way back to the sheet the style sits in.
   'StyleEditor.jsx': ['/matrix'],
 };
@@ -1664,6 +1672,190 @@ is(cellText({ gg: null }, 'gg'), '', 'an empty column cell is the blank value');
 // ---- the way out ----
 // A guest session is remembered like any other, so before this there was
 // no way back from "Continue as guest" except clearing site data.
+// ---- one bar, and the grid under it ----
+// The feedback that caused this: "half the screen is taken up by
+// headers… between a vertical loss of 50% and a horizontal loss of
+// 50%, the widgets are only getting 25% of the usable space."
+console.log('\n-- the Matrix bar --');
+const barPage = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+is(/<header className="band mx-bar">/.test(barPage), true,
+   'the Matrix opens with one bar');
+// Everything that used to be a 230px card of labelled pickers is in it.
+for (const [what, re] of [
+  ['the sheets', /className="mx-sheets"/],
+  ['the two views', /className="mx-bar-views"/],
+  ['the season', /className="input mx-bar-season"/],
+  ['the collection', /className="input mx-bar-coll"/],
+  ['the search', /className="mx-bar-find"/],
+]) is(re.test(cut(barPage, '<header className="band mx-bar">', '</header>')),
+      true, `with ${what} in it`);
+// And the cards they used to sit in are gone, not merely hidden.
+is(/className="chk-filters"/.test(barPage), false,
+   'the card of pickers is gone');
+is(/className="card card-pad mx-search"/.test(barPage), false,
+   'and so is the card that held one search box');
+// Sticky, so it costs its height once rather than on every scroll.
+is(/\.mx-bar, \.home-bar \{\n\s*position: sticky; top: 0;/.test(cssSrcEarly), true,
+   'the bar stays put without being fixed');
+// The 1440px cap is right for a page of text and wrong for a grid of
+// 160px cards: every 160px thrown away is a garment to scroll for.
+is(/\.page-wide \{ max-width: none;/.test(cssSrcEarly), true,
+   'and the sheet runs the full width of the glass');
+is(/<main className="page page-wide">/.test(barPage), true,
+   'which is the page the Matrix uses');
+
+// ---- what the cards carry ----
+// The printed sheet has had these two switches since it was built; the
+// screen is read the same way and had none, so the Layout tab drew
+// every chip and every empty attribute row of 36 cards whatever the
+// job was.
+is(/<CheckBox label="Checklist" checked=\{blocks\.checklist\}/.test(barPage),
+   true, 'the Layout tab can put the checklist away');
+is(/<CheckBox label="Attributes" checked=\{blocks\.details\}/.test(barPage), true,
+   'and the attribute rows with it');
+// On the bar's second line, at the left — the space a wrapped row left
+// empty. Written as two rows rather than one row left to wrap, because
+// a wrapped row puts its tail wherever the width ends it: the switches
+// trail the tabs on one screen and lead the season on the next.
+const mxHead = cut(barPage, '<header className="band mx-bar">', '</header>');
+is((mxHead.match(/<div className="band-row/g) || []).length, 2,
+   'the Matrix bar is two lines, written as two');
+is(mxHead.indexOf('mx-bar-shows') > mxHead.indexOf('className="band-row mx-bar-line"'),
+   true, 'and the switches are at the start of the second');
+// And a third switch for the handles rather than a block: the pen,
+// the highlighter, remove, and the + that adds a colour.
+is(/<CheckBox label="Editing" checked=\{blocks\.editing\}/.test(barPage), true,
+   'the colourway controls can be put away too');
+// A card draws each control because it was handed the thing to call.
+// Handed nothing, it draws the colour and no handles — so the switch
+// is the props, not a second way of rendering a card.
+for (const [what, prop] of [['the pen', 'onMarkColour'],
+                            ['the highlighter', 'onHighlightColour'],
+                            ['remove', 'onDeleteColour'],
+                            ['add', 'onAddColour'],
+                            ['rename', 'onRenameColour']])
+  is(new RegExp(`${prop}=\\{blocks\\.editing \\? proxies\\.${prop} : null\\}`)
+     .test(barPage), true, `${what} is handed over only when Editing is on`);
+// Dragging to rearrange stays: it has nothing on screen to hide.
+is(/onArrange=\{proxies\.onArrange\}/.test(barPage), true,
+   'and the cards can still be rearranged either way');
+
+// Only on Layout: the Attributes tab IS the details, and a switch to
+// hide them there would empty the page.
+is(/\{season && sheet === 'master' && tab === 'layout' && \(\n\s*<div className="mx-bar-shows">/
+   .test(barPage), true, 'and only where there is a card to take them off');
+// The card has to be told, or the switch is decoration.
+is(/steps=\{blocks\.checklist \? steps : \[\]\}\n\s*details=\{blocks\.details\}/
+   .test(barPage), true, 'the cards are handed the choice');
+// This browser's: it is how one person likes to look at the sheet, not
+// something to send anybody in a link.
+is(/const BLOCKS_KEY = 'im-master:mx-blocks';/.test(barPage), true,
+   'remembered in this browser');
+// What was set up on screen is what comes out of the printer.
+is(/\.\.\.\(blocks\.checklist \? \{\} : \{ checklist: '0' \}\)/.test(barPage),
+   true, 'and the print link carries it');
+is(/checklist: params\.get\('checklist'\) !== '0'/.test(sheetSrc), true,
+   'which is the switch the printed sheet already reads');
+
+// ---- narrowing the sheet by an attribute ----
+// The Attributes grid has had per-column filters since it was built;
+// the Layout tab ignored them, because they were the grid's. The
+// filter is on the bar above both now, so it has to mean the same
+// thing on both — a sheet narrowed to "1 Ply" that goes back to 313
+// cards when you switch tab is two filters, not one.
+is(/<div className="mx-bar-filter">/.test(barPage), true,
+   'the bar can narrow the sheet to one answer');
+is(/const kept = useMemo\(\(\) => shown\.filter\(\(r\) => passes\(r\)\)/
+   .test(barPage), true, 'and the Layout blocks are built from what passes');
+is(/for \(const r of kept\) \{/.test(barPage), true,
+   'which is what the collections are grouped from');
+// One state, two views: the bar writes the grid's own colFilters.
+is(/else next\[key\] = \[e\.target\.value\];/.test(barPage), true,
+   'the bar writes the filter the grid reads');
+// "Any" is the column saying nothing, which is the filter removed —
+// not a value to keep and match against.
+is(/if \(e\.target\.value === ''\) delete next\[key\];/.test(barPage),
+   true, 'and Any takes the filter off rather than matching nothing');
+// Several at once: 1 Ply AND Raglan AND Cropped is the sheet somebody
+// is looking for, and asked one at a time it is three readings.
+is(barPage.includes("const [filterKeys, setFilterKeys] = useState(['']);"),
+   true, 'the bar holds a list of filters, not one');
+is(/onClick=\{\(\) => setFilterKeys\(\(was\) => \[\.\.\.was, ''\]\)\}/
+   .test(barPage), true, 'Add filter adds another');
+// A row of empty pickers is a row of nothing.
+is(/\{filterKeys\[filterKeys\.length - 1\] && \(/.test(barPage), true,
+   'and only once the last one is answering something');
+// An attribute already being asked about is not offered again: two
+// slots on one column would fight, the second winning silently.
+is(/\(c\.key === key \|\| !filterKeys\.includes\(c\.key\)\)/.test(barPage),
+   true, 'the same attribute cannot be filtered twice');
+// Changing a slot's attribute drops the question it used to ask.
+is(/if \(key\) delete next\[key\];/.test(barPage), true,
+   'and changing one takes its old answer with it');
+// The count beside the search says what is ON SCREEN.
+is(/\{query\.trim\(\) \|\| filterCount\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
+   .test(barPage), true, 'and the count counts what survived both');
+
+// ---- Layout first ----
+// It is what the team opens the Matrix for; filling in attributes is
+// the other job, and it was the one you landed on.
+is(/useState\(params\.get\('tab'\) === 'grid' \? 'grid' : 'layout'\)/
+   .test(barPage), true, 'the Matrix opens on Layout');
+const views = cut(barPage, 'className="mx-bar-views"', '{/* Everything that steers');
+is(views.indexOf('>Layout<') < views.indexOf('>Attributes<'), true,
+   'and Layout is the first of the two');
+// The address carries what is NOT the default, or a reload undoes the
+// tab you asked for.
+is(/\['tab', tab === 'grid' \? 'grid' : ''\]/.test(barPage), true,
+   'so the address names Attributes, not Layout');
+
+// ---- the key is in the page, and the tray is gone ----
+// It hovered so it would be beside the card being read. What it was
+// beside was whichever cards it covered, which is what came back as
+// "make it not cover the white screen".
+is(/<LegendKey flow \/>/.test(barPage), true,
+   'the Matrix key sits in the page above the sheet');
+is(/<LegendKey rows=\{SALES_LEGEND\} flow \/>/
+   .test(fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8')), true,
+   'and so does Sales Historical\u2019s');
+// Shut to start: a key open by default pushes the sheet down to explain
+// marks nobody has asked about yet.
+is(/useState\(!flow\)/.test(
+     fs.readFileSync('frontend/src/sections/LegendKey.jsx', 'utf8')), true,
+   'shut until it is wanted');
+// Full width in the page, which is what lets a section be one line.
+is(/\.legend-key\.in-flow \{\n\s*width: 100%;/.test(cssSrcEarly), true,
+   'and takes the width it now has');
+// Sections, poured into columns. Listed flat, every key was a line of
+// its own: thirty keys, thirty lines, and the page empty beside them.
+const legendFile = fs.readFileSync('frontend/src/sections/LegendKey.jsx', 'utf8');
+is(/else if \(row\.heading\) sections\.push\(\{ \.\.\.row, keys: \[\], subs: \[\] \}\);/
+   .test(legendFile), true, 'the keys are grouped under their heading');
+is(/\.legend-keys \{\n\s*display: flex; flex-wrap: wrap;/.test(cssSrcEarly),
+   true, 'and flow across the width rather than down it');
+// Multi-column, not a grid: grid rows align, so one tall section would
+// hold every other column open to its height — the empty space again.
+is(/columns: 400px 3;/.test(cssSrcEarly), true,
+   'the sections fill two or three columns');
+is(/\.legend-block \{\n\s*break-inside: avoid;/.test(cssSrcEarly), true,
+   'and a section is never cut in half by one');
+// A band heading at the top of the next column, under nothing, names a
+// part of a sheet the reader has lost track of.
+is(/if \(row\.heading && row\.sub && last\) last\.subs\.push/.test(legendFile),
+   true, 'a band travels with the section it belongs to');
+// The tray is hidden, not deleted, and nothing floats any more.
+is(/<FloatStack/.test(barPage), false, 'nothing floats over the Matrix sheet');
+is(fs.existsSync('frontend/src/components/FloatStack.jsx'), false,
+   'so the thing that dragged the floating stack is gone with it');
+// Commented-out JSX still reads as JSX to a regex, so the comments go
+// first — the same trap the nav-band test fell into.
+const barLive = barPage.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+is(/<TbdTray/.test(barLive), false, 'the TBD tray is off the screen');
+// Hidden, which is not the same as removed: the styles it holds are
+// still loaded, so putting it back is uncommenting it.
+is(/include_parked: true/.test(barLive) && /const parked = useMemo/.test(barLive),
+   true, 'though the parked styles are still read');
+
 console.log('\n-- signing out --');
 const sessSrc = fs.readFileSync('frontend/src/session.js', 'utf8');
 const outSrc = fs.readFileSync('frontend/src/components/SignOut.jsx', 'utf8');
@@ -1687,9 +1879,12 @@ const outOn = ['Home.jsx', 'Browse.jsx'].filter((f) => /<SignOut \/>/
   .test(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')));
 is(outOn, ['Home.jsx', 'Browse.jsx'],
    'the front door has it, and so does the one screen a guest can reach');
-// Laid out in the row it would shove the centred wordmark off centre.
-is(/\.home-band \{ position: relative; \}/.test(cssSrcEarly), true,
-   'and on the front door it is placed over the band, not in it');
+// It used to be placed OVER the band, because the wordmark was centred
+// on the page and a button in the row would have pushed it off centre.
+// The wordmark is the left end of a nav bar now, so the button is laid
+// out like everything else.
+is(/\.home-band/.test(cssSrcEarly), false,
+   'and the front door\u2019s old centred band is gone');
 
 console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
@@ -1881,7 +2076,8 @@ const hmSrc = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
 is(/export const COLOR_BOARD = 'https:\/\/color-board\.pt-infashion\.com'/
    .test(fs.readFileSync('frontend/src/boards.js', 'utf8')),
    true, 'the colour app has one address, written once');
-is(/<a href=\{COLOR_BOARD\} className="home-card">/.test(hmSrc), true,
+is(/<a href=\{COLOR_BOARD\} \{\.\.\.dragFor\('colour', 'Color Board'\)\}>/
+   .test(hmSrc), true,
    'and the card is an anchor, not a router Link');
 is(/<span className="label">Color Board<\/span>/.test(hmSrc), true,
    'labelled Color Board, not Color Table');
@@ -2161,11 +2357,81 @@ console.log('\n-- the legend says what the hand pens mean --');
 // key quietly describing a colour the card no longer draws.
 const legendSrc = fs.readFileSync(
   'frontend/src/sections/LegendKey.jsx', 'utf8');
-const { LEGEND } = await import(
+const { LEGEND, SALES_LEGEND } = await import(
   'data:text/javascript,' + encodeURIComponent(
     cut(legendSrc, 'const C_000', 'export default function LegendKey')
       .replace('export const LEGEND', 'const LEGEND')
-    + 'export { LEGEND };'));
+      .replace('export const SALES_LEGEND', 'const SALES_LEGEND')
+    + 'export { LEGEND, SALES_LEGEND };'));
+
+// The key has to say which is which, or grey reads as "switched by
+// hand" — which is what yellow now means.
+is(LEGEND.some((r) => r.swatch === '#D9D9D9'
+                && r.label === 'Nothing said about it'), true,
+   'and the key says grey is the row as it arrives');
+is(LEGEND.some((r) => r.swatch === '#FFFF54'
+                && /Marked by hand/.test(r.label || '')), true,
+   'with yellow as the mark somebody applied');
+
+// ---- the Sales Historical key ----
+// A different sheet, so a different key: the sales cards carry no
+// circles and no sample band, and they carry two marks the layout sheet
+// does not. Same panel, different rows.
+const salesPage = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
+is(/<LegendKey rows=\{SALES_LEGEND\} flow \/>/.test(salesPage), true,
+   'Sales Historical has a key of its own');
+is(/rows = LEGEND/.test(legendSrc), true,
+   'and the panel still defaults to the layout sheet\u2019s');
+// The verdict colours, against --mark-* in styles.css. A key that
+// disagrees with the card is worse than no key.
+const markHex = (name) => (
+  css.match(new RegExp(`--mark-${name}:\\s*(#[0-9A-Fa-f]{3,8});`)) || [])[1];
+const salesAt = (heading) => {
+  const i = SALES_LEGEND.findIndex((r) => r.heading === heading);
+  const rest = SALES_LEGEND.slice(i + 1);
+  const end = rest.findIndex((r) => r.heading);
+  return end < 0 ? rest : rest.slice(0, end);
+};
+const frame = salesAt('Frame round the photo — SY');
+const name = salesAt('Behind the name — WHS 000');
+is(frame.map((r) => String(r.ring).toUpperCase()),
+   ['good', 'add', 'drop'].map((k) => String(markHex(k)).toUpperCase()),
+   'the frame keys are the card\u2019s three mark colours');
+is(name.filter((r) => r.swatch).map((r) => String(r.swatch).toUpperCase()),
+   ['good', 'add', 'drop'].map((k) => String(markHex(k)).toUpperCase()),
+   'and so are the highlight keys');
+// Drawn the way the card draws them: a border round the photo, a fill
+// behind the name. A ring key for a filled mark would be a third thing.
+is(frame.every((r) => r.ring && r.swatch === '#fff'), true,
+   'the frame is a ring in the key because it is a frame on the card');
+is(name.slice(0, 3).every((r) => r.swatch && !r.ring), true,
+   'and the highlight is a fill because it is a fill');
+// Listed twice on purpose: the colour says what, the surface says which
+// channel, so one list would teach only half of it.
+is(frame.length >= 3 && name.length >= 3, true,
+   'both surfaces are spelled out, not one with a note');
+// The same pens as the Matrix, from the same array rather than a copy:
+// it is the same colourway, and a name written in red on one sheet and
+// black on the other would read as two different things. The pink pair
+// is in both for the same reason — the workbook's rule, which the app
+// does not draw yet.
+const salesPens = salesAt('Colourway name').map((r) => r.label);
+const bandPens = LEGEND.filter((r) => /— 000 \+ SY|, 000 only$/.test(r.label || ''))
+  .map((r) => r.label);
+is(bandPens.length, 4, 'the Matrix key has the four band pens');
+is(salesPens.slice(0, 4), bandPens,
+   'and the sales key carries the same four, pink pair included');
+is(salesPens.slice(4),
+   ['Discontinued colour for SY', 'Year round colour', 'Hold colour for SY'],
+   'with the three hand pens after them');
+// One list, not three: the sales card has no bands to split them by.
+is(SALES_LEGEND.filter((r) => r.heading && /·/.test(r.heading)).length, 0,
+   'and no band headings, because that sheet has no bands');
+
+// The channel pills came off the cards because the number says it. That
+// only holds while something says what the number says.
+is(SALES_LEGEND.some((r) => r.heading === 'The number'), true,
+   'the number\u2019s colour is in the key, since the pills went');
 
 // Everything from the Misc sub-heading to the end of the font-colour
 // section, which is the next heading or the end of the list.
@@ -2324,8 +2590,11 @@ const cssSrc = fs.readFileSync('frontend/src/styles.css', 'utf8');
 for (const theme of ['spring', 'fall']) {
   is(new RegExp(`:root\\[data-season="${theme}"\\] \\{`).test(cssSrc), true,
      `${theme} is a block of token overrides on :root`);
-  is(new RegExp(`:root\\[data-season="${theme}"\\][^}]*--hero-bg:`).test(cssSrc),
-     true, `and ${theme} sets the panel's own ground`);
+  // Was --hero-bg, the season panel's own ground. The panel went on
+  // 1 Dec; the band is what states the palette now, and every screen
+  // wears it rather than one box on the front door.
+  is(new RegExp(`:root\\[data-season="${theme}"\\][^}]*--band-dark:`).test(cssSrc),
+     true, `and ${theme} sets the band every page wears`);
   is(new RegExp(`:root\\[data-season="${theme}"\\][^}]*--accent-rgb:`).test(cssSrc),
      true, `and the accent every tinted rule is mixed from`);
 }
@@ -2362,13 +2631,68 @@ is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['pricing', 'Pricing'],
 is(HOME_SHEETS.map(([id]) => id || 'master')
    .filter((id) => !new RegExp(`'${id}'`).test(syMx.match(/const SHEETS = \[[^\]]+\]/)[0])),
    [], 'and every one of them is a sheet the Matrix page knows');
-is(/<h2 className="home-section-title">Matrices<\/h2>/.test(seasonHome), true,
-   'under a heading of their own');
+is(/<h2 className="home-section-title">\n\s*Matrices\{resetFor\('matrices'\)\}/
+   .test(seasonHome), true, 'under a heading of their own');
+
+// ---- the front door is a bar and then the boards ----
+// Her note was about THIS page, not the Matrix: a 96px band, a 280px
+// season panel and 44px of padding before the first card, and an 880px
+// column of boards on a 1920px screen.
+is(/<header className="band home-bar">/.test(seasonHome), true,
+   'the front door opens with one bar');
+is(/className="season-hero"/.test(seasonHome), false,
+   'the season panel is gone');
+is(/\.season-hero/.test(cssSrc), false, 'and its rules with it');
+// Its one fact — which season — is in the picker, named in full.
+const homeBar = cut(seasonHome, '<header className="band home-bar">', '</header>');
+is(/<select className="input home-bar-season"/.test(homeBar), true,
+   'the season is in the bar');
+is(/<option key=\{c\} value=\{c\}>\{seasonName\(c\)\}<\/option>/.test(homeBar),
+   true, 'and named in full there — FALL 27, not F27');
+is(/className="home-find"/.test(homeBar), true, 'the search is in the bar too');
+// The icon is drawn over the field, so the field has to leave room for
+// it. `.home-bar .input` sets the bar's padding and outweighs
+// `input.home-find-input`, which is how the placeholder ended up
+// printed over the magnifier.
+is(/\.home-bar input\.home-find-input \{ padding-left: 30px; \}/
+   .test(cssSrc), true, 'and leaves room for its own magnifier');
+is(/<SignOut \/>/.test(homeBar), true, 'and so is the way out');
+// Full width: the 880px column was a reading measure applied to a wall
+// of cards, and left 54% of a 1920px screen empty.
+is(/\.home-section \{ width: 100%; margin: 0; \}/.test(cssSrc), true,
+   'the boards run the full width');
+// The footer said the name of the company under a page whose top line
+// carries it.
+is(/home-foot/.test(seasonHome), false, 'and nothing is parked at the foot');
+
+// ---- the front door opens on a season ----
+// Nobody comes here to pick S25. The list arrives newest first and used
+// to be reversed on the way in, which put the oldest season at the top
+// and the one in hand eight rows down.
+is(/const options = seasons \|\| \[\];/.test(seasonHome), true,
+   'the newest season is the first in the list');
+// The third, not the first: the newest codes are made before the work
+// reaches them — F28 and S28 exist while F27 is being filled in.
+is(/const DEFAULT_SEASON_FROM_TOP = 2;/.test(seasonHome), true,
+   'and the page opens on the third one down');
+is(/codes\[Math\.min\(DEFAULT_SEASON_FROM_TOP, codes\.length - 1\)\]/
+   .test(seasonHome), true,
+   'or the oldest there is, when there are not three');
+// An opening offer, not a reset: a season picked on purpose outlives a
+// page load.
+is(/if \(!readSeason\(\) && codes\.length\)/.test(seasonHome), true,
+   'and only when nothing has been chosen');
+// Nothing to fade FROM on a page that has just appeared.
+is(/\{ fade: false \}/.test(seasonHome), true,
+   'the opening season arrives without the colour wash');
+is(/export const writeSeason = \(code, \{ fade = true \} = \{\}\) =>/
+   .test(seasonSrc), true, 'which is a choice the writer can make');
 
 // ---- the search box ----
 // Ten boards is not a haystack, but the words people type for them are
 // not the words on them: "photos" is Shoot and "price" is Pricing.
-const { boardHit, matchBoards, MATRICES: BOARDS, COLOUR: COLOURS,
+const { boardHit, matchBoards, orderBoards, moveBoard,
+        MATRICES: BOARDS, COLOUR: COLOURS,
         INDEXES: INDEX_BOARDS } = await import(
   'data:text/javascript,' + encodeURIComponent(boardsSrc));
 const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(COLOURS, q),
@@ -2403,17 +2727,17 @@ is(/\{ page: '\/browse', label: 'Browse',/.test(boardsSrc), true,
    'Browse is a board again, and it goes to the browse page');
 is(hits('browse'), ['Browse'], 'and typing its name finds it alone');
 is(hits('lookup'), ['Browse'], 'as does a word for what it is for');
-is(/<h2 className="home-section-title">Indexes<\/h2>/.test(seasonHome), true,
-   'under a heading of its own');
+is(/<h2 className="home-section-title">\n\s*Indexes\{resetFor\('indexes'\)\}/
+   .test(seasonHome), true, 'under a heading of its own');
 // Drawn from the list, not written out: a hand-written card can point
 // somewhere the search box's Enter key does not.
-is(/\{indexes\.map\(\(\{ page, label \}\) => \(\n\s*<Link key=\{label\} className="home-card" to=\{page\}>/
+is(/\{indexes\.map\(\(\{ page, label \}\) => \(\n\s*<Link key=\{label\} \{\.\.\.dragFor\('indexes', label\)\} to=\{page\}>/
    .test(seasonHome), true, 'the card is the board, not a copy of it');
 is(/const only = \[\.\.\.matrices, \.\.\.colour, \.\.\.indexes\];/.test(seasonHome),
    true, 'and Enter can open it like any other');
 // The section it is in is its own: gated on the wrong list, typing
 // "swatches" would show Browse and typing "browse" would hide it.
-is(/\{indexes\.length > 0 && \(\n\s*<section className="home-section">\n\s*<h2 className="home-section-title">Indexes/
+is(/\{indexes\.length > 0 && \(\n\s*<section className="home-section">\n\s*<h2 className="home-section-title">\n\s*Indexes/
    .test(seasonHome), true, 'and the section appears when IT matched');
 
 // And it opens in the season that was chosen, not in all of them at
@@ -2451,9 +2775,55 @@ const liveBand = cut(browseSrc, '<div className="band-row">', '</header>')
 is(/band-link/.test(liveBand), false,
    'and its band is the wordmark, not the whole app again');
 
+// ---- the boards are dragged into an order ----
+// Per browser, not per team: the running order of a collection is a
+// decision people make together, but which door you reach for first is
+// personal, and nobody should find their front door rearranged.
+const labelsOf = (list) => list.map((b) => b.label);
+is(labelsOf(orderBoards(BOARDS, null)), labelsOf(BOARDS),
+   'no saved order leaves the boards as boards.js lists them');
+is(labelsOf(orderBoards(BOARDS, ['Shoot', 'Master'])).slice(0, 2),
+   ['Shoot', 'Master'], 'a saved order is applied');
+// A board added to the app after somebody saved an order is not in it.
+is(labelsOf(orderBoards(BOARDS, ['Shoot'])).slice(0, 2), ['Shoot', 'Master'],
+   'and a board the order has never heard of follows, in its own order');
+// On a list of its own, not on BOARDS: the calls above would have
+// reordered that one already, and a sort that is checked against what
+// an earlier sort left is a sort checked against itself.
+const untouched = [{ label: 'a' }, { label: 'b' }, { label: 'c' }];
+orderBoards(untouched, ['c', 'a']);
+is(labelsOf(untouched), ['a', 'b', 'c'],
+   'sorting does not reorder the source list');
+
+is(moveBoard(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b'], 'a card drops where it is dropped');
+is(moveBoard(['a', 'b', 'c'], 'a', 'c'), ['b', 'c', 'a'], 'in either direction');
+is(moveBoard(['a', 'b', 'c'], 'a', 'a'), ['a', 'b', 'c'], 'onto itself is no move');
+is(moveBoard(['a', 'b', 'c'], 'z', 'a'), ['a', 'b', 'c'],
+   'and a drop it cannot read changes nothing');
+
+// Within a section. Dragging Shoot into Indexes would make the headings
+// lie, and the headings are what the sections are for.
+is(/if \(!held \|\| held\.section !== section \|\| held\.label === label\) return;/
+   .test(seasonHome), true, 'a card cannot leave its section');
+// Searching narrows the cards, so a drop two places along in a filtered
+// list lands somewhere else once the box is cleared.
+is(/const sorting = find\.trim\(\) === '';/.test(seasonHome), true,
+   'and cannot be dragged at all while the search is narrowing them');
+is(/const dragFor = \(section, label\) => \(sorting \? \{/.test(seasonHome), true,
+   'which is what hands the card its drag');
+// This browser's, and written when the card lands rather than as it
+// moves.
+is(/const ORDER_KEY = 'im-master:home-order';/.test(seasonHome), true,
+   'the order is remembered in this browser');
+is(/setOrder\(next\);\n\s*writeOrder\(next\);/.test(seasonHome), true,
+   'and saved when the card lands');
+// A reset on an untouched section is a button that does nothing.
+is(/const resetFor = \(section\) => \(order\[section\] \? \(/.test(seasonHome),
+   true, 'and a section that has been moved says so, with a way back');
+
 // Which the page then draws, or says it cannot.
-is(/const matrices = matchBoards\(MATRICES, find\);/.test(seasonHome), true,
-   'the front door draws what matched');
+is(/const matrices = orderBoards\(matchBoards\(MATRICES, find\), order\.matrices\);/
+   .test(seasonHome), true, 'the front door draws what matched');
 is(/\{matrices\.length \+ colour\.length \+ indexes\.length === 0 && \(/
    .test(seasonHome), true, 'and says so when nothing did');
 // Typing a name and pressing Enter opens it, but only when one is left:
@@ -2502,6 +2872,32 @@ is(/<span className="card-title tab on">Sales Historical<\/span>/.test(repSrc),
    true, 'the row is on its own page too, with itself as the current one');
 is((repSrc.match(/\['[a-z0-9]*', '[^']+'\]/g) || []).length, 5,
    'listing the five sheets back');
+// ---- a note that is a paragraph ----
+// One of F27's notes is three sentences. Printed on a 160px card it
+// is three times the height of the photo, and every card in that row
+// grows to match it.
+is(/const LONG_NOTE = 64;/.test(cardSrc), true,
+   'a note past about two lines is folded away');
+is(/<span className="sheet-note-line">\{s\.notes\}<\/span>/.test(cardSrc), true,
+   'the card keeps one line of it');
+is(/\{noteShown \? 'less' : 'see more'\}/.test(cardSrc), true,
+   'with a way to read the rest');
+is(/<div className="sheet-note-panel is-read" role="note"/.test(cardSrc), true,
+   'which opens beside the card, where the editor writes them');
+// The last column has no room to its right.
+is(/box\.right \+ PANEL_PX > window\.innerWidth/.test(cardSrc), true,
+   'and opens the other way when there is no room for it');
+is(/\.sheet-card\.note-left \.sheet-note-panel \{/.test(cssSrc), true,
+   'which the stylesheet knows how to do');
+// On paper there is nothing to click, and a sentence cut in half is
+// worse than a tall card.
+const printNote = cut(cssSrc, '/* The whole note, and no button to open it',
+                      '.sheet-note-more, .sheet-note-panel { display: none; }');
+is(/\.sheet-note-line \{ white-space: normal; overflow: visible; \}/
+   .test(printNote), true, 'but paper gets the whole note');
+is(/\.sheet-note\.is-long \{ display: block; \}/.test(printNote), true,
+   'laid out as a paragraph, not a line with a button missing from it');
+
 // ---- the sheet is on the page ----
 // It took a click on Preview to see a single figure: the form filed a
 // report and the print layout was where you found out what it said.
@@ -2532,12 +2928,28 @@ is(/repeatVerdict\(r\.repeats_next, sum\(r, 'sy'\), sales\.threshold\)/
 // Every filter the sheet applies is on the page. The scope is seeded
 // from the last run, so a report filed against AMERICANA was filtering
 // F27 to nothing with no field to show for it.
-is(/<Field label="Collection"/.test(repSrc), true,
-   'the collection the sheet is filtered to is a field, not a secret');
+is(/<select className="input mx-bar-coll" value=\{sales\.collection\}/
+   .test(repSrc), true,
+   'the collection the sheet is filtered to is on screen, not a secret');
 is(/collections_by_season\?\.\[season\]/.test(repSrc), true,
    'listing this season\u2019s collections, as the Matrix does');
 is(/if \(scope && !collections\.includes\(scope\)\) \{/.test(repSrc), true,
    'and a collection the new season does not have is dropped, not kept');
+// ---- and the same bar ----
+// It is one of the six sheets, so it carries the row that gets between
+// them, and the two pickers that say which styles. What is left on the
+// page is this screen's own question: over which weeks, and above what.
+is(/<header className="band mx-bar">/.test(repSrc), true,
+   'Sales Historical wears the Matrix bar');
+const repBar = cut(repSrc, '<header className="band mx-bar">', '</header>');
+is(/className="mx-sheets"/.test(repBar) && /mx-bar-season/.test(repBar)
+   && /mx-bar-coll/.test(repBar), true,
+   'with the sheets, the season and the collection in it');
+is(/<Field label="Sales period"/.test(repSrc), true,
+   'and the period still on the page, which is what this screen asks');
+is(/<main className="page page-wide">/.test(repSrc), true,
+   'the sheet runs the full width here too');
+
 // Empty means two different things, and the page is allowed to say which.
 is(/These dates have not been pulled yet/.test(repSrc), true,
    'a window nobody fetched says so rather than showing nothing');
@@ -2592,14 +3004,20 @@ for (const [name, page] of [['the Matrix', seasonMx], ['the checklist', seasonCh
      `${name} reads the chosen season`);
 }
 // Each page says its season exactly once: the Matrix in its own picker —
-// back on the sheet because that is where seasons are compared — and the
+// on the sheet because that is where seasons are compared — and the
 // others in the band, where the tag is also the way to change it.
-is(/<Field label="Season" hint=/.test(seasonMx), true,
+// In the bar since 1 Dec, unlabelled: a select showing F26 over the word
+// "Season" spends a line naming what the value already says.
+is(/<select className="input mx-bar-season" value=\{season\}/.test(seasonMx), true,
    'the Matrix picks the season on the sheet');
-// The row bottom-aligns its fields, so one without a hint sits a line
-// below one with — and Collection always has a hint.
-is(/hint=\{seasonName\(season\) \|\| 'Required'\}/.test(seasonMx), true,
-   'with a hint of its own, so it lines up with Collection');
+is(/aria-label="Season"\n\s*title=\{seasonName\(season\) \|\| 'Choose a season'\}/
+   .test(seasonMx), true,
+   'and with no label beside it, says which season that is in its title');
+// Picking it here moves the whole app, not this page: the point of the
+// front door's one season is that the next screen opens where this one
+// was left.
+is(/const chooseSeason = \(code\) => writeSeason\(code\);/.test(seasonMx), true,
+   'and moves the whole app with it');
 is(/const chooseSeason = \(code\) => writeSeason\(code\);/.test(seasonMx), true,
    'and picking there moves the whole app, with no local copy to drift');
 is(/<SeasonTag \/>/.test(seasonMx), false,

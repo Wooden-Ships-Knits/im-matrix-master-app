@@ -67,6 +67,40 @@ export const boardHit = (board, query) => {
   return words.every((w) => hay.includes(w));
 };
 
+/**
+ * A section's boards in the order somebody dragged them into.
+ *
+ * `order` is a list of labels, which is what a board is known by here —
+ * there are no ids, and the label is the one field every board has and
+ * none of them share. A board the order has never heard of (one added
+ * to the app after the order was saved) sorts to the end rather than
+ * vanishing: the order is a preference about a set that keeps changing
+ * under it.
+ */
+export const orderBoards = (list, order) => {
+  if (!order?.length) return list || [];
+  const at = new Map(order.map((label, i) => [label, i]));
+  const place = (b) => (at.has(b?.label) ? at.get(b.label) : Infinity);
+  // Array#sort is stable, so boards the order does not name keep the
+  // order boards.js lists them in.
+  return [...(list || [])].sort((a, b) => place(a) - place(b));
+};
+
+/**
+ * `moving` dropped where `onto` sits, both labels in one section.
+ *
+ * Returns the new list of labels, or the old one when either end is not
+ * in it — a drop that cannot be read is a drop that changes nothing.
+ */
+export const moveBoard = (labels, moving, onto) => {
+  const from = labels.indexOf(moving);
+  const to = labels.indexOf(onto);
+  if (from < 0 || to < 0 || from === to) return labels;
+  const next = [...labels];
+  next.splice(to, 0, next.splice(from, 1)[0]);
+  return next;
+};
+
 /** The boards of one section that answer, in their own order. */
 export const matchBoards = (list, query) => (
   (list || []).filter((b) => boardHit(b, query)));

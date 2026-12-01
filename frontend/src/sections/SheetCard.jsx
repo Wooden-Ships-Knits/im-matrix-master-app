@@ -1,4 +1,4 @@
-import { Fragment, memo, useId, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
 import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote } from 'lucide-react';
 import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
 
@@ -14,6 +14,19 @@ import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
  * colourways, the step chips, the sales table, the repeat colouring — is the
  * same code in both places.
  */
+
+/**
+ * How many characters of note fit on a card before it is folded away.
+ *
+ * At the Matrix's 160px a line holds about thirty, so this is two
+ * lines and a bit — enough that most notes ("SEND TO PB", "Repeat 000
+ * + SY") are never folded, and the paragraphs always are.
+ */
+const LONG_NOTE = 64;
+
+// The note panel's width plus the gap it leaves, for working out
+// whether it still fits to the right of the card.
+const PANEL_PX = 276;
 
 // Sold quantity for one colourway on one channel.
 export const qty = (style, colour, channel) => style.sales?.[colour]?.[channel] ?? null;
@@ -136,12 +149,19 @@ export const RING_MARKS = ['yellow', 'orange'];
 // The background behind a colourway name, as opposed to the pen it is
 // written in. Kept in step with COLORWAY_HIGHLIGHTS in backend/app/repo.py.
 //
-// Every row has one: there is no plain white state. A colourway that has
-// never been touched reads as yellow, and clicking switches it to grey and
-// back. So this is a switch, not a cycle — nothing is ever unset on screen,
-// whatever the column holds.
+// Every row has one: there is no plain white state. Clicking switches
+// between the two, so this is a switch rather than a cycle — nothing
+// is ever unset on screen, whatever the column holds.
+//
+// GREY is the row nobody has said anything about — 1 Dec 2026, when
+// the colourways arrived from Salesforce. Yellow used to be that row,
+// which was defensible while every colour had been typed in by hand
+// and none of them was final; with 2,959 colours imported at once it
+// made the whole app a wall of highlighter, and said "not final yet"
+// about every colour in the database. Yellow is now the mark somebody
+// applies, which is what a highlighter is for.
 export const COLORWAY_HIGHLIGHTS = ['yellow', 'grey'];
-export const DEFAULT_COLORWAY_HIGHLIGHT = 'yellow';
+export const DEFAULT_COLORWAY_HIGHLIGHT = 'grey';
 
 export const litOf = (stored) => (
   COLORWAY_HIGHLIGHTS.includes(stored) ? stored : DEFAULT_COLORWAY_HIGHLIGHT);
@@ -513,6 +533,25 @@ function SheetCard({
   // longer than anything else on the card.
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(s.notes || '');
+  // A note long enough to be read beside the card rather than on it.
+  // Some are a paragraph — "So pls make this update: once there were
+  // OTHER new FALL colors…" — and printed in full they are three
+  // times the height of the photo above them, on a sheet whose whole
+  // job is to put garments next to each other.
+  const longNote = (s.notes || '').trim().length > LONG_NOTE;
+  const [noteShown, setNoteShown] = useState(false);
+  // Which side the panel opens on. It sits to the RIGHT of the card,
+  // which is off the glass for the last column of a full-width grid —
+  // and the one sheet where a note is long enough to need this is the
+  // one that runs the whole width. Measured when it opens, because
+  // which column a card is in is the browser's decision.
+  const cardRef = useRef(null);
+  const [flip, setFlip] = useState(false);
+  useEffect(() => {
+    if (!noteShown && !noteOpen) return;
+    const box = cardRef.current?.getBoundingClientRect();
+    if (box) setFlip(box.right + PANEL_PX > window.innerWidth);
+  }, [noteShown, noteOpen]);
 
   const classes = ['sheet-card'];
   if (focused) classes.push('is-focused');
@@ -522,7 +561,8 @@ function SheetCard({
   if (onEdit) classes.push('is-editable');
   // The card clips its content so long names cannot escape their column; the
   // note panel has to escape, so the clipping lifts while it is open.
-  if (noteOpen) classes.push('note-open');
+  if (noteOpen || noteShown) classes.push('note-open');
+  if ((noteOpen || noteShown) && flip) classes.push('note-left');
 
   // Opening the style is on the photo, not the whole card. The card is
   // covered in single-click controls now — the colourway pens, the
@@ -623,7 +663,8 @@ function SheetCard({
   };
 
   return (
-    <div className={classes.join(' ')} data-style-id={s.id} {...(drag?.handlers || {})}>
+    <div ref={cardRef} className={classes.join(' ')} data-style-id={s.id}
+      {...(drag?.handlers || {})}>
       {drag && (
         <span className="sheet-drag" aria-hidden="true" title={drag.title}>
           <GripVertical size={13} />
@@ -887,7 +928,36 @@ function SheetCard({
           Always rendered, blank when there is nothing to say, so a card with
           a note and one without keep their names on the same line. The empty
           one shows no yellow — it holds the space and nothing else. */}
-      <div className={`sheet-note${s.notes ? '' : ' empty'}`}>{s.notes || ''}</div>
+      <div className={`sheet-note${s.notes ? '' : ' empty'}`
+        + `${longNote ? ' is-long' : ''}`}>
+        {longNote ? (
+          <>
+            {/* One line of it, clipped, so the card keeps its height
+                and the note still says which note it is. */}
+            <span className="sheet-note-line">{s.notes}</span>
+            <button type="button" className="sheet-note-more"
+              aria-expanded={noteShown}
+              onClick={(e) => { e.stopPropagation(); setNoteShown((was) => !was); }}>
+              {noteShown ? 'less' : 'see more'}
+            </button>
+          </>
+        ) : (s.notes || '')}
+      </div>
+
+      {/* The whole note, beside the card — the same place the editor's
+          own note panel opens, and for the same reason: there is no
+          room on a 160px card and the card clips what overflows it. */}
+      {noteShown && (
+        <div className="sheet-note-panel is-read" role="note"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}>
+          <p className="sheet-note-full">{s.notes}</p>
+          <div className="sheet-note-actions">
+            <button type="button" className="btn-chip ghost"
+              onClick={() => setNoteShown(false)}>Close</button>
+          </div>
+        </div>
+      )}
 
       <div className={`sheet-name${nameMark ? ` mark-${nameMark}` : ''}`}>
         {s.name}

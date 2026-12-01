@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Wordmark from '../components/Wordmark.jsx';
 import { api } from '../api.js';
-import { useSeason, writeSeason, seasonName } from '../season.js';
+import { useSeason, writeSeason, readSeason, seasonName } from '../season.js';
 // The boards and the words that find them. Each card is a name and a
 // picture of the sheet, nothing else — the front door is a set of doors,
 // not a page to read — so what somebody types has to be matched against
 // words that are not on it.
-import { MATRICES, COLOUR, INDEXES, COLOR_BOARD, matchBoards } from '../boards.js';
+import {
+  MATRICES, COLOUR, INDEXES, COLOR_BOARD, matchBoards, orderBoards, moveBoard,
+} from '../boards.js';
 import SheetThumb from '../components/SheetThumb.jsx';
 import SignOut from '../components/SignOut.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw } from 'lucide-react';
 
 
 /**
@@ -27,6 +29,45 @@ import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook,
  * no season is an empty screen with a picker on it, which is this page
  * again with more steps.
  */
+/**
+ * The order the cards were dragged into, per section.
+ *
+ * In this browser, not on the server: the running order of a collection
+ * is a decision the team makes together and lives on the style, but
+ * which door you reach for first is personal. Nobody else should find
+ * their front door rearranged because somebody tidied theirs.
+ *
+ * Shaped { matrices: [label…], colour: […], indexes: […] } — labels,
+ * because that is what a board is known by in boards.js. Every read is
+ * guarded: storage throws in a private window and comes back empty
+ * after a clear, and a front door that cannot remember an order must
+ * still draw one.
+ */
+const ORDER_KEY = 'im-master:home-order';
+
+const readOrder = () => {
+  try {
+    const raw = window.localStorage.getItem(ORDER_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch { return {}; }
+};
+
+const writeOrder = (value) => {
+  try {
+    if (Object.keys(value).length) {
+      window.localStorage.setItem(ORDER_KEY, JSON.stringify(value));
+    } else {
+      window.localStorage.removeItem(ORDER_KEY);
+    }
+  } catch { /* a door that cannot remember an order still opens */ }
+};
+
+// Which row of the picker the page opens on, counting from the newest.
+// See the note where it is used: the top two are seasons made ahead of
+// the work.
+const DEFAULT_SEASON_FROM_TOP = 2;
+
 export default function Home() {
   const season = useSeason();
   const navigate = useNavigate();
@@ -34,9 +75,73 @@ export default function Home() {
   // searching the data — the boards are the things being chosen between,
   // and there are ten of them, not ten thousand.
   const [find, setFind] = useState('');
-  const matrices = matchBoards(MATRICES, find);
-  const colour = matchBoards(COLOUR, find);
-  const indexes = matchBoards(INDEXES, find);
+  // The order they were dragged into, and the drag in progress.
+  const [order, setOrder] = useState(readOrder);
+  const [dragging, setDragging] = useState(null);   // { section, label }
+  const [over, setOver] = useState(null);           // the label under it
+
+  // Searching narrows the cards, so while it is doing that a drag would
+  // be reordering a list you can only partly see — drop a card two
+  // places along and it lands somewhere else once the box is cleared.
+  const sorting = find.trim() === '';
+
+  const matrices = orderBoards(matchBoards(MATRICES, find), order.matrices);
+  const colour = orderBoards(matchBoards(COLOUR, find), order.colour);
+  const indexes = orderBoards(matchBoards(INDEXES, find), order.indexes);
+  const shown = { matrices, colour, indexes };
+
+  // Within a section only. Dragging Shoot into Indexes would make the
+  // headings lie, and the headings are what the sections are for.
+  const dropOn = (section, label) => {
+    const held = dragging;
+    setDragging(null); setOver(null);
+    if (!held || held.section !== section || held.label === label) return;
+    const next = {
+      ...order,
+      [section]: moveBoard(shown[section].map((b) => b.label), held.label, label),
+    };
+    setOrder(next);
+    writeOrder(next);
+  };
+
+  // Everything a card needs to be dragged, or nothing at all while the
+  // search is narrowing them.
+  const dragFor = (section, label) => (sorting ? {
+    draggable: true,
+    onDragStart: (e) => {
+      setDragging({ section, label });
+      e.dataTransfer.effectAllowed = 'move';
+      // Firefox will not start a drag without data on the transfer.
+      e.dataTransfer.setData('text/plain', label);
+    },
+    onDragEnd: () => { setDragging(null); setOver(null); },
+    onDragOver: (e) => {
+      if (!dragging || dragging.section !== section) return;
+      e.preventDefault();
+      if (over !== label) setOver(label);
+    },
+    onDragLeave: () => { if (over === label) setOver(null); },
+    onDrop: (e) => { e.preventDefault(); dropOn(section, label); },
+    className: `home-card${dragging?.label === label ? ' dragging' : ''}`
+      + `${over === label && dragging && dragging.label !== label ? ' is-over' : ''}`,
+  } : { className: 'home-card' });
+
+  // Beside the heading of a section that has been rearranged, and
+  // nowhere else: a reset button on an untouched section is a button
+  // that does nothing, and one button for the page would quietly drop
+  // an order for a section nobody is looking at.
+  const resetFor = (section) => (order[section] ? (
+    <button type="button" className="home-reset"
+      title={`Back to the order ${section} came in`}
+      onClick={() => {
+        const next = { ...order };
+        delete next[section];
+        setOrder(next);
+        writeOrder(next);
+      }}>
+      <RotateCcw size={12} /> Reset
+    </button>
+  ) : null);
   // null while the list is still coming. Distinguished from [] so the
   // picker can say which of the two it is.
   const [seasons, setSeasons] = useState(null);
@@ -51,7 +156,26 @@ export default function Home() {
 
   useEffect(() => {
     api.meta()
-      .then((m) => setSeasons((m?.seasons || []).map((s) => s.code)))
+      .then((m) => {
+        const codes = (m?.seasons || []).map((s) => s.code);
+        setSeasons(codes);
+        // Open on a season rather than on a question. Nobody comes to
+        // the front door to pick S25; they come to get into the season
+        // the team is in, and until now that was two clicks every time.
+        //
+        // THE THIRD one, not the first. The newest codes are made
+        // before the work reaches them — F28 and S28 exist while the
+        // sheets being filled in are F27's — so the newest season is
+        // the least likely to be wanted. Third from the top is the one
+        // in hand. Fewer than three seasons: the oldest of them.
+        //
+        // Only when nothing is chosen yet. A season picked on purpose
+        // outlives a page load; this is the opening offer, not a reset.
+        if (!readSeason() && codes.length) {
+          writeSeason(codes[Math.min(DEFAULT_SEASON_FROM_TOP, codes.length - 1)],
+            { fade: false });
+        }
+      })
       // No toast: this page has no band to put one under, and the failure
       // has a place of its own under the picker.
       .catch(() => { setSeasons([]); setFailed(true); });
@@ -87,85 +211,82 @@ export default function Home() {
     }
   };
 
-  // Newest first. The seasons come back in the order they were made, and
-  // the one being worked on is almost always the last one added.
-  const options = [...(seasons || [])].reverse();
+  // Newest first, which is the order the server sends: F28, S28, F27…
+  // It used to be reversed here, which put S25 at the top of the list
+  // and the season in hand eight rows down.
+  const options = seasons || [];
 
   return (
     <>
-      {/* The wordmark stays centred on the page, not in what is left of
-          the row beside the button — so Sign out is placed over the band
-          rather than laid out in it. */}
-      <header className="band home-band">
-        <Wordmark to={null} centred />
-        <SignOut />
-      </header>
+      {/* One bar, and then the boards.
+          .....................................................................
+          "Half the screen is taken up by headers… between a vertical
+          loss of 50% and a horizontal loss of 50%, the widgets are only
+          getting 25% of the usable space." Measured on a 1920×1080
+          screen that was right to the percentage: a 96px band, a 280px
+          season panel and 44px of padding came to about 420px before
+          the first card, and the 880px column the cards sat in was 46%
+          of the width.
 
-      <section className="season-hero">
-        <span className="season-eyebrow">{season ? 'Season' : 'PT In Fashion'}</span>
-        <h1 className="season-title">
-          {season ? seasonName(season) : 'Choose a season'}
-        </h1>
-        <div className="season-pick">
-          {adding ? (
-            <>
-              <input className="input season-select" autoFocus value={code}
-                placeholder="e.g. F29" aria-label="New season code"
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); addSeason(); }
-                  if (e.key === 'Escape') { setCode(''); setAdding(false); setProblem(''); }
-                }} />
-              <button type="button" className="season-add is-wide"
-                disabled={saving} onClick={addSeason}>
-                {saving ? 'Adding…' : 'Add'}
-              </button>
-              <button type="button" className="season-add is-wide"
-                onClick={() => { setCode(''); setAdding(false); setProblem(''); }}>
-                Cancel
-              </button>
-            </>
-          ) : (
-            <>
-              <select className="input season-select" value={season}
-                disabled={seasons === null}
-                aria-label="Season"
-                onChange={(e) => writeSeason(e.target.value)}>
-                <option value="">
-                  {seasons === null ? 'Loading seasons…' : 'Choose a season…'}
-                </option>
-                {options.map((c) => (
-                  <option key={c} value={c}>{seasonName(c)}</option>
-                ))}
-              </select>
-              {/* Beside the picker, not an entry inside it — an "add" option
-                  in a select reads as a season right up until somebody picks
-                  it by mistake. */}
-              <button type="button" className="season-add"
-                title="Add a season" aria-label="Add a season"
-                onClick={() => setAdding(true)}>
-                <Plus size={17} strokeWidth={2.6} />
-              </button>
-            </>
-          )}
-        </div>
-        {problem && <p className="season-sub season-problem">{problem}</p>}
-        {failed && (
-          <p className="season-sub">
-            The season list did not load. Reload the page — without it there
-            is nothing to choose from.
-          </p>
-        )}
-      </section>
+          So the band, the panel and the search are one line: the name,
+          the season, the search, the way out. The panel said the season
+          in 2.6rem type; the picker says it in the bar, which is the
+          same fact in a line instead of a page.
+          ..................................................................... */}
+      <header className="band home-bar">
+        <div className="band-row">
+          <Wordmark to={null} />
 
-      {/* Hidden rather than disabled: a row of cards that cannot be clicked
-          reads as a broken page, and the panel above already says what to
-          do about it. */}
-      {season && (
-        <main className="home-main">
-          {/* One box for the whole front door. Enter opens the board when
-              only one is left, so a board can be reached by typing its
-              name and nothing else. */}
+          <div className="home-bar-pick">
+            {adding ? (
+              <>
+                <input className="input" autoFocus value={code}
+                  placeholder="e.g. F29" aria-label="New season code"
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); addSeason(); }
+                    if (e.key === 'Escape') { setCode(''); setAdding(false); setProblem(''); }
+                  }} />
+                <button type="button" className="btn-chip"
+                  disabled={saving} onClick={addSeason}>
+                  {saving ? 'Adding…' : 'Add'}
+                </button>
+                <button type="button" className="btn-chip ghost"
+                  onClick={() => { setCode(''); setAdding(false); setProblem(''); }}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                {/* The season, named in full — FALL 27, not F27. It is the
+                    one thing on this bar that says where the whole app is
+                    pointed, and the panel it replaced said it in 2.6rem
+                    type. */}
+                <select className="input home-bar-season" value={season}
+                  disabled={seasons === null}
+                  aria-label="Season"
+                  onChange={(e) => writeSeason(e.target.value)}>
+                  <option value="">
+                    {seasons === null ? 'Loading seasons…' : 'Choose a season…'}
+                  </option>
+                  {options.map((c) => (
+                    <option key={c} value={c}>{seasonName(c)}</option>
+                  ))}
+                </select>
+                {/* Beside the picker, not an entry inside it — an "add"
+                    option in a select reads as a season right up until
+                    somebody picks it by mistake. */}
+                <button type="button" className="mx-season-add"
+                  title="Add a season" aria-label="Add a season"
+                  onClick={() => setAdding(true)}>
+                  <Plus size={15} strokeWidth={2.6} />
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Enter opens the board when only one is left, so a board can
+              be reached by typing its name and nothing else. */}
           <form className="home-find" onSubmit={(e) => {
             e.preventDefault();
             const only = [...matrices, ...colour, ...indexes];
@@ -181,14 +302,34 @@ export default function Home() {
             </span>
           </form>
 
+          <SignOut />
+        </div>
+      </header>
+
+      {/* The two things the panel used to say when they happen, and
+          nothing when they do not. */}
+      {(problem || failed) && (
+        <p className="result-count home-note">
+          {problem || 'The season list did not load. Reload the page — '
+            + 'without it there is nothing to choose from.'}
+        </p>
+      )}
+
+      {/* Hidden rather than disabled: a row of cards that cannot be clicked
+          reads as a broken page, and the panel above already says what to
+          do about it. */}
+      {season && (
+        <main className="home-main">
           {/* One section per kind of board. The matrices first: they are
               what the team is in all day. */}
           {matrices.length > 0 && (
           <section className="home-section">
-            <h2 className="home-section-title">Matrices</h2>
+            <h2 className="home-section-title">
+              Matrices{resetFor('matrices')}
+            </h2>
             <div className="home-wrap">
               {matrices.map(({ art, sheet, page, label }) => (
-                <Link key={label} className="home-card"
+                <Link key={label} {...dragFor('matrices', label)}
                   to={hrefFor({ sheet, page })}>
                   <span className="thumb-frame"><SheetThumb sheet={art} /></span>
                   <span className="label">{label}</span>
@@ -200,7 +341,9 @@ export default function Home() {
 
           {colour.length > 0 && (
           <section className="home-section">
-            <h2 className="home-section-title">Colour</h2>
+            <h2 className="home-section-title">
+              Colour{resetFor('colour')}
+            </h2>
             <div className="home-wrap">
               {/* Called Color Board, and it leaves PDM.
 
@@ -214,7 +357,7 @@ export default function Home() {
                   Same tab, not a new one. It is a destination, not a
                   reference looked up beside what you were doing, and the
                   front door has no unsaved work to come back to. */}
-              <a href={COLOR_BOARD} className="home-card">
+              <a href={COLOR_BOARD} {...dragFor('colour', 'Color Board')}>
                 <span className="icon-frame"><SwatchBook size={46} strokeWidth={1.6} /></span>
                 <span className="label">Color Board</span>
               </a>
@@ -224,10 +367,12 @@ export default function Home() {
 
           {indexes.length > 0 && (
           <section className="home-section">
-            <h2 className="home-section-title">Indexes</h2>
+            <h2 className="home-section-title">
+              Indexes{resetFor('indexes')}
+            </h2>
             <div className="home-wrap">
               {indexes.map(({ page, label }) => (
-                <Link key={label} className="home-card" to={page}>
+                <Link key={label} {...dragFor('indexes', label)} to={page}>
                   <span className="icon-frame"><TextSearch size={46} strokeWidth={1.6} /></span>
                   <span className="label">{label}</span>
                 </Link>
@@ -285,11 +430,17 @@ export default function Home() {
         </main>
       )}
 
-      {!season && <div className="home-wrap is-waiting" />}
+      {/* Nothing until a season is chosen — which is a moment now
+          rather than a state, since the page opens on one. No panel to
+          send them to: the picker is in the bar, two inches up.
 
-      <footer className="home-foot">
-        PT In Fashion — knitwear style master data
-      </footer>
+          The footer went with the rest of the furniture (1 Dec 2026).
+          It said the name of the company under a page whose top line
+          already carries it. */}
+      {!season && (
+        <p className="result-count home-note">Choose a season in the bar.</p>
+      )}
+
     </>
   );
 }

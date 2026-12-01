@@ -151,9 +151,12 @@ export const LEGEND = [
   { swatch: PEN_PURPLE, label: 'Year round colour' },
   { swatch: PEN_RED, label: 'Hold colour for SY' },
 
+  // Grey is the row as it arrives; yellow is somebody marking it. The
+  // two swapped round on 1 Dec 2026 — see DEFAULT_COLORWAY_HIGHLIGHT
+  // in SheetCard.jsx for why.
   { heading: 'Colourway row' },
-  { swatch: '#FFFF54', label: 'Untouched' },
-  { swatch: '#D9D9D9', label: 'Switched by hand' },
+  { swatch: '#D9D9D9', label: 'Nothing said about it' },
+  { swatch: '#FFFF54', label: 'Marked by hand — not final' },
 
   { heading: 'At the foot' },
   { swatch: '#1b1b1b', label: 'Step done' },
@@ -202,6 +205,72 @@ export const LEGEND = [
  * particular thing about one colour.
  * ------------------------------------------------------------------- */
 
+/* ---------------------------------------------------------------------
+ * The Sales Historical key.
+ *
+ * A different sheet, so a different key: the sales cards carry no
+ * circles, no sample band and no checklist, and they carry two things
+ * the layout sheet does not — a frame round the photo and a highlight
+ * behind the name, which are the repeat verdict asked of one channel
+ * each.
+ *
+ * Same three colours on both surfaces, listed twice on purpose: the
+ * colour says WHAT and the surface says WHICH CHANNEL, so a reader who
+ * saw one list would have no way to learn the second half. Drawn as the
+ * card draws them — a ring for the frame, a fill for the highlight.
+ *
+ * Colours from --mark-good / --mark-add / --mark-drop in styles.css.
+ * --------------------------------------------------------------------- */
+const GOOD = '#B7FD4F';
+const ADD = '#EA3323';
+const DROP = '#75FBFD';
+
+export const SALES_LEGEND = [
+  { heading: 'Frame round the photo — SY' },
+  { swatch: '#fff', ring: GOOD, label: 'Over the threshold, repeating' },
+  { swatch: '#fff', ring: ADD, label: 'Over the threshold, not repeating' },
+  { swatch: '#fff', ring: DROP, label: 'Under the threshold, repeating' },
+
+  { heading: 'Behind the name — WHS 000' },
+  { swatch: GOOD, label: 'Over the threshold, repeating' },
+  { swatch: ADD, label: 'Over the threshold, not repeating' },
+  { swatch: DROP, label: 'Under the threshold, repeating' },
+  // Nothing marked is the commonest case and reads as an oversight
+  // unless the key says otherwise. Three different silences, one row:
+  // what they have in common is that the question cannot be answered.
+  { mark: '—', label: 'Unmarked: under and not repeating, no threshold, or nothing fetched' },
+
+  // The channel pills came off the cards on 30 Nov — the number already
+  // says it. Which only holds while something says what the number says.
+  { heading: 'The number' },
+  { swatch: C_000, label: '000 only' },
+  { swatch: C_SY, label: 'SY only' },
+  { swatch: '#fff', label: 'Both channels' },
+
+  // The same pens as the Matrix sheet, because it is the same colourway:
+  // a name written in red there and black here would read as two
+  // different things. So the same rows, from the same arrays — a pen
+  // added to the Matrix key appears here without anyone remembering to
+  // copy it.
+  //
+  // Listed once rather than per band. The Matrix splits them three ways
+  // because WHICH pens a band can take differs; the sales card has no
+  // bands at all, just a table of colourways, so every pen can appear
+  // against any row and a band heading here would be describing a
+  // sheet the reader is not looking at.
+  //
+  // Pink and light pink are in the grid for the same reason they are in
+  // the Matrix key: they are what the workbook means, and the app does
+  // not draw them yet (see the note below LEGEND). A key that matched
+  // the screen by dropping them would lose the half of the rule that is
+  // still waiting on `whs_channel`.
+  { heading: 'Colourway name' },
+  ...BAND_PENS,
+  { swatch: PEN_BLUE, label: 'Discontinued colour for SY' },
+  { swatch: PEN_PURPLE, label: 'Year round colour' },
+  { swatch: PEN_RED, label: 'Hold colour for SY' },
+];
+
 // An empty key still shows, as a panel saying it is not filled in yet, so it
 // is visible that the thing exists. Flip this to true and the whole widget
 // stays off the page until LEGEND has rows in it.
@@ -209,8 +278,21 @@ const HIDE_WHEN_EMPTY = false;
 
 const OPEN_KEY = 'im-master:legend-open';
 
-export default function LegendKey({ title = 'Legend' }) {
-  const [open, setOpen] = useState(true);
+/**
+ * `rows` is which key to draw — LEGEND for the layout sheet, which is
+ * the default, or SALES_LEGEND for the sales one. Two sheets, two sets
+ * of marks; one component, because the panel and its behaviour are the
+ * same thing in both places.
+ *
+ * `flow` puts it in the page above the sheet instead of floating over
+ * it. It hovered so it would be beside the card being read; what it was
+ * actually beside was whichever cards it happened to cover, which is
+ * the complaint. In the page it covers nothing — and it starts shut, a
+ * bar the height of its own title, because a key open by default would
+ * push the sheet down to explain marks nobody has asked about yet.
+ */
+export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = false }) {
+  const [open, setOpen] = useState(!flow);
 
   // Remembered per browser, like the TBD tray: a panel someone collapsed
   // should stay collapsed. It is a convenience, not state anything relies
@@ -229,10 +311,70 @@ export default function LegendKey({ title = 'Legend' }) {
     });
   };
 
-  if (HIDE_WHEN_EMPTY && LEGEND.length === 0) return null;
+  if (HIDE_WHEN_EMPTY && rows.length === 0) return null;
+
+  // The rows are written flat — a heading, then the keys it covers —
+  // and were drawn flat: every heading a line of its own, every key a
+  // line of its own. Thirty keys came out as a wall with more white in
+  // it than ink.
+  //
+  // Gathered into sections here, each with its keys and any bands under
+  // it, so a section is one block that can be kept whole while the
+  // browser pours them into columns. A sub-heading has to travel with
+  // the section it belongs to: "3 · BELOW THE RED RULE" at the top of
+  // the next column, under nothing, is a band of a sheet the reader has
+  // lost track of.
+  const sections = [];
+  for (const row of rows) {
+    const last = sections[sections.length - 1];
+    if (row.heading && row.sub && last) last.subs.push({ ...row, keys: [] });
+    else if (row.heading) sections.push({ ...row, keys: [], subs: [] });
+    else {
+      if (!sections.length) sections.push({ heading: null, keys: [], subs: [] });
+      const into = sections[sections.length - 1];
+      const band = into.subs[into.subs.length - 1];
+      (band || into).keys.push(row);
+    }
+  }
+
+  // One heading, drawn the same whether it names a section or a band.
+  const headingOf = (b) => (
+    <span className={`legend-group${b.sub ? ' sub' : ''}`}>
+      {b.heading}
+      {b.also && (
+        <>
+          <span className="legend-group-amp">&amp;</span>
+          {b.also}
+        </>
+      )}
+      {b.note && <span className="legend-group-note">{b.note}</span>}
+    </span>
+  );
+
+  const keysOf = (b) => (b.keys.length > 0 && (
+    <span className="legend-keys">
+      {b.keys.map((row, j) => (
+        <span className="legend-item" key={`${row.label}-${j}`}>
+          {row.mark
+            ? <span className="legend-mark" aria-hidden="true">{row.mark}</span>
+            : <span className={`legend-swatch${row.round ? ' round' : ''}`
+                + `${row.cross ? ' crossed' : ''}`}
+                aria-hidden="true"
+                style={{
+                  background: row.swatch || 'transparent',
+                  // Outside the chip, like the card's own ring, so it
+                  // reads as a ring and not a thick border.
+                  ...(row.ring ? { boxShadow: `0 0 0 2px ${row.ring}` } : null),
+                }} />}
+          <span className="legend-label">{row.label}</span>
+          {row.note && <span className="legend-note">{row.note}</span>}
+        </span>
+      ))}
+    </span>
+  ));
 
   return (
-    <aside className={`legend-key${open ? '' : ' shut'}`} aria-label="What the marks on a card mean">
+    <aside className={`legend-key${open ? '' : ' shut'}${flow ? ' in-flow' : ''}`} aria-label="What the marks on a card mean">
       <button type="button" className="legend-head" onClick={toggle} aria-expanded={open}>
         <KeyRound size={15} />
         <span className="legend-title">{title}</span>
@@ -241,47 +383,23 @@ export default function LegendKey({ title = 'Legend' }) {
 
       {open && (
         <div className="legend-body">
-          {LEGEND.length === 0 ? (
+          {rows.length === 0 ? (
             <p className="legend-empty">Not filled in yet.</p>
           ) : (
             <ul className="legend-list">
-              {LEGEND.map((row, i) => (
-                // The label is the identity here — there is no id to key on,
-                // and these rows are written by hand, not reordered at runtime.
-                <li key={`${row.heading || row.label}-${i}`}
-                  className={row.heading
-                    ? `legend-group${row.sub ? ' sub' : ''}` : undefined}>
-                  {row.heading ? (
-                    <>
-                      {row.heading}
-                      {row.also && (
-                        <>
-                          <span className="legend-group-amp">&amp;</span>
-                          {row.also}
-                        </>
-                      )}
-                      {row.note && <span className="legend-group-note">{row.note}</span>}
-                    </>
-                  ) : (
-                    <>
-                      {row.mark
-                        ? <span className="legend-mark" aria-hidden="true">{row.mark}</span>
-                        : <span className={`legend-swatch${row.round ? ' round' : ''}`
-                            + `${row.cross ? ' crossed' : ''}`}
-                            aria-hidden="true"
-                            style={{
-                              background: row.swatch || 'transparent',
-                              // Outside the chip, like the card's own ring,
-                              // so it reads as a ring and not a thick border.
-                              ...(row.ring
-                                ? { boxShadow: `0 0 0 2px ${row.ring}` } : null),
-                            }} />}
-                      <span className="legend-text">
-                        <span className="legend-label">{row.label}</span>
-                        {row.note && <span className="legend-note">{row.note}</span>}
-                      </span>
-                    </>
-                  )}
+              {sections.map((sec, i) => (
+                // The heading is the identity here — there is no id to
+                // key on, and these are written by hand, not reordered
+                // at runtime.
+                <li key={`${sec.heading || 'keys'}-${i}`} className="legend-block">
+                  {sec.heading && headingOf(sec)}
+                  {keysOf(sec)}
+                  {sec.subs.map((band, j) => (
+                    <span className="legend-band" key={`${band.heading}-${j}`}>
+                      {headingOf(band)}
+                      {keysOf(band)}
+                    </span>
+                  ))}
                 </li>
               ))}
             </ul>

@@ -73,14 +73,20 @@ export const SHIFT_MS = 460;
 const SHIFT_ATTR = 'data-season-shift';
 let shiftTimer = null;
 
-export const writeSeason = (code) => {
+/**
+ * `fade` is false for a season the app chose rather than the person —
+ * the front door's opening pick. There is nothing to fade FROM there:
+ * the page has just appeared, and a colour wash a moment after it draws
+ * reads as a glitch rather than as an answer to a click.
+ */
+export const writeSeason = (code, { fade = true } = {}) => {
   const next = String(code || '').trim().toUpperCase();
   if (next === readSeason()) return;   // no fade for choosing what is chosen
   try {
     if (next) window.localStorage.setItem(KEY, next);
     else window.localStorage.removeItem(KEY);
   } catch { /* a season that cannot be remembered still works for this page */ }
-  applySeasonTheme(next, true);
+  applySeasonTheme(next, fade);
   for (const fn of watchers) fn();
 };
 
