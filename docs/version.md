@@ -170,6 +170,40 @@ before a season is picked. Only the paint; the season is still chosen,
 and leaving Browse puts it straight back on. Browse is the one screen
 allowed to be outside a season, so it is the only one that says so.
 
+**Sales Historical shows the sheet.** It used to take a click on
+Preview to see a single figure: the form filed a report, and the print
+layout was where you found out what it said. The cards are on the page
+now, under the form — the same `SheetCard` the Matrix Master draws and
+the printer prints, one block per collection, the sold quantities per
+colourway and channel with a total.
+
+The numbers follow the period. Change the dates and the sheet re-asks,
+debounced by 300ms because a date field reports every half-typed year
+on its way to a real one. The figures that are up stay up, greyed,
+while the next ones come: blanking the sheet on every keystroke would
+mean typing a period over an empty page, which is the Preview click
+again. A Run puts what it fetched on screen without a reload.
+
+The repeat colouring moved to `SheetCard.jsx` as `repeatVerdict` and
+the printed sheet now marks with that one rather than a copy of its
+own, so a card cannot be green here and plain on paper. The test suite
+reads it from its new home — and did not say so for a few minutes,
+because a slice that cannot find its marker throws rather than failing,
+and a `grep FAIL` over a crashed run looks exactly like a clean one.
+
+**The collection filter is a field now.** The first thing the sheet did
+on screen was show nothing: the scope is seeded from the last filed
+run, so a report filed against AMERICANA was filtering every later
+season to nothing with no field on the page to say so. A filter nobody
+can see is a broken page. It is a picker beside the season, listing
+that season's collections, and a collection the new season does not
+have is dropped rather than kept — the same rule the Matrix has had.
+
+Empty means two things on this page, so it says which: nothing in the
+season, or a window nobody has pulled yet. "Preview the sheet" is
+"Print" now — the sheet is already here; what the print route adds is
+A4 pages, page numbers and the key.
+
 **The status pills are gone from Sales Historical** — All, draft,
 submitted, approved, rejected. Nobody here sends a sales sheet for
 approval, so four of the five always matched nothing and the fifth was
@@ -273,10 +307,25 @@ are blocks and rules and nothing that pretends to be content.
 2. **A screen opened with no season chosen** says so and points at the
    main menu. That is only reachable by typing an address — the front door
    draws no cards until a season is picked.
-3. Everything v1.1c left open: the hand-copied backend files; Browse,
-   Report, Checklist and Design still hidden; the pens not drawn from the
-   channel; nothing imported into `whs_channel`; the five unexplained
-   legend keys.
+3. ~~The hand-copied backend files~~ — **closed 1 Dec 2026.** The image
+   was rebuilt (`up -d --build backend`) and `repo.py` in the container
+   now matches the host byte for byte. Worth knowing for next time: in
+   the dev stack it could not have drifted anyway, because
+   docker-compose.dev.yml bind-mounts `./backend` over `/app`. The copies
+   were drifting because that run was the production stack.
+4. **Name both compose files in development.** `docker compose up -d
+   --build backend` on its own is the production stack: it recreates the
+   backend without `APP_DEV` (no DEVELOPMENT band), without `--reload`,
+   and without the source bind mount. The dev stack is
+   `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+   --build backend`. The "orphan container" warning the short form prints
+   is the Vite container, which only the dev file declares — **never
+   answer it with `--remove-orphans`**, which deletes the dev frontend
+   on :5174.
+5. Everything else v1.1c left open: Checklist and Design still hidden
+   (Browse and Sales Historical came back on 30 Nov and 1 Dec); the pens
+   not drawn from the channel; nothing imported into `whs_channel`; the
+   five unexplained legend keys.
 
 ---
 

@@ -28,6 +28,34 @@ export const sum = (style, channel) => {
 export const cell = (v) => (v == null ? '' : Number(v).toLocaleString('en-US'));
 
 /**
+ * The Matrix Master colouring: two facts crossed.
+ *
+ *                     sold >= threshold      sold < threshold
+ *   repeating           good (green)           drop (blue)
+ *   not repeating       add  (red)             — nothing
+ *
+ * "Repeating" means the same garment runs again a year later in the same
+ * half of the year (F26 -> F27), which the product link answers.
+ *
+ * Returns null — no colour at all — whenever the question cannot be
+ * answered: no threshold set, or no sales fetched. Colouring an unknown
+ * green or red is worse than leaving it plain, because a colour reads as
+ * a decision somebody made.
+ *
+ * Here rather than on the printed sheet because the sheet is drawn in two
+ * places now — Sales Historical shows it on screen — and the same card
+ * marked differently in each would be the worst of both.
+ */
+export const repeatVerdict = (repeating, sold, threshold) => {
+  if (!threshold || sold == null) return null;
+  const above = Number(sold) >= Number(threshold);
+  if (repeating && above) return 'good';
+  if (!repeating && above) return 'add';
+  if (repeating && !above) return 'drop';
+  return null;
+};
+
+/**
  * Let a multi-colour name wrap at its separators.
  *
  * "DARKEST INDIGO/RED/TWILIGHT SKY" breaks fine at the spaces, but

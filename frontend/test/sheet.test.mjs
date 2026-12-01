@@ -3,8 +3,8 @@
  *
  *   node frontend/test/sheet.test.mjs        (from the project root)
  *
- * They are read out of PrintSheet.jsx rather than imported, because the file
- * is JSX and this needs no build step to run. The trade is that the test
+ * They are read out of PrintSheet.jsx and SheetCard.jsx rather than imported,
+ * because those files are JSX and this needs no build step to run. The trade is that the test
  * fails loudly if a rule is renamed or moved — which is the point: these are
  * the three places where the sheet can be quietly wrong rather than broken.
  */
@@ -37,7 +37,12 @@ const { verdict, byManualOrder, cutPages, breakable, numberCards,
         COLORWAY_ZONES, allowsZone, showsZone, standsInFor, mainRowCount,
         rowMainRows, byZone } = await import(
   'data:text/javascript,' + encodeURIComponent(
-    slice('const verdict =', 'const legendFor')
+    // The repeat colouring moved to SheetCard.jsx on 1 Dec 2026, when
+    // Sales Historical started drawing the sheet on screen: one rule,
+    // both sheets. Read under its old name here so the cases below did
+    // not all have to be renamed with it.
+    cut(card, 'export const repeatVerdict =', 'export const breakable =')
+      .replace('export const repeatVerdict =', 'const verdict =')
     + slice('const byManualOrder =', 'const cutPages')
     + slice('const cutPages =', 'const SEASON_NAMES')
     + cut(card, 'export const breakable =', 'export const CHANNEL_MARK')
@@ -2479,6 +2484,7 @@ is(/fill="var\(--danger\)"/.test(thumbSrc), true,
 // A matrix, and on the front door with the others, but its own screen:
 // it asks for a period as well as a season, which is a form, not a tab.
 const repSrc = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
+const cardSrc = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
 is(/\{ art: 'sales', page: '\/report', label: 'Sales Historical',/
    .test(boardsSrc), true, 'Sales Historical is a card in Matrices');
 is(/sales: \(/.test(thumbSrc), true, 'with a miniature of its own');
@@ -2496,6 +2502,46 @@ is(/<span className="card-title tab on">Sales Historical<\/span>/.test(repSrc),
    true, 'the row is on its own page too, with itself as the current one');
 is((repSrc.match(/\['[a-z0-9]*', '[^']+'\]/g) || []).length, 5,
    'listing the five sheets back');
+// ---- the sheet is on the page ----
+// It took a click on Preview to see a single figure: the form filed a
+// report and the print layout was where you found out what it said.
+is(/view="sales"/.test(repSrc), true,
+   'Sales Historical draws the sales cards itself');
+is(/<SheetCard\n/.test(repSrc), true, 'with the same card the printer prints');
+// The figures are the period's, so the period is in the question asked.
+is(/api\.matrix\(\{ season, collection: scope, start_date: from, end_date: to \}\)/
+   .test(repSrc), true, 'asking for the dates in the form');
+is(/\}, \[season, scope, from, to, stamp\]\);/.test(repSrc), true,
+   'and asking again whenever one of them moves');
+// A date field reports every half-typed year on the way to a real one.
+is(/\}, 300\);/.test(repSrc), true, 'debounced, so a typed date is one query');
+// Blanking the sheet while the new figures come would mean typing the
+// period over an empty page, which is the Preview click again.
+is(/setBusy\(true\);/.test(repSrc) && !/setSheetRows\(null\)/.test(repSrc),
+   true, 'the figures that are up stay up while the next ones load');
+// Run pulls from Salesforce and Shopify; the sheet has to re-read after.
+is(/setStamp\(\(n\) => n \+ 1\);/.test(repSrc), true,
+   'and a Run puts what it fetched on screen without a reload');
+// One rule, two sheets: a card cannot be green here and plain on paper.
+is(/export const repeatVerdict = /.test(cardSrc), true,
+   'the repeat colouring lives with the card');
+is(/repeatVerdict/.test(sheetSrc) && !/^const verdict = /m.test(sheetSrc), true,
+   'and the printed sheet marks with that one, not a copy');
+is(/repeatVerdict\(r\.repeats_next, sum\(r, 'sy'\), sales\.threshold\)/
+   .test(repSrc), true, 'as does the screen, from the same thresholds');
+// Every filter the sheet applies is on the page. The scope is seeded
+// from the last run, so a report filed against AMERICANA was filtering
+// F27 to nothing with no field to show for it.
+is(/<Field label="Collection"/.test(repSrc), true,
+   'the collection the sheet is filtered to is a field, not a secret');
+is(/collections_by_season\?\.\[season\]/.test(repSrc), true,
+   'listing this season\u2019s collections, as the Matrix does');
+is(/if \(scope && !collections\.includes\(scope\)\) \{/.test(repSrc), true,
+   'and a collection the new season does not have is dropped, not kept');
+// Empty means two different things, and the page is allowed to say which.
+is(/These dates have not been pulled yet/.test(repSrc), true,
+   'a window nobody fetched says so rather than showing nothing');
+
 // No status pills either — 1 Dec 2026. Draft, submitted, approved and
 // rejected is a workflow nobody here runs: nobody sends a sales sheet
 // for approval, so four of the five always matched nothing and the

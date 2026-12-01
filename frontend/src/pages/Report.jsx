@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Search, CirclePlus, Download, Printer, Send, Check, Undo2, Trash2, Ruler, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import {
   Field, TextInput, DateRange, ConfirmDialog, useToast,
 } from '../components/ui.jsx';
 import Wordmark from '../components/Wordmark.jsx';
+// The same card the Matrix draws and the printer prints, so the figures
+// are read in the shape they will be handed over in.
+import SheetCard, { sum, numberCards, repeatVerdict } from '../sections/SheetCard.jsx';
 import { useSeason, writeSeason, seasonName } from '../season.js';
 
 // The other five matrices, so the row at the top of this page is the row
@@ -82,6 +85,24 @@ export default function Report() {
   // the app's now, and a remembered one would fight the front door.
   const seeded = useRef(false);
   const showToast = useToast();
+  const navigate = useNavigate();
+
+  // The sheet itself, on the page.
+  //
+  // It used to take a click on Preview to see a single figure: the form
+  // filed a report and you went to the print layout to find out what it
+  // said. The sheet is the page now — same cards as the Matrix Master,
+  // and the numbers follow the period, so moving the dates re-asks the
+  // question rather than filing a second report.
+  const [sheetRows, setSheetRows] = useState(null);   // null until the first answer
+  // Re-asking, with the last answer still on screen.
+  const [busy, setBusy] = useState(false);
+  // Which windows have actually been pulled. An empty sheet looks the
+  // same whether nothing sold or nothing was fetched; this is what lets
+  // the page say which.
+  const [periods, setPeriods] = useState(null);
+  // Bumped when Run finishes, to re-read figures that have just landed.
+  const [stamp, setStamp] = useState(0);
 
   // Every report, in the order they were run. There is no status filter
   // any more: the draft/submitted/approved/rejected row was a workflow
@@ -110,6 +131,75 @@ export default function Report() {
 
   useEffect(() => { load(); /* eslint-disable-line */ }, []);
   useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
+
+  // The figures, for whatever is in the form. Debounced because a date
+  // input reports every half-typed year on its way to a real one, and
+  // each of those is a query over a season's sales.
+  const { from, to } = sales.range;
+  const scope = sales.collection.trim();
+  useEffect(() => {
+    if (!season) { setSheetRows([]); return undefined; }
+    // The old figures stay up, greyed, while the new ones are fetched.
+    // Blanking the sheet on every change of the date would mean typing a
+    // period over an empty page, which is the Preview click again.
+    setBusy(true);
+    let live = true;
+    const t = setTimeout(() => {
+      api.matrix({ season, collection: scope, start_date: from, end_date: to })
+        .then((r) => { if (live) { setSheetRows(r); setBusy(false); } })
+        .catch(() => { if (live) { setSheetRows([]); setBusy(false); } });
+    }, 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [season, scope, from, to, stamp]);
+
+  useEffect(() => {
+    if (!season) { setPeriods([]); return; }
+    api.salesPeriods(season).then(setPeriods).catch(() => setPeriods([]));
+  }, [season, stamp]);
+
+  // The collections of this season, and the one the sheet is filtered to.
+  //
+  // It was filtering by a collection with no field on the page: the scope
+  // is seeded from the last run, so a report filed against AMERICANA left
+  // every later season showing "nothing here" with nothing to say why.
+  // A filter nobody can see is a broken page.
+  const collections = meta?.collections_by_season?.[season] || [];
+  useEffect(() => {
+    // Not before meta arrives: until then every collection looks unknown.
+    if (!meta) return;
+    if (scope && !collections.includes(scope)) {
+      setSales((x) => ({ ...x, collection: '' }));
+    }
+  }, [season, meta]);   // eslint-disable-line
+
+  // Has this exact window been pulled? Both dates have to be set to ask:
+  // an open-ended period is every row there is, not a window.
+  const fetched = Boolean(from && to) && (periods || []).some(
+    (p) => p.period_start === from && p.period_end === to);
+
+  // One collection per block, in server order. No hand order here — that
+  // is the printed sheet's, and this page is the question, not the
+  // handout.
+  const blocks = useMemo(() => {
+    const out = [];
+    for (const r of (sheetRows || [])) {
+      const name = r.collection || 'No collection';
+      let group = out.find((g) => g.name === name);
+      if (!group) { group = { name, items: [] }; out.push(group); }
+      group.items.push(r);
+    }
+    return out.map((g) => ({ ...g, numbers: numberCards(g.items) }));
+  }, [sheetRows]);
+
+  // Each channel judged on its own quantity against its own threshold,
+  // and shown on its own surface: the frame around the photo is SY, the
+  // highlight behind the name is WHS 000. The same rule the printed
+  // sheet marks with, from the same function, so a card cannot be green
+  // here and plain on paper.
+  const syMark = (r) => (r.next_season_loaded
+    ? repeatVerdict(r.repeats_next, sum(r, 'sy'), sales.threshold) : null);
+  const whsMark = (r) => (r.next_season_loaded
+    ? repeatVerdict(r.repeats_next, sum(r, 'whs_000'), sales.whsThreshold) : null);
 
   async function run(e) {
     e.preventDefault();
@@ -153,6 +243,7 @@ export default function Report() {
         const missed = done.reduce((n, d) => n + d.unmatched, 0);
         showToast(`Sales loaded — ${summary}`
           + (missed ? `, ${missed} unmatched` : ''));
+        setStamp((n) => n + 1);    // the sheet re-reads what just landed
       } catch (err) {
         showToast(`Report saved, but the fetch failed: ${err.message}`, 'error');
       } finally {
@@ -244,6 +335,18 @@ export default function Report() {
                   ))}
                 </select>
               </Field>
+              <Field label="Collection"
+                hint={season ? `${collections.length} in ${season}` : ''}>
+                <select className="input" value={sales.collection}
+                  disabled={!season}
+                  onChange={(e) => setSales((x) => (
+                    { ...x, collection: e.target.value }))}>
+                  <option value="">
+                    {season ? `All collections in ${season}` : '—'}
+                  </option>
+                  {collections.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </Field>
               <Field label="Sales period" className="span-2">
                 <DateRange value={sales.range}
                   onChange={(v) => setSales((s) => ({ ...s, range: v }))} />
@@ -266,12 +369,56 @@ export default function Report() {
                 <button type="submit" className="btn btn-save" disabled={fetching}>
                   {fetching ? 'Fetching sales…' : 'Run'}
                 </button>
+                {/* The sheet is on the page now, so this is the printer,
+                    not a preview: the print layout is A4 pages, page
+                    numbers and a key, which the screen does not need. */}
                 <Link className="btn-chip" to={previewHref}>
-                  <Printer size={15} /> Preview the sheet
+                  <Printer size={15} /> Print
                 </Link>
               </div>
           </form>
         </section>
+
+        {/* The figures. Below the form because the form is the question
+            and this is the answer, and above the filed runs because the
+            runs are a record of questions already asked. */}
+        {sheetRows === null && <div className="spinner" aria-label="Loading" />}
+        {sheetRows?.length === 0 && season && (
+          <p className="result-count">
+            Nothing in {seasonName(season)}{scope && ` — ${scope}`} yet.
+          </p>
+        )}
+        {sheetRows?.length > 0 && !fetched && (
+          <p className="result-count">
+            {from && to
+              ? 'These dates have not been pulled yet — press Run.'
+              : 'Set a period and press Run for the figures.'}
+          </p>
+        )}
+
+        <div className={`rep-sheet${busy ? ' is-busy' : ''}`} aria-busy={busy}>
+        {blocks.map((g) => (
+          <section className="card mx-sheet" key={g.name}>
+            <div className="mx-layout-head">
+              <h3 className="card-title">{g.name}</h3>
+              <span className="result-count">{g.items.length} styles</span>
+            </div>
+            <div className="sheet-grid">
+              {g.items.map((r) => (
+                <SheetCard
+                  key={r.id}
+                  style={r}
+                  index={g.numbers[r.id]}
+                  view="sales"
+                  frameMark={syMark(r)}
+                  nameMark={whsMark(r)}
+                  onOpen={(style) => navigate(`/edit/${style.id}`)}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+        </div>
 
         {rows === null && <div className="spinner" aria-label="Loading" />}
         {rows?.length === 0 && (

@@ -1102,6 +1102,12 @@ input.season-select {
 .btn-chip.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
 .btn-chip { display: inline-flex; align-items: center; gap: 6px; }
 
+/* The sales sheet on the Sales Historical page, while it is being
+   re-asked: the figures that are up are a true answer to the previous
+   dates, so they stay and go quiet rather than being blanked. */
+.rep-sheet { transition: opacity 0.18s var(--ease); }
+.rep-sheet.is-busy { opacity: 0.5; }
+
 /* ================= Reports =================
    Prepared, submitted, then approved or sent back — on paper. The row of
    status pills above the list went on 1 Dec 2026: nobody here sends a

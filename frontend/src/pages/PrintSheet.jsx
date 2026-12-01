@@ -4,7 +4,9 @@ import { Printer, ArrowLeft, RotateCcw } from 'lucide-react';
 import { api } from '../api.js';
 // The card itself is shared with the Matrix screen, so what the team
 // arranges there is what comes out of the printer.
-import SheetCard, { qty, sum, attributesOf, numberCards } from '../sections/SheetCard.jsx';
+import SheetCard, {
+  qty, sum, attributesOf, numberCards, repeatVerdict,
+} from '../sections/SheetCard.jsx';
 import { CheckBox } from '../components/ui.jsx';
 import { SEASON_WORD } from '../season.js';
 
@@ -101,30 +103,6 @@ const WIDE_RATIO = 1.3;
 
 const today = () => new Date().toLocaleDateString(undefined,
   { day: 'numeric', month: 'long', year: 'numeric' });
-
-/**
- * The Matrix Master colouring: two facts crossed.
- *
- *                     sold >= threshold      sold < threshold
- *   repeating           good (green)           drop (blue)
- *   not repeating       add  (red)             — nothing
- *
- * "Repeating" means the same garment runs again a year later in the same half
- * of the year (F26 -> F27), which the product link answers.
- *
- * Returns null — no colour at all — whenever the question cannot be answered:
- * no threshold set, no sales fetched, or the next season not imported yet.
- * Colouring an unknown green or red is worse than leaving it plain, because
- * a colour reads as a decision that someone made.
- */
-const verdict = (repeating, sold, threshold) => {
-  if (!threshold || sold == null) return null;
-  const above = Number(sold) >= Number(threshold);
-  if (repeating && above) return 'good';
-  if (!repeating && above) return 'add';
-  if (repeating && !above) return 'drop';
-  return null;
-};
 
 /**
  * The key, spelled out. Every line names the season and the number, because
@@ -329,10 +307,10 @@ export default function PrintSheet() {
   // WHS 000. Same rule, different quantity and different threshold — a style
   // can be worth repeating for the web store and not for wholesale.
   const syVerdict = (s) => (s.next_season_loaded
-    ? verdict(s.repeats_next, sum(s, 'sy'), syThreshold)
+    ? repeatVerdict(s.repeats_next, sum(s, 'sy'), syThreshold)
     : null);
   const whsVerdict = (s) => (s.next_season_loaded
-    ? verdict(s.repeats_next, sum(s, 'whs_000'), whsThreshold)
+    ? repeatVerdict(s.repeats_next, sum(s, 'whs_000'), whsThreshold)
     : null);
 
   // Which season the repeat question is about, and whether it can be asked.
