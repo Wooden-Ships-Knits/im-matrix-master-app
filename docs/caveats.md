@@ -460,10 +460,44 @@ held anything.
 
 `PRICING_ROWS` in `frontend/src/sections/PriceCard.jsx` is the stack, top to
 bottom, and the card renders from it. Settling what the rows are is editing
-that list — not the card, not the CSS, not the query, which already returns
-every price column plus the finishing location and the style number.
+that list — not the card, not the CSS, not the query.
 
-What is in it today is a **placeholder with the right shape**, not an answer.
+### Settled, 1 Dec 2026 — and backfilled from IM
+
+The blank template could not say which price sits on which row; PB's filled
+sheets can, and the price-matrix project had already read them (its
+`docs/DEFINITIONS.md` §1.1 and §7, checked against S27 and F27 sheets):
+
+| row | what PB writes | column | IM header |
+|---|---|---|---|
+| FAF / FAH | circles a side — finishing for **000** | `finishing_000` | FINAL FINISHING CATEGORY |
+| WHS | the wholesale price | `whls_line_price_usd` | WHLS LINE PRICE (S25, S26) · WHLS LINE PRICE - USA (F25, F26, F27) |
+| FAF / FAH | circles a side — finishing for **SY** | `finishing_sy` | FINAL FINISHING CATEGORY |
+| NO X/L | printed by the team, not written | `no_xl` | DO NOT SELL IN SY … ("NO X/L", "NO XL - HEAVY") |
+| Retail | the retail price | `whls_retail_price_usd` | FINAL RETAIL PRICE (the first; `resolve_retail`) |
+| Sale | sale price — **Sample** in S27 | `final_sale_price_usd` / `final_sample_price_usd` | FINAL SALE PRICE (F26, F27) · FINAL SAMPLE PRICE (S27) |
+
+So the two `FAF / FAH` lines are not prices and not the same fact twice:
+row 1 is the 000 channel and row 2 is SY (BR-21). The IM writes them as
+`FAH-000`, `FAF-SY`, `FAH-000 & FAF-SY`, or a plain side when both rows were
+marked alike — `sheet.finishing_by_channel` reads all of them. S25 and F25
+write `FAF & FAH` with no channel, which is BOTH on both lines.
+`finishing_location` is untouched: it is how the style was **costed**,
+from the DESCRIPTION suffix, and before PB decides an F27 style is costed
+both ways.
+
+`price_000` left the card. It is empty on every style in every season and
+no IM column was ever found for it.
+
+**Backfill.** `backend/scripts/backfill_pricing.py --all` reads each
+season's IM MASTER with the import's own reader and PATCHes only these
+columns. It never blanks a value the IM lacks, so it is safe to re-run, and
+it lists IM styles the app does not have rather than creating them.
+
+Two F27 traps the import now handles: `WHLS LINE PRICE - USA` and `FINAL
+RETAIL PRICE` each sit on two populated columns, the second block being the
+IM team's own formulas (price-matrix `protect_columns`). The first is the
+record (`Sheet.leftmost`, `resolve_retail`).
 
 ---
 

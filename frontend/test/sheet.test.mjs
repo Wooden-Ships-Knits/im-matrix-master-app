@@ -658,17 +658,65 @@ is(/export const PRICING_ROWS = \[/.test(pxCard), true,
    'the row stack is a list, so settling it is editing data not the card');
 is(/rows = PRICING_ROWS/.test(pxCard), true, 'and the card renders from it');
 
-// What the rows are, in order. The sheet says WHS, not "Line": the column
-// is whls_line_price_usd and the style editor's Pricing section already
-// calls it Wholesale, and two names for one figure on two screens is how
-// somebody types it into both.
-const pxRowList = cut(pxCard, 'export const PRICING_ROWS = [', 'export const money');
+// What the rows are, in order: the order PB fills the F27 template in, as
+// the price-matrix project read it off her S27 and F27 sheets — a FAF / FAH
+// line above each of WHLS and retail, NO X/L between them, the sale price
+// last. The sheet says WHS, not "Line": the column is whls_line_price_usd
+// and the style editor's Pricing section already calls it Wholesale, and
+// two names for one figure on two screens is how somebody types it into both.
+const pxRowList = cut(pxCard, 'export const PRICING_ROWS = [', 'const SIDES');
 is((pxRowList.match(/label: '([^']+)'/g) || []).map((m) => m.slice(8, -1)),
-   ['FAF / FAH', 'WHS', 'Retail', 'Sale', 'FAF / FAH', 'NO X/L'],
-   'the stack reads FAF/FAH, WHS, Retail, Sale, FAF/FAH, NO X/L');
+   ['FAF / FAH', 'WHS', 'FAF / FAH', 'NO X/L', 'Retail', 'Sale'],
+   'the stack reads FAF/FAH, WHS, FAF/FAH, NO X/L, Retail, Sale');
+is((pxRowList.match(/key: '([a-z0-9_]+)'/g) || []).map((m) => m.slice(6, -1)),
+   ['finishing_000', 'whls_line_price_usd', 'finishing_sy', 'no_xl',
+    'whls_retail_price_usd', 'final_sale_price_usd'],
+   'each row reads its own column — no price is shown on a FAF / FAH line');
+is(/key: 'finishing_000'[^}]*channel: '000'/.test(pxRowList)
+   && /key: 'finishing_sy'[^}]*channel: 'SY'/.test(pxRowList), true,
+   'the first FAF / FAH line is 000 and the second SY (BR-21)');
 is(/label: 'Line'/.test(pxCard), false, 'and nothing still says Line');
 is(/\{ key: 'final_sale_price_usd', label: 'Sale'/.test(pxCard), true,
    'Sale is the column the editor calls Sale Price');
+
+// The row helpers are plain functions, so they are run, not just read.
+const { sidesOf, toggleSide, rowFor, PRICING_ROWS: pxRowsLive } = await import(
+  'data:text/javascript,' + encodeURIComponent(
+    cut(pxCard, 'export const PRICING_ROWS = [', 'export const money')
+      .replaceAll('export const', 'const')
+    + '\nexport { sidesOf, toggleSide, rowFor, PRICING_ROWS };'));
+is([...sidesOf('BOTH')], ['FAF', 'FAH'], 'BOTH rings both sides');
+is([...sidesOf(null)], [], 'and nothing rings neither');
+is(toggleSide(null, 'FAH'), 'FAH', 'clicking a side on an empty line marks it');
+is(toggleSide('FAH', 'FAH'), '', 'clicking it again clears the line');
+is(toggleSide('FAF', 'FAH'), 'BOTH', 'marking the other side too is BOTH');
+is(toggleSide('BOTH', 'FAF'), 'FAH', 'and unmarking one of BOTH leaves the other');
+const pxSale = pxRowsLive.find((r) => r.label === 'Sale');
+is(rowFor({ final_sale_price_usd: null, final_sample_price_usd: 124 }, pxSale).key,
+   'final_sample_price_usd', 'S27 has a sample price where later seasons have a sale');
+is(rowFor({ final_sale_price_usd: null, final_sample_price_usd: 124 }, pxSale).label,
+   'Sample', 'and the row says so');
+is(rowFor({ final_sale_price_usd: 129, final_sample_price_usd: 124 }, pxSale).key,
+   'final_sale_price_usd', 'a sale price, when there is one, is what the row shows');
+is(rowFor({}, pxSale).key, 'final_sale_price_usd',
+   'and an unpriced style is filled in as a sale');
+
+// The three new rows have to round-trip like the prices do: accepted by the
+// Matrix PATCH, returned by the row query, and created by a migration.
+is(/\{"finishing_000", "finishing_sy", "no_xl"\}/.test(cut(pxRepo, '_MATRIX_KEYS = (', '_MATRIX_NUMERIC = {')),
+   true, 'the server takes the FAF / FAH lines and NO X/L from the sheet');
+is(['finishing_000', 'finishing_sy', 'no_xl']
+   .filter((c) => !new RegExp(`s\\.${c}\\b`).test(pxRows)),
+   [], 'and returns them on every row');
+is(/ADD COLUMN finishing_000 text[\s\S]*ADD COLUMN finishing_sy\s+text[\s\S]*ADD COLUMN no_xl boolean NOT NULL DEFAULT false/
+   .test(fs.readFileSync('backend/migrations/versions/0034_matrix_pricing.py', 'utf8')),
+   true, 'which migration 0034 adds');
+// A side is checked by name before it reaches the table's CHECK, so a bad
+// value is a message, not a 500.
+is(/if key in \("finishing_000", "finishing_sy"\):[\s\S]{0,400}?FINISHING_SIDES/.test(pxSave),
+   true, 'a FAF / FAH value is validated on the way in');
+is(/if key in \("needs_photo", "no_xl"\):/.test(pxSave), true,
+   'and NO X/L is read as words, so "false" is not true');
 
 // FAF is finishing AT FACTORY and FAH is finishing AT HOME — the words the
 // 0006 migration wrote down when the column was made, and what the editor

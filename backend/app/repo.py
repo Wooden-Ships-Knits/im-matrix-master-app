@@ -41,6 +41,9 @@ FLAT = [
     "whs_channel", "finishing_location",
     "whls_line_price_usd", "whls_retail_price_usd", "sy_retail_price_usd",
     "final_sale_price_usd", "price_000", "final_sample_price_usd",
+    # The Pricing Matrix's own rows (migration 0034): the side PB marked on
+    # each FAF / FAH row, and the NO X/L note.
+    "finishing_000", "finishing_sy", "no_xl",
 ]
 
 # client name -> column name, where they differ
@@ -88,6 +91,20 @@ def _clean(v):
         v = v.strip()
         return v or None
     return v
+
+
+def _flag(v) -> bool:
+    """A yes/no that may arrive as JSON true or as the text "false".
+
+    bool("false") is True, so text is read as words rather than truthiness.
+    """
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "yes", "on", "y")
+    return bool(v)
+
+
+# What a FAF / FAH row on the Pricing Matrix may hold (migration 0034).
+FINISHING_SIDES = ("FAF", "FAH", "BOTH")
 
 
 def get_or_create(cur, table, column, value, extra=None, scope=None):
@@ -509,6 +526,10 @@ _IMPORT_SKIP = {
     "whls_line_price_usd", "whls_retail_price_usd", "sy_retail_price_usd",
     "sy_mark_up", "final_sale_price_usd", "final_sample_price_usd",
     "price_000", "similar_repeat_price_note",
+    # Decided with the prices, on the same sheet, for the same reason.
+    # no_xl is not here: the team prints that note, not PB, and it is about
+    # the garment (too heavy, too dear in X/L) rather than this season.
+    "finishing_000", "finishing_sy",
 }
 
 
@@ -864,6 +885,51 @@ def unlink_style(style_id: int) -> None:
 
 
 # -------------------------------------------------------------------- write
+def _write_operations(cur, style_id: int, rows) -> int:
+    """Replace a style's operation minutes with these. Returns rows stored.
+
+    A row is stored only where this style differs from the season standard,
+    or uses an operation that is not standard. Blank means "use the
+    standard"; 0 means "not used on this style". A code the operations table
+    does not know is skipped — which is how four seasons imported before
+    seed_s27 created the codes arrived with none (backfill_operations.py).
+    """
+    cur.execute("DELETE FROM style_operations WHERE style_id = %s", (style_id,))
+    cur.execute("SELECT id, code, default_minutes, applies_by_default"
+                " FROM operations")
+    ops = {r["code"]: r for r in cur.fetchall()}
+    stored = 0
+    for row in rows or []:
+        op = ops.get((row.get("code") or "").strip())
+        if not op:
+            continue
+        mins = _num(row.get("minutes"))
+        if mins is None:
+            continue
+        standard = op["default_minutes"] if op["applies_by_default"] else None
+        if standard is not None and mins == standard:
+            continue          # same as the standard — nothing to store
+        cur.execute(
+            "INSERT INTO style_operations (style_id, operation_id, minutes)"
+            " VALUES (%s,%s,%s)", (style_id, op["id"], mins))
+        stored += 1
+    return stored
+
+
+def set_style_operations(style_id: int, rows) -> int:
+    """Write only a style's operation minutes — its sizes, colourways and
+    prices are not read or touched, which a whole-style PUT cannot promise."""
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT 1 FROM styles WHERE id = %s", (style_id,))
+            if not cur.fetchone():
+                raise LookupError("Style not found")
+            stored = _write_operations(cur, style_id, rows)
+            cur.execute("UPDATE styles SET updated_at = now() WHERE id = %s",
+                        (style_id,))
+            return stored
+
+
 def save_style(payload: dict, style_id: int | None = None) -> int:
     """Create or replace a style and all its children, in one transaction."""
     with transaction() as conn:
@@ -890,6 +956,10 @@ def save_style(payload: dict, style_id: int | None = None) -> int:
                     values[col] = _int(raw)
                 elif col in ("sell_sy", "sell_000"):
                     values[col] = bool(raw)
+                elif col == "no_xl":
+                    # NOT NULL with a default: a blank from a form is "no
+                    # note", and the string "false" must not read as true.
+                    values[col] = _flag(raw)
                 else:
                     values[col] = _clean(raw)
             values["status"] = _clean(payload.get("status")) or "draft"
@@ -1102,28 +1172,8 @@ def save_style(payload: dict, style_id: int | None = None) -> int:
                          cw.get("subbed_on") or None,
                          _clean(cw.get("sub_reason")), src))
 
-            # Operations: a row is stored only where this style differs from
-            # the season standard, or uses an operation that is not standard.
-            # Blank means "use the standard"; 0 means "not used on this style".
             if "operations" in payload:
-                cur.execute(
-                    "DELETE FROM style_operations WHERE style_id = %s", (style_id,))
-                cur.execute("SELECT id, code, default_minutes, applies_by_default"
-                            " FROM operations")
-                ops = {r["code"]: r for r in cur.fetchall()}
-                for row in payload.get("operations") or []:
-                    op = ops.get((row.get("code") or "").strip())
-                    if not op:
-                        continue
-                    mins = _num(row.get("minutes"))
-                    if mins is None:
-                        continue
-                    standard = op["default_minutes"] if op["applies_by_default"] else None
-                    if standard is not None and mins == standard:
-                        continue          # same as the standard — nothing to store
-                    cur.execute(
-                        "INSERT INTO style_operations (style_id, operation_id, minutes)"
-                        " VALUES (%s,%s,%s)", (style_id, op["id"], mins))
+                _write_operations(cur, style_id, payload.get("operations"))
 
             for m in payload.get("measurements") or []:
                 point = _clean(m.get("pom"))
@@ -1365,6 +1415,7 @@ def matrix_rows(season=None, collection=None, q=None,
                s.whls_line_price_usd, s.whls_retail_price_usd,
                s.sy_retail_price_usd, s.final_sale_price_usd,
                s.final_sample_price_usd, s.price_000,
+               s.finishing_000, s.finishing_sy, s.no_xl,
                -- The S/M weight is what the workbook shows; the others are
                -- graded from it.
                (SELECT ss.finished_wt_kg FROM style_sizes ss
@@ -2334,7 +2385,8 @@ _MATRIX_MONEY = {
 _MATRIX_KEYS = ({f["key"] for f in MATRIX_FIELDS}
                 | {"matrix_highlight", "matrix_band", "needs_photo", "notes"}
                 | {"whs_channel", "colorway_tag"}
-                | _MATRIX_MONEY | {"finishing_location", "style_number"})
+                | _MATRIX_MONEY | {"finishing_location", "style_number"}
+                | {"finishing_000", "finishing_sy", "no_xl"})
 
 _MATRIX_NUMERIC = {f["key"] for f in MATRIX_FIELDS if f.get("numeric")}
 
@@ -2408,12 +2460,20 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
             # and the same scheme written two ways reads as two schemes — so
             # the case is settled here rather than left to whoever types it.
             text = text.upper()
-        if key == "needs_photo":
+        if key in ("needs_photo", "no_xl"):
             # It arrives over JSON as a string, and "false" is a true one, so
             # the words are read rather than left to Python's truthiness.
             sets.append(f"{key} = %s")
             args.append(text.lower() in ("1", "true", "yes", "on"))
             continue
+        if key in ("finishing_000", "finishing_sy"):
+            # The sheet's two FAF / FAH rows. Checked here as well as by the
+            # table, so a bad value is a message rather than a 500.
+            text = text.upper()
+            if text and text not in FINISHING_SIDES:
+                raise ValueError(
+                    f"{text!r} is not a finishing side"
+                    f" — expected one of {', '.join(FINISHING_SIDES)}")
         # An emptied cell is "not known", whatever its type — stored as NULL
         # rather than "" so the sheet and the importer agree on what absent
         # looks like. Half the columns here arrived empty-string from the

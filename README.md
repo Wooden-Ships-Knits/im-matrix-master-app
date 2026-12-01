@@ -237,6 +237,8 @@ Python on the development machine has a broken `pyexpat`.
 | | |
 |---|---|
 | `import_season.py` | the workbooks into the database |
+| `backfill_pricing.py` | the Pricing Matrix only — prices and FAF / FAH from each IM, never blanking (caveats.md §13) |
+| `backfill_operations.py` | operation minutes only, from each IM, through `PUT /api/styles/<id>/operations`; never blanking |
 | `link_products.py` | give every style a product, matching exact names |
 | `extract_weight_rates.py` | read tolerance and distribution rates out of each workbook |
 | `seed_s27.py` | S27 reference data — rates, operations, materials |
