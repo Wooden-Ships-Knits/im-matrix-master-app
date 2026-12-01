@@ -3232,6 +3232,30 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 .pmx-row.note dd { text-align: center; }
 
+/* FAF / FAH: both words printed, the side PB marked ringed — her circle. */
+.pmx-finish dd {
+  display: flex; align-items: center; justify-content: flex-end; gap: 1px;
+}
+.pmx-side {
+  padding: 0 3px; border: 1.5px solid transparent; border-radius: 999px;
+  background: transparent; font: inherit; font-size: 0.7rem; font-weight: 700;
+  color: #b9b9b9; line-height: 1.25; cursor: default;
+}
+button.pmx-side { cursor: pointer; }
+button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
+.pmx-side.on { color: #1b1b1b; border-color: currentColor; font-weight: 800; }
+.pmx-slash { color: #d0d0d0; font-size: 0.7rem; }
+
+/* NO X/L as a switch: shown when set, a faint offer on hover when not. */
+.pmx-note-toggle {
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+  font: inherit; color: inherit; letter-spacing: inherit;
+}
+.pmx-row.note.empty .pmx-note-toggle { color: transparent; }
+.pmx-row.note.empty .pmx-note-toggle:hover,
+.pmx-row.note.empty .pmx-note-toggle:focus-visible { color: #d9b3b4; }
+.pmx-input::placeholder { color: #b9b9b9; }
+
 /* Frameless, like the TAG field: a bordered box on every row of every column
    of a mostly-unpriced sheet reads as hundreds of things to fill in. */
 .pmx-input {
@@ -3247,6 +3271,7 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   .pmx-grid { grid-template-columns: repeat(12, 1fr); }
   .pmx-card { break-inside: avoid; }
   .pmx-input { background: transparent !important; }
+  .pmx-side:not(.on), .pmx-slash { color: #9a9a9a; }
 }
 
 /* ---- The design sheets ----

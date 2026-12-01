@@ -143,6 +143,31 @@ class Sheet:
                    ", ".join("%s=%d rows" % (l, self._density[l]) for l in populated)))
         return None
 
+    def leftmost(self, *names):
+        """The leftmost populated column carrying one of these exact headers.
+
+        For a name the sheet genuinely repeats with data in both places,
+        where the record is known to be the first: F27 keeps a second
+        WHLS LINE PRICE - USA block at its right edge, the IM team's own
+        formulas, which the price-matrix tool is told never to write.
+        """
+        for name in names:
+            letters = self._by_name.get(" ".join(name.upper().split()), [])
+            live = [l for l in letters if self._density.get(l, 0)]
+            if live:
+                return min(live, key=lambda l: (len(l), l))
+        return None
+
+    def starting(self, prefix):
+        """Every column whose header starts with this, populated or not.
+
+        The DO NOT SELL IN SY header runs to a sentence and S26 carries it
+        twice, both holding a few notes — reading one would lose the other's.
+        """
+        p = " ".join(prefix.upper().split())
+        return [l for n, letters in self._by_name.items() if n.startswith(p)
+                for l in letters]
+
     def data_rows(self):
         """Every real style row: banner rows and blanks excluded."""
         d = self.col("DESCRIPTION")
@@ -238,6 +263,51 @@ def finishing_of(text):
         if pattern.search(s):
             return value
     return None
+
+
+# FINAL FINISHING CATEGORY: what PB decided, as opposed to the DESCRIPTION
+# suffix, which says how a row was costed. Written per channel since S26 —
+# "FAH-000", "FAF-SY", "FAH-000 & FAF-SY", once "000 - FAH SY - FAF" — and
+# as a plain side when both rows of the sheet were marked the same. S25 and
+# F25 write "FAF & FAH" with no channel. Anything else in the column
+# ("ESS & BLOSSOM", "377") says nothing about finishing and is ignored.
+_CHANNEL_FIRST = re.compile(r"\b(000|SY)\s*-\s*(FAF|FAH)\b")
+_SIDE_FIRST = re.compile(r"\b(FAF|FAH)\b(?:\s*-\s*(000|SY)\b)?")
+
+
+def finishing_by_channel(values):
+    """FINAL FINISHING CATEGORY cells of one style -> (000 side, SY side).
+
+    A side named for a channel goes to that channel only; a plain side goes
+    to whichever channel has not been named. Both sides on one channel is
+    BOTH. None where nothing was said.
+    """
+    named = {"000": set(), "SY": set()}
+    plain = set()
+    for v in values:
+        text = str(v or "").upper()
+        for ch, side in _CHANNEL_FIRST.findall(text):
+            named[ch].add(side)
+        # Read the channel-first form once, not again as two plain sides.
+        text = _CHANNEL_FIRST.sub(" ", text)
+        for side, ch in _SIDE_FIRST.findall(text):
+            (named[ch] if ch else plain).add(side)
+
+    def one(sides):
+        if not sides:
+            return None
+        return "BOTH" if len(sides) > 1 else next(iter(sides))
+
+    return one(named["000"] or plain), one(named["SY"] or plain)
+
+
+# "NO X/L", "NO X/L-HAEVY", "NO XL - EXPENSIVE" — and not "NO - SY - HEAVY".
+_NO_XL = re.compile(r"\bNO\s*X\s*/?\s*L\b")
+
+
+def says_no_xl(text):
+    """Whether a DO NOT SELL IN SY cell carries the NO X/L note."""
+    return bool(_NO_XL.search(str(text or "").upper()))
 
 
 # Collections are rows, not a column. A banner row carries the name in
