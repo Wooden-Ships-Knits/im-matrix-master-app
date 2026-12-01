@@ -3,13 +3,24 @@ import { Link } from 'react-router-dom';
 import { Search, CirclePlus, Download, Printer, Send, Check, Undo2, Trash2, Ruler, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import {
-  Field, TextInput, Combo, DateRange, ConfirmDialog, useToast,
+  Field, TextInput, DateRange, ConfirmDialog, useToast,
 } from '../components/ui.jsx';
-import MatrixSalesHistory from '../sections/MatrixSalesHistory.jsx';
 import Wordmark from '../components/Wordmark.jsx';
+import { useSeason, writeSeason, seasonName } from '../season.js';
 
-const STATUSES = ['draft', 'submitted', 'approved', 'rejected'];
-const KINDS = ['style list', 'pricing', 'costing', 'packaging', 'salesforce upload'];
+// The other five matrices, so the row at the top of this page is the row
+// at the top of theirs and the last tab is not a one-way door. They are
+// links rather than tabs because they are another screen — and the
+// season is not in them: every one of those sheets reads the app's.
+const MATRICES = [
+  ['', 'Matrix Master'], ['pricing', 'Pricing Matrix'],
+  ['syav', 'SY-AV Matrix'], ['000av', '000-AV Matrix'], ['shoot', 'Shoot'],
+];
+
+// The one kind this page makes and the only kind it lists. The reports
+// table still carries the others — a pricing or costing report filed
+// before this page narrowed is not deleted, it is simply not here.
+const KIND = 'sales history';
 
 const when = (t) => (t ? new Date(t).toLocaleDateString(undefined,
   { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -25,60 +36,67 @@ const period = (f = {}) => {
   if (!from && !to) return '';
   if (from && to) {
     const sameYear = from.slice(0, 4) === to.slice(0, 4);
-    return `${day(from, !sameYear)} \u2013 ${day(to)}`;
+    return `${day(from, !sameYear)} – ${day(to)}`;
   }
   return from ? `from ${day(from)}` : `up to ${day(to)}`;
 };
 
 /**
- * Reports an operator prepares and someone signs off.
+ * The Sales Historical Matrix: what the season's styles actually sold,
+ * over a period, on both channels.
  *
- * A report names a slice of the data — a season's pricing, a costing check —
- * and carries it through draft, submitted, and approved or sent back. It holds
- * the filters rather than a copy of the rows, so opening it shows the data as
- * it is now; what is being approved is the view, not a frozen sheet.
+ * This screen was the general report desk — any kind of report, named and
+ * carried through draft, submitted and approved. Only one kind was ever
+ * run, so it is now that one kind and nothing else: the Matrix Master
+ * form that stood beside it had already been commented out, and the tab
+ * bar above two tabs with one of them gone was a tab bar over nothing.
+ *
+ * A run is still a report in the table underneath, with the same trail of
+ * who prepared it and who approved it. What is held is the FILTERS, not a
+ * copy of the rows, so opening one shows the figures as they are now —
+ * what gets approved is the view, not a frozen sheet.
+ *
+ * The season comes from the front door like everywhere else. The period
+ * does not: a season's sales are asked about over whatever weeks are
+ * being looked at, and that is the question this page exists to ask.
  */
 export default function Report() {
+  const season = useSeason();
+  // Only for the season list in the picker.
   const [meta, setMeta] = useState(null);
   const [rows, setRows] = useState(null);
-  const [filter, setFilter] = useState('');
   const [toDelete, setToDelete] = useState(null);
-  // 'lookup' is the Sales History tab. It opens on this one because the
-  // Matrix Master tab moved to its own page — its button and body here
-  // are commented out, so starting on 'matrix' would show a page with a
-  // tab bar and nothing under it.
-  const [tab, setTab] = useState('lookup');
   const [fetching, setFetching] = useState(false);
-  const [form, setForm] = useState({
-    title: '', kind: 'style list', season: '', collection: ''
-    , prepared_by: '', note: '',
-  });
-  // Sales history asks for different things: one collection, and a period per
-  // channel, because the two are not always pulled over the same dates.
-  // One period, not one per channel: the Sales Report service takes a single
-  // start_date/end_date and returns both sides of it. Salesforce becomes the
-  // WHS 000 column, Shopify the SY column. Keys match that service's own
-  // parameters so nothing has to be translated later.
+  const [preparedBy, setPreparedBy] = useState('');
+  // One period, not one per channel: the Sales Report service takes a
+  // single start_date/end_date and returns both sides of it. Salesforce
+  // becomes the WHS 000 column, Shopify the SY column. The keys match
+  // that service's own parameters so nothing has to be translated later.
   const [sales, setSales] = useState({
-    collection: '', season: '', range: { from: '', to: '' },
+    collection: '', range: { from: '', to: '' },
     threshold: '', whsThreshold: '',
   });
-  // Seeded once from the last sales history report, so the dates come back
-  // the way they were left. Stored on the report rather than in this browser,
-  // so it follows whoever runs it next.
+  // Seeded once from the last run, so the dates and thresholds come back
+  // the way they were left. Stored on the report rather than in this
+  // browser, so it follows whoever runs it next. Not the season: that is
+  // the app's now, and a remembered one would fight the front door.
   const seeded = useRef(false);
   const showToast = useToast();
 
-  const load = (status = filter) =>
-    api.listReports(status || undefined).then((r) => {
-      setRows(r);
+  // Every report, in the order they were run. There is no status filter
+  // any more: the draft/submitted/approved/rejected row was a workflow
+  // the team does not run — nobody sends a sales sheet for approval, so
+  // four of the five pills always matched nothing. The statuses are
+  // still on the rows; see below.
+  const load = () =>
+    api.listReports().then((all) => {
+      const mine = all.filter((r) => r.kind === KIND);
+      setRows(mine);
       if (!seeded.current) {
-        const last = r.find((x) => x.kind === 'sales history');
-        if (last?.filters) {
-          const f = last.filters;
+        const f = mine[0]?.filters;
+        if (f) {
           setSales({
             collection: f.collection || '',
-            season: f.season || '',
             range: { from: f.start_date || '', to: f.end_date || '' },
             threshold: f.sy_threshold || '',
             whsThreshold: f.whs_000_threshold || '',
@@ -90,47 +108,28 @@ export default function Report() {
       showToast(e.message, 'error'); setRows([]);
     });
 
+  useEffect(() => { load(); /* eslint-disable-line */ }, []);
   useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
-  useEffect(() => { load(); /* eslint-disable-line */ }, [filter]);
 
-  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
-
-  async function create(e) {
+  async function run(e) {
     e.preventDefault();
-    if (!form.title.trim()) { showToast('Give the report a title', 'error'); return; }
-    try {
-      await api.createReport({
-        ...form,
-        filters: { season: form.season, collection: form.collection },
-      });
-      setForm({ ...form, title: '', note: '' });
-      showToast('Report created');
-      load();
-    } catch (err) { showToast(err.message, 'error'); }
-  }
-
-  async function createSales(e) {
-    e.preventDefault();
-    // The season is what is required, not the collection. A blank collection
-    // is a real choice — the sheet then covers the whole season, one section
-    // per collection — but without a season there is nothing to fetch and no
-    // report to file it against.
-    if (!sales.season.trim()) {
-      showToast('Pick a season', 'error'); return;
-    }
+    // Without a season there is nothing to fetch and no report to file it
+    // against. A blank collection is a real choice — the sheet then covers
+    // the whole season, one section per collection.
+    if (!season) { showToast('Pick a season', 'error'); return; }
     const scope = sales.collection.trim();
     try {
       await api.createReport({
-        title: `Sales history — ${scope || `${sales.season}, all collections`}`,
-        kind: 'sales history',
-        season: sales.season,
-        prepared_by: form.prepared_by,
+        title: `Sales history — ${scope || `${season}, all collections`}`,
+        kind: KIND,
+        season,
+        prepared_by: preparedBy,
         filters: {
-          // Left out when blank rather than sent empty: the print sheet reads
-          // these straight into its query string, and collection= would be a
-          // filter matching nothing instead of no filter at all.
+          // Left out when blank rather than sent empty: the print sheet
+          // reads these straight into its query string, and collection=
+          // would be a filter matching nothing instead of no filter.
           ...(scope ? { collection: scope } : {}),
-          season: sales.season,
+          season,
           start_date: sales.range.from,
           end_date: sales.range.to,
           sy_threshold: sales.threshold,
@@ -141,13 +140,13 @@ export default function Report() {
       showToast('Report created — fetching sales…');
       load();
 
-      // The figures are the point of the report, so Create gets them. Both
-      // sources are live calls; the report is already saved if this fails,
-      // and the fetch can be repeated without creating another.
+      // The figures are the point, so Run gets them. Both sources are live
+      // calls; the report is already saved if this fails, and the fetch can
+      // be repeated without creating another.
       setFetching(true);
       try {
         const done = await api.fetchSales(
-          sales.season, sales.range.from, sales.range.to);
+          season, sales.range.from, sales.range.to);
         const summary = done
           .map((d) => `${d.channel === 'SY' ? 'SY' : '000'} ${d.matched}`)
           .join(', ');
@@ -194,131 +193,89 @@ export default function Report() {
     return `/api/styles/export.csv?${qs}`;
   };
 
+  // The sheet this page is for, before it is filed as a run.
+  const previewHref = `/print?${new URLSearchParams(
+    Object.entries({
+      view: 'sales', collection: sales.collection, season,
+      start_date: sales.range.from, end_date: sales.range.to,
+      // The sheet colours against these; without them the preview prints
+      // plain while the saved report does not.
+      sy_threshold: sales.threshold,
+      whs_000_threshold: sales.whsThreshold,
+    }).filter(([, v]) => v))}`;
+
   return (
     <>
       <header className="band">
         <div className="band-row">
           <Wordmark />
-          <Link to="/new" className="band-link"><CirclePlus size={19} /> Add new</Link>
+          {/* Hidden — 30 Nov 2026, the same way the Matrix hid them. The
+              row of sheets at the top of the page is how you get from
+              here to the other matrices now, and these five put the whole
+              app back in the band of a screen that is one click in. The
+              routes all still work; uncomment to put them back.
           <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
           <Link to="/browse" className="band-link"><Search size={18} /> Browse / Edit</Link>
           <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
-          
+          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link> */}
         </div>
       </header>
 
       <main className="page">
         <section className="card card-pad">
-          <div className="rep-tabs" role="tablist">
-            {/* <button type="button" role="tab" aria-selected={tab === 'matrix'}
-              className={`card-title tab${tab === 'matrix' ? ' on' : ''}`}
-              onClick={() => setTab('matrix')}>Matrix Master</button> */}
-            <button type="button" role="tab" aria-selected={tab === 'lookup'}
-              className={`card-title tab${tab === 'lookup' ? ' on' : ''}`}
-              onClick={() => setTab('lookup')}>Sales History</button>
+          <div className="mx-sheets">
+            {MATRICES.map(([sheet, label]) => (
+              <Link key={label} className="card-title tab"
+                to={`/matrix${sheet ? `?sheet=${sheet}` : ''}`}>{label}</Link>
+            ))}
+            <span className="card-title tab on">Sales Historical</span>
           </div>
 
-          {tab === 'lookup' && (
-            <>
-              <form className="form-grid" onSubmit={createSales} style={{ marginTop: 14 }}>
-                <Field label="Season" hint="Required — which season's styles">
-                  <Combo value={sales.season}
-                    onChange={(v) => setSales((s) => ({ ...s, season: v }))}
-                    options={meta?.seasons.map((x) => x.code) || []}
-                    placeholder="e.g. S27" />
-                </Field>
-                {/* <Field label="Collection"
-                  hint="Leave blank for the whole season, one section per collection">
-                  <Combo value={sales.collection}
-                    onChange={(v) => setSales((s) => ({ ...s, collection: v }))}
-                    options={meta?.collections || []} placeholder="e.g. ESSENTIALS" />
-                </Field> */}
-                <Field label="Sales period" className="span-2"
-                  hint="Both channels over the same dates — Salesforce fills WHS 000, Shopify fills SY">
-                  <DateRange value={sales.range}
-                    onChange={(v) => setSales((s) => ({ ...s, range: v }))} />
-                </Field>
-                <Field label="SY Threshold" hint="The Shopify minimum sales quantity for the highlight">
-                  <TextInput value={sales.threshold} onChange={(v) => setSales((s) => ({ ...s, threshold: v }))}
-                    placeholder="e.g. 10" />
-                </Field>
-                <Field label="000 Wholesale Threshold" hint="The WHS 000 minimum sales quantity for the highlight">
-                  <TextInput value={sales.whsThreshold} onChange={(v) => setSales((s) => ({ ...s, whsThreshold: v }))}
-                    placeholder="e.g. 10" />
-                </Field>
-                <div className="rep-submit">
-                  <button type="submit" className="btn btn-save" disabled={fetching}>
-                    {fetching ? 'Fetching sales…' : 'Create'}
-                  </button>
-                  <Link className="btn-chip"
-                    to={`/print?${new URLSearchParams(
-                      Object.entries({
-                        view: 'sales', collection: sales.collection,
-                        season: sales.season,
-                        start_date: sales.range.from, end_date: sales.range.to,
-                        // The sheet colours against these; without them the
-                        // preview prints plain while the saved report does not.
-                        sy_threshold: sales.threshold,
-                        whs_000_threshold: sales.whsThreshold,
-                      }).filter(([, v]) => v))}`}>
-                    <Printer size={15} /> Preview the sheet
-                  </Link>
-                </div>
-              </form>
-
-              <MatrixSalesHistory />
-            </>
-          )}
-
-          {/* {tab === 'matrix' && (
-          <form className="form-grid" onSubmit={create} style={{ marginTop: 14 }}>
-            <Field label="Title">
-              <TextInput value={form.title} onChange={set('title')}
-                placeholder="e.g. S27 pricing review" />
-            </Field>
-            <Field label="Kind">
-              <Combo value={form.kind} onChange={set('kind')} options={KINDS} />
-            </Field>
-            <Field label="Season" hint="What the report covers">
-              <Combo value={form.season} onChange={set('season')}
-                options={meta?.seasons.map((s) => s.code) || []} placeholder="e.g. S27" />
-            </Field>
-            <Field label="Collection" hint="Blank means every collection">
-              <Combo value={form.collection} onChange={set('collection')}
-                options={meta?.collections || []} placeholder="e.g. ESSENTIALS" />
-            </Field>
-            <Field label="Prepared by">
-              <TextInput value={form.prepared_by} onChange={set('prepared_by')}
-                placeholder="Your name" />
-            </Field>
-            <Field label="Note" hint="What should be looked at">
-              <TextInput value={form.note} onChange={set('note')} />
-            </Field>
-            <div className="rep-submit">
-              <button type="submit" className="btn btn-save">Create</button>
-            </div>
+          <form className="form-grid" onSubmit={run} style={{ marginTop: 14 }}>
+              {/* Picked here, as on the Matrix, and it moves the whole app
+                  rather than this page alone. */}
+              <Field label="Season" hint={seasonName(season) || 'Required'}>
+                <select className="input" value={season} required
+                  onChange={(e) => writeSeason(e.target.value)}>
+                  <option value="">Choose a season…</option>
+                  {(meta?.seasons || []).map((x) => (
+                    <option key={x.code} value={x.code}>{x.code}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Sales period" className="span-2">
+                <DateRange value={sales.range}
+                  onChange={(v) => setSales((s) => ({ ...s, range: v }))} />
+              </Field>
+              <Field label="SY Threshold">
+                <TextInput value={sales.threshold}
+                  onChange={(v) => setSales((s) => ({ ...s, threshold: v }))}
+                  placeholder="e.g. 10" />
+              </Field>
+              <Field label="000 Wholesale Threshold">
+                <TextInput value={sales.whsThreshold}
+                  onChange={(v) => setSales((s) => ({ ...s, whsThreshold: v }))}
+                  placeholder="e.g. 10" />
+              </Field>
+              <Field label="Prepared by">
+                <TextInput value={preparedBy} onChange={setPreparedBy}
+                  placeholder="Your name" />
+              </Field>
+              <div className="rep-submit">
+                <button type="submit" className="btn btn-save" disabled={fetching}>
+                  {fetching ? 'Fetching sales…' : 'Run'}
+                </button>
+                <Link className="btn-chip" to={previewHref}>
+                  <Printer size={15} /> Preview the sheet
+                </Link>
+              </div>
           </form>
-          )} */}
-          
         </section>
-
-        <div className="rep-filters">
-          <button type="button" className={`btn-chip${filter === '' ? ' on' : ''}`}
-            onClick={() => setFilter('')}>All</button>
-          {STATUSES.map((s) => (
-            <button type="button" key={s}
-              className={`btn-chip${filter === s ? ' on' : ''}`}
-              onClick={() => setFilter(s)}>{s}</button>
-          ))}
-        </div>
 
         {rows === null && <div className="spinner" aria-label="Loading" />}
         {rows?.length === 0 && (
-          <p className="result-count">
-            No reports {filter && `with status “${filter}”`} yet.
-          </p>
+          <p className="result-count">Nothing run yet.</p>
         )}
 
         {rows?.map((r) => (
@@ -327,7 +284,6 @@ export default function Report() {
               <span className={`rep-status ${r.status}`}>{r.status}</span>
               <span className="rep-title">{r.title}</span>
               {r.season && <span className="acc-season">{r.season}</span>}
-              <span className="rep-kind">{r.kind}</span>
               {period(r.filters) && (
                 <span className="rep-period" title="The period this report covers">
                   {period(r.filters)}
@@ -397,9 +353,9 @@ export default function Report() {
       <ConfirmDialog
         open={!!toDelete}
         danger
-        title="Delete this report?"
+        title="Delete this run?"
         message={toDelete
-          ? `\u201c${toDelete.title}\u201d will be removed. The styles it covers are not affected.`
+          ? `“${toDelete.title}” will be removed. The styles it covers are not affected.`
           : ''}
         confirmLabel="Delete"
         onCancel={() => setToDelete(null)}

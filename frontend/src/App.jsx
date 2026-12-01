@@ -1,9 +1,10 @@
-import { Component, Suspense, lazy, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import { readSession, isOperator, SESSION_EXPIRED } from './session.js';
 import DevBanner from './components/DevBanner.jsx';
+import { useSeason, applySeasonTheme } from './season.js';
 
 /**
  * Each page is its own chunk, fetched on first visit and then held for ever
@@ -90,6 +91,14 @@ class ChunkBoundary extends Component {
 
 export default function App() {
   const [session, setSession] = useState(readSession);
+  // The chosen season colours the whole app, including the page background
+  // and the login screen, so it is painted onto <html> from up here rather
+  // than by the front door — which is one route among ten.
+  //
+  // Layout, not effect: an ordinary effect paints after the first frame,
+  // which is a flash of the wrong season on every page load.
+  const season = useSeason();
+  useLayoutEffect(() => { applySeasonTheme(season); }, [season]);
 
   // The token can die while the tab is open — it is good for twelve hours and
   // nobody closes a tab. api.js clears it and fires this; without it the page

@@ -4,6 +4,8 @@ import { CirclePlus, ClipboardList, TextSearch, Ruler, Shirt, Printer, ListCheck
 import { Field } from '../components/ui.jsx';
 import { api } from '../api.js';
 import Wordmark from '../components/Wordmark.jsx';
+import SeasonTag from '../components/SeasonTag.jsx';
+import { readSeason, writeSeason, useSeason } from '../season.js';
 
 /**
  * The design sheets: which yarn sits in each knit slot, per colourway.
@@ -527,7 +529,13 @@ export default function Design() {
   const [params, setParams] = useSearchParams();
   const [meta, setMeta] = useState(null);
   const [rows, setRows] = useState(null);
-  const [season, setSeason] = useState(params.get('season') || '');
+  // Chosen on the front door, not here. A link that names a season is
+  // adopted for the whole app, the same way the Matrix does it.
+  useLayoutEffect(() => {
+    const fromLink = params.get('season');
+    if (fromLink && fromLink !== readSeason()) writeSeason(fromLink);
+  }, []); // eslint-disable-line
+  const season = useSeason();
   const [collection, setCollection] = useState(params.get('collection') || '');
   const [query, setQuery] = useState('');
 
@@ -593,12 +601,12 @@ export default function Design() {
       <header className="band">
         <div className="band-row">
           <Wordmark />
-          <Link to="/new" className="band-link"><CirclePlus size={19} /> Add new</Link>
           <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
           <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Report</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
+          <SeasonTag />
         </div>
       </header>
 
@@ -613,17 +621,8 @@ export default function Design() {
           </p> */}
 
           <div className="chk-filters">
-            <Field label="Season" hint="Required">
-              <select className="input" value={season} required
-                onChange={(e) => setSeason(e.target.value)}>
-                <option value="">Choose a season…</option>
-                {(meta?.seasons || []).map((s) => (
-                  <option key={s.code} value={s.code}>{s.code}</option>
-                ))}
-              </select>
-            </Field>
             <Field label="Collection"
-              hint={season ? `${collections.length} in ${season}` : 'Pick a season first'}>
+              hint={season ? `${collections.length} in ${season}` : 'No season chosen'}>
               <select className="input" value={collection} disabled={!season}
                 onChange={(e) => setCollection(e.target.value)}>
                 <option value="">
@@ -633,7 +632,7 @@ export default function Design() {
               </select>
             </Field>
             {rows?.length > 0 && (
-              <Field label="Find a style" hint="Matches the name or the style code">
+              <Field label="Find a style">
                 <input className="input" type="search" value={query}
                   placeholder="e.g. ARGYLE, or K59Y2IW092"
                   onChange={(e) => setQuery(e.target.value)} />
@@ -651,7 +650,8 @@ export default function Design() {
 
         {!season && (
           <p className="result-count mx-waiting">
-            Pick a season to see its design sheets.
+            No season chosen. Pick one on the <Link to="/">main menu</Link>
+            {' '}to see its design sheets.
           </p>
         )}
         {season && rows === null && (

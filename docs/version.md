@@ -13,6 +13,273 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
+## v1.1d — one season, chosen once
+
+**2026-11-30** · base `98f9d13` · commit hash to be filled in
+
+The boss's note on the dashboard asked for a season filter at the top
+"instead of each page". This is that, taken at its word: the season is
+asked for once, at the front door, and every screen behind it opens in
+that season. The app also puts the season's colours on, so there is never
+a question which one is on screen.
+
+### Added
+
+**The front door is a season gate.** `/` now opens on a panel asking which
+season, and nothing else — the cards are not drawn until one is chosen.
+They were all links to screens that would only have asked the same
+question on arrival.
+
+- Remembered in `localStorage` (`im-master:season`), not in React state at
+  the top. The pages are separate chunks reached by their own addresses,
+  and a reload on `/matrix` has to land in the same season as the tab that
+  opened it.
+- Changing it anywhere changes it everywhere, in the same tab and in the
+  others — two tabs on two seasons in two palettes is exactly the
+  confusion this removes. `useSeason()` subscribes through
+  `useSyncExternalStore`, and the `storage` event carries it between tabs.
+- The Matrix card also carries `?season=` in its address, so it is a link
+  somebody can send.
+
+**The app wears the season.** A season code is `S` or `F` and two digits,
+so the first letter is all it takes. `S` is spring — sage, cream, deep
+forest; `F` is fall — oatmeal, terracotta, mocha. Both are from the
+references the team picked.
+
+- **Nothing here is structural.** Each season is a block of token
+  overrides on `:root[data-season="…"]`: `--bg`, `--band-dark`,
+  `--green-deep`, `--accent-rgb`, `--tan`, `--border`, `--inset`. Screens
+  written months ago follow the season without being touched, and screens
+  written tomorrow follow it by using the tokens like everything else.
+- Which only works while the tinted rules *read* the token. Ten rules
+  mixed the old green by hand as `rgba(47, 107, 92, …)` — a literal green
+  left behind would have stayed green in a fall season, on one control.
+  They now read `rgba(var(--accent-rgb), …)`, and the test fails if a
+  literal comes back.
+- The attribute goes on `<html>`, not on a wrapper, so the page
+  background and the print sheet are inside it too. Applied in a *layout*
+  effect in `App.jsx`: an ordinary effect paints after the first frame,
+  which is a flash of the wrong season on every page load.
+- No season chosen means no attribute and no palette. Not a default — a
+  season code nobody planned for must not be given a palette at random.
+
+**The season changes with a fade.** The whole app repaints, and that is
+worth watching rather than blinking — half a second, background, border,
+text and shadow. One broad rule on `*`, which is only affordable because
+it hangs off `data-season-shift`, an attribute `season.js` puts on for
+460ms and takes off again: a permanent transition on every element is paid
+for on every hover of every cell of a sheet with a few thousand of them.
+A page load does not fade — there is nothing to fade from — and neither
+does choosing the season that is already chosen. `prefers-reduced-motion`
+turns it off.
+
+**The 000-AV Matrix**, the fourth sheet. SY-AV asked of the other
+channel: what is available to sell to wholesale, one picture per colour.
+One body serves both — written twice they drift, and a fix to the photo
+frame would land on one sheet and not the other. `avColorways(row, which)`
+in `channel.js` is the only difference between them, and `syColorways` is
+now that function asked for SY.
+
+- **A colour sold BOTH ways is on both sheets.** They are not two halves
+  of one list, and an exclusive split would quietly empty 000-AV of
+  everything that also sells on SY.
+- A colour of a wholesale-only garment is on it without anybody having
+  filled the column in — the same inheritance the SY sheet uses.
+
+**The Shoot sheet**, the fifth, and the sixth card. Every colour of the
+season in a frame, opening on the ones with no photograph — which is what
+makes it a list of work rather than a gallery. It is the AV body again
+with no channel in it: a garment is photographed in a colour whoever it
+is going to be sold to, so `avColorways(row, 'all')` takes the lot. The
+filter uses the same `colorwayPhoto` rule the frame itself draws by, so
+what is listed is exactly what comes up empty, and the frames upload the
+same way. Today that is 1,466 of 1,467 styles.
+
+**The front door has sections, and the matrices are the first.** Master,
+SY-AV, Pricing, 000-AV, Sales Historical and Shoot are cards under one
+heading rather than one card called *Matrix* with the sheets hidden
+behind it — which was the
+boss's objection to the old dashboard: the name says the cabinet, not what
+is in it. Each card lands on its sheet (`?sheet=`), and switching between
+them on the page is still a click rather than a page load. Three to a
+row, in a grid rather than a wrapping flex line, so a card in a row of
+one is as wide as a card in a row of three and the columns line up down
+the page. Colour is the second section, holding Color Board. A name and a picture of the sheet
+on each card and nothing else.
+
+**Sales Historical is the fifth card** in Matrices, and the Report screen
+is now that and nothing else. It was the general report desk — any kind
+of report, named and carried through draft, submitted and approved — and
+only one kind was ever run. The Matrix Master form beside it had already
+been commented out, which left a tab bar over one tab and a *Kind* picker
+with one answer.
+
+- The page makes and lists `sales history` runs only. Reports of other
+  kinds filed before this are still in the table; they are simply not on
+  this screen.
+- **The season is picked on the form**, as on the Matrix, and holds no
+  local copy — choosing one there moves the whole app. The *period* is
+  this screen's own question: a season's sales are asked about over
+  whatever weeks are being looked at, which is why it keeps a screen
+  rather than becoming a sixth tab.
+- A run is still a report: the same trail of who prepared it and who
+  approved it, and the same held filters rather than a frozen copy of the
+  rows, so opening one shows the figures as they are now.
+- It keeps its own screen rather than becoming a fifth tab on the Matrix,
+  because it asks for a period as well as a season — a form, not a tab.
+- `MatrixSalesHistory.jsx` is no longer rendered. Its search box had been
+  commented out, so the panel drew nothing; the file is still there for
+  whenever the lookup comes back.
+
+**A search box on the front door**, at the right above the sections. It
+narrows the cards rather than searching the data — the boards are what is
+being chosen between, and there are seven of them, not seven thousand.
+
+- **It matches words that are not on the cards.** Each board carries a
+  `find` line in `boards.js`: "photos" reaches Shoot, "price" reaches
+  Pricing, "swatches" reaches Color Board. The cards themselves stay a
+  name and a picture.
+- Two words narrow rather than widen — every keystroke bringing more back
+  is the opposite of searching — and both spellings of colour work.
+- **Enter opens the board when only one is left.** On three matches it
+  does nothing, because picking one would be a guess.
+- A section with no matches is not drawn; no matches at all says so.
+- The board list moved out of `Home.jsx` into `boards.js`, with the
+  colour app's address, so the card and the Enter key cannot send you to
+  two different places.
+
+**Browse is back on the front door**, under a heading of its own,
+Indexes. It is not a matrix — the matrices are what you work in, Browse
+is how you find the one style you are after — so it is a section rather
+than a seventh card in Matrices. It is a board like the others
+(`INDEXES` in `boards.js`), which means the search box finds it: "browse"
+of course, but also "lookup" and "index".
+
+**Browse opens in the chosen season.** It used to open on every season
+at once, which is right for "find me that style from two years ago" and
+wrong the other ninety-nine times, when the style is in the season being
+worked on. All seasons is still one pick away. The season is read on the
+way in rather than followed, so a filter cannot move under a search in
+progress — and picking a different season here moves the whole app to
+it, so going on to the Matrix does not land you back in the one you just
+left. Choosing "All seasons" widens the search without changing the
+season — but it does take the season's colours off: a list spanning
+every season under one season's palette is the page contradicting
+itself, so the app drops to the neutral colours the front door wears
+before a season is picked. Only the paint; the season is still chosen,
+and leaving Browse puts it straight back on. Browse is the one screen
+allowed to be outside a season, so it is the only one that says so.
+
+**The status pills are gone from Sales Historical** — All, draft,
+submitted, approved, rejected. Nobody here sends a sales sheet for
+approval, so four of the five always matched nothing and the fifth was
+every row. The list is asked for once now rather than on every pill,
+and `.rep-filters` and `.btn-chip.on` went with them, the second having
+had no other user.
+
+The workflow underneath is still there: each row carries its status, and
+Send for approval / Approve / Send back still set it. Say the word and
+that goes too — it reaches the API and the reports table, so it is a
+bigger pull than the pills were.
+
+**A Sign out button**, at the right of the front door's band and of
+Browse's. There was no way out before: the session is kept in the
+browser and lasts twelve hours, so somebody who clicked "Continue as
+guest" once was a guest for the rest of the day, with the password
+screen unreachable short of clearing site data. That is why it is on
+Browse as well — a guest never sees the front door.
+
+Signing out is this browser forgetting its token. Nothing is revoked
+server-side because nothing is stored there: the token is signed, not
+kept, and it expires on its own. It travels the same wire as an expired
+token (`SESSION_EXPIRED`), so there is one path back to the login
+screen rather than two. **The chosen season is not cleared** — it is how
+the team works, not who they are. No confirmation either: it costs a
+password to undo, and the screens holding unsaved work do not show the
+button.
+
+**And its band is the wordmark now**, the same as the Matrix and Sales
+Historical: the front door is how you get from one board to another, so
+the five links that put the whole app in the band of a screen one click
+in are commented out with the rest. The routes still work.
+
+The nav-band test had quietly stopped checking any of this: it read the
+band with a regex, and a commented-out `<Link>` still looks like a link
+to a regex, so every band hidden since 26 Nov was still "linking to
+every other page". It strips the comments now, and the four pages with
+deliberately bare bands state what they have left.
+
+**The cards show a miniature of the sheet rather than an icon**
+(`SheetThumb.jsx`): rows of Matrix cards with their two rules, a grid of
+colour photos, a photo beside a money table, a table of sold quantities.
+The shapes tell them apart faster than icons did. Drawn, not rendered
+from data — the front door has to open instantly, and a real preview
+would mean fetching a season before anything could be painted, then
+showing near-empty boxes for a season nobody has filled in. The trade is
+that a redesigned sheet has to have its miniature told, which is why they
+are blocks and rules and nothing that pretends to be content.
+
+### Changed
+
+- **The season pickers are gone from the checklist and the design
+  sheets**, which asked the question the front door already asked. Their
+  bands now *say* which season instead, as a link back to the front door
+  — a page that states the season without offering a way to change it
+  sends people hunting for the picker that used to be there.
+- **The Matrix kept its picker.** That is where seasons are compared — a
+  sheet is read against last year's — and going out to the front door and
+  back to do it is three clicks for one question. It holds no season of
+  its own: picking there writes the app's, so the next screen opens where
+  this one was left, and the band does not say it a second time.
+- **Adding a season moved to the front door** with the picker it stood
+  beside: that panel is the only screen that lists the seasons now, so it
+  is the only one that can make one. Same `^[SF]\d{2}$` check, same
+  landing in the season just made. Adding a *collection* stayed on the
+  Matrix — a collection belongs to a season, and that is the screen where
+  a season's blocks are worked on.
+- **A new style still starts in the chosen season.**
+- **The sales sheet's channel pill is gone.** It sat under every photo
+  saying `000 ONLY` / `SY ONLY` / `BOTH`, while the number above the
+  photo was already coloured by the same channel — the same fact twice,
+  and the pill cost a row of height on a card that has to fit A4. The key
+  now points at the number, and says what an uncoloured one means: BOTH,
+  or nobody filled it in. BOTH was the one thing the pill said that the
+  number does not, and the Matrix card had already made that choice
+  deliberately — colouring the ordinary case would leave only the blanks
+  unmarked.
+- **Add is gone from the front door and from every band.** A style is
+  added from inside the sheet it will sit in — `AddStyle`, on the Matrix
+  Master grid, where the season and the collection are already decided.
+  `/new` is untouched and still opens if you type it.
+- **Sales Historical's band is down to the wordmark.** The
+  row of sheets at the top of the page is how you get to the other
+  matrices from there; the five band links put the whole app back in
+  front of you one click in, which is what the Matrix hid them for.
+- **A link still wins, and is adopted.** `/matrix?season=F29` opens F29
+  whatever the app is set to — a link is somebody pointing at a particular
+  sheet. It is written to the app's season rather than held on the page,
+  so the band and the sheet cannot end up saying two different things.
+- **A new style's season is checked against the list** before it is used.
+  A code remembered from months ago may since have been deleted, and the
+  editor would have carried a season with no row behind it.
+- `SEASON_NAMES` in `PrintSheet.jsx` now reads `SEASON_WORD` from the new
+  `season.js` instead of keeping its own copy of the same two words.
+
+### Still open
+
+1. **One page still has a season field, on purpose.** Browse searches
+   across every season. Sales Historical lost its own and follows the app
+   like the rest.
+2. **A screen opened with no season chosen** says so and points at the
+   main menu. That is only reachable by typing an address — the front door
+   draws no cards until a season is picked.
+3. Everything v1.1c left open: the hand-copied backend files; Browse,
+   Report, Checklist and Design still hidden; the pens not drawn from the
+   channel; nothing imported into `whs_channel`; the five unexplained
+   legend keys.
+
+---
+
 ## v1.1c — the SY-AV sheet, and a photo per colour
 
 **2026-11-28** · base `3bb336f` · commit hash to be filled in

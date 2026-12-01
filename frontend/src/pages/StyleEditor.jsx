@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Search, Camera, Shirt, Box, BadgeDollarSign, PackageOpen, Truck, Ruler, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { cascadeChannel, channelOf } from '../channel.js';
+import { readSeason } from '../season.js';
 import { roundFixed } from '../format.js';
 import {
   Field, TextInput, PriceInput, CheckBox, Combo, ConfirmDialog, useToast,
@@ -200,7 +201,14 @@ export default function StyleEditor() {
     api.meta().then((m) => {
       setMeta(m);
       if (!id) {
-        const f = emptyForm(m.seasons.at(-1)?.code || '');
+        // A new style lands in the season the app is pointed at. The newest
+        // season is only the fallback now — and the chosen one is checked
+        // against the list, because a code remembered from months ago may
+        // since have been deleted.
+        const codes = (m.seasons || []).map((x) => x.code);
+        const chosen = readSeason();
+        const f = emptyForm(codes.includes(chosen) ? chosen
+          : m.seasons.at(-1)?.code || '');
         f.sizes = m.sizes.map((size) => ({ size, weight_kg: '' })); // all sizes pre-ticked
         hydrate(f);
       }
@@ -432,7 +440,7 @@ export default function StyleEditor() {
               other screen she can reach. The routes are untouched.
           <Link to="/browse" className="band-link"><Search size={18} /> Browse / Edit</Link>
           <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Report</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <Link to="/design" className="band-link"><Palette size={18} /> Design</Link> */}
 

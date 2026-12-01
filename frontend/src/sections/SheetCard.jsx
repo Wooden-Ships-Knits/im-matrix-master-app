@@ -820,18 +820,10 @@ function SheetCard({
         )}
       </div>
 
-      {/* Which channels the style sells through. Kept even when the style
-          carries no badge, so the table below starts at the same height on
-          every card. */}
-      {view === 'sales' && (
-        <div className="sheet-badges">
-          {CHANNEL_MARK[s.whs_channel] && (
-            <span className={`sheet-chan ${CHANNEL_MARK[s.whs_channel]}`}>
-              {s.whs_channel}
-            </span>
-          )}
-        </div>
-      )}
+      {/* No channel pill. The sales sheet used to carry one under every
+          photo; the number above the photo is already coloured by the
+          same channel (idx-whs / idx-sy), so the pill was the same fact
+          twice and a row of card height to say it. */}
 
       {/* Beside the card rather than in it: at 160px there is no room to
           write in, and the photo clips its own contents. */}

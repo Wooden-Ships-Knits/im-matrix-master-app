@@ -6,6 +6,7 @@ import { api } from '../api.js';
 // arranges there is what comes out of the printer.
 import SheetCard, { qty, sum, attributesOf, numberCards } from '../sections/SheetCard.jsx';
 import { CheckBox } from '../components/ui.jsx';
+import { SEASON_WORD } from '../season.js';
 
 // What fits on one A4 sheet, landscape, and still reads across a table.
 // Adjustable from the toolbar: how much fits depends on how tall the cards
@@ -159,10 +160,12 @@ const surfacesFor = (sy, whs) => [
   ['Highlight behind the name', 'WHS 000', whs],
 ];
 
+// The colour of the NUMBER above each photo. BOTH is not in the list: it
+// is the ordinary case and colouring it would leave only the blanks
+// unmarked, which says the opposite of what is meant.
 const CHANNEL_LEGEND = [
   ['whs', '000 ONLY', 'Wholesale only. Not sold on the SY web store, so an empty SY column is expected, not a gap.'],
   ['sy', 'SY ONLY', 'SY web store only. Not sold through wholesale, so an empty 000 column is expected.'],
-  ['both', 'BOTH', 'Released on both channels, so a quantity is expected in either column.'],
 ];
 
 /**
@@ -245,7 +248,8 @@ const cutPages = (items, perPage, isWide) => {
 };
 
 
-const SEASON_NAMES = { S: 'SPRING', F: 'FALL' };
+// Named here as well because the sheet's own slicing test cuts on it.
+const SEASON_NAMES = SEASON_WORD;
 const seasonTitle = (code) => (code
   ? `${SEASON_NAMES[code[0]] || ''} ${code.slice(1)}`.trim()
   : 'ALL SEASONS');
@@ -634,7 +638,7 @@ export default function PrintSheet() {
               </>)}
 
               <div className="sheet-legend-chan">
-                <strong>CHANNEL</strong>
+                <strong>CHANNEL — on the number</strong>
                 {CHANNEL_LEGEND.map(([key, label, text]) => (
                   <span className="sheet-legend-chan-item" key={key}>
                     <i className={`sheet-key chan-${key}`} aria-hidden="true" />
@@ -642,7 +646,7 @@ export default function PrintSheet() {
                   </span>
                 ))}
                 <span className="sheet-legend-chan-item plain">
-                  No badge: the workbook did not say which.
+                  No colour: BOTH, or the workbook did not say which.
                 </span>
               </div>
             </div>

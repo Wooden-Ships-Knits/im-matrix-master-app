@@ -11,6 +11,7 @@
 import fs from 'fs';
 
 const src = fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8');
+const cssSrcEarly = fs.readFileSync('frontend/src/styles.css', 'utf8');
 const card = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
 const sheetSrc = fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8');
 
@@ -1047,16 +1048,34 @@ const banded = fs.readdirSync('frontend/src/pages')
                    .includes('className="band-row"'));
 is(banded.filter((f) => !(f in PAGE_ROUTE)), [],
    'every page with a band is one this test knows about');
+// Four bands were emptied once the front door became the way between
+// boards; what each has LEFT is listed here, so emptying one by accident
+// still fails. The hidden links are still in the file as comments, which
+// read as links to a regex, so the comments come out first.
+const BARE_BAND = {
+  'Matrix.jsx': [], 'Browse.jsx': [], 'Report.jsx': [],
+  // The editor keeps its one way back to the sheet the style sits in.
+  'StyleEditor.jsx': ['/matrix'],
+};
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
-  const band = cut(src, '<div className="band-row">', '</header>');
+  const band = cut(src, '<div className="band-row">', '</header>')
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
   const links = [...band.matchAll(/to="(\/[a-z]*)"\s+className="band-link"/g)]
     .map((m) => m[1]);
-  // Its own page is not a link on it, and everything else is.
-  const want = ['/new', '/matrix', '/browse', '/colors', '/design', '/checklist', '/report']
-    .filter((r) => r !== own && !(page === 'StyleEditor.jsx' && r === '/new'));
+  if (page in BARE_BAND) {
+    is(links, BARE_BAND[page], `${page} keeps only the band links it should`);
+    continue;
+  }
+  // Its own page is not a link on it, and everything else is. /new is
+  // not on the list at all: a style is added from inside the sheet it
+  // will sit in (AddStyle, on the Matrix Master grid), where the season
+  // and the collection are already decided. The route still opens.
+  const want = ['/matrix', '/browse', '/colors', '/design', '/checklist', '/report']
+    .filter((r) => r !== own);
   is(want.filter((r) => !links.includes(r)), [],
      `${page} links to every other page`);
+  is(links.includes('/new'), false, `${page} has no Add new in its band`);
   // Design goes last wherever it appears — asked for, and the bands are
   // edited one file at a time, so the order drifts without a check.
   is(links.includes('/design') ? links[links.length - 1] : '/design', '/design',
@@ -1558,7 +1577,7 @@ is(rebuilt, [], 'no query anywhere assembles a yarn label out of prefix and code
 console.log('\n-- a colourway has a channel of its own --');
 const chanSrc = fs.readFileSync('frontend/src/channel.js', 'utf8');
 const { channelOf, channelParts, styleAllows, syColorways,
-        cascadeChannel, effectiveChannel } = await import(
+        cascadeChannel, effectiveChannel, avColorways } = await import(
   'data:text/javascript,' + encodeURIComponent(chanSrc));
 
 // The vocabulary is written out in three places — channel.js makes the
@@ -1636,6 +1655,36 @@ is(cellText({ weight_sm: 0.2435 }, 'weight_sm'), '0,244',
 is(cellText({ weight_sm: null }, 'weight_sm'), '',
    'and an unweighed style is a blank, not "null"');
 is(cellText({ gg: null }, 'gg'), '', 'an empty column cell is the blank value');
+
+// ---- the way out ----
+// A guest session is remembered like any other, so before this there was
+// no way back from "Continue as guest" except clearing site data.
+console.log('\n-- signing out --');
+const sessSrc = fs.readFileSync('frontend/src/session.js', 'utf8');
+const outSrc = fs.readFileSync('frontend/src/components/SignOut.jsx', 'utf8');
+is(/export const signOut = \(\) => \{\n\s*writeSession\(null\);/.test(sessSrc),
+   true, 'signing out forgets the token');
+// The same ending as an expired token, down the wire the app is already
+// listening on — a second route to the login screen is a second route
+// to get wrong.
+is(/window\.dispatchEvent\(new Event\(SESSION_EXPIRED\)\);/.test(sessSrc), true,
+   'and tells the app the way it already hears it');
+is(/window\.addEventListener\(SESSION_EXPIRED, signedOut\);/
+   .test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
+   'which is a listener that exists');
+// The season is how the team works, not who they are.
+is(/im-master:season/.test(sessSrc), false,
+   'signing out does not take the chosen season with it');
+is(/onClick=\{signOut\}/.test(outSrc), true, 'the button calls it');
+// On the two screens that have one, and on the guest's in particular:
+// Browse is the whole app for a guest.
+const outOn = ['Home.jsx', 'Browse.jsx'].filter((f) => /<SignOut \/>/
+  .test(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')));
+is(outOn, ['Home.jsx', 'Browse.jsx'],
+   'the front door has it, and so does the one screen a guest can reach');
+// Laid out in the row it would shove the centred wordmark off centre.
+is(/\.home-band \{ position: relative; \}/.test(cssSrcEarly), true,
+   'and on the front door it is placed over the band, not in it');
 
 console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
@@ -1824,7 +1873,8 @@ console.log('\n-- the front door --');
 // not own color-board.pt-infashion.com — pointed at an off-site address it
 // goes nowhere at all, silently.
 const hmSrc = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
-is(/const COLOR_BOARD = 'https:\/\/color-board\.pt-infashion\.com'/.test(hmSrc),
+is(/export const COLOR_BOARD = 'https:\/\/color-board\.pt-infashion\.com'/
+   .test(fs.readFileSync('frontend/src/boards.js', 'utf8')),
    true, 'the colour app has one address, written once');
 is(/<a href=\{COLOR_BOARD\} className="home-card">/.test(hmSrc), true,
    'and the card is an anchor, not a router Link');
@@ -1976,11 +2026,60 @@ is(syColorways({}), [], 'a row with no colours is empty, not an error');
 is(syColorways({ colorways: ['A', 'B'] }), [],
    'a sheet of unset colours is empty by default, and says so');
 
+// The same question of the other channel. A colour on BOTH is on both
+// sheets — they are not two halves of one list, and an exclusive split
+// would quietly empty 000-AV of everything sold on SY as well.
+const avRow = {
+  colorways: ['AZURE SLATE', 'BLACK', 'KHAKI', 'PLUM'],
+  colorway_channels: { 'AZURE SLATE': 'SY ONLY', BLACK: 'BOTH',
+                       KHAKI: '000 ONLY' },
+};
+is(avColorways(avRow, '000'), ['BLACK', 'KHAKI'],
+   '000 ONLY and BOTH are on the 000-AV sheet, SY ONLY is not');
+is(avColorways(avRow, 'sy'), syColorways(avRow),
+   'and the SY sheet is the same function asked the other way');
+is(avColorways(avRow, '000', true), ['BLACK', 'KHAKI', 'PLUM'],
+   'the unset colour joins that sheet too, only when asked for');
+// A colour of a one-channel style inherits it, on either sheet.
+is(avColorways({ colorways: ['A'], whs_channel: '000 ONLY' }, '000'), ['A'],
+   'a colour of a wholesale-only style is on 000-AV without being told');
+is(avColorways({ colorways: ['A'], whs_channel: '000 ONLY' }, 'sy'), [],
+   'and is not on SY-AV');
+
 const syMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
-is(/const SHEETS = \['master', 'pricing', 'syav'\]/.test(syMx), true,
-   'the page offers three sheets');
+is(/const SHEETS = \['master', 'pricing', 'syav', '000av', 'shoot'\]/.test(syMx),
+   true, 'the page offers five sheets');
 is(/sheet === 'master' \? '' : sheet/.test(syMx), true,
-   'master stays out of the URL, so the other two can be linked to');
+   'master stays out of the URL, so the other three can be linked to');
+// One body for the two availability sheets. Written twice, they drift:
+// a fix to the photo frame lands on one sheet and not the other.
+is((syMx.match(/className="sy-grid"/g) || []).length, 1,
+   'and the two AV sheets are one body, not two');
+is(/const av = AV_OF\[sheet\] \|\| null;/.test(syMx), true,
+   'which knows which channel it is being asked about');
+// And asks for that channel. Hard-code 'sy' here and the 000-AV tab shows
+// the SY list under the other name, which nothing else would catch.
+is(/colours: avColorways\(r, av, syUnset\)/.test(syMx), true,
+   'and asks for the channel it is on, not always SY');
+
+// ---- Shoot ----
+// A garment is photographed in a colour whoever it is going to be sold
+// to, so the shoot sheet asks about no channel at all. Give it one and
+// half the work to do disappears off the list.
+is(avColorways(avRow, 'all').length, 4,
+   'the shoot sheet takes every colour, whatever its channel');
+is(avColorways({ colorways: ['A'], whs_channel: 'SY ONLY' }, 'all'), ['A'],
+   'including a colour nobody has placed');
+is(/const shoot = av === 'all';/.test(syMx), true,
+   'and the page knows when it is the shoot sheet');
+// It is a list of work, so it opens on what is left — and by the SAME
+// rule the frame draws by, or it would list colours that then show a
+// photo.
+is(/checked=\{shootLeft\} onChange=\{setShootLeft\}/.test(syMx), true,
+   'which opens on the colours still to shoot');
+is(/!shoot \|\| !shootLeft\n\s*\|\| !colorwayPhoto\(r\.colorway_photos\?\.\[c\],\n\s*c === \(r\.colorways \|\| \[\]\)\[0\], r\.image_path\)\)\)/
+   .test(syMx), true,
+   'by the same rule the frame itself draws by, and only when ticked');
 // The tab that was commented out on 26 Nov is back.
 is(/onClick=\{\(\) => setSheet\('pricing'\)\}>Pricing Matrix<\/button>/.test(syMx),
    true, 'and the Pricing Matrix tab is no longer hidden');
@@ -2165,6 +2264,343 @@ is(/\{details && \(\n\s*<dl className="sheet-attrs">/.test(card), true,
    'and the attribute rows are gated on the prop');
 is(/^\s*details = true,$/m.test(card), true,
    'which defaults to on, so the Matrix screen is untouched');
+
+console.log('\n-- the channel is on the number, and only there --');
+// The sales sheet carried a 000 ONLY / SY ONLY / BOTH pill under every
+// photo as well as colouring the number above it. The same fact twice,
+// and the pill cost a row of height on a card that has to fit A4.
+is(/sheet-chan/.test(card), false, 'no channel pill under the photo');
+is(/sheet-chan|sheet-badges/.test(cssSrcEarly), false,
+   'and nothing left in the stylesheet to draw one');
+// Which only works while the number is still coloured.
+is(/const className = `sheet-index\$\{tone \? ` idx-\$\{tone\}` : ''\}`;/
+   .test(card), true, 'the number carries the channel instead');
+// A printer drops background colour by default, and the colour IS the
+// message now — the pill used to be in this list.
+is(/\.sheet-index\[class\*="idx-"\], \.sheet-key \{/.test(cssSrcEarly), true,
+   'and prints in colour rather than coming out blank');
+// BOTH was the one thing the pill said that the number does not, so the
+// legend has to say what no colour means.
+is(/No colour: BOTH, or the workbook did not say which\./.test(sheetSrc), true,
+   'the key says what an uncoloured number means');
+
+console.log('\n-- one season, chosen once --');
+// The season is asked for at the front door and every screen takes it from
+// there. Two things can go quietly wrong: the letter stops choosing a
+// palette, and a page stops reading the chosen season — both of which look
+// like "it just does not do that any more" rather than an error.
+const seasonSrc = fs.readFileSync('frontend/src/season.js', 'utf8');
+const { SEASON_WORD, seasonTheme, seasonName } = await import(
+  'data:text/javascript,' + encodeURIComponent(
+    cut(seasonSrc, 'export const SEASON_WORD', 'export const readSeason')));
+
+is(seasonTheme('S27'), 'spring', 'an S season is spring');
+is(seasonTheme('F29'), 'fall', 'an F season is fall');
+is(seasonTheme('s27'), 'spring', 'and the letter is read either way round');
+// Not a default: with no season the app wears its own colours, and a code
+// nobody planned for must not be given a palette at random.
+is(seasonTheme(''), '', 'no season is no palette');
+is(seasonTheme('X27'), '', 'and neither is a letter that means nothing here');
+is(seasonName('S27'), 'SPRING 27', 'S27 reads as SPRING 27');
+is(seasonName('F29'), 'FALL 29', 'F29 reads as FALL 29');
+is(seasonName('X27'), 'X27', 'an unknown letter keeps its own code');
+is(seasonName(''), '', 'and nothing chosen says nothing');
+
+// One list of the two words. The printed sheet had its own copy.
+const psSrc = fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8');
+is(/const SEASON_NAMES = SEASON_WORD;/.test(psSrc), true,
+   'the print sheet takes the season words from season.js');
+is(SEASON_WORD.S === 'SPRING' && SEASON_WORD.F === 'FALL', true,
+   'which are the capitals paper wants');
+
+// The palette is tokens, not new rules: a season redefines what the rest of
+// the stylesheet already reads, so screens written before this follow it.
+const cssSrc = fs.readFileSync('frontend/src/styles.css', 'utf8');
+for (const theme of ['spring', 'fall']) {
+  is(new RegExp(`:root\\[data-season="${theme}"\\] \\{`).test(cssSrc), true,
+     `${theme} is a block of token overrides on :root`);
+  is(new RegExp(`:root\\[data-season="${theme}"\\][^}]*--hero-bg:`).test(cssSrc),
+     true, `and ${theme} sets the panel's own ground`);
+  is(new RegExp(`:root\\[data-season="${theme}"\\][^}]*--accent-rgb:`).test(cssSrc),
+     true, `and the accent every tinted rule is mixed from`);
+}
+// Which only works while the dozen tinted rules read the token. A literal
+// green left behind stays green in a fall season, on one control.
+is(/rgba\(47, 107, 92/.test(cssSrc), false,
+   'no rule mixes the old green by hand any more');
+is(/var\(--band-dark\)/.test(cssSrc), true,
+   'and the dark header reads a token too');
+
+// The front door. The cards are not drawn before a season is chosen —
+// every one of them opens a screen that would only ask again.
+const seasonHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+is(/\{season && \(\n\s*<main className="home-main">/.test(seasonHome), true,
+   'the boards appear once a season is chosen');
+is(/onChange=\{\(e\) => writeSeason\(e\.target\.value\)\}/.test(seasonHome), true,
+   'and the picker writes it where every page reads it');
+// One place says where a board opens, so the card and the search box's
+// Enter key cannot disagree.
+is(/const hrefFor = \(\{ sheet, page \}\) => \(\n\s*page \|\| \(`\/matrix\?season=\$\{encodeURIComponent\(season\)\}`/
+   .test(seasonHome), true,
+   'and each sheet card carries the season in the address as well');
+
+// The four sheets of the Matrix are four cards, not one card called
+// "Matrix" with the sheets hidden behind it — the name of the cabinet
+// instead of what is in it was the objection to the old dashboard.
+const boardsSrc = fs.readFileSync('frontend/src/boards.js', 'utf8');
+const HOME_SHEETS = [...boardsSrc.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
+  .map((m) => [m[1], m[2]]);
+is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['pricing', 'Pricing'],
+                 ['000av', '000-AV'], ['shoot', 'Shoot']],
+   'the front door lists every sheet the Matrix has');
+// Which only works while those ids are the ones the Matrix answers to.
+is(HOME_SHEETS.map(([id]) => id || 'master')
+   .filter((id) => !new RegExp(`'${id}'`).test(syMx.match(/const SHEETS = \[[^\]]+\]/)[0])),
+   [], 'and every one of them is a sheet the Matrix page knows');
+is(/<h2 className="home-section-title">Matrices<\/h2>/.test(seasonHome), true,
+   'under a heading of their own');
+
+// ---- the search box ----
+// Ten boards is not a haystack, but the words people type for them are
+// not the words on them: "photos" is Shoot and "price" is Pricing.
+const { boardHit, matchBoards, MATRICES: BOARDS, COLOUR: COLOURS,
+        INDEXES: INDEX_BOARDS } = await import(
+  'data:text/javascript,' + encodeURIComponent(boardsSrc));
+const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(COLOURS, q),
+                     ...matchBoards(INDEX_BOARDS, q)].map((b) => b.label);
+
+is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
+              'Sales Historical', 'Color Board', 'Browse'],
+   'an empty box shows every board, in its own order');
+is(hits('photos'), ['SY-AV', '000-AV', 'Shoot'],
+   'a word nobody can see on a card still finds it');
+is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
+is(hits('sales'), ['Sales Historical'], 'and "sales" the sales matrix');
+is(hits('000'), ['000-AV'], 'a number is a word like any other');
+// Colour and color: the board is spelled one way and asked for both.
+// The AV sheets answer too, and should — they are grids of colours.
+is(hits('colour'), ['SY-AV', '000-AV', 'Color Board'],
+   'colour finds the colour board and the sheets of colours');
+is(hits('COLOR'), ['SY-AV', '000-AV', 'Color Board'],
+   'in any case, either spelling');
+is(hits('swatches'), ['Color Board'], 'and a word only it owns finds it alone');
+// Two words narrow. Widening on the second word would make every extra
+// keystroke bring MORE back, which is the opposite of searching.
+is(hits('av wholesale'), ['000-AV'], 'a second word narrows rather than widens');
+is(hits('zzz'), [], 'and nothing is nothing, not everything');
+is(boardHit({ label: 'Shoot' }, 'shoot'), true,
+   'a board with no words of its own still answers to its name');
+
+// ---- Browse ----
+// Back on the front door, in a section of its own: it is not a matrix
+// but the way to one style, so it answers a different question.
+is(/\{ page: '\/browse', label: 'Browse',/.test(boardsSrc), true,
+   'Browse is a board again, and it goes to the browse page');
+is(hits('browse'), ['Browse'], 'and typing its name finds it alone');
+is(hits('lookup'), ['Browse'], 'as does a word for what it is for');
+is(/<h2 className="home-section-title">Indexes<\/h2>/.test(seasonHome), true,
+   'under a heading of its own');
+// Drawn from the list, not written out: a hand-written card can point
+// somewhere the search box's Enter key does not.
+is(/\{indexes\.map\(\(\{ page, label \}\) => \(\n\s*<Link key=\{label\} className="home-card" to=\{page\}>/
+   .test(seasonHome), true, 'the card is the board, not a copy of it');
+is(/const only = \[\.\.\.matrices, \.\.\.colour, \.\.\.indexes\];/.test(seasonHome),
+   true, 'and Enter can open it like any other');
+// The section it is in is its own: gated on the wrong list, typing
+// "swatches" would show Browse and typing "browse" would hide it.
+is(/\{indexes\.length > 0 && \(\n\s*<section className="home-section">\n\s*<h2 className="home-section-title">Indexes/
+   .test(seasonHome), true, 'and the section appears when IT matched');
+
+// And it opens in the season that was chosen, not in all of them at
+// once: the style being looked up is nearly always in the season being
+// worked on, and "find me that one from two years ago" still has its
+// own option.
+const browseSrc = fs.readFileSync('frontend/src/pages/Browse.jsx', 'utf8');
+is(/const season = useSeason\(\);/.test(browseSrc), true,
+   'Browse reads the chosen season');
+is(/useState\(\{ season, q: '', color: '', size: '' \}\)/g.test(browseSrc), true,
+   'and starts its filter there');
+is((browseSrc.match(/useState\(\{ season, q: '', color: '', size: '' \}\)/g) || []).length,
+   2, 'both the filter and what the export sends');
+is(/<option value="">All seasons<\/option>/.test(browseSrc), true,
+   'with every season still one pick away');
+// Picking a season on Browse is picking the season: leaving it local
+// would put the page and the band in different seasons.
+is(/if \(code\) writeSeason\(code\);/.test(browseSrc), true,
+   'and picking another one moves the whole app to it');
+// All seasons means no season, and the colours say so: a list spanning
+// every season under one season's palette is the page contradicting
+// itself. The chosen season survives it — only the paint comes off.
+is(/applySeasonTheme\(filters\.season \? readSeason\(\) : '', true\);/
+   .test(browseSrc), true,
+   'All seasons drops to the colours of the front door before a season');
+is(/return \(\) => applySeasonTheme\(readSeason\(\), true\);/.test(browseSrc),
+   true, 'and leaving Browse puts the season back on');
+is(/writeSeason\(''\)/.test(browseSrc), false,
+   'without ever unchoosing the season itself');
+
+// The band is the wordmark and nothing else. Commented-out links still
+// read as links to a regex, so the comments come out first.
+const liveBand = cut(browseSrc, '<div className="band-row">', '</header>')
+  .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+is(/band-link/.test(liveBand), false,
+   'and its band is the wordmark, not the whole app again');
+
+// Which the page then draws, or says it cannot.
+is(/const matrices = matchBoards\(MATRICES, find\);/.test(seasonHome), true,
+   'the front door draws what matched');
+is(/\{matrices\.length \+ colour\.length \+ indexes\.length === 0 && \(/
+   .test(seasonHome), true, 'and says so when nothing did');
+// Typing a name and pressing Enter opens it, but only when one is left:
+// Enter on three matches would be a guess.
+is(/if \(only\.length !== 1\) return;/.test(seasonHome), true,
+   'Enter opens the board only when one is left');
+// auto-fit would collapse the columns nothing is in, which stretches a
+// lone card — the Colour section — across the whole page.
+is(/grid-template-columns: repeat\(auto-fill, minmax\(220px, 1fr\)\)/.test(cssSrc),
+   true, 'a section of one card still fills one column, not the row');
+
+// A picture of the sheet rather than an icon: the shapes are what tell
+// them apart, so a card with no drawing is a card with nothing on it.
+const thumbSrc = fs.readFileSync('frontend/src/components/SheetThumb.jsx', 'utf8');
+is(/<span className="thumb-frame"><SheetThumb sheet=\{art\} \/><\/span>/
+   .test(seasonHome), true, 'each card shows a miniature of its sheet');
+// Every card names its drawing, and every drawing named exists. A card
+// whose art is missing is a card with nothing on it.
+const HOME_ART = [...boardsSrc.matchAll(/\{ art: '([a-z0-9]+)'/g)].map((m) => m[1]);
+is(HOME_ART.length, 6, 'all six cards name a drawing');
+is(HOME_ART.filter((id) => !new RegExp(`'?${id}'?:`).test(thumbSrc)),
+   [], 'and every one of those drawings exists');
+// The two rules are what the Master sheet IS, and one of them is red.
+is(/fill="var\(--danger\)"/.test(thumbSrc), true,
+   'the red rule in the miniature is the red rule');
+
+// ---- Sales Historical ----
+// A matrix, and on the front door with the others, but its own screen:
+// it asks for a period as well as a season, which is a form, not a tab.
+const repSrc = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
+is(/\{ art: 'sales', page: '\/report', label: 'Sales Historical',/
+   .test(boardsSrc), true, 'Sales Historical is a card in Matrices');
+is(/sales: \(/.test(thumbSrc), true, 'with a miniature of its own');
+// And it sits in the Matrix's own row of sheets, as a link: the row is
+// how you get from one matrix to another, and this one is elsewhere.
+is(/<Link to="\/report" className="card-title tab"/.test(syMx), true,
+   'and stands in the Matrix tab row beside Shoot');
+// In that row the underline means "the one you are on", so the link must
+// not come with the browser's.
+is(/\.card-title\.tab \{[^}]*text-decoration: none;/.test(cssSrcEarly), true,
+   'and wears no underline of its own');
+// And the row is the same row from the other side, so the last tab is
+// not a one-way door.
+is(/<span className="card-title tab on">Sales Historical<\/span>/.test(repSrc),
+   true, 'the row is on its own page too, with itself as the current one');
+is((repSrc.match(/\['[a-z0-9]*', '[^']+'\]/g) || []).length, 5,
+   'listing the five sheets back');
+// No status pills either — 1 Dec 2026. Draft, submitted, approved and
+// rejected is a workflow nobody here runs: nobody sends a sales sheet
+// for approval, so four of the five always matched nothing and the
+// fifth was every row. The statuses themselves stay on the rows.
+is(/rep-filters/.test(repSrc), false, 'the status filter row is gone');
+is(/\['draft', 'submitted', 'approved', 'rejected'\]/.test(repSrc), false,
+   'and the list that fed it with it');
+is(/\.rep-filters/.test(cssSrc), false, 'and its CSS, which nothing else used');
+// Which means the list is asked for once, not on every pill.
+is(/useEffect\(\(\) => \{ load\(\); \/\* eslint-disable-line \*\/ \}, \[\]\);/
+   .test(repSrc), true, 'the reports load once, with nothing to re-ask for');
+
+// One kind now. The page was the general report desk and only ever ran
+// this; a tab bar over one tab, and a Kind picker with one answer, are
+// both ways of asking a question that has none.
+is(/const KIND = 'sales history';/.test(repSrc), true,
+   'the page makes one kind of report');
+is(/all\.filter\(\(r\) => r\.kind === KIND\)/.test(repSrc), true,
+   'and lists that kind only');
+is(/role="tablist"/.test(repSrc), false, 'with no tab bar over one tab');
+is(/const KINDS = /.test(repSrc), false, 'and no Kind to choose');
+// The season is the app's, like everywhere else — picked here as on the
+// Matrix, with no local copy, so choosing one moves the whole app. The
+// PERIOD is this page's own question, which is why it keeps its screen.
+is(/const season = useSeason\(\);/.test(repSrc), true,
+   'the season is the app\u2019s, not a second one');
+is(/onChange=\{\(e\) => writeSeason\(e\.target\.value\)\}/.test(repSrc), true,
+   'and the picker on the form writes it');
+is(/<SeasonTag \/>/.test(repSrc), false,
+   'so the band does not say it a second time');
+is(/label="Sales period"/.test(repSrc), true, 'the period is asked for here');
+
+// Painted on <html> from App, in a layout effect: an ordinary effect paints
+// after the first frame, which is a flash of the wrong season every load.
+const seasonApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
+is(/useLayoutEffect\(\(\) => \{ applySeasonTheme\(season\); \}, \[season\]\);/
+   .test(seasonApp), true, 'the theme is applied before the first paint');
+
+// The pages do not ask any more. Each reads the one season the app is
+// pointed at — three pickers for one question was the thing being removed,
+// so a Season field coming back on any of them undoes this.
+const seasonMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const seasonChk = fs.readFileSync('frontend/src/pages/Checklist.jsx', 'utf8');
+const seasonDs = fs.readFileSync('frontend/src/pages/Design.jsx', 'utf8');
+for (const [name, page] of [['the Matrix', seasonMx], ['the checklist', seasonChk],
+                            ['the design sheets', seasonDs]]) {
+  is(/const season = useSeason\(\);/.test(page), true,
+     `${name} reads the chosen season`);
+}
+// Each page says its season exactly once: the Matrix in its own picker —
+// back on the sheet because that is where seasons are compared — and the
+// others in the band, where the tag is also the way to change it.
+is(/<Field label="Season" hint=/.test(seasonMx), true,
+   'the Matrix picks the season on the sheet');
+// The row bottom-aligns its fields, so one without a hint sits a line
+// below one with — and Collection always has a hint.
+is(/hint=\{seasonName\(season\) \|\| 'Required'\}/.test(seasonMx), true,
+   'with a hint of its own, so it lines up with Collection');
+is(/const chooseSeason = \(code\) => writeSeason\(code\);/.test(seasonMx), true,
+   'and picking there moves the whole app, with no local copy to drift');
+is(/<SeasonTag \/>/.test(seasonMx), false,
+   'so the band does not say it a second time');
+for (const [name, page] of [['the checklist', seasonChk],
+                            ['the design sheets', seasonDs]]) {
+  is(/<Field label="Season"/.test(page), false,
+     `${name} has no Season picker of its own`);
+  is(/<SeasonTag \/>/.test(page), true,
+     `and says which season it is showing in the band`);
+}
+// A link still beats the remembered season — somebody sending
+// /matrix?season=F29 means F29 — and it is adopted rather than held on the
+// page, so the band and the sheet cannot disagree.
+for (const [name, page] of [['the Matrix', seasonMx], ['the design sheets', seasonDs]]) {
+  is(/const fromLink = params\.get\('season'\);\n\s*if \(fromLink && fromLink !== readSeason\(\)\) writeSeason\(fromLink\);/
+     .test(page), true, `a link into ${name} moves the whole app to its season`);
+  is(/useLayoutEffect\(\(\) => \{\n\s*const fromLink/.test(page), true,
+     'before the first paint, so nothing shows the old season and swaps');
+}
+
+// Adding a season went with the picker. The front door is the only screen
+// that lists the seasons now, so it is the only one that can make one.
+is(/\/\^\[SF\]\\d\{2\}\$\//.test(seasonHome), true,
+   'the front door is where a season is added, and checks the code');
+is(/api\.addMeta\('season'/.test(seasonMx), false,
+   'and the Matrix no longer adds one');
+// A season remembered from months ago can have been deleted since, and a
+// new style would carry a code with no row behind it.
+const seasonEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+is(/codes\.includes\(chosen\) \? chosen/.test(seasonEd), true,
+   'a new style starts in the chosen season, if that season still exists');
+
+// ---- the fade ----
+// The app repaints when the season changes, and that is worth watching
+// rather than blinking. The cost of the rule is why it is temporary: a
+// permanent transition on `*` is paid for on every hover of every cell.
+is(/:root\[data-season-shift\], :root\[data-season-shift\] \* \{/.test(cssSrc),
+   true, 'the fade is one broad rule hung off an attribute');
+is(/setTimeout\(\(\) => root\.removeAttribute\(SHIFT_ATTR\), SHIFT_MS\)/
+   .test(seasonSrc), true, 'which season.js takes off again when it is done');
+is(/export const applySeasonTheme = \(code, fade = false\) =>/.test(seasonSrc),
+   true, 'and a page load does not fade: there is nothing to fade from');
+is(/if \(next === readSeason\(\)\) return;/.test(seasonSrc), true,
+   'nor does choosing the season that is already chosen');
+is(/prefers-reduced-motion: reduce[\s\S]{0,160}data-season-shift[^}]*transition: none/
+   .test(cssSrc), true, 'and nobody is made to watch it who asked not to');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

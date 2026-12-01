@@ -65,12 +65,22 @@ export const effectiveChannel = (stored, styleChannel) => {
 /** Whether a stored channel puts the thing on SY at all. */
 export const sellsOnSy = (channel) => channel === 'SY ONLY' || channel === 'BOTH';
 
+/** And the other way: whether it goes to wholesale at all. */
+export const sellsOn000 = (channel) => channel === '000 ONLY' || channel === 'BOTH';
+
+/** The channels the availability sheets ask about. 'all' is not one —
+    it is the shoot sheet, which asks about none of them. */
+export const AV_CHANNELS = ['sy', '000'];
+
 /**
- * The colours of one Matrix row that belong on the SY-AV sheet.
+ * The colours of one Matrix row that belong on an availability sheet —
+ * SY-AV for `which` of 'sy', 000-AV for '000'.
  *
- * SY-AV is what is available to sell on SY, so it is the colour's OWN
- * channel that decides — not the style's. A garment sold both ways can have
- * one colour that only goes to wholesale, and that colour is not on SY.
+ * An AV sheet is what is available to sell on that channel, so it is the
+ * colour's OWN channel that decides — not the style's. A garment sold both
+ * ways can have one colour that only goes to wholesale, and that colour is
+ * not on SY; it is on 000-AV instead. The two sheets are not halves of one
+ * list, either: a colour on BOTH is on both of them.
  *
  * `withUnset` is the honest escape hatch rather than a guess. A colour with
  * no channel recorded has not been said to be on SY, so it is left off by
@@ -82,15 +92,24 @@ export const sellsOnSy = (channel) => channel === 'SY ONLY' || channel === 'BOTH
  * Takes a Matrix row, where the channels arrive as a colour -> word map
  * with the unset colours simply absent (repo.matrix_rows).
  */
-export const syColorways = (row, withUnset = false) => (
+export const avColorways = (row, which, withUnset = false) => (
   (row?.colorways || []).filter((c) => {
+    // 'all' is the shoot sheet: a garment is photographed in a colour
+    // whoever it is going to be sold to, so no channel comes into it.
+    if (which === 'all') return true;
     // A colour of a one-channel style inherits it — see effectiveChannel.
-    // So the 702 colours of the 301 SY-only styles are on this sheet
+    // So the 702 colours of the 301 SY-only styles are on the SY sheet
     // already, without anybody having filled the column in.
     const channel = effectiveChannel(
       row?.colorway_channels?.[c], row?.whs_channel);
-    return channel ? sellsOnSy(channel) : withUnset;
+    if (!channel) return withUnset;
+    return which === 'sy' ? sellsOnSy(channel) : sellsOn000(channel);
   }));
+
+/** The SY sheet's own filter. 000-AV is the same question of the other
+    channel, which is why they are one function and two sheets. */
+export const syColorways = (row, withUnset = false) => (
+  avColorways(row, 'sy', withUnset));
 
 /**
  * A style narrowed to one channel takes its colours with it — and widening

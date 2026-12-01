@@ -14,9 +14,13 @@
   --success: #6D8B74;
 
   --band: #ECE9E2;          /* header band */
+  --band-dark: #2B3732;     /* the dark header the band actually wears */
   --inset: #F2F0EA;         /* grey panels inside cards */
   --tile: #D9D6D0;          /* inactive section tile */
   --green-deep: #2F6B5C;    /* table headers + search */
+  /* The same colour again as three numbers, because a dozen rules
+     want it at 5% or 35% and rgba() cannot take a hex var. */
+  --accent-rgb: 47, 107, 92;
   --tan: #A97E52;           /* home card labels */
   --danger: #C0473B;
   --danger-soft: #FBEDEB;
@@ -30,8 +34,87 @@
   --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(35, 33, 28, 0.04), 0 6px 20px rgba(35, 33, 28, 0.05);
   --shadow-lift: 0 2px 6px rgba(35, 33, 28, 0.07), 0 14px 34px rgba(35, 33, 28, 0.11);
-  --focus: 0 0 0 3px rgba(47, 107, 92, 0.22);
+  --focus: 0 0 0 3px rgba(var(--accent-rgb), 0.22);
   --ease: cubic-bezier(0.25, 0.6, 0.3, 1);
+
+  /* The panel at the top of the front door. Dark by default; each
+     season re-reads these three. */
+  --hero-bg: #2B3732;
+  --hero-ink: #FFFFFF;
+  --hero-dim: rgba(255, 255, 255, 0.74);
+}
+
+/* ================= The two seasons =================
+   A season code is S or F and two digits, so the first letter is all
+   it takes: S27 is spring and the app goes fresh — sage, cream, deep
+   forest; F27 is fall and it goes warm — oatmeal, terracotta, mocha.
+
+   Nothing here is structural. Every rule below redefines a token the
+   rest of the file already uses, so a screen written months ago
+   follows the season without being touched, and a screen written
+   tomorrow follows it by using the tokens like everything else.
+
+   The attribute sits on <html> (season.js), not on a wrapper, so the
+   page background and the print sheet are inside it too.
+
+   No season chosen: no attribute, and the app wears its own colours.
+   -------------------------------------------------------------- */
+:root[data-season="spring"] {
+  --bg: #F5F9F2;
+  --band: #EAF3E5;          /* sage */
+  --band-dark: #1F3D2E;     /* deep forest */
+  --inset: #EFF6EA;
+  --border: #E0E9D9;
+  --border-strong: #C8D8BD;
+  --green-deep: #2E6B4F;
+  --accent-rgb: 46, 107, 79;
+  --tan: #35624B;
+  --success: #6D8B74;
+  --hero-bg: #1F3D2E;
+  --hero-ink: #FFFFFF;
+  --hero-dim: rgba(234, 243, 229, 0.78);
+}
+
+/* The hero is deep in both seasons — spring's forest, fall's mocha —
+   so the front door carries the same weight whichever season it is in.
+   The oatmeal of the reference is still here, as the page and the light
+   band under it. The ink is a token of its own regardless: a lighter
+   panel has been tried once and may be again. */
+:root[data-season="fall"] {
+  --bg: #FAF4E8;            /* ivory */
+  --band: #F3E8D7;          /* oatmeal */
+  --band-dark: #4A3025;     /* deep mocha */
+  --inset: #F6EEE1;
+  --border: #E9DCCB;
+  --border-strong: #D5C0AB; /* mocha */
+  --green-deep: #8B4A2B;    /* terracotta, in the green's place */
+  --accent-rgb: 139, 74, 43;
+  --tan: #8B4A2B;
+  --success: #7C8465;       /* olive */
+  --hero-bg: #412A20;       /* darker than the band it sits under */
+  --hero-ink: #FFF8F0;
+  --hero-dim: rgba(243, 232, 215, 0.76);
+}
+
+/* Changing season repaints the whole app, so it is worth watching rather
+   than blinking. The rule is broad — every element, every colour property —
+   which is affordable only because the attribute is on for 460ms and then
+   gone (season.js). A permanent transition on `*` would be paid for on
+   every hover of every cell of a sheet with a few thousand of them.
+
+   !important because the properties are named again here with a different
+   duration than the components' own transitions, and for this half second
+   the season wins. */
+:root[data-season-shift], :root[data-season-shift] * {
+  transition: background-color 420ms var(--ease),
+              border-color 420ms var(--ease),
+              color 420ms var(--ease),
+              fill 420ms var(--ease),
+              box-shadow 420ms var(--ease) !important;
+}
+/* Nobody asked to watch anything. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-season-shift], :root[data-season-shift] * { transition: none !important; }
 }
 
 * { box-sizing: border-box; }
@@ -56,7 +139,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-::selection { background: rgba(47, 107, 92, 0.18); }
+::selection { background: rgba(var(--accent-rgb), 0.18); }
 
 /* Thin, quiet scrollbars everywhere a panel scrolls. */
 * { scrollbar-width: thin; scrollbar-color: #C9C4BA transparent; }
@@ -83,7 +166,7 @@ input, select, textarea { font-family: inherit; color: var(--text); }
       transparent 2px 9px),
     repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.045) 0 2px,
       transparent 2px 9px),
-    #2B3732;
+    var(--band-dark);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   padding: 18px 32px;
 }
@@ -95,6 +178,64 @@ input, select, textarea { font-family: inherit; color: var(--text); }
 .band .btn-dark { background: rgba(255, 255, 255, 0.13); color: #fff; }
 .band .btn-dark:hover { background: rgba(255, 255, 255, 0.22); filter: none; }
 .band-row { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+
+/* Which season you are in, at the right of the band. It is a link to the
+   front door because that is where the season is chosen — there is no
+   picker on the page any more, and a label with no way to act on it sends
+   people hunting for the one that used to be there. */
+.band-season {
+  margin-left: auto;
+  display: inline-flex; align-items: baseline; gap: 10px;
+  padding: 7px 16px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  text-decoration: none;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+.band-season:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.45); }
+.band-season-code {
+  font-family: var(--display);
+  font-size: 1.12rem; font-weight: 600; letter-spacing: 0.02em;
+  color: #fff;
+}
+.band-season-note {
+  font-size: 0.68rem; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(240, 243, 238, 0.55);
+}
+/* Nothing chosen is a thing to say plainly, not a blank pill. */
+.band-season.is-empty .band-season-code { color: rgba(240, 243, 238, 0.62); font-style: italic; }
+
+/* The way out. Same pill as the season chip it sits beside, half a step
+   quieter: it is the one control on the band nobody is looking for until
+   they want it, and a loud one invites the mis-click. */
+.band-out {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 15px 8px;
+  font: inherit;
+  font-size: 0.78rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: rgba(240, 243, 238, 0.62);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease),
+    color 0.18s var(--ease);
+}
+.band-out:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.42); color: #fff; }
+/* On the front door the wordmark is centred on the PAGE. Laid out in the
+   row, the button would shift it left by half the button's width. */
+.home-band { position: relative; }
+.home-band .band-out {
+  position: absolute; right: 32px; top: 50%; transform: translateY(-50%);
+  margin-left: 0;
+}
+@media (max-width: 640px) {
+  .band-out span { display: none; }
+  .band-out { padding: 7px 10px; }
+}
 
 /* The wordmark is two pieces now: the abbreviation carries the size, the
    expansion explains it. The old single-line rule set the font here, which
@@ -312,6 +453,95 @@ select.input {
   flex: 1; display: flex; align-items: center; justify-content: center;
   gap: 56px; flex-wrap: wrap; padding: 60px 24px;
 }
+
+/* ---- The boards, by section ----
+   One section per kind of board rather than one row of everything: the
+   four matrices are one thing with four faces, and reading them as a
+   group is the difference between "which of these four" and "which of
+   these nine". The sections share the panel's width so the page has one
+   left edge. */
+.home-main {
+  flex: 1;
+  display: flex; flex-direction: column; gap: 40px;
+  padding: 44px 24px 52px;
+}
+.home-section { width: min(880px, calc(100% - 48px)); margin: 0 auto; }
+
+/* One box for the whole front door, at the right of the first section's
+   width so it hangs over the cards rather than floating in the page. */
+.home-find {
+  width: min(880px, calc(100% - 48px)); margin: -14px auto -14px;
+  display: flex; justify-content: flex-end;
+}
+.home-find-box { position: relative; display: inline-flex; align-items: center; }
+.home-find-icon {
+  position: absolute; left: 13px;
+  color: var(--muted); pointer-events: none;
+}
+input.home-find-input {
+  width: 240px; max-width: 100%;
+  padding-left: 34px;
+  border-radius: 999px;
+}
+/* Safari and Chrome draw their own clear button inside a search input,
+   which lands on top of the right edge of the pill. */
+input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
+.home-section-title {
+  margin: 0 0 18px;
+  font-size: 0.76rem; font-weight: 700;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--muted);
+}
+/* Inside a section the cards are a row that starts at the left, not a
+   centred pair — and smaller, because there are four of them and a
+   section heading above. */
+/* Three to a row, and the fourth starts the next one. A grid rather than
+   a wrapping flex row: every card is then the same width whether its row
+   holds three or one, and the section has columns that line up down the
+   page. 220px is the floor — below three columns' worth the grid drops to
+   two, then to one, on its own.
+
+   auto-FILL, not auto-fit: auto-fit collapses the tracks nothing is in,
+   so a section with one card in it stretched that card the whole way
+   across. auto-fill keeps the three columns and leaves two of them
+   empty, which is the section looking like the one above it. */
+.home-section .home-wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: stretch;
+  gap: 22px; padding: 0;
+}
+/* The column decides the width now, so a row of one is as wide as a card
+   in a row of three. */
+.home-section .home-card {
+  width: auto; min-height: 196px;
+  gap: 13px; padding: 18px 14px;
+  justify-content: center;
+}
+.home-section .icon-frame { width: 84px; height: 84px; border-radius: 22px; }
+.home-section .label { font-size: 1.2rem; text-align: center; }
+
+/* The mini-screen in place of an icon. A page sits on the card, so it
+   gets a page's edge and a page's shadow rather than the icon chip's
+   tinted square. */
+.thumb-frame {
+  display: block;                 /* a span, so say so before sizing it */
+  width: 100%; max-width: 226px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(35, 33, 28, 0.06);
+  overflow: hidden;
+  line-height: 0;
+  background: #fff;
+  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+.home-card:hover .thumb-frame {
+  border-color: rgba(var(--accent-rgb), 0.4);
+  box-shadow: 0 2px 8px rgba(35, 33, 28, 0.1);
+}
+/* The drawing takes its ink from the season, like the icons did. */
+.home-thumb { display: block; width: 100%; height: auto; color: var(--green-deep); }
+
 /* White cards, filled icon chips. The old beige tiles with dashed icon
    frames were the mock-up's wireframe boxes shipped as the product. */
 .home-card {
@@ -328,24 +558,106 @@ select.input {
 .home-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow-lift);
-  border-color: rgba(47, 107, 92, 0.35);
+  border-color: rgba(var(--accent-rgb), 0.35);
 }
 .home-card .icon-frame {
   width: 108px; height: 108px;
   border: none; border-radius: 28px;
-  background: rgba(47, 107, 92, 0.08);
+  background: rgba(var(--accent-rgb), 0.08);
   display: flex; align-items: center; justify-content: center;
   color: var(--green-deep);
   transition: background 0.18s var(--ease), transform 0.18s var(--ease);
 }
 .home-card:hover .icon-frame {
-  background: rgba(47, 107, 92, 0.14);
+  background: rgba(var(--accent-rgb), 0.14);
   transform: scale(1.04);
 }
 .home-card .label {
   font-family: var(--display);
   font-size: 1.65rem; font-weight: 600; color: var(--tan); letter-spacing: 0.01em;
 }
+/* ---- The season panel ----
+   The first thing on the front door, because it is the first decision: no
+   board below it means anything until a season is chosen. It is also the
+   one place the season's palette is stated rather than implied, which is
+   why its three colours are tokens the season blocks redefine. */
+.season-hero {
+  /* A gutter on a narrow screen, where auto margins give none. The width
+     is the sections' too, so the page has one left edge. */
+  width: min(880px, calc(100% - 48px));
+  margin: 40px auto 0;
+  padding: 54px 40px 46px;
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.season-eyebrow {
+  display: block;
+  font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--hero-dim);
+}
+.season-title {
+  font-family: var(--display);
+  font-size: 2.6rem; font-weight: 600; letter-spacing: 0.01em;
+  margin: 14px 0 0;
+}
+.season-sub {
+  margin: 12px auto 0; max-width: 54ch;
+  color: var(--hero-dim); font-size: 1rem;
+}
+/* The control itself sits on white in both seasons. A select tinted to
+   match the panel is a select nobody is sure is a control. */
+.season-pick { margin-top: 26px; display: flex; justify-content: center; }
+/* select.season-select, not .season-select: `select.input` above is a
+   class AND an element, so a bare class loses to it and this would come
+   out full width with square corners. */
+select.season-select {
+  width: auto; min-width: 240px;
+  padding: 12px 20px;
+  font-size: 1.02rem; font-weight: 600;
+  background: #fff; color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+/* Waiting on the season list, so the panel does not jump when it lands. */
+select.season-select:disabled { background: #fff; opacity: 0.6; }
+/* Typing a new code, in the picker's own place. */
+input.season-select {
+  width: auto; min-width: 180px;
+  padding: 12px 20px;
+  font-size: 1.02rem; font-weight: 600;
+  text-align: center; letter-spacing: 0.08em;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+/* On the panel rather than on white: these are the panel's own buttons,
+   and a white pill beside the white picker would read as a second field. */
+.season-add {
+  min-width: 46px; min-height: 46px;
+  padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent;
+  color: var(--hero-ink);
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  opacity: 0.72;
+  font-size: 0.95rem; font-weight: 600;
+  transition: opacity 0.18s var(--ease), background 0.18s var(--ease);
+}
+.season-add.is-wide { padding: 0 20px; }
+.season-add:hover { opacity: 1; }
+.season-add:disabled { opacity: 0.4; cursor: default; }
+/* The one message the panel can carry: a code it will not accept. */
+.season-problem { font-weight: 600; }
+
+/* Before a season is picked there are no cards — but the footer still
+   belongs at the bottom of the window, so something has to hold the middle
+   open. An empty .home-wrap is that something. */
+.home-wrap.is-waiting { flex: 1; padding: 0; }
+
 .home-foot {
   text-align: center; color: var(--muted); padding: 0 24px 40px;
   font-size: 0.78rem; font-weight: 600;
@@ -379,7 +691,7 @@ select.input {
   display: flex; align-items: center; justify-content: center;
   transition: border-color 0.14s var(--ease), background 0.14s var(--ease);
 }
-.style-photo:hover { border-color: rgba(47, 107, 92, 0.5); background: #F4F3EC; }
+.style-photo:hover { border-color: rgba(var(--accent-rgb), 0.5); background: #F4F3EC; }
 /* Once a photo is in, the dashed "drop here" edge has nothing to say. */
 .style-photo:has(img) { border: 1px solid var(--border); }
 .style-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -420,8 +732,8 @@ select.input {
               box-shadow 0.14s var(--ease);
 }
 .tile:hover {
-  background: rgba(47, 107, 92, 0.05); color: var(--green-deep);
-  border-color: rgba(47, 107, 92, 0.4);
+  background: rgba(var(--accent-rgb), 0.05); color: var(--green-deep);
+  border-color: rgba(var(--accent-rgb), 0.4);
   transform: translateY(-1px); box-shadow: 0 4px 12px rgba(35, 33, 28, 0.07);
 }
 .tile.active { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -791,10 +1103,11 @@ select.input {
 .btn-chip { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ================= Reports =================
-   Prepared, submitted, then approved or sent back. Status leads the row so a
-   list of them can be scanned for what is waiting. */
-.rep-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 14px; }
-.btn-chip.on { background: var(--green-deep); color: #fff; border-color: var(--green-deep); }
+   Prepared, submitted, then approved or sent back — on paper. The row of
+   status pills above the list went on 1 Dec 2026: nobody here sends a
+   sales sheet for approval, so four of the five always matched nothing.
+   `.btn-chip.on` went with them, having had no other user. Status still
+   leads each row. */
 .btn-chip.ok { background: var(--success); color: #fff; border-color: var(--success); }
 
 .rep { padding: 14px 16px; margin-bottom: 12px; }
@@ -872,29 +1185,10 @@ select.input {
   flex-shrink: 0;
 }
 .sheet-photo img { width: 100%; height: 100%; object-fit: cover; }
-/* Kept even when the style carries no badge, so the table below starts at
-   the same height on every card — the 38 F26 styles whose channel the
-   workbook never filled in would otherwise ride up a row. */
-.sheet-badges {
-  display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px;
-  min-height: 1.6em;
-}
 .sheet-ply, .sheet-rep {
   font-size: 6.5pt; font-weight: 800; letter-spacing: 0.05em;
   padding: 1.5px 4px; border-radius: 3px; border: 1px solid #1b1b1b;
 }
-/* Same pill as the PLY and NEW/REPEAT badges it sits beside. */
-.sheet-chan {
-  font-size: 6.5pt; font-weight: 800; letter-spacing: 0.05em;
-  padding: 1.5px 4px; border-radius: 3px; border: 1px solid #1b1b1b;
-  color: #1b1b1b;
-}
-.sheet-chan.whs  { background: var(--chan-000); }
-.sheet-chan.sy   { background: var(--chan-sy); }
-/* White, so the unrestricted case is present but quiet. The 1px dark border
-   the pill already has is what keeps it visible against the page. */
-.sheet-chan.both { background: #fff; }
-
 .sheet-key.chan-whs  { background: var(--chan-000); border: 1.5pt solid #a63cb0; }
 .sheet-key.chan-sy   { background: var(--chan-sy);  border: 1.5pt solid #9c1f14; }
 .sheet-key.chan-both { background: #fff;            border: 1.5pt solid #1b1b1b; }
@@ -982,6 +1276,11 @@ select.input {
   background: none; border: 0; padding: 0 0 8px; cursor: pointer;
   color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px;
   transition: color 0.14s var(--ease), border-color 0.14s var(--ease);
+  /* Some of these are links rather than buttons — a sheet that lives on
+     its own screen. The browser's underline would make it the odd one
+     out in a row where the underline already means "this is the one you
+     are on". */
+  text-decoration: none;
 }
 /* Tabs carry their own underline; the green accent bar that every plain
    card-title now wears would put a bar under the INACTIVE tab too. */
@@ -1169,8 +1468,8 @@ select.input {
 /* A printer drops background colour by default, and these ARE the message —
    a sheet printed without them says the opposite of what it means. */
 @media print {
-  .sheet-photo[class*="mark-"], .sheet-name[class*="mark-"], .sheet-chan,
-  .sheet-key {
+  .sheet-photo[class*="mark-"], .sheet-name[class*="mark-"],
+  .sheet-index[class*="idx-"], .sheet-key {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
 }
@@ -1383,9 +1682,6 @@ select.input {
 }
 .sheet-grid.one-row .sheet-colours li {
   font-size: var(--body-pt, 4.5pt); line-height: 1.25;
-}
-.sheet-grid.one-row .sheet-chan {
-  font-size: var(--body-pt, 4.5pt); padding: 1px 2px;
 }
 /* One chip per line, the way the workbook stacks them. Two to a line fitted,
    but split "SEND TO PB" across the fold; a single column gives every code
@@ -3299,8 +3595,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .ct-section h3 { margin: 0 0 12px; font-family: var(--display); font-size: 1.35rem; font-weight: 600; }
 /* A section lights up while a dragged swatch is over it. */
 .ct-section.ct-dropping {
-  background: rgba(47, 107, 92, 0.05);
-  outline: 2px dashed rgba(47, 107, 92, 0.5); outline-offset: 8px;
+  background: rgba(var(--accent-rgb), 0.05);
+  outline: 2px dashed rgba(var(--accent-rgb), 0.5); outline-offset: 8px;
 }
 .ct-section.ct-dropping h3 { color: var(--green-deep); }
 .ct-grid {

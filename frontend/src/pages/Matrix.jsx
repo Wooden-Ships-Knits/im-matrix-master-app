@@ -1,10 +1,11 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt } from 'lucide-react';
 import { CheckBox, Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
-import { effectiveChannel, syColorways } from '../channel.js';
+import { effectiveChannel, avColorways } from '../channel.js';
+import { readSeason, writeSeason, useSeason, seasonName } from '../season.js';
 import { colorwayPhoto } from '../photo.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
@@ -146,8 +147,15 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming, onSave,
 });
 
 // The sheets this page can show. 'master' is the default and is left out of
-// the URL; the other two name themselves in it, so a sheet can be linked to.
-const SHEETS = ['master', 'pricing', 'syav'];
+// the URL; the others name themselves in it, so a sheet can be linked to.
+const SHEETS = ['master', 'pricing', 'syav', '000av', 'shoot'];
+
+// Three sheets of one colour per frame. Two of them ask which channel the
+// colour sells on; the third asks nothing — a garment is photographed in a
+// colour whoever it is going to be sold to — and is about which of them
+// still has no photograph. Same body for all three.
+const AV_OF = { syav: 'sy', '000av': '000', shoot: 'all' };
+const AV_LABEL = { sy: 'SY', '000': '000' };
 
 /**
  * One collection's grid of cards, which knows how many it is fitting across.
@@ -206,7 +214,19 @@ export default function Matrix() {
   // opened from, because that is the collection the copy lands in.
   const [importInto, setImportInto] = useState(null);
   const [rows, setRows] = useState(null);
-  const [season, setSeason] = useState(params.get('season') || '');
+  // The season is chosen on the front door and read from there — this page
+  // has no picker of its own any more. A link can still point at one, and
+  // it wins: somebody sending /matrix?season=F29 means F29. It is adopted
+  // rather than held locally, so the band, the sheet and whatever is opened
+  // next cannot end up in three different seasons.
+  //
+  // A layout effect, not an ordinary one: it runs before the first paint,
+  // so the page does not show the remembered season and then swap.
+  useLayoutEffect(() => {
+    const fromLink = params.get('season');
+    if (fromLink && fromLink !== readSeason()) writeSeason(fromLink);
+  }, []); // eslint-disable-line
+  const season = useSeason();
   const [collection, setCollection] = useState(params.get('collection') || '');
   const [query, setQuery] = useState('');
   // The Attributes grid's column filters, the spreadsheet's own kind.
@@ -229,7 +249,14 @@ export default function Matrix() {
   // Pricing Matrix is not a third view of it.
   const [sheet, setSheet] = useState(
     () => (SHEETS.includes(params.get('sheet')) ? params.get('sheet') : 'master'));
-  // Shown on the SY-AV sheet only. A colour with no channel recorded has
+  // 'sy', '000', 'all' for the shoot sheet, or null on the other two.
+  const av = AV_OF[sheet] || null;
+  const shoot = av === 'all';
+  // The shoot sheet is a list of work, so it opens on what is left: the
+  // colours with no photograph. Untick to see the whole season.
+  const [shootLeft, setShootLeft] = useState(true);
+
+  // Shown on the availability sheets only. A colour with no channel recorded has
   // not been said to sell on SY, so it is off by default — but every one of
   // the imported colourways is in that state until somebody fills them in,
   // and an empty sheet looks broken rather than unfilled.
@@ -772,11 +799,15 @@ export default function Matrix() {
   // asking the same question.
   const [confirmDelete, setConfirmDelete] = useState(null);
 
-  // Adding a season. The server builds it from the code alone — season_number
-  // and the code itself are generated columns, and the new season inherits
-  // the previous one's rates, so a fresh season is not blank in the costing.
-  const [addingSeason, setAddingSeason] = useState(false);
-  const [newSeason, setNewSeason] = useState('');
+  // Picking a season here moves the whole app to it, not just this page:
+  // the front door, the checklist and a new style's code all read the
+  // same one, and a team that has moved on to F29 has moved on
+  // everywhere. There is no local season to fall out of step.
+  const chooseSeason = (code) => writeSeason(code);
+
+  // Adding a season is at the front door (Home.jsx), which is the screen
+  // that lists them. Adding a COLLECTION is here: a collection belongs to
+  // a season, and this is where the blocks of a season are worked on.
   const [addingCollection, setAddingCollection] = useState(false);
   const [newCollection, setNewCollection] = useState('');
 
@@ -799,25 +830,6 @@ export default function Matrix() {
       toast?.(`${name} added to ${season}`);
     } catch (err) {
       toast?.(err.message || 'Could not add that collection', 'error');
-    }
-  };
-
-  const addSeason = async () => {
-    const code = newSeason.trim().toUpperCase();
-    if (!/^[SF]\d{2}$/.test(code)) {
-      toast?.('A season code is S or F and two digits, like F29', 'error');
-      return;
-    }
-    try {
-      await api.addMeta('season', code);
-      const fresh = await api.meta();
-      setMeta(fresh);
-      setNewSeason('');
-      setAddingSeason(false);
-      setSeason(code);          // land on the season that was just made
-      toast?.(`${code} added`);
-    } catch (err) {
-      toast?.(err.message || 'Could not add that season', 'error');
     }
   };
 
@@ -941,7 +953,11 @@ export default function Matrix() {
       <header className="band">
         <div className="band-row">
           <Wordmark />
-          <Link to="/new" className="band-link"><CirclePlus size={19} /> Add new</Link>
+          {/* No "Add new" in the band — 30 Nov 2026. A style is added
+              from inside the sheet it will sit in, next to the styles it
+              belongs with (AddStyle, on the Matrix Master grid), which is
+              also where the season and collection are already decided.
+              /new still opens if you type it. */}
           {/* Hidden while the rebuild is shown one screen at a time, same as
               the home page's cards (Home.jsx, 26 Nov 2026). Matrix is one of
               the two screens reachable from the front door, so leaving these
@@ -949,7 +965,7 @@ export default function Matrix() {
               click in. The routes still work — type /colors and it opens.
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
           <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Report</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <Link to="/design" className="band-link"><Palette size={18} /> Design</Link> */}
         </div>
@@ -970,60 +986,42 @@ export default function Matrix() {
             <button type="button" role="tab" aria-selected={sheet === 'syav'}
               className={`card-title tab${sheet === 'syav' ? ' on' : ''}`}
               onClick={() => setSheet('syav')}>SY-AV Matrix</button>
+            <button type="button" role="tab" aria-selected={sheet === '000av'}
+              className={`card-title tab${sheet === '000av' ? ' on' : ''}`}
+              onClick={() => setSheet('000av')}>000-AV Matrix</button>
+            <button type="button" role="tab" aria-selected={sheet === 'shoot'}
+              className={`card-title tab${sheet === 'shoot' ? ' on' : ''}`}
+              onClick={() => setSheet('shoot')}>Shoot</button>
+            {/* The sixth matrix, and the only one that is somewhere else:
+                it asks for a period as well as a season, which is a form
+                rather than a sheet. A link, not a tab — it goes to its own
+                screen — but it belongs in this row, because the row is how
+                you get from one matrix to another. */}
+            <Link to="/report" className="card-title tab"
+              title="Sales Historical — its own screen">Sales Historical</Link>
           </div>
-          <p className="card-sub">
-            {sheet === 'pricing'
-              ? `What each garment costs, in the order the sheet shows them in.
-                 Saves as you go, and is what gets printed.`
-              : sheet === 'syav'
-                ? `What is available to sell on SY, one picture per colour
-                   rather than one per garment. Click an empty frame to add
-                   a photo.`
-                : `What each garment is, and the order the sheet shows them in. Both
-                   save as you go, and both are what gets printed.`}
-          </p>
+
 
           <div className="chk-filters">
-            <Field label="Season" hint="Required">
-              <div className="mx-season-pick">
-                {addingSeason ? (
-                  <>
-                    <input className="input" autoFocus value={newSeason}
-                      placeholder="e.g. F29" aria-label="New season code"
-                      onChange={(e) => setNewSeason(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') { e.preventDefault(); addSeason(); }
-                        if (e.key === 'Escape') { setNewSeason(''); setAddingSeason(false); }
-                      }} />
-                    <button type="button" className="btn-chip" onClick={addSeason}>Add</button>
-                    <button type="button" className="btn-chip ghost"
-                      onClick={() => { setNewSeason(''); setAddingSeason(false); }}>
-                      Cancel
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <select className="input" value={season} required
-                      onChange={(e) => setSeason(e.target.value)}>
-                      <option value="">Choose a season…</option>
-                      {(meta?.seasons || []).map((s) => (
-                        <option key={s.code} value={s.code}>{s.code}</option>
-                      ))}
-                    </select>
-                    {/* A button beside the picker, not an entry inside it —
-                        an "add" option in a select reads as a season right up
-                        until someone picks it by mistake. */}
-                    <button type="button" className="mx-season-add"
-                      title="Add a season" aria-label="Add a season"
-                      onClick={() => setAddingSeason(true)}>
-                      <Plus size={15} strokeWidth={2.6} />
-                    </button>
-                  </>
-                )}
-              </div>
+            {/* The season is chosen at the front door and this agrees with
+                it: picking here moves the whole app, so the next screen
+                opens where this one was left. It is back on the sheet
+                because this is where seasons are compared — a sheet is
+                read against last year's, and going out to the front door
+                and back to do it is three clicks for one question.
+
+                Adding a season stayed at the front door. */}
+            <Field label="Season" hint={seasonName(season) || 'Required'}>
+              <select className="input" value={season} required
+                onChange={(e) => chooseSeason(e.target.value)}>
+                <option value="">Choose a season…</option>
+                {(meta?.seasons || []).map((x) => (
+                  <option key={x.code} value={x.code}>{x.code}</option>
+                ))}
+              </select>
             </Field>
             <Field label="Collection"
-              hint={season ? `${collections.length} in ${season}` : 'Pick a season first'}>
+              hint={season ? `${collections.length} in ${season}` : 'No season chosen'}>
               <div className="mx-season-pick">
                 {addingCollection ? (
                   <>
@@ -1096,7 +1094,7 @@ export default function Matrix() {
         
         {season && rows?.length > 0 && (
           <section className="card card-pad mx-search">
-            <Field label="Find a style" hint="Matches the name or the style code">
+            <Field label="Find a style">
               <input className="input" type="search" value={query}
                 placeholder="e.g. CHRISTMAS, or K57C3W207"
                 onChange={(e) => setQuery(e.target.value)} />
@@ -1114,8 +1112,9 @@ export default function Matrix() {
         )}
         {!season && (
           <p className="result-count mx-waiting">
-            Choose a season to start. Collections belong to a season, so the
-            sheet is built one season at a time.
+            No season chosen. The sheet is built one season at a time —
+            pick one on the <Link to="/">main menu</Link> and this opens in
+            it.
           </p>
         )}
 
@@ -1331,29 +1330,51 @@ export default function Matrix() {
           </section>
         ))}
 
-        {/* ---------- SY-AV: one picture per COLOUR ----------
-            The Matrix Master sheet shows a garment; this shows what is
-            actually available to sell on SY, which is a colour. Columns are
-            styles in the sheet's own order and numbering, so a column here
-            is the same column there; rows are that style's SY colours.
+        {/* ---------- SY-AV and 000-AV: one picture per COLOUR ----------
+            The Matrix Master sheet shows a garment; these show what is
+            actually available to sell on a channel, which is a colour.
+            Columns are styles in the sheet's own order and numbering, so a
+            column here is the same column there; rows are that style's
+            colours on this channel.
+
+            Two sheets, one body: SY-AV and 000-AV ask the same question of
+            the two channels, and a colour sold BOTH ways is on both of
+            them — they are not two halves of one list.
 
             Read-only except for the photos. Everything else about a colour
             is edited where it is edited — the Matrix card and the style
             editor — and a third place to change it would be a third place
             to disagree. */}
-        {sheet === 'syav' && groups.length > 0 && (
+        {av && groups.length > 0 && (
           <section className="card card-pad sy-head">
-            <CheckBox label="Show colours with no channel recorded"
-              checked={syUnset} onChange={setSyUnset}
-              title={'A colour with no channel has not been said to sell on'
-                + ' SY. Every imported colourway is in that state until the'
-                + ' channels are filled in.'} />
+            {shoot ? (
+              <CheckBox label="Only the ones still to shoot"
+                checked={shootLeft} onChange={setShootLeft}
+                title={'A colour with no photograph of its own. The first'
+                  + ' colour of a style counts the style photo as its own,'
+                  + ' because that is the one the team shoots.'} />
+            ) : (
+              <CheckBox label="Show colours with no channel recorded"
+                checked={syUnset} onChange={setSyUnset}
+                title={'A colour with no channel has not been said to sell on'
+                  + ` ${AV_LABEL[av]}. Every imported colourway is in that`
+                  + ' state until the channels are filled in.'} />
+            )}
           </section>
         )}
 
-        {sheet === 'syav' && groups.map((g) => {
+        {av && groups.map((g) => {
           const cols = g.items
-            .map((r) => ({ row: r, colours: syColorways(r, syUnset) }))
+            .map((r) => ({
+              row: r,
+              colours: avColorways(r, av, syUnset).filter((c) => (
+                // On the shoot sheet, the ones with no photograph — which
+                // is the same rule the frame below draws by, so what is
+                // listed is exactly what comes up empty.
+                !shoot || !shootLeft
+                || !colorwayPhoto(r.colorway_photos?.[c],
+                  c === (r.colorways || [])[0], r.image_path))),
+            }))
             .filter((c) => c.colours.length > 0);
           const total = cols.reduce((n, c) => n + c.colours.length, 0);
           return (
@@ -1361,14 +1382,20 @@ export default function Matrix() {
               <div className="mx-layout-head">
                 <h3 className="card-title">{g.name}</h3>
                 <span className="result-count">
-                  {total} colour{total === 1 ? '' : 's'} on SY
+                  {total} colour{total === 1 ? '' : 's'}
+                  {shoot ? (shootLeft ? ' to shoot' : ' in all')
+                    : ` on ${AV_LABEL[av]}`}
                   {' · '}{cols.length} of {g.items.length} styles
                 </span>
               </div>
               {cols.length === 0 ? (
                 <p className="card-sub">
-                  No colour in {g.name} is recorded as selling on SY.
-                  {!syUnset && ' Tick the box above to show the colours whose'
+                  {shoot
+                    ? `Every colour in ${g.name} has been shot.`
+                    : `No colour in ${g.name} is recorded as selling on `
+                      + `${AV_LABEL[av]}.`}
+                  {!shoot && !syUnset
+                    && ' Tick the box above to show the colours whose'
                     + ' channel nobody has filled in yet.'}
                 </p>
               ) : (
@@ -1437,7 +1464,7 @@ export default function Matrix() {
                               {/* Said so, or merely not ruled out. The
                                   sheet never passes the second off as the
                                   first. */}
-                              {!said && (
+                                              {!shoot && !said && (
                                 <span className="sy-unsaid">channel not set</span>
                               )}
                             </figcaption>
@@ -1455,7 +1482,7 @@ export default function Matrix() {
         {/* One input for the whole sheet; the cell that opened it is in a
             ref. One per frame is a thousand hidden inputs on a full
             season, and they all do the same thing. */}
-        {sheet === 'syav' && (
+        {av && (
           <input ref={syFileRef} type="file" accept="image/*" hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -1466,10 +1493,11 @@ export default function Matrix() {
             }} />
         )}
 
-        {sheet === 'syav' && season && groups.length === 0 && (
+        {av && season && groups.length === 0 && (
           <section className="card card-pad">
             <p className="card-sub">
-              Nothing on SY here yet — no styles in {season}
+              {shoot ? 'Nothing to shoot' : `Nothing on ${AV_LABEL[av]}`}
+              {' here yet — no styles in '}{season}
               {collection ? ` · ${collection}` : ''}.
             </p>
           </section>

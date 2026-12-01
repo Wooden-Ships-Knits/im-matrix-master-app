@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CirclePlus, Play, Pencil, Trash2, Download, ClipboardList, Ruler, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { Field, Combo, ConfirmDialog, useToast } from '../components/ui.jsx';
+import { useSeason, writeSeason, readSeason, applySeasonTheme } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
+import SignOut from '../components/SignOut.jsx';
 
 const fmt$ = (v) => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
 const fmtKg = (v) => (v == null ? '—' : Number(v).toFixed(3));
@@ -19,17 +21,41 @@ export default function Browse({ readOnly = false }) {
   const navigate = useNavigate();
   const showToast = useToast();
 
+  // Where the season filter starts: the one chosen on the front door.
+  // Browse used to open on every season at once, which is right for
+  // "find me that style from two years ago" and wrong for the other
+  // ninety-nine times, when the style is in the season being worked on.
+  // Read once, on the way in — this is a starting point, not a lock, and
+  // a page whose filter moved under you mid-search would be worse.
+  const season = useSeason();
+
   const [meta, setMeta] = useState(null);
-  const [filters, setFilters] = useState({ season: '', q: '', color: '', size: '' });
+  const [filters, setFilters] = useState({ season, q: '', color: '', size: '' });
   const [results, setResults] = useState(null);
   // the filters that produced what is on screen, which is what exports
-  const [applied, setApplied] = useState({ season: '', q: '', color: '', size: '' });
+  const [applied, setApplied] = useState({ season, q: '', color: '', size: '' });
   const [openId, setOpenId] = useState(null);
   const [details, setDetails] = useState({});   // id -> full style
   const [toDelete, setToDelete] = useState(null);
 
+  // All seasons means no season, and the app says so in colour.
+  //
+  // A list of every season on screen while the app wears one season's
+  // palette is the page contradicting itself. So while the filter is on
+  // All seasons, the colours drop back to the neutral ones the front
+  // door wears before a season is picked.
+  //
+  // The chosen season itself is NOT cleared — leaving Browse puts its
+  // colours straight back, and the Matrix opens where it always did.
+  // This is the one screen that is allowed to be outside a season, so it
+  // is the only one that may say so, and only while it is on screen.
+  useEffect(() => {
+    applySeasonTheme(filters.season ? readSeason() : '', true);
+    return () => applySeasonTheme(readSeason(), true);
+  }, [filters.season]);
+
   useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
-  useEffect(() => { search(); /* initial load shows everything */ }, []); // eslint-disable-line
+  useEffect(() => { search(); /* the season chosen on the front door */ }, []); // eslint-disable-line
 
   async function search(f = filters) {
     setResults(null);
@@ -71,15 +97,24 @@ export default function Browse({ readOnly = false }) {
       <header className="band">
         <div className="band-row">
           <Wordmark />
+          {/* Hidden — 30 Nov 2026, the same way the Matrix and Sales
+              Historical hid them. The front door is how you get from one
+              board to another now, and the wordmark is the way back to
+              it; these five put the whole app in the band of a screen
+              that is one click in. The routes all still work; uncomment
+              to put them back.
           {!readOnly && (<>
-            <Link to="/new" className="band-link"><CirclePlus size={19} /> Add new</Link>
             <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
             <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-            <Link to="/report" className="band-link"><ClipboardList size={18} /> Report</Link>
+            <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
             <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
             <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
-          </>)}
+          </>)} */}
           {readOnly && <span className="band-guest">Viewing as guest</span>}
+          {/* Here as well as on the front door, because a guest never
+              sees the front door: this is the whole app for them, and
+              without it "Continue as guest" lasts twelve hours. */}
+          <SignOut />
         </div>
       </header>
 
@@ -95,9 +130,16 @@ export default function Browse({ readOnly = false }) {
                   fields still wait for Search or Enter. */}
               <select className="input" value={filters.season}
                 onChange={(e) => {
-                  const next = { ...filters, season: e.target.value };
+                  const code = e.target.value;
+                  const next = { ...filters, season: code };
                   setFilters(next);
                   search(next);
+                  // Picking a season here is picking THE season: the rest
+                  // of the app follows, so going on to the Matrix does not
+                  // land you back in the one you just left. "All seasons"
+                  // is a wider search, not a change of season, so it
+                  // leaves the chosen one alone.
+                  if (code) writeSeason(code);
                 }}>
                 <option value="">All seasons</option>
                 {meta?.seasons.map((s) => <option key={s.code} value={s.code}>{s.code}</option>)}
