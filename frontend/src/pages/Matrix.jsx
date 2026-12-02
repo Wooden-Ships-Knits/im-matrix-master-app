@@ -4,7 +4,7 @@ import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, 
 import { CheckBox, Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
-import { effectiveChannel, avColorways } from '../channel.js';
+import { effectiveChannel } from '../channel.js';
 import { readSeason, writeSeason, useSeason, seasonName } from '../season.js';
 import { colorwayPhoto } from '../photo.js';
 // The same card the printed sheet draws, so what is arranged here is
@@ -378,7 +378,19 @@ export default function Matrix() {
     // refreshes in place.
     if (!quiet) setRows(null);
     // include_parked: this is the only screen with somewhere to show them.
-    api.matrix({ season, collection, include_parked: true })
+    //
+    // `channel` is which availability sheet is asking. The colourways
+    // come back already narrowed to it — one rule, in SQL, rather than
+    // the same rule written twice and left to agree. Master, Pricing
+    // and Shoot send nothing and get every colour.
+    api.matrix({
+      season,
+      collection,
+      include_parked: true,
+      ...(AV_OF[sheet] && AV_OF[sheet] !== 'all'
+        ? { channel: AV_OF[sheet], ...(syUnset ? { with_unset: true } : {}) }
+        : {}),
+    })
       .then((r) => { if (seq === loadSeq.current) setRows(r); })
       .catch((e) => {
         if (seq !== loadSeq.current) return;
@@ -393,7 +405,11 @@ export default function Matrix() {
   // simply never removing what holds it up.
   const refresh = () => load(true);
 
-  useEffect(() => { load(); }, [season, collection]); // eslint-disable-line
+  // The sheet is part of the question now, so changing it asks again.
+  // Blanking rather than refreshing in place: a different sheet is
+  // different content, and showing the old one underneath while the new
+  // one loads would be showing the wrong colours.
+  useEffect(() => { load(); }, [season, collection, sheet, syUnset]); // eslint-disable-line
 
   // Only this season's blocks. A collection carried over from the previous
   // season would silently match nothing, so it is dropped when the season
@@ -565,6 +581,13 @@ export default function Matrix() {
       // rather than at the next page load. The server will offer it to
       // everyone else from their next load — this is only so the person who
       // invented it sees it on the card they are about to fill in next.
+      // On an availability sheet the server decided which colours are
+      // here, so a channel that just changed can move a colour — or a
+      // whole style — off this sheet or onto it. Ask again, quietly:
+      // the page keeps its place, and the card simply leaves.
+      if (key === 'whs_channel' && AV_OF[sheet] && AV_OF[sheet] !== 'all') {
+        refresh();
+      }
       if (key === 'colorway_tag') {
         const added = saved?.colorway_tag;
         if (added) {
@@ -1579,7 +1602,10 @@ export default function Matrix() {
           const cols = g.items
             .map((r) => ({
               row: r,
-              colours: avColorways(r, av, syUnset).filter((c) => (
+              // Already narrowed by the server (channel=sy|000), so
+              // this is the row's colours as they come. The only cut
+              // left is the shoot sheet's, which is about photos.
+              colours: (r.colorways || []).filter((c) => (
                 // On the shoot sheet, the ones with no photograph — which
                 // is the same rule the frame below draws by, so what is
                 // listed is exactly what comes up empty.

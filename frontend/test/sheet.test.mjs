@@ -1757,6 +1757,28 @@ is(/\.\.\.\(blocks\.checklist \? \{\} : \{ checklist: '0' \}\)/.test(barPage),
 is(/checklist: params\.get\('checklist'\) !== '0'/.test(sheetSrc), true,
    'which is the switch the printed sheet already reads');
 
+// ---- the AV filter is SQL's, and says the same thing ----
+// The rule moved into the query on 2 Dec. It is the same sentence in
+// two languages, so the two have to be read side by side: a colour is
+// on a channel when its OWN channel says so, and a silent colour
+// inherits the style's only when the style sells one way.
+const repoPy = fs.readFileSync('backend/app/repo.py', 'utf8');
+is(/AV_CHANNEL_SQL = \{\n\s*"sy": "\('SY ONLY', 'BOTH'\)",\n\s*"000": "\('000 ONLY', 'BOTH'\)",/
+   .test(repoPy), true, 'SQL counts BOTH on each sheet, as the card does');
+is(/WHEN s\.whs_channel IN \('SY ONLY', '000 ONLY'\)/.test(repoPy), true,
+   'and lets a silent colour inherit a one-channel style');
+is(/ELSE \{'TRUE' if with_unset else 'FALSE'\}/.test(repoPy), true,
+   'while a colour nobody has placed is out unless asked for');
+// The JS the card still uses for its own marks must not disagree.
+is(/const channel = effectiveChannel\(/.test(
+     fs.readFileSync('frontend/src/channel.js', 'utf8')), true,
+   'and the browser reads the same rule for the marks it draws');
+// A channel the router has never heard of is refused rather than
+// quietly ignored, which would serve the wrong sheet.
+is(/channel: str \| None = Query\(None, pattern="\^\(sy\|000\)\$"\)/
+   .test(fs.readFileSync('backend/app/routers/styles.py', 'utf8')), true,
+   'and only sy or 000 is a channel');
+
 // ---- narrowing the sheet by an attribute ----
 // The Attributes grid has had per-column filters since it was built;
 // the Layout tab ignored them, because they were the grid's. The
@@ -2258,10 +2280,23 @@ is((syMx.match(/className="sy-grid"/g) || []).length, 1,
    'and the two AV sheets are one body, not two');
 is(/const av = AV_OF\[sheet\] \|\| null;/.test(syMx), true,
    'which knows which channel it is being asked about');
-// And asks for that channel. Hard-code 'sy' here and the 000-AV tab shows
+// And asks the SERVER for that channel — 2 Dec 2026, when the filter
+// moved into SQL. Hard-code 'sy' in the fetch and the 000-AV tab shows
 // the SY list under the other name, which nothing else would catch.
-is(/colours: avColorways\(r, av, syUnset\)/.test(syMx), true,
-   'and asks for the channel it is on, not always SY');
+is(/channel: AV_OF\[sheet\], \.\.\.\(syUnset \? \{ with_unset: true \} : \{\}\)/
+   .test(syMx), true, 'and asks for the channel it is on, not always SY');
+// The sheet is part of the question now, so changing it asks again.
+is(/\}, \[season, collection, sheet, syUnset\]\);/.test(syMx), true,
+   'and asks again when the sheet or the unset toggle changes');
+// Master, Pricing and Shoot want every colour: no channel, no filter.
+is(/AV_OF\[sheet\] && AV_OF\[sheet\] !== 'all'/.test(syMx), true,
+   'while the sheets that show every colour send no channel at all');
+// The rule is SQL's now; the card draws what it was handed.
+is(/colours: \(r\.colorways \|\| \[\]\)\.filter/.test(syMx), true,
+   'and the sheet draws the colours it was given');
+// A channel edit can move a colour off the sheet it is being edited on.
+is(/if \(key === 'whs_channel' && AV_OF\[sheet\] && AV_OF\[sheet\] !== 'all'\) \{\n\s*refresh\(\);/
+   .test(syMx), true, 'and a changed channel re-asks, so the row can leave');
 
 // ---- Shoot ----
 // A garment is photographed in a colour whoever it is going to be sold

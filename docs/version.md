@@ -13,6 +13,130 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
+## v1.2c — real data, and the photos leave the building
+
+**2026-12-02** · base `661a6b0` · commit hash to be filled in
+
+The app stopped being a shape with sample rows in it. Six seasons of
+real garments came in from the Matrix Master workbooks, their colours
+and channels from Salesforce, and their photos moved out of the
+container they were sitting in and into Cloud Storage. The database
+and the pictures are on the VM; the dev site shows them.
+
+> The version file's numbering ran behind its tags: the section below
+> this one is headed v1.1e and was cut as v1.2 and v1.2a. Left as it
+> is rather than renamed, because that is what those commits say.
+
+### Added
+
+**Six seasons of styles, from the workbooks.** S25, F25, S26, F26,
+S27 and F27 — **1,672 styles, 1,666 photos**. The 26 and 27 seasons
+came in whole (attributes, tag, colourways); S25 and F25 came in as
+names, photos and sheet order alone (`--names`), because they are
+here for the garment history rather than to be worked on. It shows:
+126 of S26's styles and 118 of F26's now have an earlier run behind
+them, which is what makes EXACT REPEAT true and gives a sale a style
+to land on.
+
+Four shapes in those sheets each cost a rewrite of the parser, and
+each is worth knowing because the next workbook will do them again:
+
+- a card too wide for its column is **split in two**, `15A` / `15B`,
+  and merged back into one style here;
+- a page can run **two numbering schemes at once** — S26's ESSENTIALS
+  goes `27 28 … 36 S1 S2 … S6`, the S-run being the web-store-only
+  cards — and S27's GAME DAY numbers its nine `S1 - A`, `S1 -B`;
+- **a page is a title plus a number row**, never a number row alone:
+  a line of colour codes like `BJ 035` matches "numbers" on its own
+  and cuts a real page in half;
+- under the colour list some pages carry a **row of counts** (3 5 3 1
+  3) labelled out in column 22, which read as colourways from every
+  anchor the parser had — 2,300 false colours, until a colour had to
+  contain a letter.
+
+**Colourways and channels, from Salesforce** — **4,601 across the six
+seasons**, each with a channel and a band, and every style's own
+channel rolled up from its colours. The colour is the second-from-last
+segment of `SKU__c`; SY is `Shopify__c = 'Y'`; 000 is a price-book
+entry in `<SEASON> Wholesale`; the sample colour is the SKU ending
+`-S`. Two judgements worth re-reading when the numbers look odd: a
+**sample counts for no channel** (F27's samples carry `Shopify__c =
+'Y'` while the garments beside them carry nothing — counting them
+would put the range on the store a season early), and a **swatch does
+count for wholesale**, since it is how a colour enters the book before
+there is a garment to ship.
+
+**Photos in Cloud Storage, served by signed link.** `GCS_BUCKET` set,
+and `/uploads/<name>` answers 307 to a one-hour signed URL from
+`gs://ptif-pdm-photos`; unset, the app keeps serving the volume as
+before (`app/photos.py`). The stored path never changes, so there was
+no column to rewrite and a machine without credentials still works.
+Signed rather than public because the app is behind a password and a
+public bucket is not: next season's range would be one guessed URL
+away. The signing identity is its own service account with
+objectAdmin on that bucket alone.
+
+**The photos have names now.** `f27/voyage-vintage-crew-chunky_red-
+paprika-kale-green-marled.jpg` — season folder, style, and the colour
+the **sample** was knitted in. The season is a folder because 277 of
+the 1,666 would otherwise have overwritten each other
+(`crop-boyfriend-crew-cotton` has run in nine seasons); 663 styles
+have no `-S` SKU and are named for the style alone; the 48 pairs that
+share a name inside one season carry the style id. The workbook
+originals stay under `originals/` as the archive, 1.19GB of them.
+
+**The VM has all of it** — 1,672 styles, 4,601 colourways, 1,666
+photos, every `photo_url` resolving, served at
+`dev-plm-master.pt-infashion.com`. Restoring a dump over an existing
+schema failed 226 times before the obvious fix: `DROP SCHEMA public
+CASCADE` first, then restore whole. Only the seasons had survived the
+first attempt.
+
+### Changed
+
+**The AV sheets are filtered in SQL, not in the browser.** `SY-AV` and
+`000-AV` ask `/api/styles/matrix?channel=sy|000`; the colourway arrays
+come back narrowed and the card draws what it is handed. The rule — a
+colour is on a channel when its OWN channel says so, and a silent
+colour inherits the style's only where the style sells one way — is
+the same sentence in `_colour_filter` (repo.py) as in `avColorways`
+(channel.js), and the two were run against each other over **6,688
+style/sheet pairs across six seasons: 0 disagreements**, before the
+client-side filter was removed.
+
+The costs are the ones that were predicted out loud: the sheet is part
+of the question now, so changing tab is a fetch rather than a filter,
+and a channel edited on an AV sheet re-asks quietly, because the
+colour just changed may no longer belong on the sheet it was changed
+on. What is bought is a rule that something other than a browser can
+use.
+
+### Still open
+
+1. **No sales and no BOM.** `style_sales` is empty, so Sales
+   Historical has nothing to show; `colorway_yarns` is empty, so the
+   Design page's Color Sequence & Diagram draws blank slots.
+2. **S25 and F25 have no attributes.** Parsed and waiting in
+   `notebooks/out/*.json`.
+3. **68 styles have no colourways** — mostly workbook names carrying a
+   second name inside them, `HIP HARE CREW COTTON (NAME FOR SY: …)`,
+   which cannot match a Salesforce `Style__c`.
+4. **The colour-encoded workbook data is still only on paper**: the
+   workflow chips, the colourway pens, band membership beyond the
+   sample band. All of it is fill and font colour, and S25's and S26's
+   stylesheets will not even parse (`apply_stylesheet` is stubbed out
+   in the reader).
+5. **The VM runs hand-copied files.** `photos.py`, `main.py`,
+   `settings.py`, `routers/uploads.py`, `routers/styles.py`,
+   `repo.py`, `requirements.txt`, both compose files,
+   `frontend/src/pages/Matrix.jsx` and `notebooks/rename_photos.py`
+   went over by scp. A commit and a pull there settles it.
+6. **There is no production site** — only `dev-plm-master`. A live one
+   is nginx pointing a second hostname at the profile-gated `nginx`
+   service.
+
+---
+
 ## v1.1e — the sheet gets the screen
 
 **2026-12-01** · base `98f9d13` · commit hash to be filled in

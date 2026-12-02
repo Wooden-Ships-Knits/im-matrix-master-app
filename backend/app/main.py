@@ -5,15 +5,17 @@ top of the v2 schema. The mapping between the client's field names and the
 tables lives in repo.py.
 """
 import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import photos
 from .db import ping, pool
 from .routers import auth as auth_routes
 from .routers import checklist, colors, matrix, meta, reports, sales, styles, uploads
@@ -95,7 +97,28 @@ async def guard_writes(request: Request, call_next):
     return await call_next(request)
 
 # Photos. In production nginx proxies /uploads/ here (frontend/nginx.conf).
-app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+#
+# One address, two stores (app/photos.py): with a bucket configured the
+# bytes live in Cloud Storage and this hands the browser a signed link
+# to fetch them straight from Google; without one they are on the
+# uploads volume and served from here as they always were. The stored
+# path is `/uploads/<name>` either way, so nothing else in the app —
+# or in the database — knows which machine it is on.
+if photos.on_gcs():
+    @app.get("/uploads/{name:path}")
+    def _photo(name: str):
+        # A name is a season folder and a file — "f27/voyage-crew_red.jpg" —
+        # since the imported photos are named for what they are and two
+        # seasons can hold the same garment in the same colour. Checked
+        # rather than trusted: no dot-dot, no leading slash, nothing but
+        # the characters a slug is made of.
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)?",
+                            name) or ".." in name:
+            raise HTTPException(status_code=404, detail="No such photo")
+        return RedirectResponse(photos.link(name), status_code=307)
+else:
+    app.mount("/uploads", StaticFiles(directory=settings.upload_dir),
+              name="uploads")
 
 
 @app.middleware("http")

@@ -43,7 +43,21 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-im_master}
       POSTGRES_USER: ${POSTGRES_USER:-im_master}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      # Style photos in Cloud Storage rather than the uploads volume.
+      # Empty and nothing changes — the app keeps them on disk and
+      # serves them itself (app/photos.py). Set, and /uploads/<name>
+      # redirects to a signed link, so the bytes come from Google and
+      # not through this machine.
+      #
+      # The credentials are a service account's own JSON, because
+      # signing a URL needs a private key and not merely permission to
+      # read. It lives in credentials/, which is gitignored.
+      GCS_BUCKET: ${GCS_BUCKET:-}
+      GCS_CREDENTIALS: ${GCS_CREDENTIALS:-}
     volumes:
+      # The signing key, read-only. An empty folder on a machine with
+      # no bucket, which is why nothing breaks without one.
+      - ./credentials:/app/credentials:ro
       # Style photos. A named volume, so it behaves the same on the VM as on a
       # laptop, and survives a rebuild. Back this up alongside pg_dump.
       - uploads:/app/data/uploads

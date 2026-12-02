@@ -1251,10 +1251,53 @@ def lookup_products(q=None, limit: int = 40) -> list[dict]:
             return [dict(r) for r in cur.fetchall()]
 
 
+# Which colours an availability sheet asks for, as SQL.
+#
+# The rule itself is the one in frontend/src/channel.js and it has to
+# stay the same sentence in both: a colour is on a channel when its OWN
+# channel says so, and a colour that says nothing inherits the style's
+# when the style sells one way only — there is nowhere else for it to
+# go. A colour that says nothing on a style that says nothing is left
+# out unless `with_unset` asks for it, because "nobody has said" is not
+# "yes".
+#
+# `all` is the shoot sheet: a garment is photographed in a colour
+# whoever it is going to be sold to, so no channel comes into it.
+AV_CHANNEL_SQL = {
+    "sy": "('SY ONLY', 'BOTH')",
+    "000": "('000 ONLY', 'BOTH')",
+}
+
+
+def _colour_filter(channel: str | None, with_unset: bool) -> str:
+    """The WHERE clause that puts a colourway on one AV sheet."""
+    if channel not in AV_CHANNEL_SQL:
+        return "TRUE"
+    wanted = AV_CHANNEL_SQL[channel]
+    style_says = "s.whs_channel" if not with_unset else "NULL"
+    return f"""(
+        CASE
+          WHEN cw.whs_channel IS NOT NULL THEN cw.whs_channel IN {wanted}
+          -- The colour is silent: the style answers for it, but only
+          -- when the style sells one way. BOTH and blank leave the
+          -- question genuinely open.
+          WHEN s.whs_channel IN ('SY ONLY', '000 ONLY')
+               THEN s.whs_channel IN {wanted}
+          ELSE {'TRUE' if with_unset else 'FALSE'}
+        END)"""
+
+
 def matrix_rows(season=None, collection=None, q=None,
                 start_date=None, end_date=None,
-                include_parked=False) -> list[dict]:
+                include_parked=False,
+                channel=None, with_unset=False) -> list[dict]:
     """One row per style, with what a printed review sheet shows.
+
+    `channel` is which availability sheet is asking — "sy" for SY-AV,
+    "000" for 000-AV, nothing for the sheets that show every colour.
+    The colourway arrays come back already narrowed, so the browser
+    draws what it is given rather than deciding again (and differently)
+    which colours belong.
 
     Grouped by collection because that is how the sheet is worked through, one
     worksheet per collection.
@@ -1296,8 +1339,11 @@ def matrix_rows(season=None, collection=None, q=None,
                  WHERE o.product_id = s.product_id AND o.id <> s.id
                    AND se2.season_number < se.season_number
                  ORDER BY se2.season_number DESC LIMIT 1) AS last_season,
+               -- The filter below is TRUE for the sheets that show
+               -- every colour, and the channel test for SY-AV and
+               -- 000-AV (see _colour_filter).
                ARRAY(SELECT cw.ws_tag_color FROM style_colorways cw
-                      WHERE cw.style_id = s.id
+                      WHERE cw.style_id = s.id AND {COLOUR_FILTER}
                       ORDER BY cw.sort_order, cw.ws_tag_color) AS colorways,
                -- Which of those colours are NEW — written in green on the
                -- card, where a carried-over colour is plain black.
@@ -1489,9 +1535,11 @@ def matrix_rows(season=None, collection=None, q=None,
                    -- said", which is not the same as any of the three words.
                    coalesce(jsonb_object_agg(cw.ws_tag_color, cw.whs_channel)
                         FILTER (WHERE cw.whs_channel IS NOT NULL), '{}'::jsonb) AS chans
-              FROM style_colorways cw WHERE cw.style_id = s.id) cwagg ON true
+              FROM style_colorways cw
+             WHERE cw.style_id = s.id AND {COLOUR_FILTER}) cwagg ON true
         WHERE s.status <> 'draft'
-    """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE)
+    """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE) \
+        .replace("{COLOUR_FILTER}", _colour_filter(channel, with_unset))
     # Placeholders bind in the order they appear, and all five are in the
     # SELECT: the checklist's AUTO_STEPS, then the four sales dates.
     args: list = [AUTO_STEPS, start_date, start_date, end_date, end_date]

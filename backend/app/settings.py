@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     max_upload_mb: int = 8
     upload_dir: str = "/app/data/uploads"
 
+    # Photos in Cloud Storage instead of the uploads volume. Empty and
+    # nothing changes: the app keeps the files on disk and serves them
+    # itself, which is what a machine with no credentials should do.
+    # Set them and /uploads/<name> redirects to a signed link instead
+    # (app/photos.py). The key is a service account's own JSON, because
+    # signing a URL needs a private key and not merely permission.
+    gcs_bucket: str = ""
+    gcs_credentials: str = ""
+
     # Sales fetching. Empty by default so the app still starts without them —
     # only a sales fetch fails, and it says which one is missing.
     salesforce_username: str = ""
