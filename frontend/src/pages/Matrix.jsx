@@ -17,6 +17,7 @@ import Wordmark from '../components/Wordmark.jsx';
 import TbdTray from '../sections/TbdTray.jsx';
 import LegendKey from '../sections/LegendKey.jsx';
 import ColumnFilter from '../components/ColumnFilter.jsx';
+import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 
 /**
  * Matrix Master, as the team sets it up.
@@ -321,6 +322,9 @@ export default function Matrix() {
   // One per frame would be a thousand hidden inputs on a full season.
   const syFileRef = useRef(null);
   const syTarget = useRef(null);
+  // One viewer for the whole sheet, for the same reason as the one input: a
+  // cell is about 120px and these sheets are read to compare colours.
+  const peek = usePhotoPeek();
   const [dragging, setDragging] = useState(null);
   const [over, setOver] = useState(null);
 
@@ -1661,15 +1665,20 @@ export default function Matrix() {
                           r.colorway_channels?.[c], r.whs_channel);
                         return (
                           <figure className="sy-cell" key={c}>
-                            {/* The Matrix card's frame, cell-sized: the
-                                frame opens the style on a double-click and
-                                the button appears on hover. The frame
-                                itself is not the button — a single click
-                                anywhere on a photo opening a file dialog
-                                is a dialog nobody asked for. */}
+                            {/* The Matrix card's frame, cell-sized: a
+                                single click opens the photo, a double-click
+                                opens the style, and the Add button appears
+                                on hover. The frame itself is not that
+                                button — a single click anywhere on a photo
+                                opening a file dialog is a dialog nobody
+                                asked for. */}
                             <div className="sy-shot can-open"
-                              title={`Double-click to open ${r.name}`}
-                              onDoubleClick={() => proxies.onOpen(r)}>
+                              title={[src && 'Click to see the photo',
+                                      `double-click to open ${r.name}`]
+                                .filter(Boolean).join(' · ')}
+                              {...peek.frame(
+                                src && { src, label: `${r.name} · ${c}` },
+                                () => proxies.onOpen(r))}>
                               {src
                                 ? <img src={src} alt={`${r.name} in ${c}`}
                                     loading="lazy" decoding="async" />
@@ -1697,7 +1706,14 @@ export default function Matrix() {
                               </button>
                             </div>
                             <figcaption>
-                              <span className="sy-style">{r.name}</span>
+                              {/* Opens the style, like the frame above
+                                  it. The colour below is not a link to
+                                  anything. */}
+                              <span className="sy-style can-open"
+                                title={`Double-click to open ${r.name}`}
+                                onDoubleClick={() => proxies.onOpen(r)}>
+                                {r.name}
+                              </span>
                               <span className="sy-color">{c}</span>
                               {/* Said so, or merely not ruled out. The
                                   sheet never passes the second off as the
@@ -1730,6 +1746,9 @@ export default function Matrix() {
               if (f && at) addColorwayPhoto(at.style, at.colour, f);
             }} />
         )}
+
+        {/* The photo, opened — one viewer for every cell on the sheet. */}
+        {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}
 
         {av && season && groups.length === 0 && (
           <section className="card card-pad">

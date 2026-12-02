@@ -162,20 +162,30 @@ is(COLORWAY_MARKS, ['red', 'purple', 'magenta', 'blue'], 'four pens, in order');
 // The palette depends on the band, because the two lower bands are the two
 // channels: a pen should mean the same thing wherever it appears rather than
 // depending on which half of the card you are looking at.
-is(nextColorwayMark('', 'main'), 'magenta', 'between the lines, the first pen is pink');
-is(nextColorwayMark('magenta', 'main'), 'purple', 'then purple');
-is(nextColorwayMark('purple', 'main'), '', 'then back to the automatic colour');
+//
+// Magenta left the HAND palette on 2 Dec 2026 — it is "new colour, 000
+// only", which penOf now reads off the channel. It stays in COLORWAY_MARKS
+// above because the server still accepts a row carrying one.
+is(nextColorwayMark('', 'main'), 'purple', 'between the lines, the pen is purple');
+is(nextColorwayMark('purple', 'main'), '', 'and a second click clears it');
+is(nextColorwayMark('magenta', 'main'), 'purple',
+   'a stored magenta is no longer a step in the cycle');
 is(nextColorwayMark('', 'extra'), 'red', 'below the red line, the first pen is red');
 is(nextColorwayMark('red', 'extra'), 'blue', 'then blue');
 is(nextColorwayMark('blue', 'extra'), '', 'then back to the automatic colour');
-is(nextColorwayMark('red', 'main'), 'magenta',
+is(nextColorwayMark('red', 'main'), 'purple',
    'a pen the band does not offer restarts rather than cycling from nowhere');
 is(nextColorwayMark(undefined, 'extra'), 'red', 'never set behaves as unpenned');
 // Green left the palette: it is now read off the data, not chosen.
 is(COLORWAY_MARKS.includes('green'), false, 'green cannot be applied by hand');
 is(/new_colorways/.test(card), true, 'the card reads which colours are new');
-is(/new_colorways \|\| \[\]\)\.includes\(colour\) \? 'green' : ''/.test(card),
-   true, 'and falls back to green only for those');
+// Which it crosses with the channel — the other half of the workbook's
+// rule, drawn since 2 Dec 2026. The grid itself is tested at the foot of
+// this file, against penOf rather than against the source.
+is(/new_colorways \|\| \[\]\)\.includes\(colour\) \? pens\.new : pens\.repeat/
+  .test(card), true, 'and crosses it with where the colour sells');
+is(/const channel = effectiveChannel\(\n\s*style\?\.colorway_channels\?\.\[colour\], style\?\.whs_channel\);/
+  .test(card), true, "taking the style's channel where the colour is silent");
 // A hand pen has to win, or a deliberate mark would be overwritten by a rule —
 // but only where its band offers it, or a red name would appear in a band
 // whose palette cannot produce one.
@@ -188,8 +198,9 @@ is(/COLORWAY_MARKS = \["red", "purple", "magenta", "blue"\]/.test(repoPens), tru
    'the server stopped accepting green too');
 is(/\) AS new_colorways/.test(repoPens), true, 'and computes which colours are new');
 // One click per pen the BAND offers, then back to the automatic colour.
-for (const [band, offered] of [['main', ['magenta', 'purple']],
-                               ['extra', ['red', 'blue']]]) {
+for (const [band, offered] of [['main', ['purple']],
+                               ['extra', ['red', 'blue']],
+                               ['sample', ['red', 'purple', 'blue']]]) {
   const pens = [];
   let pen = '';
   for (let i = 0; i < offered.length + 1; i += 1) {
@@ -2066,16 +2077,32 @@ for (const [what, src, frame] of [
   is(new RegExp(`className=\\{\`${frame}`).test(src)
      || new RegExp(`className="${frame}`).test(src), true,
      `${what} has a photo frame`);
-  is(/onDoubleClick=\{open\}/.test(src), true,
-     `${what} opens the style on a double-click`);
+  // The double-click still opens the style — it goes through peek.frame
+  // now, which holds a single click back long enough to tell the two
+  // gestures apart (PhotoViewer's usePhotoPeek).
+  is(/peek\.frame\(shot, open\)/.test(src), true,
+     `${what} opens the style on a double-click, and the photo on one`);
   is(new RegExp(`className="${frame}-add"`).test(src), true,
      `${what} has its own add button`);
 }
-is(/<div className="sy-shot can-open"[\s\S]{0,200}onDoubleClick=\{\(\) => proxies\.onOpen\(r\)\}/
+is(/<div className="sy-shot can-open"[\s\S]{0,400}peek\.frame\([\s\S]{0,120}proxies\.onOpen\(r\)\)\}/
   .test(pfMx), true, 'and an SY-AV cell opens the style on a double-click');
 is(/className="sy-shot"[\s\S]{0,80}onClick=/.test(pfMx), false,
    'with the frame no longer being the file picker itself');
 is(/className="sy-add"/.test(pfMx), true, 'the button is its own control');
+
+// And the NAME opens it as well — 2 Dec 2026. The photo was the only way in
+// from a sheet, and a card is found by its name: somebody reading down a
+// block for "BEACH V COTTON" had to go back up to the picture to open it.
+// Both targets, one gesture, on all three kinds of card.
+is(/sheet-name\$\{nameMark[\s\S]{0,140}onDoubleClick=\{open\}/.test(pfCard),
+   true, "the Matrix card's name opens the style on a double-click");
+is(/pmx-name\$\{open[\s\S]{0,100}onDoubleClick=\{open\}/.test(pfPrice), true,
+   "the Pricing Matrix card's name does too");
+is(/className="sy-style can-open"[\s\S]{0,140}onDoubleClick=\{\(\) => proxies\.onOpen\(r\)\}/
+  .test(pfMx), true, 'and the name under an SY-AV cell');
+is(/\.sheet-name\.can-open, \.pmx-name\.can-open, \.sy-style\.can-open \{\n\s*cursor: pointer/
+  .test(cssSrcEarly), true, 'each of them says so under the pointer');
 
 // Hidden until hover, and on keyboard focus too — a control that exists
 // only under a pointer cannot be reached by tab.
@@ -2386,25 +2413,24 @@ is(/setColumns\(\(was\) => \(was === n \? was : n\)\)/.test(mxSrc), true,
 
 console.log('\n-- the legend says what the hand pens mean --');
 // Nothing derives the hand pens — someone picks them by clicking a name —
-// so the legend is the only place their meaning is written down, and it
-// writes the colours out as hex rather than reading them from the
-// stylesheet. A pen recoloured in styles.css and not here would leave the
-// key quietly describing a colour the card no longer draws.
+// so the legend is the only place their meaning is written down. It names
+// the card's own tokens rather than copying their hexes (palette.js), so a
+// recoloured pen cannot leave the key describing a colour nothing draws.
 const legendSrc = fs.readFileSync(
   'frontend/src/sections/LegendKey.jsx', 'utf8');
 const { LEGEND, SALES_LEGEND } = await import(
   'data:text/javascript,' + encodeURIComponent(
-    cut(legendSrc, 'const C_000', 'export default function LegendKey')
+    cut(legendSrc, 'const BLACK', 'export default function LegendKey')
       .replace('export const LEGEND', 'const LEGEND')
       .replace('export const SALES_LEGEND', 'const SALES_LEGEND')
     + 'export { LEGEND, SALES_LEGEND };'));
 
 // The key has to say which is which, or grey reads as "switched by
 // hand" — which is what yellow now means.
-is(LEGEND.some((r) => r.swatch === '#D9D9D9'
+is(LEGEND.some((r) => r.token === 'lit-grey'
                 && r.label === 'Nothing said about it'), true,
    'and the key says grey is the row as it arrives');
-is(LEGEND.some((r) => r.swatch === '#FFFF54'
+is(LEGEND.some((r) => r.token === 'lit-yellow'
                 && /Marked by hand/.test(r.label || '')), true,
    'with yellow as the mark somebody applied');
 
@@ -2417,10 +2443,10 @@ is(/<LegendKey rows=\{SALES_LEGEND\} flow \/>/.test(salesPage), true,
    'Sales Historical has a key of its own');
 is(/rows = LEGEND/.test(legendSrc), true,
    'and the panel still defaults to the layout sheet\u2019s');
-// The verdict colours, against --mark-* in styles.css. A key that
-// disagrees with the card is worse than no key.
-const markHex = (name) => (
-  css.match(new RegExp(`--mark-${name}:\\s*(#[0-9A-Fa-f]{3,8});`)) || [])[1];
+// The verdict colours, by the name the card draws them under. They were
+// compared to --mark-* in styles.css here; now the key names the token, so
+// there is nothing left that could disagree — what is checked is that the
+// right token is on the right row.
 const salesAt = (heading) => {
   const i = SALES_LEGEND.findIndex((r) => r.heading === heading);
   const rest = SALES_LEGEND.slice(i + 1);
@@ -2429,17 +2455,17 @@ const salesAt = (heading) => {
 };
 const frame = salesAt('Frame round the photo — SY');
 const name = salesAt('Behind the name — WHS 000');
-is(frame.map((r) => String(r.ring).toUpperCase()),
-   ['good', 'add', 'drop'].map((k) => String(markHex(k)).toUpperCase()),
+is(frame.map((r) => r.ringToken),
+   ['mark-good', 'mark-add', 'mark-drop'],
    'the frame keys are the card\u2019s three mark colours');
-is(name.filter((r) => r.swatch).map((r) => String(r.swatch).toUpperCase()),
-   ['good', 'add', 'drop'].map((k) => String(markHex(k)).toUpperCase()),
+is(name.filter((r) => r.token).map((r) => r.token),
+   ['mark-good', 'mark-add', 'mark-drop'],
    'and so are the highlight keys');
 // Drawn the way the card draws them: a border round the photo, a fill
 // behind the name. A ring key for a filled mark would be a third thing.
-is(frame.every((r) => r.ring && r.swatch === '#fff'), true,
+is(frame.every((r) => r.ringToken && r.swatch === '#fff'), true,
    'the frame is a ring in the key because it is a frame on the card');
-is(name.slice(0, 3).every((r) => r.swatch && !r.ring), true,
+is(name.slice(0, 3).every((r) => r.token && !r.ringToken), true,
    'and the highlight is a fill because it is a fill');
 // Listed twice on purpose: the colour says what, the surface says which
 // channel, so one list would teach only half of it.
@@ -2478,11 +2504,8 @@ is(misc.map((r) => r.label),
    ['Discontinued colour for SY', 'Year round colour', 'Hold colour for SY'],
    'Misc carries the three pens that are not part of the band grid');
 
-// The hexes, against --pen-* in styles.css.
-const pen = (name) => (
-  css.match(new RegExp(`--pen-${name}:\\s*(#[0-9A-Fa-f]{3,8});`)) || [])[1];
-is(misc.map((r) => r.swatch.toUpperCase()),
-   [pen('blue'), pen('purple'), pen('red')].map((h) => String(h).toUpperCase()),
+// By the card's own token, not a copy of its hex — see palette.js.
+is(misc.map((r) => r.token), ['pen-blue', 'pen-purple', 'pen-red'],
    'and draws each in the colour the card writes that name in');
 // Bands 1 and 2 take the same four pens, so they share one heading. Two
 // headings with an identical list under each invite the reader to hunt for
@@ -2498,7 +2521,7 @@ is(LEGEND.filter((r) => r.label === 'New colour — 000 + SY').length, 1,
 // Magenta stays in the band grid: it answers the same two questions as the
 // green/black base rather than saying something extra.
 is(LEGEND.some((r) => r.label === 'New colour, 000 only'
-                && r.swatch.toUpperCase() === String(pen('magenta')).toUpperCase()),
+                && r.token === 'pen-magenta'),
    true, 'magenta is the 000-only pink in the grid, not a Misc row');
 // SheetCard is where the pens are applied, so it has to carry the same
 // four words — the legend is a key to them, not a separate list.
@@ -3100,6 +3123,308 @@ is(/if \(next === readSeason\(\)\) return;/.test(seasonSrc), true,
    'nor does choosing the season that is already chosen');
 is(/prefers-reduced-motion: reduce[\s\S]{0,160}data-season-shift[^}]*transition: none/
    .test(cssSrc), true, 'and nobody is made to watch it who asked not to');
+
+// ---- the photo is never cropped, and opens ----
+// 2 Dec 2026. Every garment frame filled its shape with `cover`, which on a
+// photo carrying the front AND the back of a sweater — and 160px of frame to
+// put the pair in — showed the middle of the two and the whole of neither.
+console.log('\n-- the photo, whole and opened --');
+const pvSrc = fs.readFileSync('frontend/src/components/PhotoViewer.jsx', 'utf8');
+const pvCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const pvCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+const pvPrice = fs.readFileSync('frontend/src/sections/PriceCard.jsx', 'utf8');
+const pvMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+
+// All four frames, because a garment cut off in one of them is cut off.
+for (const frame of ['.sheet-photo img', '.style-photo img',
+                     '.pmx-photo img', '.sy-shot img']) {
+  const rule = new RegExp(`\\${frame.replace(' ', ' ')} \\{[^}]*object-fit: contain`);
+  is(rule.test(pvCss), true, `${frame} shows the whole photo`);
+  is(new RegExp(`\\${frame} \\{[^}]*object-fit: cover`).test(pvCss), false,
+     'and crops nothing to fill its frame');
+}
+// The bars a contained photo leaves are white, because the shots are cut out
+// on white and a grey bar reads as a fault in the card.
+for (const frame of ['.sheet-photo', '.style-photo', '.pmx-photo', '.sy-shot']) {
+  is(new RegExp(`\\${frame}:has\\(img\\) \\{[^}]*background: #fff`)
+    .test(pvCss), true, `${frame} is white behind a photo`);
+}
+
+// Two stages. Stage one is the whole photo over the sheet; stage two fills
+// the screen and zooms — and gets there from a click on stage one's photo.
+is(/className="pv-shot"[\s\S]{0,160}onClick=\{\(\) => setFull\(true\)\}/
+  .test(pvSrc), true, 'clicking the opened photo fills the screen');
+is(/max-height: 78vh;[\s\S]{0,120}object-fit: contain/.test(pvCss), true,
+   'and the first stage is bounded by the window, not cropped to a shape');
+// The canvas is a multiple of the window with the photo contained in it, so
+// the box has something to scroll. A transform would leave it believing
+// there was nothing there.
+is(/width: `\$\{zoom \* 100\}%`, height: `\$\{zoom \* 100\}%`/.test(pvSrc),
+   true, 'the zoom is the canvas size, which is what makes it pannable');
+is(/export const MAX_ZOOM = 6/.test(pvSrc), true, 'and it stops at 6x');
+// The point under the pointer has to stay there, or zooming walks the
+// garment off the edge of the screen.
+is(/\(box\.scrollLeft \+ x\) \* by - x/.test(pvSrc), true,
+   'a zoom holds the point under the pointer still');
+// React registers wheel listeners as passive, so preventDefault inside an
+// onWheel is refused and the page scrolls as well.
+is(/addEventListener\('wheel', wheel, \{ passive: false \}\)/.test(pvSrc), true,
+   'the wheel is attached by hand so it can stop the page scrolling');
+// Escape steps back one stage rather than closing both.
+is(/if \(full\) \{ setFull\(false\); setZoom\(1\); \} else onClose\(\);/
+  .test(pvSrc), true, 'Escape leaves the screen before it leaves the photo');
+// The card clips its own contents, so the viewer cannot be drawn inside it.
+is(/createPortal\(view, document\.body\)/.test(pvSrc), true,
+   'and it is drawn on the body, not in the card that clips');
+is(/@media print \{\n\s*\.pv-back, \.pv-full \{ display: none/.test(pvCss),
+   true, 'none of it belongs on paper');
+
+// The frame already opened the style on a double-click, which is the gesture
+// the team has. A single click that acted at once would fire on the first
+// half of every one of them.
+is(/waiting\.current = setTimeout\(\(\) => setShot\(photo\), DOUBLE_CLICK_MS\)/
+  .test(pvSrc), true, 'a click waits to see whether a second one follows');
+is(/clearTimeout\(waiting\.current\);\n\s*onDouble\(e\)/.test(pvSrc), true,
+   'and the second one cancels it');
+// Only where there is a photo: a frame with nothing in it has nothing to
+// open, and the wait would be a quarter second of nothing happening.
+is(/onClick: photo \?/.test(pvSrc), true, 'an empty frame does not wait at all');
+for (const [what, file] of [['the Matrix card', pvCard],
+                            ['the Pricing Matrix', pvPrice],
+                            ['the SY-AV sheet', pvMx]]) {
+  is(/usePhotoPeek\(\)/.test(file) && /<PhotoViewer /.test(file), true,
+     `${what} opens its photos`);
+}
+
+// ---- nothing on /api/ answers without a token ----
+// 2 Dec 2026. The guard covered WRITES only, so every GET on the
+// internet-facing site served the whole range — photos, prices, sales — to
+// anyone who knew the hostname. Found while answering "what is the URL for
+// the SY-AV matrix in production": the answer worked with no token at all.
+console.log('\n-- the API is closed --');
+const gdMain = fs.readFileSync('backend/app/main.py', 'utf8');
+const gdAuth = fs.readFileSync('backend/app/auth.py', 'utf8');
+const gdSet = fs.readFileSync('backend/app/settings.py', 'utf8');
+const gdRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const gdEnv = fs.readFileSync('.env.example', 'utf8');
+
+// The method no longer decides whether the token is checked — the path does.
+// The whole test, not its first line: an exemption written into the
+// condition rather than into the two lists above would read as "guarded"
+// and let a path straight through.
+is(/guarded = \(path\.startswith\("\/api\/"\)\n\s*and not path\.startswith\(OPEN_PATHS\)\n\s*and path not in OPEN_EXACT\)/
+  .test(gdMain), true,
+   'every path under /api/ is guarded, and only the two lists are exempt');
+is(/if request\.method in WRITE_METHODS and request\.url\.path\.startswith\("\/api\/"\)/
+  .test(gdMain), false, 'and the old write-only test is gone');
+// Exactly two ways in, because each one is a hole somebody has to justify.
+is(/OPEN_PATHS = \("\/api\/auth\/",\)/.test(gdMain), true,
+   'signing in needs no token, or there is no way to start');
+is(/OPEN_EXACT = \("\/api\/health",\)/.test(gdMain), true,
+   'and the health check, which the dev banner reads before anybody signs in');
+// A GET with no token is refused, which is the whole point.
+is(/"Sign in to make changes" if writing\n\s*else "Sign in to read this"/
+  .test(gdMain), true, 'a read with no token is refused like a write');
+
+// The standing tokens: for a system that syncs, not a person at a browser.
+is(/read_tokens: str = ""/.test(gdSet), true,
+   'read-only tokens live in the environment');
+is(/def read_token_entries\(self\) -> list\[str\]/.test(gdSet), true,
+   'as a comma-separated list, one entry per consumer');
+is(/hmac\.compare_digest\(sent, entry\.encode\(\)\)/.test(gdAuth), true,
+   'compared in constant time, and as bytes so a non-ASCII token cannot throw');
+is(/for entry in settings\.read_token_entries/.test(gdAuth), true,
+   'every entry is compared rather than the label being looked up');
+// Read-only means read-only: the token is refused on a write, not merely
+// unlisted in the UI.
+is(/"This token may only read"/.test(gdMain), true,
+   'and one of them may never write');
+is(/READ_TOKENS=/.test(gdEnv), true, 'the .env it goes in says so');
+
+// What a syncing consumer needs to recognise a garment between seasons, and
+// to know what it is looking at.
+is(/s\.product_id, s\.status,/.test(gdRepo), true,
+   'the matrix row carries the product and the status');
+
+// ---- the font colour a colourway's name is written in ----
+// 2 Dec 2026. The workbook's key, read off rows 2-6 of a printed page in
+// the colours it writes them in: NEW COLOR green, REPEAT COLOR black,
+// 000 ONLY COLOR pink, 000 REPEAT COLOR light pink. Two facts crossed, and
+// until this day the app drew only the first of them — the pink pair was a
+// hand pen somebody could point anywhere.
+console.log('\n-- the colourway pen is read, not chosen --');
+const penMod = await import('data:text/javascript,' + encodeURIComponent(
+  // channel.js first, for effectiveChannel: penOf asks it what channel a
+  // silent colour is on, and the answer is half the rule.
+  chanSrc
+  + cut(card, 'export const COLORWAY_ZONES', 'export const allowsZone')
+    .replaceAll('export const', 'const')
+  + cut(card, 'export const COLORWAY_MARKS', 'export const nextColorwayMark')
+    .replaceAll('export const', 'const')
+  + '\nexport { penOf, ZONE_PENS, NAME_PENS };'));
+const { penOf: inkOf, ZONE_PENS: zonePens } = penMod;
+
+// One garment, one colour, everything else held still.
+const withColour = (opts) => ({
+  whs_channel: opts.style ?? '',
+  colorways: ['RED'],
+  new_colorways: opts.fresh ? ['RED'] : [],
+  colorway_zones: { RED: opts.zone || 'main' },
+  colorway_channels: opts.colour ? { RED: opts.colour } : {},
+  colorway_marks: opts.hand ? { RED: opts.hand } : {},
+});
+
+// Green and black: a colour on both channels, which is the common case.
+is(inkOf(withColour({ fresh: true, colour: 'BOTH', style: 'BOTH' }), 'RED'),
+   'green', 'a new colour on both channels is green');
+is(inkOf(withColour({ colour: 'BOTH', style: 'BOTH' }), 'RED'), '',
+   'and a repeat of one is plain black');
+// The pink pair: the same question asked of a wholesale-only colour.
+is(inkOf(withColour({ fresh: true, colour: '000 ONLY', style: 'BOTH' }), 'RED'),
+   'magenta', 'a new colour sold on 000 only is pink');
+is(inkOf(withColour({ colour: '000 ONLY', style: 'BOTH' }), 'RED'), 'lightpink',
+   'and a repeat of one is light pink');
+// No SY pen anywhere in the grid: the band below the red rule says it.
+is(inkOf(withColour({ fresh: true, colour: 'SY ONLY', style: 'BOTH' }), 'RED'),
+   'green', 'a new colour sold on SY only is green, not a pen of its own');
+is(inkOf(withColour({ fresh: true, style: 'SY ONLY' }), 'RED'), 'green',
+   'and so is every colour of an SY-only style');
+// A silent colour takes the style's channel, where the style has only one.
+is(inkOf(withColour({ fresh: true, style: '000 ONLY' }), 'RED'), 'magenta',
+   'a silent colour of a 000-only style is pink: it sells nowhere else');
+is(inkOf(withColour({ fresh: true, style: 'BOTH' }), 'RED'), 'green',
+   'but a silent colour of a two-channel style is not an answer');
+is(inkOf(withColour({ fresh: true }), 'RED'), 'green',
+   'nor is one on a style nobody has placed');
+// The band under the red rule IS the SY channel, so the 000 pens cannot be
+// written in it — a pink name there would contradict the rule above it.
+is(inkOf(withColour({ fresh: true, colour: '000 ONLY', zone: 'extra' }), 'RED'),
+   'green', 'the 000 pens are never written below the red rule');
+
+// A hand pen still wins, because somebody meant it.
+is(inkOf(withColour({ fresh: true, colour: '000 ONLY', hand: 'purple' }), 'RED'),
+   'purple', 'a hand pen beats the derived one');
+// Except magenta, which is no longer a pen a hand can apply: it is this
+// grid's pink. No row carries one — all 4,601 colourways came in unmarked.
+is(zonePens.main.includes('magenta')
+   || zonePens.sample.includes('magenta')
+   || zonePens.extra.includes('magenta'), false,
+   'and magenta is not offered by hand any more');
+is(inkOf(withColour({ fresh: true, colour: 'BOTH', hand: 'magenta' }), 'RED'),
+   'green', 'so a stored magenta mark no longer paints a name');
+// The three that are left are the three the legend calls Misc — each says
+// one particular thing that nothing in the data answers.
+is([...new Set([...zonePens.sample, ...zonePens.main, ...zonePens.extra])].sort(),
+   ['blue', 'purple', 'red'], 'the hand pens are the three Misc meanings');
+// And the new pen has a colour to be drawn in.
+is(/\.pen-lightpink \{ color: var\(--pen-lightpink\); \}/.test(cssSrc), true,
+   'light pink is a pen the stylesheet knows');
+
+
+// ---- the team can tune the colours, and only in one place ----
+// 2 Dec 2026. The marks mean things by being a particular colour, and the
+// colours are the workbook's, which was never drawn for a screen — its
+// light pink is 1.87:1 against white. So the key grew a gear.
+console.log('\n-- the colours have one home --');
+// A browser, enough of one for a module that writes localStorage and a
+// custom property on <html>. Stubbed BEFORE the import: palette.js reads
+// what is stored the moment it loads.
+globalThis.window = { localStorage: (() => {
+  let box = {};
+  return {
+    getItem: (k) => (k in box ? box[k] : null),
+    setItem: (k, v) => { box[k] = String(v); },
+    removeItem: (k) => { delete box[k]; },
+  };
+})() };
+globalThis.document = { documentElement: { style: {
+  props: {},
+  setProperty(k, v) { this.props[k] = v; },
+  removeProperty(k) { delete this.props[k]; },
+} } };
+const pal = await import('../src/palette.js');
+const onRoot = () => document.documentElement.style.props;
+
+// THE DEFAULT IS THE STYLESHEET'S. A default that has drifted from it is a
+// "Put back" button that puts back the wrong colour — and a key that lies
+// about the card the moment nothing is tuned.
+const cssValue = (token) => (cssSrc.match(
+  new RegExp(`--${token}:\\s*(#[0-9A-Fa-f]{3,8})`)) || [])[1]?.toUpperCase();
+is(Object.fromEntries(pal.PALETTE.map((c) => [c.token, c.value.toUpperCase()])),
+   Object.fromEntries(pal.PALETTE.map((c) => [c.token, cssValue(c.token)])),
+   'every default is the value styles.css gives that token');
+is(pal.PALETTE.length >= 18, true, 'and the list covers the key, not a corner of it');
+
+// The key names tokens; a name the palette does not hold would draw a chip
+// of nothing, which is how a legend row goes quietly blank.
+const named = [...LEGEND, ...SALES_LEGEND]
+  .flatMap((r) => [r.token, r.ringToken]).filter(Boolean);
+is(named.length > 12, true, 'the key draws most of its chips from the palette');
+is([...new Set(named)].filter((tk) => !Object.hasOwn(pal.DEFAULTS, tk)), [],
+   'and every token it names is one the palette holds');
+// What is left spelled out in the key is the ink and the paper, which are
+// not adjustable and cannot drift.
+is([...new Set([...LEGEND, ...SALES_LEGEND]
+    .filter((r) => r.swatch).map((r) => r.swatch.toUpperCase()))].sort(),
+   ['#1B1B1B', '#FFF'], 'the only hexes left in the key are black and white');
+
+// Reaching the card: an inline custom property on <html>, so one write
+// re-colours the sheet, the key, the print preview and the paper.
+is(pal.colourOf('pen-lightpink'), pal.DEFAULTS['pen-lightpink'],
+   'untouched, a colour is its default');
+pal.setColour('pen-lightpink', '#AA3388');
+is(pal.colourOf('pen-lightpink'), '#AA3388', 'adjusted, it is what was chosen');
+is(pal.isTuned('pen-lightpink'), true, 'and it says it has been moved');
+is(onRoot()['--pen-lightpink'], '#AA3388', 'which the card reads off the root');
+// Choosing the default again is not an adjustment, so "changed" always
+// means "different" — and the inline copy comes OFF rather than being set
+// to the default, which would outlive the next change to the stylesheet.
+pal.setColour('pen-lightpink', pal.DEFAULTS['pen-lightpink']);
+is(pal.isTuned('pen-lightpink'), false, 'choosing the default again clears it');
+is('--pen-lightpink' in onRoot(), false, 'and the inline copy is taken off');
+
+// This value is written into a style attribute, so it is checked and not
+// trusted — even coming from this browser's own storage.
+pal.setColour('not-a-token', '#AA3388');
+pal.setColour('pen-green', 'red');
+pal.setColour('pen-green', '#fff');
+pal.setColour('pen-green', '#12345678');
+is(pal.readPalette(), {},
+   'a token nobody declared, or anything but a six-digit hex, is refused');
+
+pal.setColour('pen-green', '#123456');
+pal.resetColour('pen-green');
+is(pal.readPalette(), {}, 'one can be put back');
+pal.setColour('pen-green', '#123456');
+pal.setColour('mark-add', '#654321');
+is(Object.keys(pal.readPalette()).length, 2, 'two can be moved at once');
+pal.resetPalette();
+is([pal.readPalette(), onRoot()], [{}, {}], 'and all of them put back together');
+
+// Before the first paint, not in an effect: a card drawn in the
+// stylesheet's pink and swapped a frame later is a flicker on every load.
+const bootSrc = fs.readFileSync('frontend/src/main.jsx', 'utf8');
+is(bootSrc.indexOf('applyPalette();') > 0
+   && bootSrc.indexOf('applyPalette();') < bootSrc.indexOf('ReactDOM.createRoot'),
+   true, 'the tuning is on the root before React renders');
+// The panel is the key itself, with pickers where the chips were — the
+// same rows and the same words, not a second list to keep in step.
+is(/const \[tuning, setTuning\] = useState\(false\)/.test(legendSrc), true,
+   'the key has a settings mode');
+is(/useSyncExternalStore\(watchPalette, readPalette, readPalette\)/.test(legendSrc),
+   true, 'and redraws its chips when a colour moves');
+is(/<input type="color" className="legend-tune-dab"/.test(legendSrc), true,
+   "using the browser's own picker, which has the hue in it");
+// And the chips themselves are filled from the token, which is the whole
+// point: a row that named one and drew r.swatch would come out blank.
+is(/const fillOf = \(row\) => \(row\.token \? colourOf\(row\.token\) : row\.swatch\);/
+  .test(legendSrc), true, 'a chip is filled from the card\u2019s own token');
+is(/const ringOf = \(row\) => \(row\.ringToken \? colourOf\(row\.ringToken\) : row\.ring\);/
+  .test(legendSrc), true, 'and so is a ring');
+is(/background: fillOf\(row\) \|\| 'transparent'/.test(legendSrc), true,
+   'by the swatch that draws it');
+is(/@media print \{\n\s*\.legend-gear, \.legend-shut, \.legend-tune \{ display: none/
+  .test(cssSrc), true, 'none of the controls go on paper');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

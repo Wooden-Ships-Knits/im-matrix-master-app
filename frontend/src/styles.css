@@ -647,7 +647,9 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 .style-photo:hover { border-color: rgba(var(--accent-rgb), 0.5); background: #F4F3EC; }
 /* Once a photo is in, the dashed "drop here" edge has nothing to say. */
 .style-photo:has(img) { border: 1px solid var(--border); }
-.style-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Contained, for the reason the sheet card is — see .sheet-photo img. */
+.style-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.style-photo:has(img) { background: #fff; }
 .style-photo .placeholder { color: #B9B5AD; display: flex; flex-direction: column; align-items: center; gap: 10px; font-weight: 600; }
 /* Under the photo: where this style sits on the Matrix layout. */
 .photo-matrix-link { margin-top: 10px; width: 100%; justify-content: center; }
@@ -1143,7 +1145,16 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
      across a row even if one style has a dozen colourways. */
   flex-shrink: 0;
 }
-.sheet-photo img { width: 100%; height: 100%; object-fit: cover; }
+/* CONTAIN, not cover. A photo carrying the front and the back of a sweater
+   is twice as wide as this frame, and cropped to fill it the card showed the
+   middle of the pair — half of each garment, and neither of them whole. The
+   bars a contained photo leaves are the shape of the file, which is a fact
+   about the photo and not a fault in the card. Click it to see it bigger
+   (PhotoViewer). */
+.sheet-photo img { width: 100%; height: 100%; object-fit: contain; }
+/* White behind a contained photo: the shots are cut out on white, so the
+   bars disappear into them. The empty frame keeps its grey. */
+.sheet-photo:has(img) { background: #fff; }
 .sheet-ply, .sheet-rep {
   font-size: 6.5pt; font-weight: 800; letter-spacing: 0.05em;
   padding: 1.5px 4px; border-radius: 3px; border: 1px solid #1b1b1b;
@@ -2023,6 +2034,17 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
   --pen-red:     #EA3323;
   --pen-purple:  #8C1AF5;
   --pen-magenta: #EA35F7;
+  /* The 000 pair. The workbook writes them FF00FF and FF99FF.
+     Magenta is the screen's slightly softer FF00FF; light pink is NOT the
+     workbook's FF99FF, deliberately. Against white at 8pt, FF99FF comes to
+     1.5:1 and the first try at it (#F6B3F0) to 1.66:1 — a name you have to
+     hunt for rather than read. This is 2.6:1, which leaves a clear step
+     down from magenta's 3.3:1 so the two pens still read as a pair with a
+     light one and a full one.
+     Never applied by hand: it is "repeat colour, 000 only", which penOf
+     reads off the channel. Change it here and in LegendKey.jsx — the test
+     compares the two. */
+  --pen-lightpink: #E27FD5;
   --pen-blue:    #2A64F6;
 }
 /* Named pen-, not mark-: mark-good / mark-add / mark-drop already mean the
@@ -2037,6 +2059,7 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
 .pen-red     { color: var(--pen-red); }
 .pen-purple  { color: var(--pen-purple); }
 .pen-magenta { color: var(--pen-magenta); }
+.pen-lightpink { color: var(--pen-lightpink); }
 .pen-blue    { color: var(--pen-blue); }
 [class*="pen-"] { font-weight: 700; }
 
@@ -2058,6 +2081,11 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
 
 /* The photo is what opens the style, so it says so. Only where it can. */
 .sheet-photo.can-open { cursor: zoom-in; }
+/* So does the name under it. A pointer rather than zoom-in: there is no
+   bigger version of a name, only the style behind it. */
+.sheet-name.can-open, .pmx-name.can-open, .sy-style.can-open {
+  cursor: pointer;
+}
 .mx-sheet .sheet-photo.can-open:hover { outline: 2px solid #1b1b1b; outline-offset: -2px; }
 
 /* ---- Where the garment is going ----
@@ -3200,7 +3228,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   background: #fafafa; color: #c4c4c4; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
 }
-.pmx-photo img { width: 100%; height: 100%; object-fit: cover; }
+.pmx-photo img { width: 100%; height: 100%; object-fit: contain; }
+.pmx-photo:has(img) { background: #fff; }
 /* Two lines of name, always — the workbook gives the row 57.75pt whatever
    the name is, so the rows below it start at one height across a block. */
 .pmx-name {
@@ -4104,7 +4133,10 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   background: #fafafa; overflow: hidden;
 }
 .sy-shot.can-open { cursor: pointer; }
-.sy-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A frame with a photo in it opens the photo, and says so. */
+.sy-shot.can-open:has(img), .pmx-photo.can-open:has(img) { cursor: zoom-in; }
+.sy-shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sy-shot:has(img) { background: #fff; }
 .sy-empty {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center; gap: 4px;
@@ -4156,4 +4188,137 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 /* Nothing here belongs on paper. */
 @media print {
   .pmx-photo-add, .sy-add { display: none !important; }
+}
+
+/* ================= The photo, opened =================
+   Two stages, from PhotoViewer.jsx: the whole photo over the sheet, and then
+   the photo over everything. Above the toasts (z 100) on purpose — while
+   somebody is looking at a garment, nothing else on the glass matters. */
+.pv-back {
+  position: fixed; inset: 0; z-index: 110;
+  background: rgba(24, 22, 18, 0.62);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center; padding: 36px;
+}
+.pv-box {
+  margin: 0; position: relative;
+  display: flex; flex-direction: column; gap: 12px; align-items: center;
+  max-width: min(960px, 88vw);
+}
+/* max-height, not a shape: whatever the file is — a tall single shot or a
+   front-and-back pair twice as wide as it is high — all of it is on screen
+   and none of it is stretched. */
+.pv-shot {
+  display: block; max-width: 100%; max-height: 78vh;
+  width: auto; height: auto; object-fit: contain;
+  background: #fff; border-radius: 12px;
+  box-shadow: 0 30px 80px rgba(16, 14, 10, 0.45);
+  cursor: zoom-in;
+}
+.pv-box figcaption {
+  color: #fff; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.04em;
+  text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.pv-close {
+  position: absolute; top: -14px; right: -14px;
+  width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(24, 22, 18, 0.92); color: #fff;
+}
+.pv-close:hover { background: #1b1b1b; }
+
+/* ---- Filling the screen ----
+   Black rather than the backdrop's wash: at this size the screen is the
+   lightbox, and a garment is judged against nothing. */
+.pv-full { position: fixed; inset: 0; z-index: 120; background: #0d0c0b; }
+.pv-stage { position: absolute; inset: 0; overflow: auto; touch-action: none; }
+.pv-stage.is-zoomed { cursor: grab; }
+.pv-stage.is-dragging { cursor: grabbing; }
+/* Sized from the zoom in JS as a multiple of the stage, with the photo
+   contained inside it. At 100% that is the whole photo on the glass. */
+.pv-canvas { display: flex; align-items: center; justify-content: center; }
+.pv-canvas img {
+  width: 100%; height: 100%; object-fit: contain; user-select: none;
+}
+.pv-bar {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 6px;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 22, 18, 0.86);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.pv-btn, .pv-at {
+  display: flex; align-items: center; justify-content: center;
+  height: 30px; min-width: 30px; padding: 0 9px; border-radius: 999px;
+  border: 0; background: transparent; color: #fff; cursor: pointer;
+  font: inherit; font-size: 0.78rem; font-weight: 700;
+}
+.pv-btn:hover:not(:disabled), .pv-at:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.pv-btn:disabled, .pv-at:disabled { opacity: 0.4; cursor: default; }
+.pv-label {
+  max-width: 42vw; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; padding: 0 10px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em;
+}
+
+/* Nothing here belongs on paper. */
+@media print {
+  .pv-back, .pv-full { display: none !important; }
+}
+
+/* ---- Adjusting the key's colours ----
+   The gear turns the key into the list of colours it is a key TO: same
+   rows, same words, a picker where the chip was. The team tunes what the
+   workbook handed us — its light pink is 1.87:1 on white — without
+   waiting for a release (palette.js). */
+.legend-bar { display: flex; align-items: center; background: var(--band, #ece7e1); }
+.legend-bar .legend-head { flex: 1; }
+.legend-gear, .legend-shut {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; margin-right: 4px; border-radius: 8px;
+  border: 0; background: transparent; color: var(--text); cursor: pointer;
+}
+.legend-gear:hover, .legend-shut:hover { background: rgba(63, 67, 69, 0.14); }
+.legend-gear.on { background: var(--text); color: #fff; }
+/* Something has been moved off its default — said on the closed panel too,
+   because a tuning nobody can see is a tuning nobody can put back. */
+.legend-gear-dot {
+  position: absolute; top: 4px; right: 4px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--chan-sy, #EA3323);
+}
+.legend-gear.on .legend-gear-dot { box-shadow: 0 0 0 1.5px var(--text); }
+
+.legend-tune .legend-block { padding: 5px 0; }
+.legend-tune-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 2px 0 2px 9px; cursor: pointer;
+}
+/* The native picker, chip-shaped: the swatch it replaces is 12px, and a
+   control that looks like the thing it edits needs no label of its own. */
+.legend-tune-dab {
+  width: 26px; height: 18px; padding: 0; flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px;
+  background: none; cursor: pointer;
+}
+.legend-tune-dab::-webkit-color-swatch-wrapper { padding: 1px; }
+.legend-tune-dab::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.legend-tune-dab::-moz-color-swatch { border: 0; border-radius: 3px; }
+.legend-tune-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%; flex: none;
+  border: 1px solid var(--border); background: #fff; color: #6b6b6b;
+  cursor: pointer;
+}
+.legend-tune-back:hover { border-color: #6b6b6b; color: #1b1b1b; }
+.legend-tune-all { margin: 8px 0 2px 9px; }
+
+/* A key is read on paper; a picker is not. */
+@media print {
+  .legend-gear, .legend-shut, .legend-tune { display: none !important; }
 }

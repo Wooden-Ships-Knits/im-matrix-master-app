@@ -74,26 +74,57 @@ app.include_router(colors.router)
 app.include_router(uploads.router)
 
 
+# Two ways in, and only two. Signing in cannot need a token, or there would
+# be no way to start; the health check is read by the dev banner before
+# anybody has signed in, and by whatever is watching the container.
+OPEN_PATHS = ("/api/auth/",)
+OPEN_EXACT = ("/api/health",)
+
+
 @app.middleware("http")
-async def guard_writes(request: Request, call_next):
-    """Anything that changes something needs an operator session.
+async def guard_api(request: Request, call_next):
+    """Nothing under /api/ answers without a token.
+
+    Writing needs an operator's session. READING needs a token too — a
+    person's, operator or guest, or one of the standing read-only tokens
+    another system syncs with (settings.read_tokens).
 
     Applied as middleware rather than per route: a dependency has to be
     remembered on every new endpoint, and the one that gets forgotten is the
-    one that matters. Signing in is exempt, or there would be no way to start.
-    """
-    from .auth import WRITE_METHODS, read, OPERATOR
+    one that matters.
 
-    if request.method in WRITE_METHODS and request.url.path.startswith("/api/"):
-        if not request.url.path.startswith("/api/auth/"):
-            token = request.headers.get("authorization", "")
-            role = read(token.removeprefix("Bearer ").strip() or None)
-            if role is None:
-                return JSONResponse({"error": "Sign in to make changes"}, status_code=401)
-            if role != OPERATOR:
+    UNTIL 2 DEC 2026 THIS GUARDED WRITES ONLY, which left every GET on the
+    internet-facing site answering in full to anyone who knew the hostname —
+    the whole range, its photos, its prices and its sales — because the login
+    screen protects the app and not the data behind it. The password was the
+    only thing anybody had been asked for, and nothing had ever asked for it
+    on a read.
+    """
+    from .auth import OPERATOR, WRITE_METHODS, read, reader
+
+    path = request.url.path
+    guarded = (path.startswith("/api/")
+               and not path.startswith(OPEN_PATHS)
+               and path not in OPEN_EXACT)
+    if guarded:
+        sent = request.headers.get("authorization", "")
+        token = sent.removeprefix("Bearer ").strip() or None
+        writing = request.method in WRITE_METHODS
+        role = read(token)
+        if role is None:
+            # A standing token reads, and does not write however it asks.
+            if reader(token) is None:
                 return JSONResponse(
-                    {"error": "Guests can look, but not change anything"},
-                    status_code=403)
+                    {"error": "Sign in to make changes" if writing
+                              else "Sign in to read this"},
+                    status_code=401)
+            if writing:
+                return JSONResponse(
+                    {"error": "This token may only read"}, status_code=403)
+        elif writing and role != OPERATOR:
+            return JSONResponse(
+                {"error": "Guests can look, but not change anything"},
+                status_code=403)
     return await call_next(request)
 
 # Photos. In production nginx proxies /uploads/ here (frontend/nginx.conf).

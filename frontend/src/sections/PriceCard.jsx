@@ -1,5 +1,6 @@
 import { memo, useRef, useState } from 'react';
 import { ImagePlus, Shirt } from 'lucide-react';
+import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 
 /**
  * One style's column on the Pricing Matrix, laid out as F27 MATRIX PRICING.
@@ -78,12 +79,21 @@ function PriceCard({
     try { await onPhoto(s, file); } finally { setBusy(false); }
   };
 
+  // A single click opens the photo; the double-click above still opens the
+  // style. Twelve columns to a page here, so the frame is about 118px — see
+  // PhotoViewer.
+  const peek = usePhotoPeek();
+  const shot = s.image_path ? { src: s.image_path, label: s.name } : null;
+
   return (
     <div className={`pmx-card${onEdit ? ' is-editable' : ''}`}>
       {index != null && <div className="pmx-index">{index}</div>}
 
-      <div className={`pmx-photo${open ? ' can-open' : ''}`} onDoubleClick={open}
-        title={open ? `Double-click to open ${s.name}` : undefined}
+      <div className={`pmx-photo${shot || open ? ' can-open' : ''}`}
+        {...peek.frame(shot, open)}
+        title={[shot && 'Click to see the photo',
+                open && `double-click to open ${s.name}`]
+          .filter(Boolean).join(' · ') || undefined}
         onDragOver={onPhoto ? (e) => {
           if (!e.dataTransfer.types.includes('Files')) return;
           e.preventDefault();
@@ -126,7 +136,14 @@ function PriceCard({
         )}
       </div>
 
-      <div className="pmx-name">{s.name}</div>
+      {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}
+
+      {/* Opens the style, like the frame above it. */}
+      <div className={`pmx-name${open ? ' can-open' : ''}`}
+        onDoubleClick={open}
+        title={open ? `Double-click to open ${s.name}` : undefined}>
+        {s.name}
+      </div>
 
       <dl className="pmx-rows">
         {rows.map((row, i) => {

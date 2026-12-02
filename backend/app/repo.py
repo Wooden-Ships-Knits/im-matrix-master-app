@@ -1327,6 +1327,13 @@ def matrix_rows(season=None, collection=None, q=None,
                AND upper(btrim(h.new_value)) = c.was_name
         )
         SELECT s.id, s.style_name AS name, s.ply, s.photo_url AS image_path,
+               -- The garment behind the style, and where the style stands.
+               -- The sheet reads neither: it has is_repeat for the first and
+               -- shows nothing but active styles anyway (WHERE below). They
+               -- are here for a system syncing this endpoint, which needs
+               -- the product to know that F27's BEACH V COTTON and S26's are
+               -- one garment, and the status to know what it is looking at.
+               s.product_id, s.status,
                se.code AS season, col.name AS collection,
                s.gauge_detail, s.whs_channel,
                concat(se.cat_code, se.season_number, cc.code, s.gauge,

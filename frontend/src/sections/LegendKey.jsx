@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, KeyRound } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ChevronDown, ChevronUp, KeyRound, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { DEFAULTS, PALETTE, colourOf, isTuned, readPalette,
+         resetColour, resetPalette, setColour, watchPalette } from '../palette.js';
 
 /**
  * The key to the Layout sheet — what the colours and marks on a card mean.
@@ -43,25 +45,21 @@ import { ChevronDown, ChevronUp, KeyRound } from 'lucide-react';
  * is worse than no legend.
  * --------------------------------------------------------------------- */
 
-// Pink is 000 and red is SY, wherever either appears on a card. The number
-// cell and the repeat circles both say it, which is why they share a chip
-// colour here.
-const C_000 = '#ED70F8';
-const C_SY = '#EA3323';
-
-// The pens, written once and used in each band that offers them. A colour
-// changed here changes everywhere it appears, which is the point: the same
-// pen must not come to mean two things in two bands.
+// NO HEXES HERE ANY MORE — 2 Dec 2026. A key row names the CSS token the
+// card draws it in (`token: 'chan-000'`) and the chip is filled from
+// palette.js, which holds the default and whatever the team has adjusted.
+//
+// They used to be written out as hex, in this file, beside the same hex in
+// styles.css. The two drifted the first time a colour was tuned: light pink
+// was darkened for legibility and this file went on showing the old one, so
+// the panel that explains the sheet was describing a colour the sheet had
+// stopped drawing. A key cannot disagree with the card about a colour it
+// reads off the card.
+//
+// Black stays a literal: it is the ink everything else is an exception to,
+// there is no --pen-black, and nothing is gained by making the colour of
+// plain text adjustable.
 const BLACK = '#1b1b1b';
-const GREEN = '#4FAE5B';
-
-// The three hand pens that have a meaning of their own, rather than a place
-// in the new/repeat × 000-only grid above. Straight from --pen-* in
-// styles.css. Magenta is not here: it is the "new colour, 000 only" pink in
-// BAND_PENS, so it belongs to the grid.
-const PEN_BLUE = '#2A64F6';
-const PEN_PURPLE = '#8C1AF5';
-const PEN_RED = '#EA3323';
 
 // The pens the first two bands offer, written once and used in both. A
 // colour changed here changes in both places, which is the point: the same
@@ -76,16 +74,16 @@ const PEN_RED = '#EA3323';
 // "Green — new colour" spends the line saying what the reader can already
 // see instead of what it means. So the label is the meaning, straight.
 const BAND_PENS = [
-  { swatch: GREEN, label: 'New colour — 000 + SY' },
+  { token: 'pen-green', label: 'New colour — 000 + SY' },
   { swatch: BLACK, label: 'Repeat colour — 000 + SY' },
-  { swatch: '#EA35F7', label: 'New colour, 000 only' },
-  { swatch: '#F6B3F0', label: 'Repeat colour, 000 only' },
+  { token: 'pen-magenta', label: 'New colour, 000 only' },
+  { token: 'pen-lightpink', label: 'Repeat colour, 000 only' },
 ];
 
 export const LEGEND = [
   { heading: 'The number' },
-  { swatch: C_000, label: '000 only' },
-  { swatch: C_SY, label: 'SY only' },
+  { token: 'chan-000', label: '000 only' },
+  { token: 'chan-sy', label: 'SY only' },
   // A style with no channel recorded is drawn the same as BOTH — both
   // cells are white — so one key covers the two.
   { swatch: '#fff', label: 'Both channels' },
@@ -94,21 +92,23 @@ export const LEGEND = [
   // Crossed, because a filled dot on a card carries an X — the mark the
   // Matrix Master workbook puts in it. The hollow one below does not: there
   // is nothing to mark where the garment did not sell.
-  { swatch: C_000, round: true, cross: true, label: 'Repeat, sold 000 last season' },
-  { swatch: C_SY, round: true, cross: true, label: 'Repeat, sold SY last season' },
+  { token: 'chan-000', round: true, cross: true,
+    label: 'Repeat, sold 000 last season' },
+  { token: 'chan-sy', round: true, cross: true,
+    label: 'Repeat, sold SY last season' },
   { swatch: '#fff', round: true, label: 'Repeat, but not on that channel' },
   // The ring is read off the season links, not applied by hand.
   // A RING, not a fill. On the card the ring is drawn outside the dot as a
   // box-shadow and the dot keeps its own channel colour underneath, so the
   // key has to be a ring too — shown round a plain dot, because the ring
   // means the same thing whichever colour it encircles.
-  { swatch: '#fff', round: true, ring: '#DE8344',
+  { swatch: '#fff', round: true, ringToken: 'ring-orange',
     label: 'Ran in the two previous seasons' },
   // Reserved, and NOT DRAWN YET. --ring-yellow and .sheet-next-dot.ring-yellow
   // exist in styles.css, but nothing sets the class: what makes a past season
   // confirmed is still open (docs/caveats.md §10). Listed here because the
   // meaning is settled even though the mark is not.
-  { swatch: '#fff', round: true, ring: '#FFFF54',
+  { swatch: '#fff', round: true, ringToken: 'ring-yellow',
     label: 'Not sure it is a repeat' },
   // No circles at all is itself the answer, and the most common one.
   { mark: '—', label: 'No circles: not a repeat' },
@@ -135,7 +135,7 @@ export const LEGEND = [
   // Two pens, not four: the band is SY-ONLY by position, so a pen saying
   // "000 only" would contradict the band it is written in.
   { heading: '3 · Below the red rule — SY-ONLY', sub: true },
-  { swatch: GREEN, label: 'New colour' },
+  { token: 'pen-green', label: 'New colour' },
   { swatch: BLACK, label: 'Repeat colour' },
 
   // The pens that are not part of the grid. Green/black/pink/light pink
@@ -144,19 +144,20 @@ export const LEGEND = [
   // repeated under each band.
   //
   // Where the card offers them (ZONE_PENS in SheetCard.jsx): purple between
-  // the rules, red and blue below the red rule. Which fits what they mean —
-  // two of the three are about SY, and SY is the band under the red rule.
+  // the rules, red and blue below the red rule, all three in the sample
+  // band. Which fits what they mean — two of the three are about SY, and SY
+  // is the band under the red rule.
   { heading: 'Misc', sub: true },
-  { swatch: PEN_BLUE, label: 'Discontinued colour for SY' },
-  { swatch: PEN_PURPLE, label: 'Year round colour' },
-  { swatch: PEN_RED, label: 'Hold colour for SY' },
+  { token: 'pen-blue', label: 'Discontinued colour for SY' },
+  { token: 'pen-purple', label: 'Year round colour' },
+  { token: 'pen-red', label: 'Hold colour for SY' },
 
   // Grey is the row as it arrives; yellow is somebody marking it. The
   // two swapped round on 1 Dec 2026 — see DEFAULT_COLORWAY_HIGHLIGHT
   // in SheetCard.jsx for why.
   { heading: 'Colourway row' },
-  { swatch: '#D9D9D9', label: 'Nothing said about it' },
-  { swatch: '#FFFF54', label: 'Marked by hand — not final' },
+  { token: 'lit-grey', label: 'Nothing said about it' },
+  { token: 'lit-yellow', label: 'Marked by hand — not final' },
 
   { heading: 'At the foot' },
   { swatch: '#1b1b1b', label: 'Step done' },
@@ -177,32 +178,36 @@ export const LEGEND = [
 ];
 
 /* ---------------------------------------------------------------------
- * WHAT THE APP ACTUALLY DRAWS TODAY, against the four name pens above.
+ * ALL FOUR ARE DRAWN, and none of them is chosen — 2 Dec 2026.
  *
- * Green and black are right: penOf() in SheetCard.jsx derives them from
- * new_colorways, which matrix_rows works out in SQL by matching the colour
- * against earlier seasons of the same product. Nobody picks them, and they
- * cannot disagree with the data.
+ * penOf() in SheetCard.jsx crosses the two facts the workbook's own key
+ * crosses, and reads both off the data:
  *
- * Pink and light pink are NOT drawn. The app has no such pens. What it has
- * instead is four hand-applied pens — magenta, purple, red and blue —
- * offered two per band. Of those, magenta (#EA35F7) is the pink above;
- * there is no light pink at all.
+ *   new or repeat   new_colorways, which matrix_rows works out in SQL by
+ *                   matching the colour against earlier seasons of the
+ *                   same product
+ *   000 only        the colourway's whs_channel — or the style's, where
+ *                   the colour is silent and the garment sells one way
+ *                   only (effectiveChannel). 4,601 colourways came from
+ *                   Salesforce with it filled in, 2,281 of them 000 only.
  *
- * The missing half is "does this colour sell on 000 only". style_colorways
- * now has whs_channel for exactly that, and the style editor writes it, but
- * all 3,582 rows are still null — nothing has been imported, so the fact
- * still lives only in the pen someone applies by hand.
+ * So nobody can paint a name a colour the data contradicts. Magenta was a
+ * hand pen until that day and is not offered any more: it is this grid's
+ * pink, and one fact with two sources is a fact that disagrees with
+ * itself. Nothing was lost — not one of the 4,601 rows carried a hand pen.
  *
- * So making the sheet match this legend is: derive the pen from the two
- * facts rather than offering four colours, and fill in the column. Until
- * then these two rows describe the workbook, not the screen.
+ * There is no SY pen in the grid because the workbook has none: a colour
+ * sold on SY alone sits below the red rule, where the band says it. Which
+ * is why penOf will not draw the 000 pair in that band.
  *
- * The other three pens DO mean what the Misc rows say — blue, purple and
- * red are applied by hand and nothing derives them, so the legend is the
- * only place that meaning is written down. They are not part of the grid:
- * the grid answers two questions about every colour, and these say one
- * particular thing about one colour.
+ * The three Misc pens below ARE applied by hand, and nothing derives them,
+ * so this legend is the only place their meaning is written down. They are
+ * not part of the grid: the grid answers two questions about every colour,
+ * and these say one particular thing about one colour.
+ *
+ * The four rows above, and the three below, are the workbook's own words —
+ * read off the key in rows 2-6 of a printed page, in the colours it writes
+ * them in (notebooks/legend_colors.py).
  * ------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------------
@@ -219,22 +224,20 @@ export const LEGEND = [
  * saw one list would have no way to learn the second half. Drawn as the
  * card draws them — a ring for the frame, a fill for the highlight.
  *
- * Colours from --mark-good / --mark-add / --mark-drop in styles.css.
+ * Colours from --mark-good / --mark-add / --mark-drop in styles.css, by
+ * name rather than by value — see the note above BAND_PENS.
  * --------------------------------------------------------------------- */
-const GOOD = '#B7FD4F';
-const ADD = '#EA3323';
-const DROP = '#75FBFD';
 
 export const SALES_LEGEND = [
   { heading: 'Frame round the photo — SY' },
-  { swatch: '#fff', ring: GOOD, label: 'Over the threshold, repeating' },
-  { swatch: '#fff', ring: ADD, label: 'Over the threshold, not repeating' },
-  { swatch: '#fff', ring: DROP, label: 'Under the threshold, repeating' },
+  { swatch: '#fff', ringToken: 'mark-good', label: 'Over the threshold, repeating' },
+  { swatch: '#fff', ringToken: 'mark-add', label: 'Over the threshold, not repeating' },
+  { swatch: '#fff', ringToken: 'mark-drop', label: 'Under the threshold, repeating' },
 
   { heading: 'Behind the name — WHS 000' },
-  { swatch: GOOD, label: 'Over the threshold, repeating' },
-  { swatch: ADD, label: 'Over the threshold, not repeating' },
-  { swatch: DROP, label: 'Under the threshold, repeating' },
+  { token: 'mark-good', label: 'Over the threshold, repeating' },
+  { token: 'mark-add', label: 'Over the threshold, not repeating' },
+  { token: 'mark-drop', label: 'Under the threshold, repeating' },
   // Nothing marked is the commonest case and reads as an oversight
   // unless the key says otherwise. Three different silences, one row:
   // what they have in common is that the question cannot be answered.
@@ -243,8 +246,8 @@ export const SALES_LEGEND = [
   // The channel pills came off the cards on 30 Nov — the number already
   // says it. Which only holds while something says what the number says.
   { heading: 'The number' },
-  { swatch: C_000, label: '000 only' },
-  { swatch: C_SY, label: 'SY only' },
+  { token: 'chan-000', label: '000 only' },
+  { token: 'chan-sy', label: 'SY only' },
   { swatch: '#fff', label: 'Both channels' },
 
   // The same pens as the Matrix sheet, because it is the same colourway:
@@ -259,16 +262,14 @@ export const SALES_LEGEND = [
   // against any row and a band heading here would be describing a
   // sheet the reader is not looking at.
   //
-  // Pink and light pink are in the grid for the same reason they are in
-  // the Matrix key: they are what the workbook means, and the app does
-  // not draw them yet (see the note below LEGEND). A key that matched
-  // the screen by dropping them would lose the half of the rule that is
-  // still waiting on `whs_channel`.
+  // Pink and light pink included: both are drawn, and on this sheet as
+  // much as on the Matrix — penOf is one function and the colourway is
+  // one colourway (see the note below LEGEND).
   { heading: 'Colourway name' },
   ...BAND_PENS,
-  { swatch: PEN_BLUE, label: 'Discontinued colour for SY' },
-  { swatch: PEN_PURPLE, label: 'Year round colour' },
-  { swatch: PEN_RED, label: 'Hold colour for SY' },
+  { token: 'pen-blue', label: 'Discontinued colour for SY' },
+  { token: 'pen-purple', label: 'Year round colour' },
+  { token: 'pen-red', label: 'Hold colour for SY' },
 ];
 
 // An empty key still shows, as a panel saying it is not filled in yet, so it
@@ -293,6 +294,13 @@ const OPEN_KEY = 'im-master:legend-open';
  */
 export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = false }) {
   const [open, setOpen] = useState(!flow);
+  // Adjusting the colours, rather than reading what they mean. The same
+  // panel either way: the thing you are tuning is the key's own chip, so
+  // showing the two at once would be the same list twice.
+  const [tuning, setTuning] = useState(false);
+  // Which colours have been moved. The card does not need telling — it
+  // draws from the custom property — but these chips do.
+  const tuned = useSyncExternalStore(watchPalette, readPalette, readPalette);
 
   // Remembered per browser, like the TBD tray: a panel someone collapsed
   // should stay collapsed. It is a convenience, not state anything relies
@@ -351,6 +359,11 @@ export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = fals
     </span>
   );
 
+  // A row names the card's own token; a few name a plain colour, because
+  // white and black are not adjustable and never drift.
+  const fillOf = (row) => (row.token ? colourOf(row.token) : row.swatch);
+  const ringOf = (row) => (row.ringToken ? colourOf(row.ringToken) : row.ring);
+
   const keysOf = (b) => (b.keys.length > 0 && (
     <span className="legend-keys">
       {b.keys.map((row, j) => (
@@ -361,10 +374,10 @@ export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = fals
                 + `${row.cross ? ' crossed' : ''}`}
                 aria-hidden="true"
                 style={{
-                  background: row.swatch || 'transparent',
+                  background: fillOf(row) || 'transparent',
                   // Outside the chip, like the card's own ring, so it
                   // reads as a ring and not a thick border.
-                  ...(row.ring ? { boxShadow: `0 0 0 2px ${row.ring}` } : null),
+                  ...(ringOf(row) ? { boxShadow: `0 0 0 2px ${ringOf(row)}` } : null),
                 }} />}
           <span className="legend-label">{row.label}</span>
           {row.note && <span className="legend-note">{row.note}</span>}
@@ -373,15 +386,85 @@ export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = fals
     </span>
   ));
 
+  // Grouped as PALETTE is written, so the adjust list reads in the same
+  // order as the key it is adjusting.
+  const tunable = [];
+  for (const colour of PALETTE) {
+    const last = tunable[tunable.length - 1];
+    if (last && last.name === colour.group) last.colours.push(colour);
+    else tunable.push({ name: colour.group, colours: [colour] });
+  }
+  const moved = Object.keys(tuned).length;
+
   return (
     <aside className={`legend-key${open ? '' : ' shut'}${flow ? ' in-flow' : ''}`} aria-label="What the marks on a card mean">
-      <button type="button" className="legend-head" onClick={toggle} aria-expanded={open}>
-        <KeyRound size={15} />
-        <span className="legend-title">{title}</span>
-        {open ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-      </button>
+      {/* Two controls, so two buttons: a button inside a button is not
+          markup a browser will give you. */}
+      <div className="legend-bar">
+        <button type="button" className="legend-head" onClick={toggle} aria-expanded={open}>
+          <KeyRound size={15} />
+          <span className="legend-title">{title}</span>
+          {!open && <ChevronUp size={15} />}
+        </button>
+        {open && (
+          <>
+            <button type="button"
+              className={`legend-gear${tuning ? ' on' : ''}`}
+              aria-pressed={tuning}
+              title={tuning ? 'Back to what the marks mean'
+                : 'Adjust these colours'}
+              onClick={() => setTuning((was) => !was)}>
+              <SlidersHorizontal size={14} />
+              {moved > 0 && <i className="legend-gear-dot" aria-hidden="true" />}
+            </button>
+            <button type="button" className="legend-shut" title="Close"
+              aria-label="Close" onClick={toggle}>
+              <ChevronDown size={15} />
+            </button>
+          </>
+        )}
+      </div>
 
-      {open && (
+      {open && tuning && (
+        <div className="legend-body">
+          <div className="legend-list legend-tune">
+            {tunable.map((group) => (
+              <div className="legend-block" key={group.name}>
+                <span className="legend-group">{group.name}</span>
+                {group.colours.map((colour) => (
+                  <label className="legend-tune-row" key={colour.token}>
+                    {/* The browser's own picker: hue, saturation and
+                        lightness, an eyedropper on most of them, and
+                        nothing for this app to maintain. */}
+                    <input type="color" className="legend-tune-dab"
+                      value={colourOf(colour.token)}
+                      aria-label={colour.label}
+                      onChange={(e) => setColour(colour.token, e.target.value)} />
+                    <span className="legend-label">{colour.label}</span>
+                    {isTuned(colour.token) && (
+                      <button type="button" className="legend-tune-back"
+                        title={`Put it back to ${DEFAULTS[colour.token]}`}
+                        aria-label={`Put ${colour.label} back`}
+                        onClick={() => resetColour(colour.token)}>
+                        <RotateCcw size={11} />
+                      </button>
+                    )}
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+          {moved > 0 && (
+            <button type="button" className="btn-chip ghost legend-tune-all"
+              onClick={resetPalette}>
+              <RotateCcw size={12} />
+              {`Put all ${moved} back`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {open && !tuning && (
         <div className="legend-body">
           {rows.length === 0 ? (
             <p className="legend-empty">Not filled in yet.</p>
