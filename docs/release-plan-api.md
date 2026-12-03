@@ -3,6 +3,11 @@
 **Status: built on `feat/release-plan` (2026-12-03), not yet deployed.** It follows the conventions of the Blast
 Planner's own proposal for the Marketing Calendar (`marketing-calendar.md`), so the two read alike.
 
+**Swagger:** [`release-plan-openapi.yaml`](release-plan-openapi.yaml) (OpenAPI 3.1, open it in
+https://editor.swagger.io or any OpenAPI tool), and live at `/docs#/v1` on PDM's backend. Both are
+generated from the code; regenerate the file with
+`docker compose exec -T backend python -m scripts.release_plan_openapi > docs/release-plan-openapi.yaml`.
+
 The Blast Planner backend reads which styles go out on which release date, with their colours and photos. Server to
 server: the token never reaches a browser. The Blast Planner never writes to PDM.
 

@@ -9,9 +9,10 @@ out for them. A read-only token (READ_TOKENS) gets in; nothing here writes.
 """
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, HTTPException, Query, Security
+from fastapi.security import HTTPBearer
 
-from ..release_plan import store, sync, view
+from ..release_plan import openapi, store, sync, view
 from ..settings import settings
 
 router = APIRouter(tags=["release-plan"])
@@ -35,10 +36,26 @@ def run_sync(payload: dict = Body(...)):
         raise HTTPException(exc.status, str(exc)) from exc
 
 
-@router.get("/api/v1/release-plan")
-def v1_release_plan(start: str | None = Query(None, alias="from"),
-                    end: str | None = Query(None, alias="to")):
-    """Every dated release overlapping from…to, all seasons, no paging."""
+# The token is checked by the middleware (main.py), for every /api/ path.
+# This only puts the Authorize button and the bearer scheme in the Swagger;
+# auto_error=False, so it never refuses anything itself.
+_bearer = HTTPBearer(auto_error=False, description="blast-planner:<secret> from READ_TOKENS")
+
+
+@router.get("/api/v1/release-plan", tags=["v1"], summary="The release plan for a date range",
+            response_model=openapi.ReleasePlan, responses=openapi.RESPONSES,
+            dependencies=[Security(_bearer)])
+def v1_release_plan(
+        # Typed str and defaulted None on purpose: the Swagger shows a plain
+        # string, and a missing one is answered by parse_range as
+        # invalid_range, in the contract's shape, rather than by FastAPI.
+        start: str = Query(None, alias="from", examples=["2027-01-01"],
+                                  description="First day, YYYY-MM-DD. Required."),
+        end: str = Query(None, alias="to", examples=["2027-06-30"],
+                                description="Last day, inclusive, YYYY-MM-DD, at most 400 days "
+                                            "after `from`. Required.")):
+    """Every release whose date…end_date overlaps from…to, every season, no paging.
+    Releases without a date yet are left out."""
     try:
         first, last = view.parse_range(start, end)
     except view.InvalidRange as exc:
