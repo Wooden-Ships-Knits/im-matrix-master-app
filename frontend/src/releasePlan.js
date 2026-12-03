@@ -1,0 +1,66 @@
+/**
+ * The Release Plan page's words and dates, kept out of the JSX so
+ * frontend/test/releasePlan.test.mjs can run them with plain node.
+ */
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// '2027-01-09' is a calendar day, not a moment. Read in UTC so no time zone
+// can move it to the 8th or the 10th.
+const day = (iso) => new Date(`${iso}T00:00:00Z`);
+
+// "Sat 9 Jan 2027"
+export const fmtDay = (iso) => {
+  const d = day(iso);
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+
+// "Sat 16 – Sun 17 Jan 2027"; across a month, "Sun 31 Jan – Mon 1 Feb 2027".
+export const fmtRelease = (date, endDate) => {
+  if (!date) return 'No date yet';
+  if (!endDate) return fmtDay(date);
+  const a = day(date);
+  const b = day(endDate);
+  const sameMonth = a.getUTCMonth() === b.getUTCMonth()
+    && a.getUTCFullYear() === b.getUTCFullYear();
+  const left = sameMonth
+    ? `${DAYS[a.getUTCDay()]} ${a.getUTCDate()}`
+    : fmtDay(date).replace(/ \d{4}$/, '');
+  return `${left} – ${fmtDay(endDate)}`;
+};
+
+// When it was last synced, in the reader's own clock: "3 Dec 10:12".
+export const fmtSynced = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${hh}:${mm}`;
+};
+
+// One problem from the last sync (release_plan/build.py), as a sentence.
+export const problemText = (p) => {
+  switch (p?.kind) {
+    case 'style_not_found':
+      return `INDEX row ${p.row}: no style called “${p.name}” in this season`;
+    case 'release_not_a_tab':
+      return `INDEX row ${p.row}: “${p.value}” (for ${p.style}) is not a tab in the sheet`;
+    case 'style_ambiguous':
+      return `INDEX row ${p.row}: ${p.style_ids.length} styles are called “${p.name}”; all are shown`;
+    case 'date_not_in_calendar':
+      return `${p.release}: the Marketing Calendar has no release on ${fmtDay(p.date)}`;
+    case 'calendar_release_without_tab':
+      return `Marketing Calendar: “${p.name}” on ${fmtDay(p.date)} has no tab in the sheet`;
+    case 'calendar_unreachable':
+      return `The Marketing Calendar could not be read: ${p.message}`;
+    default:
+      return JSON.stringify(p);
+  }
+};
+
+// The API sends dated releases first, in date order, and undated ones last.
+export const splitByDate = (releases = []) => ({
+  dated: (releases || []).filter((r) => r.date),
+  undated: (releases || []).filter((r) => !r.date),
+});
