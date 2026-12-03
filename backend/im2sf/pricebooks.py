@@ -8,6 +8,8 @@ one pricebook are reported, never guessed.
 """
 from dataclasses import dataclass, field
 
+from .hold import check_uploads_enabled
+
 FOUND, INACTIVE, MISSING, CREATED, DUPLICATE, FAILED = (
     "ada", "ada, tidak aktif", "belum ada", "dibuat", "dobel", "gagal dibuat")
 # Statuses that keep the upload from running.
@@ -41,6 +43,8 @@ def soql_quote(value):
 
 
 def ensure_pricebooks(sf, season, apply=False):
+    if apply:
+        check_uploads_enabled()   # creating a pricebook is a write
     names = season_pricebooks(season)
     records = sf.query_all(
         "SELECT Id, Name, IsActive, IsStandard FROM Pricebook2 "

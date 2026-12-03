@@ -20,6 +20,7 @@ from collections import Counter, defaultdict
 
 import pandas as pd
 
+from .hold import check_uploads_enabled
 from .templates import PRICEBOOK_COLUMNS, STEP1_COLUMNS, STEP4_ALL_COLUMNS
 from .validation import autofit
 
@@ -188,6 +189,7 @@ def send(sf, obj, op, items, step, log):
             ids[key] = rec.get("Id") or f"<baru: {key}>"
             log.add(step, collection, key, f"akan {op}", rec.get("Id", ""), changes)
         return ids
+    check_uploads_enabled()   # the hold: nothing below writes unless uploads are switched on
     method = "POST" if op == "insert" else "PATCH"
     for i in range(0, len(payload), CHUNK):
         results = sf.restful("composite/sobjects", method=method,
@@ -347,6 +349,8 @@ def upload(sf, season, templates, pricebook_ids, apply=False, on_step=None, log=
     """on_step(label) is called before each stage so a caller (the dashboard) can show progress.
 
     ``log`` (an UploadLog) lets the caller hold on to the log: it keeps what was sent so far even when this raises."""
+    if apply:
+        check_uploads_enabled()   # the hold, before a single query: an apply run must not even start
     report = on_step or (lambda label: None)
     log = UploadLog(apply) if log is None else log
     report("1 Product2")
