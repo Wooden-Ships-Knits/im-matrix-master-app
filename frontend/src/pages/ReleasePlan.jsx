@@ -220,7 +220,7 @@ function ReleaseBlock({ release: r, sheetless }) {
       ) : (
         <div className="rp-grid">
           {r.styles.map((s) => (
-            <StyleCard key={s.style_id} s={s} tab={r.tabs.length > 1 ? s.tab : null} />
+            <StyleCard key={s.style_id} s={s} />
           ))}
         </div>
       )}
@@ -228,7 +228,9 @@ function ReleaseBlock({ release: r, sheetless }) {
   );
 }
 
-function StyleCard({ s, tab }) {
+// A card is the style and its colours, nothing else: collection, slot
+// and sheet tab are in the API for whoever needs them, not on the card.
+function StyleCard({ s }) {
   // Pointing at a colour puts its photo in the frame; the style's photo
   // comes back when the pointer leaves.
   const [shown, setShown] = useState(null);
@@ -241,11 +243,6 @@ function StyleCard({ s, tab }) {
           : <span>No photo</span>}
       </div>
       <div className="rp-name">{s.name}</div>
-      <div className="rp-meta">
-        <span>{s.collection || '—'}</span>
-        {s.slot === 2 && <span className="rp-slot">Release 2</span>}
-      </div>
-      {tab && <div className="rp-from">{tab}</div>}
       {s.colors.length === 0 ? (
         <p className="rp-nosy">Not on SY</p>
       ) : (
