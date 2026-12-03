@@ -1750,6 +1750,15 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   margin-bottom: 12px;
 }
 .mx-layout-head .card-title { margin: 0; margin-right: auto; }
+/* The two controls that live in a block head — the way back to the Matrix
+   Master order and the undo beside it. A full 38px pill next to a count
+   reads as the point of the block rather than as a way out of a mistake,
+   so they are sized to the count they sit against. */
+.mx-layout-head .btn-chip {
+  min-height: 0; padding: 3px 10px;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+}
+@media print { .mx-layout-head .btn-chip { display: none; } }
 
 .mx-tiles {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
@@ -2767,6 +2776,22 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   color: #fff; min-height: 34px; padding: 4px 12px;
 }
 .mx-bar .btn-chip:hover, .home-bar .btn-chip:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* ---- Which yarn, on the bar ----
+   Three short words that are either on or off, sized down from the
+   bar's other chips: they are a way of reading the sheet, a step below
+   the season and the search beside them. */
+.mx-bar-yarns { display: inline-flex; align-items: center; gap: 6px; }
+.mx-bar-yarns .btn-chip {
+  min-height: 26px; padding: 3px 10px;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+}
+/* Lit, not merely hovered: filled rather than outlined, so a glance at
+   the bar says whether the sheet is showing everything. */
+.mx-bar .btn-chip.on {
+  background: #fff; border-color: #fff; color: var(--ink, #1b1b1b);
+}
+.mx-bar .btn-chip.on:hover { background: #fff; }
 
 /* And the page under it runs the full width of the glass. The 1440px cap
    is right for a form or a report — a line of text past about 90
@@ -4230,6 +4255,35 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   text-align: center; font-weight: 800; font-size: 0.9rem;
   padding-bottom: 4px; border-bottom: 1px solid var(--border);
 }
+/* ---- Arranging the availability sheets ----
+   The number strip is the drag handle, and the only one. Everything under
+   it is a photograph that opens on a click and a style that opens on a
+   double-click; making the frame draggable would start a drag out of both
+   and hand the browser the picture as the thing being dragged.
+
+   Shoot gets none of this: it shows the Matrix Master's numbers, and a
+   card dragged into a place its number denies is a sheet arguing with
+   itself. No handle is rendered there, so there is nothing to style off. */
+.sy-num[draggable="true"] {
+  position: relative; cursor: grab; user-select: none;
+}
+.sy-grip {
+  position: absolute; top: 50%; right: 2px; transform: translateY(-60%);
+  color: #999;
+  opacity: 0; transition: opacity 120ms ease;
+  pointer-events: none;
+}
+.sy-num[draggable="true"]:hover .sy-grip { opacity: 1; }
+.sy-group.dragging { opacity: 0.4; }
+.sy-group.dragging .sy-num { cursor: grabbing; }
+/* The style the drop would land on. An outline, like the Home boards:
+   nothing in the row shifts a pixel as the pointer crosses it, which on a
+   grid of 132px columns would otherwise look like the sheet reflowing. */
+.sy-group.is-over {
+  outline: 2.5px dashed rgba(var(--accent-rgb), 0.6);
+  outline-offset: 3px;
+}
+@media print { .sy-grip { display: none; } }
 .sy-cell { margin: 0; display: flex; flex-direction: column; gap: 3px; }
 /* A button, not a figure with a button in it: the whole frame is the hit
    target, because an empty one is mostly empty space and a 20px camera in
@@ -4266,6 +4320,57 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   font-size: 0.58rem; font-style: italic; color: #a08a4a;
 }
 
+/* ---- What it is knitted in, over the foot of the photograph ----
+   The workbook has always written these across the bottom of the
+   picture, and they are read by scanning a row rather than by reading a
+   card, so they stay there instead of joining the caption underneath.
+
+   Inside the frame, not straddling its edge: the frame clips its
+   contents so the rounded corner holds, and a badge hanging out of it
+   would also hang over the caption of the colour below.
+
+   Stacked, yarn above weight, which is the order the sheet is read in —
+   what it is, then how heavy. */
+.sy-badges {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  max-width: calc(100% - 8px);
+  /* A label, not a control. The frame underneath opens the photo on a
+     click and the style on a double-click, and a badge that swallowed
+     either would be a dead spot in the middle of the target. */
+  pointer-events: none;
+}
+.sy-badge {
+  padding: 1px 6px; border-radius: 2px;
+  font-size: 0.55rem; font-weight: 800; letter-spacing: 0.04em;
+  line-height: 1.5; white-space: nowrap; text-transform: uppercase;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+/* MERCER and GRASSY. A white box over the picture, as the workbook
+   draws it — and COTTON is not drawn at all: it is a thousand of the
+   sixteen hundred styles, and a badge on nearly every photograph saying
+   what nearly every photograph already says would stop the other two
+   standing out, which is the only reason any of them is there. */
+.sy-badge.yarn { background: #fff; color: #111; border: 1px solid #111; }
+/* The two weights, in the workbook's own colours, because these are
+   compared down a column rather than read one at a time and the colour
+   is what carries that. */
+.sy-badge.chunky {
+  background: #29c5f6; color: #111; border: 1px solid rgba(0, 0, 0, 0.22);
+}
+.sy-badge.ply {
+  background: #c9a6e0; color: #111; border: 1px solid rgba(0, 0, 0, 0.22);
+}
+/* These ARE the sheet, so they go on paper with it — and a printer
+   drops background colour unless it is told not to, which would leave
+   CHUNKY and 1 PLY as two identical grey words. Fixed colours, not
+   theme ones, because the printed sheet is read beside the workbook it
+   replaces. */
+@media print {
+  .sy-badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 /* ---- "Add photo", on hover ----
    Three sheets draw the same control over a photo frame: the Matrix card
    (.sheet-photo-add), the Pricing Matrix (.pmx-photo-add) and SY-AV
@@ -4289,6 +4394,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   font: inherit; font-size: 0.62rem; font-weight: 700;
   opacity: 0; transition: opacity 120ms ease;
 }
+/* Up at the top on the availability sheets, where the Pricing Matrix
+   keeps it at the foot: the foot of these frames carries the yarn and
+   weight badges, and the two drawn over each other would make the badge
+   unreadable exactly when the pointer is on the cell. */
+.sy-shot .sy-add { top: 6px; bottom: auto; }
 .pmx-photo:hover .pmx-photo-add, .pmx-photo-add:focus-visible,
 .sy-shot:hover .sy-add, .sy-add:focus-visible { opacity: 1; }
 .pmx-photo-add:hover, .sy-add:hover { background: #1b1b1b; }

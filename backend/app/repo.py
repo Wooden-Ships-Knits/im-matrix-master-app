@@ -507,6 +507,10 @@ _IMPORT_SKIP = {
     # Where it sits on the sheet, and how it has been marked up. A copy is
     # placed by the slot that created it and has been marked up by nobody.
     "matrix_order", "matrix_parked", "matrix_highlight", "matrix_band",
+    # Where it sits on the two availability sheets, when it has been placed
+    # there at all. Null is the usual state and means "follow matrix_order",
+    # which is exactly what a fresh copy should do.
+    "syav_order", "av000_order",
     "past_sy_mark", "past_000_mark", "needs_photo",
     # Said about the garment this season, by somebody, about this season.
     "notes", "status",
@@ -1418,6 +1422,13 @@ def matrix_rows(season=None, collection=None, q=None,
                s.bottom_type, s.bottom_rib, s.distressed,
                s.sleeve_category, s.sleeve_length, s.length_category,
                s.similar_style_past, s.yarn_type, s.matrix_parked,
+               -- Where the card sits on SY-AV and on 000-AV, or null for
+               -- "follow the Matrix Master". The sheets sort on these
+               -- themselves rather than asking the server for a third
+               -- ORDER BY: both availability sheets are built out of the
+               -- SAME fetch as the Matrix, and one query cannot come back
+               -- in two orders at once.
+               s.syav_order, s.av000_order,
                -- The pricing block. Read by the Pricing Matrix view, which
                -- draws the same styles in the same order as the layout sheet
                -- but shows what each one costs instead of what it is made of.
@@ -2576,6 +2587,66 @@ def clear_matrix_order(style_ids: list[int]) -> int:
             cur.execute(
                 "UPDATE styles SET matrix_order = NULL WHERE id = ANY(%s)",
                 (ids,))
+            return cur.rowcount
+
+
+# Which column holds each availability sheet's own running order. A dict,
+# not a format string built from whatever arrived: the sheet name comes off
+# the wire, and the only names that can reach a SQL statement are these two.
+#
+# 'shoot' is deliberately absent. It keeps the Matrix Master numbering —
+# those numbers are what the photographer calls out, and a sheet that
+# renumbered them would be giving two names to one garment.
+AV_ORDER_COLUMN = {"syav": "syav_order", "000av": "av000_order"}
+
+
+def _av_column(sheet: str) -> str:
+    """The order column for a sheet name, or a ValueError naming the two."""
+    try:
+        return AV_ORDER_COLUMN[sheet]
+    except KeyError:
+        raise ValueError(
+            f"{sheet!r} has no running order of its own"
+            f" — expected one of {', '.join(sorted(AV_ORDER_COLUMN))}") from None
+
+
+def set_av_order(sheet: str, style_ids: list[int]) -> int:
+    """Place these styles on one availability sheet, first to last.
+
+    The whole block is sent, as with set_matrix_order, so the server never
+    has to work out what the screen meant by "third" — and so a block is
+    either wholly placed or wholly inherited. A half-numbered block would
+    sort its placed cards first and its unplaced ones after, which is not
+    what anybody dragging one card meant to say.
+
+    matrix_order is untouched. Arranging SY-AV is a statement about SY-AV;
+    the Matrix Master is the agreed running order and a photo session does
+    not get to rewrite it.
+    """
+    col = _av_column(sheet)
+    ids = [int(i) for i in style_ids]
+    if not ids:
+        return 0
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"""
+                UPDATE styles s SET {col} = pos.ord
+                  FROM unnest(%s::bigint[]) WITH ORDINALITY AS pos(id, ord)
+                 WHERE s.id = pos.id
+            """, (ids,))
+            return cur.rowcount
+
+
+def clear_av_order(sheet: str, style_ids: list[int]) -> int:
+    """Back to the Matrix Master order for these styles on this sheet."""
+    col = _av_column(sheet)
+    ids = [int(i) for i in style_ids]
+    if not ids:
+        return 0
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"UPDATE styles SET {col} = NULL WHERE id = ANY(%s)", (ids,))
             return cur.rowcount
 
 

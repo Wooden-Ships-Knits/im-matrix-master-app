@@ -184,3 +184,27 @@ def order(payload: dict = Body(...)):
         return {"placed": repo.set_matrix_order(ids)}
     except (ValueError, TypeError) as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/av-order")
+def av_order(payload: dict = Body(...)):
+    """Place one availability sheet's styles, first to last.
+
+    Its own endpoint rather than a `sheet` argument on /order, because the
+    two write different things: /order sets the agreed running order and
+    unparks what it numbers, this sets where a card sits on SY-AV or on
+    000-AV and touches nothing else. Clearing puts the sheet back to
+    following the Matrix Master, which is where every block starts.
+    """
+    ids = payload.get("style_ids")
+    sheet = payload.get("sheet")
+    if not isinstance(ids, list):
+        raise HTTPException(400, "style_ids must be a list")
+    if not isinstance(sheet, str):
+        raise HTTPException(400, "sheet must be a string")
+    try:
+        if payload.get("clear"):
+            return {"cleared": repo.clear_av_order(sheet, ids)}
+        return {"placed": repo.set_av_order(sheet, ids)}
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(400, str(exc)) from exc

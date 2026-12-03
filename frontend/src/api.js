@@ -126,6 +126,15 @@ export const api = {
       method: 'POST', body: JSON.stringify({ style_ids: styleIds, clear }),
     }),
 
+  // The same, for one availability sheet's own running order. `sheet` is
+  // 'syav' or '000av'; clearing puts that sheet back to following the
+  // Matrix Master, which is where every block starts.
+  setAvOrder: (sheet, styleIds, clear = false) =>
+    request('/api/matrix/av-order', {
+      method: 'POST',
+      body: JSON.stringify({ sheet, style_ids: styleIds, clear }),
+    }),
+
   // The Color Table: the yarn colours as a swatch board, grouped by palette.
   colorTable: () => request('/api/colors'),
   colorStyles: (colorId) => request(`/api/colors/${colorId}/styles`),
