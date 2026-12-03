@@ -59,3 +59,14 @@ test('the first tab is the next release to come', async () => {
   assert.equal(firstTab([{ id: 'c', date: null }], '2027-01-01'), 'c');
   assert.equal(firstTab([], '2027-01-01'), null);
 });
+
+test('a card shows an SY colour, not the sample colour off SY', async () => {
+  const { cardPhoto } = await import('../src/releasePlan.js');
+  const arden = { photo_url: '/uploads/s27/arden_soft-apricot.jpg',
+    colors: [{ name: 'BREAKER WHITE', photo_url: '/uploads/s27/colours/arden_breaker-white.jpg' }] };
+  assert.deepEqual(cardPhoto(arden),
+    { url: '/uploads/s27/colours/arden_breaker-white.jpg', colour: 'BREAKER WHITE' });
+  const noneShot = { photo_url: '/uploads/main.jpg', colors: [{ name: 'KHAKI', photo_url: null }] };
+  assert.deepEqual(cardPhoto(noneShot), { url: '/uploads/main.jpg', colour: null });
+  assert.deepEqual(cardPhoto({ photo_url: null, colors: [] }), { url: '', colour: null });
+});

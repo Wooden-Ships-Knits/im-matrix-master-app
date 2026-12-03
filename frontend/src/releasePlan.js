@@ -84,3 +84,14 @@ export const firstTab = (releases = [], today) => {
   const next = dated.find((r) => (r.end_date || r.date) >= today);
   return (next || dated[dated.length - 1] || (releases || [])[0])?.id ?? null;
 };
+
+// The big picture on a card: a colour that is on SY, never the sample
+// colour the main photo was shot in when that colour is not sold on SY
+// (ARDEN CROPPED CREW's main photo is SOFT APRICOT; its SY colour is
+// BREAKER WHITE). The style's photo only when no SY colour has one.
+export const cardPhoto = (style) => {
+  const shown = (style?.colors || []).find((c) => c.photo_url);
+  return shown
+    ? { url: shown.photo_url, colour: shown.name }
+    : { url: style?.photo_url || '', colour: null };
+};

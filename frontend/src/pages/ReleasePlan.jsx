@@ -7,7 +7,7 @@ import SeasonTag from '../components/SeasonTag.jsx';
 import { useToast } from '../components/ui.jsx';
 import { useSeason } from '../season.js';
 import ReleasePhotoUpload from '../sections/ReleasePhotoUpload.jsx';
-import { firstTab, fmtRelease, fmtSynced, fmtTab, problemText } from '../releasePlan.js';
+import { cardPhoto, firstTab, fmtRelease, fmtSynced, fmtTab, problemText } from '../releasePlan.js';
 
 // Today as the calendar writes it, in the reader's own day.
 const todayIso = () => new Date().toLocaleDateString('sv-SE');
@@ -245,12 +245,14 @@ function StyleCard({ s }) {
   // Pointing at a colour puts its photo in the frame; the style's photo
   // comes back when the pointer leaves.
   const [shown, setShown] = useState(null);
-  const photo = shown || s.photo_url;
+  const base = cardPhoto(s);
+  const photo = shown?.url || base.url;
+  const showing = shown ? shown.colour : base.colour;
   return (
     <Link to={`/edit/${s.style_id}`} className="rp-card">
       <div className="rp-photo">
         {photo
-          ? <img src={photo} alt={s.name} loading="lazy" />
+          ? <img src={photo} alt={showing ? `${s.name} in ${showing}` : s.name} loading="lazy" />
           : <span>No photo</span>}
       </div>
       <div className="rp-name">{s.name}</div>
@@ -259,8 +261,9 @@ function StyleCard({ s }) {
       ) : (
         <ul className="rp-colors" aria-label="SY colours">
           {s.colors.map((c, i) => (
-            <li key={`${i}-${c.name}`} className="rp-color" title={c.name}
-              onMouseEnter={() => c.photo_url && setShown(c.photo_url)}
+            <li key={`${i}-${c.name}`} title={c.name}
+              className={`rp-color${c.name === showing ? ' on' : ''}`}
+              onMouseEnter={() => c.photo_url && setShown({ url: c.photo_url, colour: c.name })}
               onMouseLeave={() => setShown(null)}>
               {c.photo_url ? <img src={c.photo_url} alt="" loading="lazy" /> : <i aria-hidden="true" />}
               <span>{c.name}</span>
