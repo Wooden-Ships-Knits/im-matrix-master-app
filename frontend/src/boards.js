@@ -39,6 +39,8 @@ export const MATRICES = [
 export const INDEXES = [
   { page: '/browse', label: 'Browse',
     find: 'browse edit look up lookup list index styles numbers name' },
+  { page: '/release-plan', label: 'Release Plan',
+    find: 'release plan dates launch drop calendar blast schedule when' },
 ];
 
 /**

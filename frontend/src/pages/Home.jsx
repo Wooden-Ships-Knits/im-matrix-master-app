@@ -12,7 +12,11 @@ import {
 } from '../boards.js';
 import SheetThumb from '../components/SheetThumb.jsx';
 import SignOut from '../components/SignOut.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays } from 'lucide-react';
+
+// The indexes are look-ups and share the magnifier, except the release
+// plan, which is a calendar.
+const INDEX_ICON = { 'Release Plan': CalendarDays };
 
 
 /**
@@ -371,12 +375,15 @@ export default function Home() {
               Indexes{resetFor('indexes')}
             </h2>
             <div className="home-wrap">
-              {indexes.map(({ page, label }) => (
-                <Link key={label} {...dragFor('indexes', label)} to={page}>
-                  <span className="icon-frame"><TextSearch size={46} strokeWidth={1.6} /></span>
-                  <span className="label">{label}</span>
-                </Link>
-              ))}
+              {indexes.map(({ page, label }) => {
+                const Icon = INDEX_ICON[label] || TextSearch;
+                return (
+                  <Link key={label} {...dragFor('indexes', label)} to={page}>
+                    <span className="icon-frame"><Icon size={46} strokeWidth={1.6} /></span>
+                    <span className="label">{label}</span>
+                  </Link>
+                );
+              })}
             </div>
           </section>
           )}
