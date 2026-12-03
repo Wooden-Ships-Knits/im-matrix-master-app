@@ -1066,6 +1066,8 @@ const PAGE_ROUTE = {
   // panel became a line: the wordmark, the season, the search, the way
   // out. It links to no page — the cards under it are the links.
   'Home.jsx': '/',
+  // 3 Dec 2026: the season's release plan, off the Indexes section.
+  'ReleasePlan.jsx': '/release-plan',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1078,6 +1080,7 @@ is(banded.filter((f) => !(f in PAGE_ROUTE)), [],
 // read as links to a regex, so the comments come out first.
 const BARE_BAND = {
   'Matrix.jsx': [], 'Browse.jsx': [], 'Report.jsx': [], 'Home.jsx': [],
+  'ReleasePlan.jsx': [],
   // The editor keeps its one way back to the sheet the style sits in.
   'StyleEditor.jsx': ['/matrix'],
 };
@@ -1923,7 +1926,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 9, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 10, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -2757,7 +2760,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(COLOURS, q),
                      ...matchBoards(INDEX_BOARDS, q)].map((b) => b.label);
 
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
-              'Sales Historical', 'Color Board', 'Browse'],
+              'Sales Historical', 'Color Board', 'Browse', 'Release Plan'],
    'an empty box shows every board, in its own order');
 is(hits('photos'), ['SY-AV', '000-AV', 'Shoot'],
    'a word nobody can see on a card still finds it');
