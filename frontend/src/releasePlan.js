@@ -54,6 +54,8 @@ export const problemText = (p) => {
       return `Marketing Calendar: “${p.name}” on ${fmtDay(p.date)} has no tab in the sheet`;
     case 'calendar_unreachable':
       return `The Marketing Calendar could not be read: ${p.message}`;
+    case 'photos_unreachable':
+      return `The colour photos could not be listed, so the last list was kept: ${p.message}`;
     default:
       return JSON.stringify(p);
   }

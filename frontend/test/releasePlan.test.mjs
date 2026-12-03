@@ -29,6 +29,9 @@ test('problems read as sentences', () => {
   assert.equal(
     problemText({ kind: 'date_not_in_calendar', release: 'JAN 2-NH REPEATS', date: '2027-01-02' }),
     'JAN 2-NH REPEATS: the Marketing Calendar has no release on Sat 2 Jan 2027');
+  assert.equal(
+    problemText({ kind: 'photos_unreachable', message: 'bucket unreachable' }),
+    'The colour photos could not be listed, so the last list was kept: bucket unreachable');
 });
 
 test('undated releases are split off', () => {

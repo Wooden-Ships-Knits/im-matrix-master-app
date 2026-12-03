@@ -154,10 +154,12 @@ if photos.on_gcs():
     def _photo(name: str):
         # A name is a season folder and a file — "f27/voyage-crew_red.jpg" —
         # since the imported photos are named for what they are and two
-        # seasons can hold the same garment in the same colour. Checked
-        # rather than trusted: no dot-dot, no leading slash, nothing but
-        # the characters a slug is made of.
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)?",
+        # seasons can hold the same garment in the same colour. One more
+        # level for the colour photos, "s27/colours/beach-v-cotton_khaki.jpg",
+        # which the release plan finds by name. Checked rather than
+        # trusted: no dot-dot, no leading slash, nothing but the characters
+        # a slug is made of.
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*){0,2}",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")
         return RedirectResponse(photos.link(name), status_code=307)

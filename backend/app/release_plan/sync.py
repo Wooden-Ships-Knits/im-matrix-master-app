@@ -1,6 +1,8 @@
 """One sync: read the sheet (and the calendar, when there is one), build the
-plan, store it. A failure before the store leaves the last good plan where it
-was and records why; a calendar failure does not stop the sync at all."""
+plan, list the season's colour photos, store it all. A failure before the
+store leaves the last good plan where it was and records why; a calendar or
+photo-listing failure does not stop the sync at all."""
+from .. import photos
 from . import build, calendar, sheet, store
 
 
@@ -46,5 +48,13 @@ def run(code: str, snapshot: dict | None = None) -> dict:
     except build.NotAReleasePlan as exc:
         store.save_error(se["id"], str(exc))
         raise SyncError(422, str(exc)) from exc
-    store.save_plan(se["id"], plan)
+
+    # The colour photos are in the bucket under <season>/colours/, named for
+    # the style and colour; which ones exist is read here, once per sync.
+    try:
+        found = photos.names(f"{se['code'].lower()}/colours/")
+    except Exception as exc:  # noqa: BLE001 - any storage failure: keep the last list
+        found = src.get("colour_photos") or []
+        plan.problems.append({"kind": "photos_unreachable", "message": str(exc)})
+    store.save_plan(se["id"], plan, found)
     return store.page(se["code"])

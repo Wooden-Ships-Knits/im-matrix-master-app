@@ -1,6 +1,7 @@
 """One sync, with the sheet, the calendar and the database stubbed."""
 import pytest
 
+from app import photos
 from app.release_plan import calendar, sheet, store, sync
 
 SE = {"id": 3, "code": "S27"}
@@ -17,10 +18,12 @@ def db(monkeypatch):
     monkeypatch.setattr(store, "season_styles",
                         lambda sid: [{"id": 1, "name": "ALI SLOUCHY TOP COTTON", "colorways": 7}])
     monkeypatch.setattr(store, "previous_calendar", lambda sid: {})
-    monkeypatch.setattr(store, "save_plan", lambda sid, plan: saved.update(plan=plan))
+    monkeypatch.setattr(store, "save_plan",
+                        lambda sid, plan, found=(): saved.update(plan=plan, photos=found))
     monkeypatch.setattr(store, "save_error", lambda sid, msg: saved.update(error=msg))
     monkeypatch.setattr(store, "page", lambda code: {"season": code})
     monkeypatch.setattr(calendar, "configured", lambda: False)
+    monkeypatch.setattr(photos, "names", lambda folder: [f"{folder}beach-v-cotton_khaki.jpg"])
     return saved
 
 
@@ -73,3 +76,22 @@ def test_a_saved_snapshot_skips_google(db, monkeypatch):
     monkeypatch.setattr(sheet, "read", lambda sid: pytest.fail("must not read Google"))
     sync.run("S27", snapshot=SNAP)
     assert db["plan"].links
+
+
+def test_the_colour_photos_are_listed_for_the_season(db, monkeypatch):
+    monkeypatch.setattr(sheet, "read", lambda sid: SNAP)
+    sync.run("S27")
+    assert db["photos"] == ["s27/colours/beach-v-cotton_khaki.jpg"]
+
+
+def test_an_unreadable_bucket_keeps_the_last_list(db, monkeypatch):
+    monkeypatch.setattr(sheet, "read", lambda sid: SNAP)
+    monkeypatch.setattr(store, "source", lambda sid: {"spreadsheet_id": "abc",
+                                                      "colour_photos": ["s27/colours/old.jpg"]})
+
+    def down(folder):
+        raise OSError("bucket unreachable")
+    monkeypatch.setattr(photos, "names", down)
+    sync.run("S27")
+    assert db["photos"] == ["s27/colours/old.jpg"]
+    assert {"kind": "photos_unreachable", "message": "bucket unreachable"} in db["plan"].problems

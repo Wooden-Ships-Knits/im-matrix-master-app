@@ -72,6 +72,26 @@ def put(name: str, data: bytes, content_type: str = "image/jpeg") -> None:
     (folder / name).write_bytes(data)
 
 
+def names(folder: str) -> list[str]:
+    """Every photo directly under a folder — 's27/colours/' — as the names
+    /uploads/<name> serves. From the bucket when there is one, otherwise
+    from the uploads volume; an absent folder is an empty list.
+
+    The release plan reads its colour photos this way: they are named for
+    the style and colour (release_plan/view.py), not recorded in the
+    database.
+    """
+    folder = folder.strip("/") + "/"
+    if on_gcs():
+        return [b.name.removeprefix(f"{PREFIX}/")
+                for b in _bucket().list_blobs(prefix=f"{PREFIX}/{folder}")
+                if "/" not in b.name.removeprefix(f"{PREFIX}/{folder}")]
+    path = Path(settings.upload_dir) / folder
+    if not path.is_dir():
+        return []
+    return sorted(folder + p.name for p in path.iterdir() if p.is_file())
+
+
 def link(name: str) -> str | None:
     """A URL the browser can fetch this photo from, or None on disk.
 

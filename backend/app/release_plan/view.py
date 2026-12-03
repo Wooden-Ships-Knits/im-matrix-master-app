@@ -31,13 +31,44 @@ def parse_range(start, end) -> tuple[date, date]:
     return first, last
 
 
-def colour_photos(style_photo, colors) -> list[dict]:
-    """Each colour's picture, by the rule in frontend/src/photo.js: its own;
-    or, for the FIRST colour only, the style's photo, which is of that
-    colour; otherwise none. Never another colour's picture."""
-    return [{"name": c["name"],
-             "photo_url": c.get("photo_url") or (style_photo if i == 0 else None) or None}
-            for i, c in enumerate(colors)]
+def slug(text) -> str:
+    """A name as the photos in the bucket spell it:
+    'BALLET 3/4 SLEEVE TOP COTTON' -> 'ballet-3-4-sleeve-top-cotton'."""
+    return re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-")
+
+
+def colour_files(names) -> dict:
+    """{stem: name} for the photos listed under <season>/colours/.
+
+    'marina-crew-mercer_pale-shale_743' -> 's27/colours/marina-crew-mercer_pale-shale_743.jpg'
+    """
+    return {str(n).rsplit("/", 1)[-1].rsplit(".", 1)[0]: n for n in names or []}
+
+
+def bucket_photo(files, style_name, colour, style_id) -> str | None:
+    """The colour's photo in the bucket, found by its name: style_colour,
+    or style_colour_<style id> where two styles of a season share a name."""
+    stem = f"{slug(style_name)}_{slug(colour)}"
+    name = files.get(f"{stem}_{style_id}") or files.get(stem)
+    return f"/uploads/{name}" if name else None
+
+
+def colour_photos(style_photo, colors, files=None, style_name="", style_id=None) -> list[dict]:
+    """Each colour's picture.
+
+    Its own: the one uploaded on the SY-AV sheet, else the one in the
+    bucket named after the style and colour. Failing both, the rule in
+    frontend/src/photo.js: the style's photo, but only for the colour that
+    is FIRST in the style's own list (`first`), because that is the colour
+    it was shot in. Never another colour's picture.
+    """
+    files = files or {}
+    out = []
+    for c in colors:
+        own = c.get("photo_url") or bucket_photo(files, style_name, c["name"], style_id)
+        out.append({"name": c["name"],
+                    "photo_url": own or (style_photo if c.get("first") else None) or None})
+    return out
 
 
 def absolute(path, base) -> str | None:

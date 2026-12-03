@@ -89,7 +89,7 @@ Accept: application/json
 | `collection` | string or null | PDM's collection |
 | `slot` | 1 or 2 | Which release this is for the style: its first, or its second |
 | `photo_url` | string or null | The style's photo |
-| `colors` | array of `{name, photo_url}` | **Every** colourway of the style. The release plan names styles, not colours. A colour's `photo_url` is its own photo; the first colour uses the style photo, because that is the colour it was shot in; otherwise null |
+| `colors` | array of `{name, photo_url}` | The style's colours **on SY**, as PDM's SY-AV sheet shows them (the release plan names styles, not colours). May be empty: the style is not on SY. A colour's `photo_url` is its own photo (PDM's, or the one in PDM's photo store named for the style and colour); the style's first colour falls back to the style photo, because that is the colour it was shot in; otherwise null |
 
 ## Photos
 

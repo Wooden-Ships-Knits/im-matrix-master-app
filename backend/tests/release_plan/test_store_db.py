@@ -11,7 +11,7 @@ from datetime import date
 import pytest
 
 from app.db import pool, transaction
-from app.release_plan import build, store
+from app.release_plan import build, store, view
 
 pytestmark = pytest.mark.skipif(os.environ.get("RELEASE_PLAN_DB_TESTS") != "1",
                                 reason="set RELEASE_PLAN_DB_TESTS=1 to run against the database")
@@ -24,13 +24,14 @@ def s99():
         cur.execute("DELETE FROM seasons WHERE code = 'S99'")
         cur.execute("INSERT INTO seasons (season_type, year_yy) VALUES ('SPRING', 99) RETURNING id")
         sid = cur.fetchone()[0]
-        # Two real styles with a photo and at least two colourways, to link to.
-        cur.execute("""SELECT s.id FROM styles s JOIN style_colorways cw ON cw.style_id = s.id
-                       WHERE s.photo_url IS NOT NULL
-                       GROUP BY s.id HAVING count(*) >= 2 ORDER BY s.id LIMIT 2""")
-        ids = [r[0] for r in cur.fetchall()]
-    assert len(ids) == 2, "needs a database with styles in it"
-    yield sid, ids
+        # Two real styles with a photo and a colour on SY, to link to.
+        cur.execute(f"""SELECT s.id, s.style_name, min(cw.ws_tag_color)
+                        FROM styles s JOIN style_colorways cw ON cw.style_id = s.id
+                        WHERE s.photo_url IS NOT NULL AND {store.SY_COLOURS}
+                        GROUP BY s.id, s.style_name ORDER BY s.id LIMIT 2""")
+        styles = cur.fetchall()
+    assert len(styles) == 2, "needs a database with styles in it"
+    yield sid, styles
     with transaction() as conn, conn.cursor() as cur:
         cur.execute("DELETE FROM seasons WHERE id = %s", (sid,))
 
@@ -44,11 +45,12 @@ SNAP = {"tabs": [{"gid": 1, "title": "INDEX"}, {"gid": 11, "title": "JAN 2-NH RE
 
 
 def test_round_trip(s99):
-    sid, (a, b) = s99
+    sid, ((a, a_name, a_colour), (b, _, _)) = s99
     store.set_source(sid, "abc123")
     plan = build.build(SNAP, "S99", [{"id": a, "name": "A", "colorways": 2},
                                      {"id": b, "name": "B", "colorways": 2}])
-    store.save_plan(sid, plan)
+    found = f"s99/colours/{view.slug(a_name)}_{view.slug(a_colour)}.jpg"
+    store.save_plan(sid, plan, [found])
 
     page = store.page("S99")
     assert page["source"]["spreadsheet_id"] == "abc123" and page["source"]["synced_at"]
@@ -56,7 +58,9 @@ def test_round_trip(s99):
     jan2 = page["releases"][0]
     assert jan2["id"] == "S99:11" and jan2["date"] == "2099-01-02"
     assert [s["style_id"] for s in jan2["styles"]] == [a, b]
-    assert jan2["styles"][0]["colors"][0]["photo_url"]  # first colour: the style photo
+    # Only SY colours, and the one named in the bucket has that photo.
+    colour = next(c for c in jan2["styles"][0]["colors"] if c["name"] == a_colour)
+    assert colour["photo_url"] == f"/uploads/{found}"
     assert page["problems"] == [{"kind": "style_not_found", "row": 4, "name": "NOPE"}]
 
     rows = store.releases(start=date(2099, 1, 1), end=date(2099, 1, 31))

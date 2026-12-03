@@ -4,7 +4,12 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from ..db import pool, transaction
+# The SY-AV sheet's own rule for which colours are on SY: one sentence,
+# kept in one place (repo.py, and channel.js in the browser).
+from ..repo import _colour_filter
 from . import view
+
+SY_COLOURS = _colour_filter("sy", False)
 
 
 def season(code) -> dict | None:
@@ -17,7 +22,8 @@ def season(code) -> dict | None:
 
 def source(season_id) -> dict | None:
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("""SELECT spreadsheet_id, synced_at, problems, last_error, last_error_at
+        cur.execute("""SELECT spreadsheet_id, synced_at, problems, colour_photos,
+                              last_error, last_error_at
                        FROM release_plan_sources WHERE season_id = %s""", (season_id,))
         return cur.fetchone()
 
@@ -48,8 +54,9 @@ def previous_calendar(season_id) -> dict:
         return {r["sheet_gid"]: r for r in cur.fetchall()}
 
 
-def save_plan(season_id, plan) -> None:
-    """Replace the season's releases with this plan, all or nothing."""
+def save_plan(season_id, plan, colour_photos=()) -> None:
+    """Replace the season's releases with this plan, all or nothing, with
+    the photo names found under <season>/colours/ at the same time."""
     with transaction() as conn, conn.cursor() as cur:
         cur.execute("DELETE FROM release_plans WHERE season_id = %s", (season_id,))
         ids = {}
@@ -67,9 +74,10 @@ def save_plan(season_id, plan) -> None:
                            VALUES (%s, %s, %s, %s)""",
                         [(ids[k.gid], k.style_id, k.slot, k.sheet_row) for k in plan.links])
         cur.execute("""UPDATE release_plan_sources
-                       SET synced_at = now(), problems = %s,
+                       SET synced_at = now(), problems = %s, colour_photos = %s,
                            last_error = NULL, last_error_at = NULL
-                       WHERE season_id = %s""", (Jsonb(plan.problems), season_id))
+                       WHERE season_id = %s""",
+                    (Jsonb(plan.problems), Jsonb(list(colour_photos)), season_id))
 
 
 def save_error(season_id, message) -> None:
@@ -81,11 +89,15 @@ def save_error(season_id, message) -> None:
 
 
 def releases(season_id=None, start=None, end=None) -> list[dict]:
-    """Releases with their styles and colours.
+    """Releases with their styles and their SY-AV colours.
 
     By season (the page; undated last) or by a date range (/api/v1; a
     release counts when its date…end_date overlaps the range, and undated
     ones never do).
+
+    The colours are the ones the SY-AV sheet shows: the release plan is
+    the SY store's. Each knows whether it is FIRST in the style's own list,
+    which is what decides whether the style's photo is its photo.
     """
     where, args = [], []
     if season_id is not None:
@@ -109,23 +121,36 @@ def releases(season_id=None, start=None, end=None) -> list[dict]:
             r["styles"] = []
         if not rows:
             return rows
-        cur.execute("""
+        # The style's own order is the Matrix's: sort_order, then name.
+        cur.execute(f"""
             SELECT rps.release_plan_id, rps.slot, s.id AS style_id,
                    s.style_name AS name, c.name AS collection, s.photo_url,
                    coalesce((SELECT jsonb_agg(jsonb_build_object(
-                                        'name', cw.ws_tag_color, 'photo_url', cw.photo_url)
-                                    ORDER BY cw.sort_order NULLS LAST, cw.id)
-                             FROM style_colorways cw WHERE cw.style_id = s.id),
+                                        'name', cw.ws_tag_color, 'photo_url', cw.photo_url,
+                                        'first', cw.place = 1)
+                                    ORDER BY cw.place)
+                             FROM (SELECT c2.*, row_number() OVER (
+                                          ORDER BY c2.sort_order, c2.ws_tag_color) AS place
+                                   FROM style_colorways c2 WHERE c2.style_id = s.id) cw
+                             WHERE {SY_COLOURS}),
                             '[]'::jsonb) AS colors
             FROM release_plan_styles rps
             JOIN styles s ON s.id = rps.style_id
             LEFT JOIN collections c ON c.id = s.collection_id
             WHERE rps.release_plan_id = ANY(%s)
             ORDER BY rps.sheet_row, s.id""", ([r["id"] for r in rows],))
+        found = cur.fetchall()
+        cur.execute("""SELECT season_id, colour_photos FROM release_plan_sources
+                       WHERE season_id = ANY(%s)""",
+                    (list({r["season_id"] for r in rows}),))
+        files = {f["season_id"]: view.colour_files(f["colour_photos"]) for f in cur.fetchall()}
         by_id = {r["id"]: r for r in rows}
-        for s in cur.fetchall():
-            s["colors"] = view.colour_photos(s["photo_url"], s["colors"])
-            by_id[s.pop("release_plan_id")]["styles"].append(s)
+        for s in found:
+            release = by_id[s.pop("release_plan_id")]
+            s["colors"] = view.colour_photos(s["photo_url"], s["colors"],
+                                             files.get(release["season_id"]),
+                                             s["name"], s["style_id"])
+            release["styles"].append(s)
     return rows
 
 

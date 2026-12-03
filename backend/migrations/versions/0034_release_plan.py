@@ -4,9 +4,10 @@ Three tables. `release_plan_sources` is one row per season: which sheet, when
 it was last read, and what that read could not place. `release_plans` is one
 row per release tab, keyed by the tab's gid — Google keeps a gid when a tab
 is renamed, so it is also the id the Blast Planner holds. `release_plan_styles`
-says which styles go out in which release. Colours are not stored: every
-colourway of a style is shown, because the sheet does not say which
-(docs/superpowers/specs/2026-12-03-release-plan-design.md, D1).
+says which styles go out in which release. Colours are not stored: a style
+shows its SY-AV colours, because the sheet does not say which, and each
+colour's photo is found in the bucket by its name
+(docs/superpowers/specs/2026-12-03-release-plan-design.md, D1 and D6).
 
 A sync replaces a season's releases in one transaction.
 
@@ -29,6 +30,9 @@ def upgrade() -> None:
             spreadsheet_id text NOT NULL,
             synced_at      timestamptz,
             problems       jsonb NOT NULL DEFAULT '[]'::jsonb,
+            -- The photo names under <season>/colours/ at the last sync:
+            -- colour photos are found by name, not linked (view.py).
+            colour_photos  jsonb NOT NULL DEFAULT '[]'::jsonb,
             last_error     text,
             last_error_at  timestamptz
         )""")

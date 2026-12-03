@@ -14,8 +14,9 @@ import { fmtRelease, fmtSynced, problemText, splitByDate } from '../releasePlan.
  *
  * The plan itself is the team's Google Sheet — INDEX says which release
  * each style is in, one tab per release date — pulled into PDM by Sync.
- * Every colourway of a style is shown: the sheet names styles, not colours
- * (docs/superpowers/specs/2026-12-03-release-plan-design.md, D1).
+ * A style shows its SY-AV colours, each with the photo the bucket has under
+ * its name: the sheet names styles, not colours
+ * (docs/superpowers/specs/2026-12-03-release-plan-design.md, D1 and D6).
  */
 export default function ReleasePlan() {
   const toast = useToast();
@@ -182,11 +183,15 @@ function ReleaseBlock({ release: r }) {
 }
 
 function StyleCard({ s }) {
+  // Pointing at a colour puts its photo in the frame; the style's photo
+  // comes back when the pointer leaves.
+  const [shown, setShown] = useState(null);
+  const photo = shown || s.photo_url;
   return (
     <Link to={`/edit/${s.style_id}`} className="rp-card">
       <div className="rp-photo">
-        {s.photo_url
-          ? <img src={s.photo_url} alt={s.name} loading="lazy" />
+        {photo
+          ? <img src={photo} alt={s.name} loading="lazy" />
           : <span>No photo</span>}
       </div>
       <div className="rp-name">{s.name}</div>
@@ -194,14 +199,20 @@ function StyleCard({ s }) {
         <span>{s.collection || '—'}</span>
         {s.slot === 2 && <span className="rp-slot">Release 2</span>}
       </div>
-      <ul className="rp-colors">
-        {s.colors.map((c, i) => (
-          <li key={`${i}-${c.name}`} className="rp-color" title={c.name}>
-            {c.photo_url ? <img src={c.photo_url} alt="" loading="lazy" /> : <i aria-hidden="true" />}
-            <span>{c.name}</span>
-          </li>
-        ))}
-      </ul>
+      {s.colors.length === 0 ? (
+        <p className="rp-nosy">Not on SY</p>
+      ) : (
+        <ul className="rp-colors" aria-label="SY colours">
+          {s.colors.map((c, i) => (
+            <li key={`${i}-${c.name}`} className="rp-color" title={c.name}
+              onMouseEnter={() => c.photo_url && setShown(c.photo_url)}
+              onMouseLeave={() => setShown(null)}>
+              {c.photo_url ? <img src={c.photo_url} alt="" loading="lazy" /> : <i aria-hidden="true" />}
+              <span>{c.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Link>
   );
 }
