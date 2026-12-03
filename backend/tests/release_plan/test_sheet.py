@@ -51,12 +51,14 @@ class Resp:
 
 
 class Session:
-    def __init__(self, *answers):
-        self.answers, self.urls = list(answers), []
+    """Answers by URL, since the two reads now go at the same time."""
+
+    def __init__(self, meta, index=None):
+        self.meta, self.index, self.urls = meta, index, []
 
     def get(self, url, params=None, timeout=None):
         self.urls.append(url)
-        return self.answers.pop(0)
+        return self.index if "/values/" in url else self.meta
 
 
 def test_read_returns_a_snapshot(monkeypatch):
@@ -71,13 +73,25 @@ def test_read_returns_a_snapshot(monkeypatch):
         "title": "S27 RELEASE PLAN",
         "tabs": [{"gid": 1683751118, "title": "INDEX"}, {"gid": 910823523, "title": "TBD-ESS NEW"}],
         "index": index["values"]}
-    assert s.urls[1].endswith("/abc/values/INDEX%21A1%3AE")
+    assert any(u.endswith("/abc/values/INDEX%21A1%3AE") for u in s.urls)
 
 
 def test_read_explains_a_refusal(monkeypatch):
-    s = Session(Resp(403, {"error": {"message": "The caller does not have permission"}}))
+    refused = Resp(403, {"error": {"message": "The caller does not have permission"}})
+    s = Session(refused, refused)
     monkeypatch.setattr(sheet, "_account", lambda: (s, EMAIL, PROJECT))
     with pytest.raises(sheet.SheetError) as err:
         sheet.read("abc")
     assert err.value.status == 502
     assert str(err.value) == f"The sheet is not shared with {EMAIL}"
+
+
+def test_the_sign_in_is_kept_between_syncs(monkeypatch, tmp_path):
+    key = tmp_path / "key.json"
+    key.write_text('{"client_email": "a@b", "project_id": "p"}')
+    made = []
+    monkeypatch.setattr(settings, "release_plan_credentials", str(key))
+    monkeypatch.setattr(sheet, "_signed_in", sheet.lru_cache(maxsize=4)(
+        lambda path, mtime: made.append(path) or ("session", "a@b", "p")))
+    assert sheet._account() == sheet._account() == ("session", "a@b", "p")
+    assert len(made) == 1

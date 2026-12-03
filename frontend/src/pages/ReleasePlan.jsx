@@ -106,6 +106,7 @@ export default function ReleasePlan() {
           {src && (
             <p className="rp-status">
               {src.synced_at ? `Last synced ${fmtSynced(src.synced_at)}` : 'Not synced yet'}
+              {plan?.sync_minutes > 0 && ` · syncs by itself every ${plan.sync_minutes} min`}
               {problems.length > 0 && ` · ${problems.length} need${problems.length === 1 ? 's' : ''} checking`}
               {src.last_error && (
                 <span className="rp-error"> · Last sync failed: {src.last_error}</span>

@@ -14,6 +14,8 @@ storage client: it comes with google-cloud-storage, but a module that needs
 it only for a sync should not stop the app starting without it.
 """
 import json
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
 
@@ -41,6 +43,15 @@ def _account():
     path = key_path()
     if not path or not Path(path).is_file():
         raise SheetError(503, "Release plan credentials are not set up")
+    return _signed_in(path, Path(path).stat().st_mtime)
+
+
+@lru_cache(maxsize=4)
+def _signed_in(path, _mtime):
+    """One session per key, kept: its access token lasts an hour and renews
+    itself, so a sync every few minutes does not sign in every time (that was
+    a second of every sync). A replaced key file has a new mtime, and so a
+    new session."""
     info = json.loads(Path(path).read_text())
     from google.auth.transport.requests import AuthorizedSession  # noqa: PLC0415
     from google.oauth2 import service_account  # noqa: PLC0415
@@ -85,11 +96,15 @@ def _get(session, url, params, email, project) -> dict:
 def read(spreadsheet_id) -> dict:
     """{title, tabs: [{gid, title}], index: [[cell, …], …]}"""
     session, email, project = _account()
-    meta = _get(session, f"{API}/{spreadsheet_id}",
-                {"fields": "properties.title,sheets.properties(sheetId,title)"},
-                email, project)
-    index = _get(session, f"{API}/{spreadsheet_id}/values/{quote('INDEX!A1:E', safe='')}",
-                 {}, email, project)
+    # The two requests do not depend on each other, so they go together.
+    with ThreadPoolExecutor(2) as both:
+        meta = both.submit(_get, session, f"{API}/{spreadsheet_id}",
+                           {"fields": "properties.title,sheets.properties(sheetId,title)"},
+                           email, project)
+        index = both.submit(_get, session,
+                            f"{API}/{spreadsheet_id}/values/{quote('INDEX!A1:E', safe='')}",
+                            {}, email, project)
+        meta, index = meta.result(), index.result()
     return {"title": (meta.get("properties") or {}).get("title", ""),
             "tabs": [{"gid": s["properties"]["sheetId"], "title": s["properties"]["title"]}
                      for s in meta.get("sheets") or []],

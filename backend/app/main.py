@@ -6,6 +6,7 @@ tables lives in repo.py.
 """
 import logging
 import re
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import photos
+from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
 from .routers import (checklist, colors, matrix, meta, release_plan, reports, sales, styles,
@@ -29,7 +31,12 @@ log = logging.getLogger("im_master")
 async def lifespan(app: FastAPI):
     pool.open()
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
+    # The release plan's own timer (release_plan/auto.py), so the Blast
+    # Planner's copy is never older than RELEASE_PLAN_SYNC_MINUTES.
+    stop = threading.Event()
+    release_plan_auto.start(stop)
     yield
+    stop.set()
     pool.close()
 
 

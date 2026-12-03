@@ -8,8 +8,9 @@ info:
     **Releases come from the Marketing Calendar** (its `release` items: date, name,
     TBD, cancelled). **The styles in them come from the season's release-plan
     sheet**, whose INDEX puts each style in a tab; a tab joins the calendar release
-    on its day. PDM copies all of it when someone presses Sync, so `synced_at` says
-    how fresh the answer is.
+    on its day. PDM copies all of it every few minutes by itself (and whenever
+    someone presses Sync), so `synced_at` says how fresh the answer is — normally
+    no older than `RELEASE_PLAN_SYNC_MINUTES` (5).
 
     **Auth:** `Authorization: Bearer blast-planner:<secret>` — a standing read-only
     token from PDM's `READ_TOKENS`. It never expires and is revoked on PDM's side.

@@ -1,4 +1,6 @@
 """One sync, with the sheet, the calendar, the photos and the database stubbed."""
+import contextlib
+
 import pytest
 
 from app import photos
@@ -18,6 +20,7 @@ def db(monkeypatch):
     saved = {}
     monkeypatch.setattr(settings, "release_plan_sheets", "S27:abc")
     monkeypatch.setattr(store, "season", lambda code: SE if code == "S27" else None)
+    monkeypatch.setattr(store, "season_lock", lambda sid: contextlib.nullcontext())
     monkeypatch.setattr(store, "set_source", lambda sid, sheet_id: saved.update(sheet=sheet_id))
     monkeypatch.setattr(store, "source", lambda sid: {"spreadsheet_id": "abc"})
     monkeypatch.setattr(store, "season_styles",
@@ -127,3 +130,13 @@ def test_an_unreadable_bucket_keeps_the_last_list(db, monkeypatch):
     sync.run("S27")
     assert db["photos"] == ["s27/colours/old.jpg"]
     assert {"kind": "photos_unreachable", "message": "bucket unreachable"} in db["plan"].problems
+
+
+def test_a_tab_dated_outside_the_season_widens_the_calendar_read(db, monkeypatch):
+    asked = []
+    monkeypatch.setattr(calendar, "release_items", lambda s, e: asked.append((s, e)) or CAL)
+    late = {**SNAP, "tabs": SNAP["tabs"] + [{"gid": 9, "title": "JUL 3"}]}
+    monkeypatch.setattr(sheet, "read", lambda sid: late)
+    sync.run("S27")
+    assert [(s.isoformat(), e.isoformat()) for s, e in asked] == [
+        ("2027-01-01", "2027-06-30"), ("2027-01-01", "2027-07-03")]
