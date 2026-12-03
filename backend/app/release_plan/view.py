@@ -53,21 +53,43 @@ def bucket_photo(files, style_name, colour, style_id) -> str | None:
     return f"/uploads/{name}" if name else None
 
 
-def colour_photos(style_photo, colors, files=None, style_name="", style_id=None) -> list[dict]:
-    """Each colour's picture.
+def main_photo_colour(style_photo, style_name) -> str | None:
+    """The colour the style's main photo shows, when its file name says so.
 
-    Its own: the one uploaded on the SY-AV sheet, else the one in the
-    bucket named after the style and colour. Failing both, the rule in
-    frontend/src/photo.js: the style's photo, but only for the colour that
-    is FIRST in the style's own list (`first`), because that is the colour
-    it was shot in. Never another colour's picture.
+    The imported main photos are named <style>_<sample colour>.jpg
+    (docs/version.md, v1.2c): `arden-cropped-crew-cotton_soft-apricot.jpg`
+    is SOFT APRICOT. Named for the style alone, or uploaded under a random
+    name, it says nothing about its colour — and then it is nobody's.
+    Returns the colour's slug, or None.
+    """
+    name = str(style_photo or "").rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    prefix = slug(style_name) + "_"
+    if not name.startswith(prefix):
+        return None
+    rest = name[len(prefix):]
+    # "..._<colour>_<style id>" where two styles of a season share a name.
+    return re.sub(r"_\d+$", "", rest) or None
+
+
+def colour_photos(style_photo, colors, files=None, style_name="", style_id=None) -> list[dict]:
+    """Each colour's picture: its own (uploaded on the SY-AV sheet), else the
+    one in the bucket named for the style and colour, else the style's main
+    photo if — and only if — the main photo's name says it is this colour.
+
+    Not "the first colour gets the main photo" (frontend/src/photo.js): the
+    main photo is of the sample colour, which is often not the first.
+    CYNTHIA HALF SLEEVE TOP's is pink, PINK TOFFEE, and its first colour is
+    CORNISH BLUE — which showed a pink sweater until 3 Dec 2026.
+    Never another colour's picture.
     """
     files = files or {}
+    main = main_photo_colour(style_photo, style_name)
     out = []
     for c in colors:
         own = c.get("photo_url") or bucket_photo(files, style_name, c["name"], style_id)
-        out.append({"name": c["name"],
-                    "photo_url": own or (style_photo if c.get("first") else None) or None})
+        if not own and main and slug(c["name"]) == main:
+            own = style_photo
+        out.append({"name": c["name"], "photo_url": own or None})
     return out
 
 
