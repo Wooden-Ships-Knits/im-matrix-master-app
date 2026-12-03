@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, ExternalLink, TriangleAlert, ChevronDown } from 'lucide-react';
+import { RefreshCw, ExternalLink, TriangleAlert, ChevronDown, ImagePlus } from 'lucide-react';
 import { api } from '../api.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import { useToast } from '../components/ui.jsx';
 import { useSeason } from '../season.js';
+import ReleasePhotoUpload from '../sections/ReleasePhotoUpload.jsx';
 import { firstTab, fmtRelease, fmtSynced, fmtTab, problemText } from '../releasePlan.js';
 
 // Today as the calendar writes it, in the reader's own day.
@@ -30,6 +31,7 @@ export default function ReleasePlan() {
   const [plan, setPlan] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
+  const [uploading, setUploading] = useState(false);
   // The release whose tab is open. Kept across a Sync while it still
   // exists; otherwise the next release to come.
   const [tab, setTab] = useState(null);
@@ -120,6 +122,10 @@ export default function ReleasePlan() {
                   ) : <em>no sheet for {season} (RELEASE_PLAN_SHEETS)</em>}
                 </li>
               </ul>
+              <button type="button" className={`btn btn-ghost${uploading ? ' on' : ''}`}
+                aria-expanded={uploading} onClick={() => setUploading((v) => !v)}>
+                <ImagePlus size={15} /> Upload photo
+              </button>
               <button type="button" className="btn btn-save" disabled={busy || !plan}
                 onClick={sync}>
                 <RefreshCw size={15} className={busy ? 'rp-spin' : undefined} />
@@ -138,6 +144,11 @@ export default function ReleasePlan() {
             </p>
           )}
         </section>
+
+        {season && uploading && (
+          <ReleasePhotoUpload season={season} onClose={() => setUploading(false)}
+            onUploaded={() => load(season).catch(() => {})} />
+        )}
 
         {season && plan === null && <p className="result-count">Loading…</p>}
 
