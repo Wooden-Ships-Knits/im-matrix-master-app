@@ -20,22 +20,34 @@ ROW = {  # one release as store.releases() returns it
 }
 
 
-def test_colour_photos_follow_photo_js():
-    colors = [{"name": "NAVY", "photo_url": None, "first": True},
-              {"name": "RED", "photo_url": "/uploads/r.jpg", "first": False},
-              {"name": "WHITE", "photo_url": None, "first": False}]
-    assert view.colour_photos("/uploads/main.jpg", colors) == [
-        {"name": "NAVY", "photo_url": "/uploads/main.jpg"},
-        {"name": "RED", "photo_url": "/uploads/r.jpg"},
-        {"name": "WHITE", "photo_url": None}]
-    assert view.colour_photos(None, colors)[0]["photo_url"] is None
+def test_the_main_photo_is_a_colours_only_when_its_name_says_so():
+    # ARDEN's main photo is named for its sample colour: that colour gets it.
+    arden = [{"name": "BREAKER WHITE", "photo_url": None, "first": True},
+             {"name": "SOFT APRICOT", "photo_url": None, "first": False}]
+    out = view.colour_photos("/uploads/s27/arden-cropped-crew-cotton_soft-apricot.jpg", arden,
+                             {}, "ARDEN CROPPED CREW COTTON", 1)
+    assert out == [{"name": "BREAKER WHITE", "photo_url": None},
+                   {"name": "SOFT APRICOT",
+                    "photo_url": "/uploads/s27/arden-cropped-crew-cotton_soft-apricot.jpg"}]
 
 
-def test_the_style_photo_is_only_for_the_first_colour_of_the_style():
-    # SY-AV can leave the style's first colour out (a 000-only colour), and
-    # the colour then at the top is not the one the main photo shows.
-    colors = [{"name": "KHAKI", "photo_url": None, "first": False}]
-    assert view.colour_photos("/uploads/main.jpg", colors)[0]["photo_url"] is None
+def test_a_main_photo_that_names_no_colour_is_nobodys():
+    # CYNTHIA's main photo is pink (PINK TOFFEE) and named for the style
+    # alone. It used to be handed to the first colour, CORNISH BLUE.
+    cynthia = [{"name": "CORNISH BLUE", "photo_url": None, "first": True},
+               {"name": "PINK TOFFEE", "photo_url": None, "first": False}]
+    out = view.colour_photos("/uploads/s27/cynthia-half-sleeve-top-cotton.jpg", cynthia,
+                             {}, "CYNTHIA HALF SLEEVE TOP COTTON", 734)
+    assert [c["photo_url"] for c in out] == [None, None]
+    # Nor is one uploaded in PDM under a random name.
+    assert view.colour_photos("/uploads/734-a1b2c3.jpg", cynthia, {},
+                              "CYNTHIA HALF SLEEVE TOP COTTON", 734)[0]["photo_url"] is None
+
+
+def test_a_colours_own_photo_still_wins():
+    colors = [{"name": "RED", "photo_url": "/uploads/r.jpg", "first": True}]
+    assert view.colour_photos("/uploads/s27/x_red.jpg", colors, {}, "X", 1)[0]["photo_url"] \
+        == "/uploads/r.jpg"
 
 
 def test_slug_spells_names_as_the_bucket_does():
@@ -52,7 +64,7 @@ def test_colour_photos_come_from_the_bucket_by_name():
               {"name": "MYKONOS/BREAKER WHITE", "photo_url": None, "first": False}]
     assert view.colour_photos("/uploads/s27/main.jpg", colors, files,
                               "BEACH V COTTON", 9) == [
-        {"name": "BREAKER WHITE/KHAKI", "photo_url": "/uploads/s27/main.jpg"},
+        {"name": "BREAKER WHITE/KHAKI", "photo_url": None},
         {"name": "MYKONOS/BREAKER WHITE",
          "photo_url": "/uploads/s27/colours/beach-v-cotton_mykonos-breaker-white.jpg"}]
     # Two MARINA CREW MERCERs in one season: the file with the id is this one's.
