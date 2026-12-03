@@ -20,14 +20,48 @@ ROW = {  # one release as store.releases() returns it
 
 
 def test_colour_photos_follow_photo_js():
-    colors = [{"name": "NAVY", "photo_url": None},
-              {"name": "RED", "photo_url": "/uploads/r.jpg"},
-              {"name": "WHITE", "photo_url": None}]
+    colors = [{"name": "NAVY", "photo_url": None, "first": True},
+              {"name": "RED", "photo_url": "/uploads/r.jpg", "first": False},
+              {"name": "WHITE", "photo_url": None, "first": False}]
     assert view.colour_photos("/uploads/main.jpg", colors) == [
         {"name": "NAVY", "photo_url": "/uploads/main.jpg"},
         {"name": "RED", "photo_url": "/uploads/r.jpg"},
         {"name": "WHITE", "photo_url": None}]
     assert view.colour_photos(None, colors)[0]["photo_url"] is None
+
+
+def test_the_style_photo_is_only_for_the_first_colour_of_the_style():
+    # SY-AV can leave the style's first colour out (a 000-only colour), and
+    # the colour then at the top is not the one the main photo shows.
+    colors = [{"name": "KHAKI", "photo_url": None, "first": False}]
+    assert view.colour_photos("/uploads/main.jpg", colors)[0]["photo_url"] is None
+
+
+def test_slug_spells_names_as_the_bucket_does():
+    assert view.slug("BALLET 3/4 SLEEVE TOP COTTON") == "ballet-3-4-sleeve-top-cotton"
+    assert view.slug("OH CRAB! CREW COTTON") == "oh-crab-crew-cotton"
+    assert view.slug("BREAKER WHITE/KHAKI") == "breaker-white-khaki"
+
+
+def test_colour_photos_come_from_the_bucket_by_name():
+    files = view.colour_files(["s27/colours/beach-v-cotton_mykonos-breaker-white.jpg",
+                               "s27/colours/marina-crew-mercer_pale-shale_743.jpg",
+                               "s27/colours/marina-crew-mercer_pale-shale.jpg"])
+    colors = [{"name": "BREAKER WHITE/KHAKI", "photo_url": None, "first": True},
+              {"name": "MYKONOS/BREAKER WHITE", "photo_url": None, "first": False}]
+    assert view.colour_photos("/uploads/s27/main.jpg", colors, files,
+                              "BEACH V COTTON", 9) == [
+        {"name": "BREAKER WHITE/KHAKI", "photo_url": "/uploads/s27/main.jpg"},
+        {"name": "MYKONOS/BREAKER WHITE",
+         "photo_url": "/uploads/s27/colours/beach-v-cotton_mykonos-breaker-white.jpg"}]
+    # Two MARINA CREW MERCERs in one season: the file with the id is this one's.
+    assert view.bucket_photo(files, "MARINA CREW MERCER", "PALE SHALE", 743) \
+        == "/uploads/s27/colours/marina-crew-mercer_pale-shale_743.jpg"
+    assert view.bucket_photo(files, "MARINA CREW MERCER", "PALE SHALE", 99) \
+        == "/uploads/s27/colours/marina-crew-mercer_pale-shale.jpg"
+    # A photo uploaded on the SY-AV sheet wins over one found by name.
+    own = [{"name": "MYKONOS/BREAKER WHITE", "photo_url": "/uploads/own.jpg", "first": False}]
+    assert view.colour_photos(None, own, files, "BEACH V COTTON", 9)[0]["photo_url"] == "/uploads/own.jpg"
 
 
 def test_absolute():

@@ -16,10 +16,11 @@ through a read-only API.
 
 | # | Decision |
 |---|---|
-| D1 | **Colours: every colourway of the style, from PDM.** The sheet records only style → release. Which colours go out in which release exists only in the pasted pictures, which the API cannot read. |
+| D1 | **Colours: the style's SY-AV colours, from PDM** (changed the same day from "every colourway"; see D6). The sheet records only style → release. Which colours go out in which release exists only in the pasted pictures, which the API cannot read. |
 | D2 | **Dates: from the sheet now, then the calendar.** Each release tab's title names its day and month (`JAN 16&17`), and the year comes from the season. When the Marketing Calendar API is live, the release items on the same date supply the name, `tentative` and `cancelled`. |
 | D3 | **Synced into PDM's database.** An operator presses Sync; the page and the API read PDM's tables. If Google or the calendar is down, the last sync stays in place. |
 | D4 | **Consumer: the Blast Planner**, the project whose API proposal is `marketing-calendar.md`. It reads PDM with the existing `READ_TOKENS` (`blast-planner:<secret>`). |
+| D6 | **Photos from the bucket, by name** (user, 2026-12-03, during the build). Colour photos are in `gs://ptif-pdm-photos` under `uploads/<season>/colours/<style>_<colour>.jpg` (179 for S27, uploaded 3 Dec, none of them linked in the database), named from the style and colour as SY-AV shows them. The colours are SY-AV's: `_colour_filter('sy')` in repo.py, the same rule as the sheet (SY ONLY or BOTH). On 3 Dec, 176 of the 179 matched `slug(style)_slug(colour)`; the other 3 add `_<style id>` because two S27 styles share the name (MARINA CREW MERCER). |
 | D5 | The sheet is read as **PDM's own service account**, `pdm-photos@ppic-tools.iam.gserviceaccount.com`, whose key is already in `credentials/` for the photos. There is no new key to fetch. (First proposed: `dialy-report-bot@dialy-report-automation…`; changed the same day because that key is not here.) |
 
 ## 3. The sheet as found (2026-12-03)
@@ -116,6 +117,7 @@ Each sync stores a list of problems, shown under "Needs checking" on the page:
 | `date_not_in_calendar` | tab, date (only when the calendar was read) |
 | `calendar_release_without_tab` | calendar id, name, date, within the range of the sheet's dates |
 | `calendar_unreachable` | the error message |
+| `photos_unreachable` | the error message (the colour photo list could not be read; the last one is kept) |
 
 ### 4.4 Settings (`backend/app/settings.py`, `.env.example`)
 
@@ -222,8 +224,11 @@ Authorization: Bearer blast-planner:<secret>
 - **`id`** is `<season>:<tab gid>`. It stays the same when the tab is renamed or its date moves.
 - **`synced_at`** is the oldest `synced_at` among the seasons in the response, so the consumer can see how stale it is.
 - **Order**: releases by `date` and then sheet order; styles in INDEX order; colours in `style_colorways.sort_order`.
-- **Colour photos** follow `frontend/src/photo.js`: a colour's own photo, or the style's photo for the first colour,
-  or null.
+- **Colour photos**, in this order: the colour's own photo in the database (uploaded on the SY-AV sheet); the bucket
+  file named `slug(style)_slug(colour)` (or with `_<style id>`) under `<season>/colours/`, listed at each sync into
+  `release_plan_sources.colour_photos`; the style's photo if the colour is FIRST in the style's own list
+  (`frontend/src/photo.js`); otherwise null. A bucket that cannot be listed keeps the last list and records
+  `photos_unreachable`.
 - **Photos are not behind the token.** `/uploads/` is outside `/api/`. When photos are on GCS the URL redirects to a
   signed link that lasts an hour, so the consumer stores PDM's URL and never the redirect target.
 - **Errors** use the calendar contract's shape, `{"error": {"code", "message"}}`:
@@ -247,7 +252,8 @@ Authorization: Bearer blast-planner:<secret>
   - Each block has a header with the date ("Sat 9 Jan 2027", or a range), the tab name, the calendar names when
     there are any, and **TBD** / **Cancelled** badges.
   - Under the header is a grid of style cards. Each card shows the style photo, name and collection, and one chip per
-    colourway with its name and a thumbnail (`colorwayPhoto`). A card is marked "Release 2" when the style is in slot
+    SY-AV colour with its name and photo; pointing at a chip shows that colour's photo in the frame, and a style with
+    no SY colour says "Not on SY". A card is marked "Release 2" when the style is in slot
     2, and clicking it opens `/edit/:id`.
 - **After the dated releases**: "No date yet" (for example `TBD-ESS NEW`), then "Needs checking" (collapsed), which
   lists the problems.

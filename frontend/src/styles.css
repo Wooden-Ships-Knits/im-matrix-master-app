@@ -4464,7 +4464,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rp-slot { color: var(--tan); font-weight: 600; }
 .rp-colors { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .rp-color { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 2px; border-radius: 999px; background: var(--inset); font-size: 0.72rem; max-width: 100%; }
-.rp-color img, .rp-color i { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex: none; background: var(--tile); }
+.rp-color img, .rp-color i { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; background: var(--tile); }
+.rp-nosy { margin: 2px 0 0; color: var(--muted); font-size: 0.78rem; font-style: italic; }
 .rp-color span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-problems { margin-top: 24px; }
 .rp-problems-toggle { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--danger); cursor: pointer; }
