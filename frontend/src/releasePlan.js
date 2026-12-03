@@ -90,6 +90,9 @@ export const firstTab = (releases = [], today) => {
 // (ARDEN CROPPED CREW's main photo is SOFT APRICOT; its SY colour is
 // BREAKER WHITE). The style's photo only when no SY colour has one.
 export const cardPhoto = (style) => {
+  // A photo uploaded on the release plan for this style comes first: the
+  // team chose it for the release.
+  if (style?.release_photo) return { url: style.release_photo, colour: null };
   const shown = (style?.colors || []).find((c) => c.photo_url);
   return shown
     ? { url: shown.photo_url, colour: shown.name }

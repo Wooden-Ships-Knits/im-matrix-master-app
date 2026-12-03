@@ -71,8 +71,20 @@ def main_photo_colour(style_photo, style_name) -> str | None:
     return re.sub(r"_\d+$", "", rest) or None
 
 
-def colour_photos(style_photo, colors, files=None, style_name="", style_id=None) -> list[dict]:
-    """Each colour's picture: its own (uploaded on the SY-AV sheet), else the
+def release_photo_name(season, style_names, token, ext=".jpg") -> str:
+    """Where a photo uploaded on the release plan is kept: the season's
+    release-plan folder, named for the styles in it, so the bucket reads
+    for itself — s27/release-plan/beach-v-cotton+heart-tee-cotton-<token>.jpg.
+    Three names at most, then how many more."""
+    names = [slug(n) for n in style_names if slug(n)]
+    shown = "+".join(names[:3]) + (f"+{len(names) - 3}-more" if len(names) > 3 else "")
+    return f"{str(season).lower()}/release-plan/{shown or 'photo'}-{token}{ext}"
+
+
+def colour_photos(style_photo, colors, files=None, style_name="", style_id=None,
+                  tagged=None) -> list[dict]:
+    """Each colour's picture: a release-plan photo tagged with this style and
+    colour (`tagged`, colour -> url) first, then its own (uploaded on the SY-AV sheet), else the
     one in the bucket named for the style and colour, else the style's main
     photo if — and only if — the main photo's name says it is this colour.
 
@@ -82,11 +94,12 @@ def colour_photos(style_photo, colors, files=None, style_name="", style_id=None)
     CORNISH BLUE — which showed a pink sweater until 3 Dec 2026.
     Never another colour's picture.
     """
-    files = files or {}
+    files, tagged = files or {}, tagged or {}
     main = main_photo_colour(style_photo, style_name)
     out = []
     for c in colors:
-        own = c.get("photo_url") or bucket_photo(files, style_name, c["name"], style_id)
+        own = (tagged.get(c["name"]) or c.get("photo_url")
+               or bucket_photo(files, style_name, c["name"], style_id))
         if not own and main and slug(c["name"]) == main:
             own = style_photo
         out.append({"name": c["name"], "photo_url": own or None})
@@ -141,6 +154,7 @@ def api_release(r, base) -> dict:
             "slot": s["slot"],
             "tab": s["tab"],
             "photo_url": absolute(s["photo_url"], base),
+            "release_photo": absolute(s.get("release_photo"), base),
             "colors": [{"name": c["name"], "photo_url": absolute(c["photo_url"], base)}
                        for c in s["colors"]],
         } for s in r["styles"]],

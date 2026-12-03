@@ -81,6 +81,13 @@ def test_round_trip(s99):
     store.set_note(sid, "cal-77", a, "")
     assert store.page("S99")["releases"][0]["styles"][0]["note"] is None
 
+    # One photo of both styles; A's tag names its colour.
+    store.add_release_photo(sid, "/uploads/s99/release-plan/a+b-t.jpg", [(a, a_colour), (b, None)])
+    styles = {s["style_id"]: s for s in store.page("S99")["releases"][0]["styles"]}
+    assert styles[a]["release_photo"] == styles[b]["release_photo"] == "/uploads/s99/release-plan/a+b-t.jpg"
+    assert next(c for c in styles[a]["colors"] if c["name"] == a_colour)["photo_url"] \
+        == "/uploads/s99/release-plan/a+b-t.jpg"
+
     store.save_error(sid, "boom")
     assert store.page("S99")["source"]["last_error"] == "boom"
     # A second sync replaces the first; it does not add to it.

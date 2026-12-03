@@ -127,3 +127,39 @@ def test_a_note_needs_a_real_release_and_a_sane_length(client, monkeypatch):
 def test_a_read_token_cannot_write_a_note(client):
     r = client.put("/api/release-plan/note", json={}, headers=AUTH)
     assert r.status_code == 403
+
+
+JPG = (b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00H\x00H\x00\x00\xff\xdb\x00C\x00"
+       + b"\xff" * 64 + b"\xff\xc0\x00\x0b\x08\x00\x01\x00\x01\x01\x01\x11\x00\xff\xc4\x00\x14"
+       + b"\x00\x01" + b"\x00" * 15 + b"\xff\xda\x00\x08\x01\x01\x00\x00?\x10")
+
+
+def test_one_photo_is_tagged_with_several_styles(client, monkeypatch):
+    from app.release_plan import store as st
+    from app import photos
+    saved, put = {}, {}
+    monkeypatch.setattr(st, "season", lambda code: {"id": 3, "code": "S27"})
+    monkeypatch.setattr(st, "season_style_names", lambda sid, ids: {668: "BEACH V COTTON", 734: "CYNTHIA HALF SLEEVE TOP COTTON"})
+    monkeypatch.setattr(st, "add_release_photo", lambda sid, path, tags: saved.update(path=path, tags=tags) or 9)
+    monkeypatch.setattr(photos, "put", lambda name, data, ct: put.update(name=name))
+    monkeypatch.setattr("app.routers.release_plan.shrink", lambda data: (b"jpeg", ".jpg"))
+    tags = '[{"style_id": 668, "colour": "MYKONOS/BREAKER WHITE"}, {"style_id": 734}]'
+    r = client.post("/api/release-plan/photos", headers=operator(monkeypatch),
+                    data={"season": "S27", "tags": tags},
+                    files={"image": ("group.jpg", JPG, "image/jpeg")})
+    assert r.status_code == 200, r.text
+    assert put["name"].startswith("s27/release-plan/beach-v-cotton+cynthia-half-sleeve-top-cotton-")
+    assert saved["path"] == "/uploads/" + put["name"]
+    assert saved["tags"] == [(668, "MYKONOS/BREAKER WHITE"), (734, None)]
+
+
+def test_a_photo_needs_at_least_one_style_of_the_season(client, monkeypatch):
+    from app.release_plan import store as st
+    monkeypatch.setattr(st, "season", lambda code: {"id": 3, "code": "S27"})
+    monkeypatch.setattr(st, "season_style_names", lambda sid, ids: {668: "BEACH V COTTON"})
+    monkeypatch.setattr(st, "add_release_photo", lambda *a: pytest.fail("must not save"))
+    h = operator(monkeypatch)
+    for tags in ("[]", "not json", '[{"style_id": 999}]'):
+        r = client.post("/api/release-plan/photos", headers=h, data={"season": "S27", "tags": tags},
+                        files={"image": ("g.jpg", JPG, "image/jpeg")})
+        assert r.status_code == 400, (tags, r.text)

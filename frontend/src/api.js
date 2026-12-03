@@ -233,6 +233,15 @@ export const api = {
   // operator-only; the sheet is set on the server, not here.
   releasePlan: (season) =>
     request(`/api/release-plan?season=${encodeURIComponent(season)}`),
+  // One photo for the release plan, tagged with every style in it (at least
+  // one): tags is [{ style_id, colour }], the colour optional.
+  uploadReleasePhoto: (season, tags, file) => {
+    const form = new FormData();
+    form.append('season', season);
+    form.append('tags', JSON.stringify(tags));
+    form.append('image', file);
+    return request('/api/release-plan/photos', { method: 'POST', body: form });
+  },
   // The team's note on a style in a release; an empty note removes it.
   setReleaseNote: (season, release, styleId, note) =>
     request('/api/release-plan/note', {

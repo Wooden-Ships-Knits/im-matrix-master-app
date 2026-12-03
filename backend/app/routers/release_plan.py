@@ -7,13 +7,17 @@ Marketing Calendar (marketing-calendar.md): errors as {"error": {"code",
 when nothing is planned. docs/release-plan-api.md is that contract written
 out for them. A read-only token (READ_TOKENS) gets in; nothing here writes.
 """
+import json
+import secrets
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Body, HTTPException, Query, Security
+from fastapi import APIRouter, Body, File, Form, HTTPException, Query, Security, UploadFile
 from fastapi.security import HTTPBearer
 
+from .. import photos
 from ..release_plan import openapi, store, sync, view
 from ..settings import settings
+from .uploads import ALLOWED, shrink
 
 router = APIRouter(tags=["release-plan"])
 
@@ -49,6 +53,45 @@ def set_note(payload: dict = Body(...)):
         raise HTTPException(400, f"A note is at most {NOTE_MAX} characters")
     store.set_note(se["id"], key, style_id, note)
     return {"note": note}
+
+
+@router.post("/api/release-plan/photos")
+async def upload_release_photo(season: str = Form(...), tags: str = Form(...),
+                               image: UploadFile = File(...)):
+    """One photo, tagged with the styles in it — at least one, as many as
+    it shows. `tags` is JSON: [{"style_id": 668, "colour": "MYKONOS/…"}, …],
+    the colour optional. Same checks and resize as every PDM upload."""
+    se = store.season(season)
+    if not se:
+        raise HTTPException(404, f"No season {season}")
+    try:
+        wanted = [(int(t["style_id"]), (str(t.get("colour") or "").strip() or None))
+                  for t in json.loads(tags)]
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(400, "tags must be a list of {style_id, colour}") from None
+    if not wanted:
+        raise HTTPException(400, "Choose at least one style")
+    wanted = list(dict((sid, c) for sid, c in wanted).items())   # one tag per style
+    names = store.season_style_names(se["id"], [sid for sid, _ in wanted])
+    missing = [sid for sid, _ in wanted if sid not in names]
+    if missing:
+        raise HTTPException(400, f"Not styles of {se['code']}: {missing}")
+
+    if (image.content_type or "") not in ALLOWED:
+        raise HTTPException(400, "Only JPEG, PNG or WebP images")
+    data = await image.read()
+    if len(data) > settings.max_upload_mb * 1024 * 1024:
+        raise HTTPException(413, f"Image is larger than {settings.max_upload_mb} MB")
+    try:
+        stored, ext = shrink(data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    name = view.release_photo_name(se["code"], [names[sid] for sid, _ in wanted],
+                                   secrets.token_hex(4), ext)
+    photos.put(name, stored, {".jpg": "image/jpeg", ".png": "image/png",
+                              ".webp": "image/webp"}.get(ext, "application/octet-stream"))
+    photo_id = store.add_release_photo(se["id"], f"/uploads/{name}", wanted)
+    return {"id": photo_id, "path": f"/uploads/{name}", "styles": len(wanted)}
 
 
 @router.post("/api/release-plan/sync")

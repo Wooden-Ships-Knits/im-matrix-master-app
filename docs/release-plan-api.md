@@ -98,6 +98,7 @@ Accept: application/json
 | `slot` | 1 or 2 | Which release this is for the style: its first, or its second |
 | `tab` | string | The sheet tab that put the style in this release |
 | `photo_url` | string or null | The style's photo |
+| `release_photo` | string or null | The newest photo uploaded on PDM's release plan and tagged with this style. One photo can be tagged with several styles (a model in two sweaters), so the same link can appear on several styles |
 | `colors` | array of `{name, photo_url}` | The style's colours **on SY**, as PDM's SY-AV sheet shows them (the release plan names styles, not colours). May be empty: the style is not on SY. A colour's `photo_url` is its own photo (PDM's, or the one in PDM's photo store named for the style and colour); or the style's main photo when that photo's file name says it is this colour; otherwise null — never another colour's picture |
 
 ## Photos

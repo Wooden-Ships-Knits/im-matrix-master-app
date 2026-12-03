@@ -37,7 +37,8 @@ class Colour(BaseModel):
     """One colour of the style that is on SY, as PDM's SY-AV sheet shows it."""
     name: str = Field(examples=["MYKONOS/BREAKER WHITE"])
     photo_url: str | None = Field(
-        description="This colour's photo: PDM's own, or the one in PDM's photo store "
+        description="This colour's photo: a release-plan photo tagged with this colour, "
+                    "or PDM's own, or the one in PDM's photo store "
                     "named for the style and colour, or the style's main photo when that "
                     "photo's file name says it is this colour. Null when there is none — "
                     "never another colour's picture.",
@@ -52,6 +53,9 @@ class Style(BaseModel):
     tab: str = Field(description="The sheet tab that put the style in this release.",
                      examples=["JAN 9-VAL&AM REPEAT"])
     photo_url: str | None = Field(description="The style's photo.")
+    release_photo: str | None = Field(
+        description="The newest photo uploaded on PDM's release plan and tagged with this "
+                    "style — often a shot of several styles together. Null when there is none.")
     colors: list[Colour] = Field(description="The style's colours on SY. Empty: not on SY.")
 
 

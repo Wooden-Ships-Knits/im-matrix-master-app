@@ -4502,7 +4502,7 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rp-upload { margin-top: 18px; }
 .rp-upload-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .rp-upload-head h3 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 1.15rem; }
-.rp-upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px 16px; align-items: end; }
+.rp-upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px 24px; align-items: start; }
 .rp-upload-field { display: grid; gap: 6px; font-size: 0.85rem; color: var(--muted); min-width: 0; }
 .rp-upload-field .combo, .rp-upload-field .input { width: 100%; }
 .rp-upload-go { display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
@@ -4517,3 +4517,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rp-note-edit textarea { font-size: 0.82rem; resize: vertical; }
 .rp-note-acts { display: flex; gap: 6px; justify-content: flex-end; }
 .rp-note-acts .btn { padding: 5px 12px; font-size: 0.8rem; }
+.rp-req { font-weight: 600; font-size: 0.7rem; color: var(--danger); margin-left: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.rp-upload-empty { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+.rp-tags { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.rp-tag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 200px) auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); }
+.rp-tag-name { font-size: 0.85rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-tag .input { padding: 5px 8px; font-size: 0.8rem; }
+.rp-tag-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 6px; }
+.rp-tag-x:hover { color: var(--danger); background: var(--danger-soft); }
