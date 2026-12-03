@@ -1760,6 +1760,263 @@ is(/\.\.\.\(blocks\.checklist \? \{\} : \{ checklist: '0' \}\)/.test(barPage),
 is(/checklist: params\.get\('checklist'\) !== '0'/.test(sheetSrc), true,
    'which is the switch the printed sheet already reads');
 
+// ---- the AV sheets wrap, and share a style out down short columns ----
+// A collection of 43 styles was one flex row with overflow-x: auto, so
+// it ran off the right of the screen and had to be dragged — a
+// scrollbar inside a card, on a page that already scrolls.
+console.log('\n-- the AV grid wraps --');
+const { spread, PER_COLUMN } = await import('../src/lanes.js');
+const lnCss = cssSrcEarly;
+// A GRID, not wrapping flex: wrapped flex rows exist only as a
+// result, so nothing can be said about one. Grid rows stretch their
+// items to a common height, which is what lets a rule under each group
+// land at the same place and read as one line across the row.
+is(/\.sy-grid \{\n\s*display: grid;\n\s*grid-template-columns: repeat\(auto-fill, 132px\);/
+   .test(lnCss), true, 'the grid wraps to the next row, in real rows');
+is(/\.sy-group \{\n\s*grid-column: span var\(--lanes, 1\);/.test(lnCss), true,
+   'a style spans as many tracks as it has columns');
+is(/style=\{\{ '--lanes': lanes\.length \}\}/
+   .test(fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8')), true,
+   'and tells the grid how many that is');
+// The rule itself — thin, under every row including the last.
+is(/border-bottom: 1px solid var\(--border\);\n\}/.test(
+     cut(lnCss, '.sy-group {', '.sy-lanes {')), true,
+   'each row carries a thin line under it');
+is(/\.sy-grid > \.sy-group:last-child \{ border-bottom: 0/.test(lnCss), false,
+   'and the last row is ruled like the rest, not all but its last column');
+is(/\.sy-grid \{[^}]*overflow-x/.test(lnCss), false, 'and never scrolls sideways');
+// One style is its number plus however many columns its colours need.
+is(/\.sy-group \{[^}]*display: flex; flex-direction: column;/.test(lnCss), true,
+   'a style is a group of its own');
+is(/\.sy-lanes \{ display: flex; align-items: flex-start;/.test(lnCss), true,
+   'holding the columns side by side');
+const lnMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+is(/<div className="sy-group" key=\{r\.id\}\n\s*style=\{\{ '--lanes'/.test(lnMx),
+   true, 'drawn as one group per style');
+is(/const lanes = spread\(colours\);/.test(lnMx), true,
+   'whose colours are shared out down columns');
+is(/\{lanes\.map\(\(lane\) => \(/.test(lnMx), true,
+   'worked out once, so the markup and the span cannot disagree');
+is(/\{lane\.map\(\(c\) => \{/.test(lnMx), true, 'and the cells come off the column');
+// The number is a sibling of the lanes, not inside one, or a style
+// that runs on would be two columns numbered the same.
+is(/<div className="sy-num" title=\{r\.name\}>[\s\S]{0,120}?<\/div>\n\s*<div className="sy-lanes">/
+   .test(lnMx), true, 'with the number over the whole group');
+
+// The rule itself, run. Five is the case worth naming: filled to the
+// cap it is 4 + 1, and what is wanted is 3 + 2.
+const sizes = (n) => spread(Array.from({ length: n }, (_, i) => i + 1)).map((c) => c.length);
+is(PER_COLUMN, 4, 'a column holds four');
+is(sizes(4), [4], 'four fit in one column');
+is(sizes(5), [3, 2], 'five go 3 + 2, not 4 + 1');
+is(sizes(6), [3, 3], 'six go evenly');
+is(sizes(9), [3, 3, 3], 'nine go evenly rather than 4 + 4 + 1');
+// The remainder goes one to a column, left to right. Slicing at a
+// fixed size instead leaves it all on the end: 4 + 4 + 2 for ten.
+is(sizes(10), [4, 3, 3], 'ten spread the remainder rather than trailing it');
+is(sizes(13), [4, 3, 3, 3], 'and so do thirteen');
+// Never more than the cap, and never an empty column.
+for (let n = 1; n <= 40; n += 1) {
+  const cols = sizes(n);
+  if (Math.max(...cols) > PER_COLUMN || Math.min(...cols) < 1
+      || cols.reduce((a, b) => a + b, 0) !== n
+      || Math.max(...cols) - Math.min(...cols) > 1) {
+    is([n, cols], 'even, capped, complete', `${n} colours split badly`);
+  }
+}
+is(true, true, 'every count from 1 to 40 splits evenly and loses nothing');
+// Reading down one column and on down the next has to be the order the
+// sheet was sorted into.
+const abc = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+is(spread(abc).flat(), abc, 'and the order is never disturbed');
+
+// ---- and list their colours alphabetically ----
+// Stored order is the CARD's: the sample colour first, then the sold
+// ones, then the SY-only ones below the red rule. That order IS the
+// bands, and the bands are drawn on the Matrix card. These sheets draw
+// no bands, so all it did here was put the sample colour on top and
+// leave the rest looking unsorted.
+console.log('\n-- the AV columns read alphabetically --');
+const avSort = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+is(/\.sort\(\(a, b\) => compare\(a, b\)\),/.test(avSort), true,
+   'each column is sorted down the page');
+// The Attributes grid's comparator, not a bare localeCompare: a colour
+// called "WILD LILAC 2" has to land before "WILD LILAC 10".
+is(['WILD LILAC 10', 'WILD LILAC 2', 'WILD LILAC', 'BLACK', 'ALMOND BUTTER']
+     .sort((a, b) => compare(a, b)),
+   ['ALMOND BUTTER', 'BLACK', 'WILD LILAC', 'WILD LILAC 2', 'WILD LILAC 10'],
+   'by the comparator that reads the numbers inside the words');
+// The style's OWN colourways must keep their order: the photo rule
+// below asks whether a colour is r.colorways[0], and a sort that
+// reached the stored list would move which colour that is.
+is(/filter\(\(c\) => \(/.test(avSort) && /\)\)\n\s*\/\/ Alphabetical down the column/
+   .test(avSort), true, 'sorting the copy filter() made, not the style’s list');
+is(/c === \(r\.colorways \|\| \[\]\)\[0\], r\.image_path\)/.test(avSort), true,
+   'so the style photo still belongs to the style’s first colour');
+
+// ---- the AV sheets count their own columns ----
+// They used to print Matrix Master's numbers, so a sheet showing 23 of
+// a collection's 68 styles numbered them 1, 2, 4, 10, 11, 16 … — the
+// Master's sequence with holes where a style does not sell on this
+// channel. The hole says nothing and the gaps make neighbouring
+// columns look far apart.
+console.log('\n-- SY-AV and 000-AV number themselves --');
+const avNum = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+is(/\{cols\.map\(\(\{ row: r, colours \}, at\) => \{/.test(avNum), true,
+   'the columns are counted as they are drawn');
+is(/\{shoot \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
+   'and numbered 1, 2, 3 — not by what the Master called them');
+// `cols` is what SURVIVED the channel filter, so counting it is the
+// whole point: counting g.items would reproduce the holes.
+is(/\.filter\(\(c\) => c\.colours\.length > 0\);\n\s*const total = cols\.reduce/
+   .test(avNum), true, 'over the columns that have a colour to show');
+// Plain integers. The Master runs a second sequence, S1 S2 …, for the
+// web-only styles beside the ordinary ones; on SY-AV every style is on
+// SY, so an S-number would mark nothing out.
+is(/\$\{\+\+webOnly\}/.test(
+     fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8')), true,
+   'the Master still has its S sequence');
+is(/at \+ 1/.test(avNum) && !/S\$\{at/.test(avNum), true,
+   'and the AV sheets do not');
+// Shoot is a list of work carried back to the Master card, so it keeps
+// the Master's numbering.
+is(/shoot \? g\.numbers\[r\.id\]/.test(avNum), true,
+   'Shoot still points back at the Master');
+
+// ---- the name it is sold under on the store ----
+// The store writes for a shopper and the line sheet for a buyer, so
+// the same garment can carry two names. Behind a tick box, because on
+// nearly every style they are the same.
+console.log('\n-- Different SY name --');
+const snEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+is(/<CheckBox small label="Different SY name"/.test(snEd), true,
+   'the tick box exists, small');
+// On the Style label's own line, not on a row of its own below the
+// box: it is a switch belonging to that field and nothing else.
+is(/<Field label="Style" aside=\{\(\n\s*<CheckBox small label="Different SY name"/
+   .test(snEd), true, 'riding on the Style label');
+// Beside the <label>, never inside it — a label nested in a label is a
+// click target fighting the one it is in.
+const snUi = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+is(/<div className="field-head">\n\s*\{label && <label>\{label\}<\/label>\}\n\s*\{aside\}/
+   .test(snUi), true, 'as a sibling of the label, not a child');
+// Wrapped only when there IS an aside, so every other field keeps the
+// markup `.field > label` is written for.
+is(/\{aside\n\s*\? \(/.test(snUi), true,
+   'and only fields that have one get the extra wrapper');
+is(/\.field > label, \.field-head > label \{/.test(cssSrcEarly), true,
+   'with the label styled the same either way');
+// Sized against the label (0.82rem), not against a form row.
+is(/\.check\.check-sm \{ gap: 6px; font-size: 0\.72rem;/.test(cssSrcEarly), true,
+   'small enough to belong to the label');
+is(/\.check\.check-sm \.box \{ width: 15px; height: 15px;/.test(cssSrcEarly), true,
+   'with a box to match, not the 24px one');
+is(/\{syNameOpen && \(\n\s*<Field label="Style-SY">/.test(snEd), true,
+   'and the box appears only when it is ticked');
+// Beneath the Style input, which is what it is an alternative to.
+is(snEd.indexOf('<CheckBox small label="Different SY name"')
+   < snEd.indexOf('<Field label="Style-SY">'), true,
+   'and the box it opens comes after it');
+// Derived from the style plus the tick, so loading ANOTHER style is
+// right with no effect to keep in step: one that has a store name
+// shows it, one that has not does not.
+is(/const syNameOpen = !!form\.style_name_sy \|\| askedSyName;/.test(snEd), true,
+   'open for a style that already has one, with no effect to sync it');
+// Unticking clears it. A name still stored but off screen is one
+// nobody can see and nobody can remove.
+is(/if \(!on && form\.style_name_sy\) update\(\{ style_name_sy: '' \}\);/.test(snEd),
+   true, 'and unticking takes the name with it');
+// Upper-cased as it is typed, like the style name above it.
+is(/style_name_sy: e\.target\.value\.toUpperCase\(\)/.test(snEd), true,
+   'typed in capitals, like the name above it');
+// Shut on a style that is not on the store at all. The tick box goes
+// with the field it opens, or it would be a tick revealing something
+// already locked.
+is(/checked=\{syNameOpen\} onChange=\{toggleSyName\}\n\s*disabled=\{!sellsSy\}/
+   .test(snEd), true, 'the tick box fades when the style is not sold on SY');
+is(/disabled=\{!sellsSy\}\n\s*title=\{sellsSy \? undefined/.test(snEd), true,
+   'and so does the box it opens');
+// One name for the one fact, shared with Collection-SY beside it.
+is(/const sellsSy = !!form\.sell_sy;/.test(snEd), true,
+   'read off the SY tick box, once');
+is((snEd.match(/disabled=\{!sellsSy\}/g) || []).length, 3,
+   'all three store controls read the same flag');
+// Pinned inside emptyForm, not anywhere in the file: unticking also
+// writes style_name_sy: '', so a loose search passed with the field
+// deleted from the form altogether.
+is(/style_name_sy: '',/.test(cut(snEd, 'const emptyForm = (season', 'function toForm')),
+   true, 'the form starts it empty');
+// Nothing matches on it: style_name stays the key for sales, for
+// linking a garment across seasons and for the SKU.
+const snRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+is(/^\s*"style_name_sy",$/m.test(snRepo), true, 'the server saves and returns it');
+const snMig = fs.readFileSync(
+  'backend/migrations/versions/0035_style_name_sy.py', 'utf8');
+is(/ALTER TABLE styles ADD COLUMN style_name_sy text/.test(snMig), true,
+   'as a column beside style_name, not instead of it');
+is(/down_revision = "0034_collection_sy"/.test(snMig), true, 'on the end of the chain');
+is(/DROP COLUMN style_name_sy/.test(snMig), true, 'and it can be undone');
+// The things that still read style_name and must not be pointed here.
+for (const [what, re] of [
+  ['sales matching', /JOIN styles s ON s\.id = /],
+  ['the rename trail', /_record_rename\(cur, style_id, "style",/],
+]) {
+  is(re.test(snRepo), true, `${what} still works off the one name`);
+}
+
+// ---- where a garment sits on the store ----
+// A sweater filed under AMERICANA in the line sheet can sit somewhere
+// else on SY. One column could not hold both, so this is beside the
+// season collection, never instead of it.
+console.log('\n-- Collection-SY --');
+const csEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const csRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+is(/<Field label="Collection-SY">/.test(csEd), true,
+   'the editor asks for it');
+// Shut on a style that is not on the store at all. Locked, not hidden
+// or cleared — the same way the SY prices behave, so a name typed
+// before the channel was ticked comes straight back when it is.
+is(/disabled=\{!sellsSy\}/.test(csEd), true,
+   'and locks it when the style is not sold on SY');
+is(/<PriceInput value=\{form\.retail_price\} disabled=\{!sellsSy\}/.test(
+     fs.readFileSync('frontend/src/sections/PricingSection.jsx', 'utf8')), true,
+   'which is how the SY prices already behave');
+// Minimum text: the label and nothing under it. The reason lives in a
+// title attribute, where it is there for whoever needs it.
+// cut() looks for the end marker from the START of the file, so it has
+// to be a string that appears nowhere earlier — "</Field>" appears
+// dozens of times above this one.
+const csField = cut(csEd, '<Field label="Collection-SY">', '<Field label="Style"');
+is(/\bhint=/.test(csField), false, 'with no explaining line under the label');
+is(/title=\{sellsSy/.test(csField), true, 'the reason is in a title');
+// Empty is "nobody has said", not "the same as the one beside it" —
+// so it is never seeded from the season collection.
+is(/form\.collection_sy/.test(csField), true, 'it holds its own value');
+is(/value=\{form\.collection\}/.test(csField), false,
+   'and is never seeded from the season collection');
+is(csEd.includes("collection_sy: ''"), true, 'the form starts it empty');
+// The column the client sends and reads back, like every other flat
+// one. The season collection is a LINK and is handled apart from these.
+is(/^\s*"collection_sy",$/m.test(csRepo), true,
+   'the server saves and returns it');
+// Text, not a second link to `collections`: that table is the season's
+// own pages, and a store name typed into it would appear in the Matrix
+// and in every collection picker as a page nobody made.
+const csMig = fs.readFileSync(
+  'backend/migrations/versions/0034_collection_sy.py', 'utf8');
+is(/ALTER TABLE styles ADD COLUMN collection_sy text/.test(csMig), true,
+   'as free text on styles, not a second collections link');
+is(/down_revision = "0033_colorway_photo"/.test(csMig), true,
+   'on the end of the chain');
+is(/DROP COLUMN collection_sy/.test(csMig), true, 'and it can be undone');
+// The picker had no locked state at all before this.
+const csUi = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+is(/disabled = false, title \}\) \{/.test(csUi), true, 'Combo can be locked');
+is(/\{open && !disabled && \(/.test(csUi), true,
+   'and a locked one does not drop its list open');
+is(/placeholder=\{disabled \? '' : placeholder\}/.test(csUi), true,
+   'nor invite typing it will refuse');
+
 // ---- one address, however deep the name goes ----
 // A photo is "/uploads/<name>" to the database, the API and the
 // browser, and the name carries folders: "s27/..." for a garment,
@@ -2365,8 +2622,13 @@ for (const [what, src, frame] of [
   is(new RegExp(`className="${frame}-add"`).test(src), true,
      `${what} has its own add button`);
 }
-is(/<div className="sy-shot can-open"[\s\S]{0,400}peek\.frame\([\s\S]{0,120}proxies\.onOpen\(r\)\)\}/
-  .test(pfMx), true, 'and an SY-AV cell opens the style on a double-click');
+// Read with the whitespace collapsed: this is about what wraps what,
+// and indenting the block one level deeper is not a change to that.
+// The character windows below counted spaces until the cells moved
+// inside a column of their own and the pin failed on the reindent.
+const noGaps = (text) => text.replace(/\s+/g, ' ');
+is(/<div className="sy-shot can-open"[\s\S]{0,200}peek\.frame\([\s\S]{0,90}proxies\.onOpen\(r\)\)\}/
+  .test(noGaps(pfMx)), true, 'and an SY-AV cell opens the style on a double-click');
 is(/className="sy-shot"[\s\S]{0,80}onClick=/.test(pfMx), false,
    'with the frame no longer being the file picker itself');
 is(/className="sy-add"/.test(pfMx), true, 'the button is its own control');

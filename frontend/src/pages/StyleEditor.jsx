@@ -72,6 +72,13 @@ const emptyForm = (season = '') => ({
   similar_style_past: '', distressed: '', sleeve_category: '',
   sleeve_length: '', length_category: '', yarn_type: '', ply: '',
   season, collection: '', sub_group: '',
+  // Where the garment sits on the web store, when that is not where
+  // it sits in the season. Locked shut unless the style sells on SY.
+  collection_sy: '',
+  // The name it is sold under on the web store, when that is not
+  // the one everything else matches on. Behind a tick box: the two
+  // names are the same on nearly every style.
+  style_name_sy: '',
   // Unticked until someone says where it sells. Both prices stay locked
   // until then, which is the point: a style with no channel has no price.
   sell_sy: false, sell_000: false,
@@ -273,6 +280,32 @@ export default function StyleEditor() {
   const activeCw = form.colorways.find((cw) => cw.name === activeColor);
   // Whether the colour on screen is the one the main photo is of.
   const isMainColor = !!activeColor && activeColor === colorNames[0];
+
+  // Is the Style-SY box open?
+  //
+  // Derived from the style, plus a tick the person just made. Derived so
+  // that loading ANOTHER style gets it right with no effect to keep in
+  // step — a style that has a store name shows it, one that has not
+  // does not. The tick only has to open a box that is empty.
+  //
+  // Unticking clears the name rather than hiding it. A name still stored
+  // but not on screen is a name nobody can see and nobody can remove,
+  // and "no different SY name" has to mean there is not one.
+  const [askedSyName, setAskedSyName] = useState(false);
+  const syNameOpen = !!form.style_name_sy || askedSyName;
+  const toggleSyName = (on) => {
+    setAskedSyName(on);
+    if (!on && form.style_name_sy) update({ style_name_sy: '' });
+  };
+  // Both store fields are shut on a style that is not on the store at
+  // all — there is no listing for a garment nobody can buy there. The
+  // tick box goes with the field it opens, or it would be a tick that
+  // reveals something already locked.
+  //
+  // Locked, never hidden: a name set before the channel was ticked off
+  // is still on screen, greyed, rather than silently kept somewhere
+  // nobody can see it.
+  const sellsSy = !!form.sell_sy;
 
   const primaryColor = form.colorways[0]?.name ?? '';
   const setPrimaryColor = (name) => {
@@ -609,9 +642,53 @@ export default function StyleEditor() {
                           || meta?.collections || []}
                         placeholder="Pick or type new" />
                     </Field>
+                    {/* The same garment is filed one way in the line sheet
+                        and can sit somewhere else on the store. Empty means
+                        nobody has said — not "the same as the one beside
+                        it", which is why it is not seeded from it.
+
+                        Shut on a style that is not sold on SY: there is no
+                        store page for a garment that is not on the store.
+                        Locked rather than hidden, the way the SY prices
+                        are, so a name typed before the channel was ticked
+                        comes straight back when it is. */}
+                    <Field label="Collection-SY">
+                      <Combo value={form.collection_sy}
+                        onChange={field('collection_sy')}
+                        disabled={!sellsSy}
+                        title={sellsSy
+                          ? 'The collection this style sits in on the web store'
+                          : 'Not sold on SY \u2014 tick SY to set this'}
+                        options={meta?.collections_by_season?.[form.season]
+                          || meta?.collections || []}
+                        placeholder="Pick or type new" />
+                    </Field>
                   </div>
 
-                  <Field label="Style">
+                  {/* The store writes for a shopper and the line sheet
+                      for a buyer, so the same garment can be listed under
+                      two names. Behind a tick box rather than an always
+                      open field: on nearly every style the two are the
+                      same, and an empty box inviting a second name is an
+                      invitation to create one that then has to be kept in
+                      step.
+
+                      On the label's own line, small: it is a switch that
+                      belongs to this field and to nothing else, and at
+                      full size it read as a second question.
+
+                      Nothing matches on it. style_name stays the key for
+                      sales, for linking a garment across seasons and for
+                      the SKU. */}
+                  <Field label="Style" aside={(
+                    <CheckBox small label="Different SY name"
+                      checked={syNameOpen} onChange={toggleSyName}
+                      disabled={!sellsSy}
+                      title={sellsSy
+                        ? 'The name this style is listed under on the web'
+                          + ' store, when it is not the one above'
+                        : 'Not sold on SY \u2014 tick SY to set this'} />
+                  )}>
                     {/* Upper-cased as it is typed, like the colourway names and
                         the Matrix page's add-a-style box. Style names are the
                         key sales data is matched on, so one typed in lower case
@@ -620,6 +697,20 @@ export default function StyleEditor() {
                       placeholder="e.g. MAUI CHUNKY CREW COTTON"
                       onChange={(e) => update({ name: e.target.value.toUpperCase() })} />
                   </Field>
+
+
+                  {syNameOpen && (
+                    <Field label="Style-SY">
+                      <input className="input" value={form.style_name_sy}
+                        placeholder={sellsSy ? 'e.g. MAUI CREW' : ''}
+                        disabled={!sellsSy}
+                        title={sellsSy ? undefined
+                          : 'Not sold on SY \u2014 tick SY to set this'}
+                        autoFocus={askedSyName && !form.style_name_sy}
+                        onChange={(e) => update(
+                          { style_name_sy: e.target.value.toUpperCase() })} />
+                    </Field>
+                  )}
                   {/* <Field label="Color" hint="First colorway — add more in the BOM section below">
                     <Combo value={primaryColor} onChange={setPrimaryColor}
                       options={meta?.colorNames || []} placeholder="e.g. BEAUJOLAIS" />

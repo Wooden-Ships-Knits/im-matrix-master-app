@@ -11,6 +11,10 @@ import { effectiveChannel } from '../channel.js';
 import { cellText, compare, holds, passesFilters, valuesFor } from '../attrs.js';
 import { readSeason, writeSeason, useSeason, seasonName } from '../season.js';
 import { colorwayPhoto } from '../photo.js';
+// How one style's colours are shared out down short columns, so a
+// style with nine of them is not one tall column beside a row of
+// stubs with a sideways scrollbar under the lot.
+import { spread } from '../lanes.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
 import SheetCard, { numberCards, rowMainRows } from '../sections/SheetCard.jsx';
@@ -1493,9 +1497,26 @@ export default function Matrix() {
         {/* ---------- SY-AV and 000-AV: one picture per COLOUR ----------
             The Matrix Master sheet shows a garment; these show what is
             actually available to sell on a channel, which is a colour.
-            Columns are styles in the sheet's own order and numbering, so a
-            column here is the same column there; rows are that style's
-            colours on this channel.
+            Columns are styles in the sheet's own order; rows are that
+            style's colours on this channel.
+
+            THE NUMBERS ARE THESE SHEETS' OWN. They used to be Matrix
+            Master's, which meant a sheet showing 23 of a collection's 68
+            styles numbered them 1, 2, 4, 10, 11, 16 … — the Master's
+            numbers with holes where a style does not sell on this
+            channel. Nobody reads a column by that: the hole says
+            nothing, and the gaps make two neighbouring columns look
+            like they are far apart. So they count 1, 2, 3 down what is
+            actually drawn.
+
+            Plain integers, too. The Master gives a web-only style "S1",
+            "S2" — a second sequence running beside the first, which it
+            needs because its sheet carries both kinds. On SY-AV every
+            style is on SY, so an S-number would mark nothing out.
+
+            Shoot keeps the Master's, because it is a list of work and
+            the photographer carries it back to the Master card to find
+            the garment.
 
             Two sheets, one body: SY-AV and 000-AV ask the same question of
             the two channels, and a colour sold BOTH ways is on both of
@@ -1518,7 +1539,24 @@ export default function Matrix() {
                 // listed is exactly what comes up empty.
                 !shoot || !shootLeft
                 || !colorwayPhoto(r.colorway_photos?.[c],
-                  c === (r.colorways || [])[0], r.image_path))),
+                  c === (r.colorways || [])[0], r.image_path)))
+                // Alphabetical down the column: ALMOND BUTTER above BLACK.
+                //
+                // Stored order is the CARD's — the sample colour first,
+                // then the sold ones, then the SY-only ones below the red
+                // rule. That order is the bands, and the bands are drawn
+                // on the Matrix card. These sheets draw no bands, so all
+                // it did here was put the sample colour on top and make
+                // the rest look unsorted.
+                //
+                // The same comparator the Attributes grid sorts by, so a
+                // colour called "WILD LILAC 2" lands after "WILD LILAC"
+                // rather than between it and "WILD LILAC 10".
+                //
+                // filter() already returned a new array, so sorting it
+                // cannot reorder the style's own colourways — which the
+                // photo rule below still reads, by `r.colorways[0]`.
+                .sort((a, b) => compare(a, b)),
             }))
             .filter((c) => c.colours.length > 0);
           const total = cols.reduce((n, c) => n + c.colours.length, 0);
@@ -1545,91 +1583,113 @@ export default function Matrix() {
                 </p>
               ) : (
                 <div className="sy-grid">
-                  {cols.map(({ row: r, colours }) => (
-                    <div className="sy-col" key={r.id}>
+                  {cols.map(({ row: r, colours }, at) => {
+                    // One style, however many columns its colours need.
+                    // The number sits over the lot of them rather than
+                    // over the first, so a style that runs on is read as
+                    // one thing and not as two numbered the same.
+                    const lanes = spread(colours);
+                    return (
+                    // How many grid tracks this style takes. The grid
+                    // needs it as a number it can span, because a row's
+                    // rule is drawn by the groups in it and they only
+                    // line up when the grid knows their width.
+                    <div className="sy-group" key={r.id}
+                      style={{ '--lanes': lanes.length }}>
                       <div className="sy-num" title={r.name}>
-                        {g.numbers[r.id]}
+                        {shoot ? g.numbers[r.id] : at + 1}
                       </div>
-                      {colours.map((c) => {
-                        // The style's own photo is the FIRST colour's
-                        // photo — see colorwayPhoto. First in the style's
-                        // list, not first on this sheet: the SY filter can
-                        // drop the real first colour off the top.
-                        const src = colorwayPhoto(
-                          r.colorway_photos?.[c],
-                          c === (r.colorways || [])[0],
-                          r.image_path);
-                        const ownShot = !!r.colorway_photos?.[c];
-                        // Said by the colour, or said by the style on its
-                        // behalf — a colour of a one-channel garment has
-                        // nowhere else to go. Only a colour nobody has
-                        // placed at all is marked unrecorded.
-                        const said = effectiveChannel(
-                          r.colorway_channels?.[c], r.whs_channel);
-                        return (
-                          <figure className="sy-cell" key={c}>
-                            {/* The Matrix card's frame, cell-sized: a
-                                single click opens the photo, a double-click
-                                opens the style, and the Add button appears
-                                on hover. The frame itself is not that
-                                button — a single click anywhere on a photo
-                                opening a file dialog is a dialog nobody
-                                asked for. */}
-                            <div className="sy-shot can-open"
-                              title={[src && 'Click to see the photo',
-                                      `double-click to open ${r.name}`]
-                                .filter(Boolean).join(' · ')}
-                              {...peek.frame(
-                                src && { src, label: `${r.name} · ${c}` },
-                                () => proxies.onOpen(r))}>
-                              {src
-                                ? <img src={src} alt={`${r.name} in ${c}`}
-                                    loading="lazy" decoding="async" />
-                                : (
-                                  <span className="sy-empty">
-                                    <Shirt size={28} strokeWidth={1.3} />
-                                  </span>
-                                )}
-                              <button type="button" className="sy-add"
-                                title={ownShot
-                                  ? `Replace the photo of ${r.name} in ${c}`
-                                  : `Add a photo of ${r.name} in ${c}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  syTarget.current = { style: r, colour: c };
-                                  syFileRef.current?.click();
-                                }}
-                                onDoubleClick={(e) => e.stopPropagation()}>
-                                <ImagePlus size={12} />
-                                {/* What it does to THIS COLOUR, not what
-                                    is on screen: the first colour shows
-                                    the style's photo and still has none of
-                                    its own. */}
-                                {ownShot ? 'Replace' : 'Add photo'}
-                              </button>
-                            </div>
-                            <figcaption>
-                              {/* Opens the style, like the frame above
-                                  it. The colour below is not a link to
-                                  anything. */}
-                              <span className="sy-style can-open"
-                                title={`Double-click to open ${r.name}`}
-                                onDoubleClick={() => proxies.onOpen(r)}>
-                                {r.name}
-                              </span>
-                              <span className="sy-color">{c}</span>
-                              {/* Said so, or merely not ruled out. The
-                                  sheet never passes the second off as the
-                                  first. */}
-                                              {!shoot && !said && (
-                                <span className="sy-unsaid">channel not set</span>
-                              )}
-                            </figcaption>
-                          </figure>
-                        );
-                      })}
+                      <div className="sy-lanes">
+                        {lanes.map((lane) => (
+                          // The first colour of the column names it:
+                          // these are a stable slice of an ordered list,
+                          // so the key does not move when another style's
+                          // colours change.
+                          <div className="sy-col" key={lane[0]}>
+                            {lane.map((c) => {
+                              // The style's own photo is the FIRST colour's
+                              // photo — see colorwayPhoto. First in the style's
+                              // list, not first on this sheet: the SY filter can
+                              // drop the real first colour off the top.
+                              const src = colorwayPhoto(
+                                r.colorway_photos?.[c],
+                                c === (r.colorways || [])[0],
+                                r.image_path);
+                              const ownShot = !!r.colorway_photos?.[c];
+                              // Said by the colour, or said by the style on its
+                              // behalf — a colour of a one-channel garment has
+                              // nowhere else to go. Only a colour nobody has
+                              // placed at all is marked unrecorded.
+                              const said = effectiveChannel(
+                                r.colorway_channels?.[c], r.whs_channel);
+                              return (
+                                <figure className="sy-cell" key={c}>
+                                  {/* The Matrix card's frame, cell-sized: a
+                                      single click opens the photo, a double-click
+                                      opens the style, and the Add button appears
+                                      on hover. The frame itself is not that
+                                      button — a single click anywhere on a photo
+                                      opening a file dialog is a dialog nobody
+                                      asked for. */}
+                                  <div className="sy-shot can-open"
+                                    title={[src && 'Click to see the photo',
+                                            `double-click to open ${r.name}`]
+                                      .filter(Boolean).join(' · ')}
+                                    {...peek.frame(
+                                      src && { src, label: `${r.name} · ${c}` },
+                                      () => proxies.onOpen(r))}>
+                                    {src
+                                      ? <img src={src} alt={`${r.name} in ${c}`}
+                                          loading="lazy" decoding="async" />
+                                      : (
+                                        <span className="sy-empty">
+                                          <Shirt size={28} strokeWidth={1.3} />
+                                        </span>
+                                      )}
+                                    <button type="button" className="sy-add"
+                                      title={ownShot
+                                        ? `Replace the photo of ${r.name} in ${c}`
+                                        : `Add a photo of ${r.name} in ${c}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        syTarget.current = { style: r, colour: c };
+                                        syFileRef.current?.click();
+                                      }}
+                                      onDoubleClick={(e) => e.stopPropagation()}>
+                                      <ImagePlus size={12} />
+                                      {/* What it does to THIS COLOUR, not what
+                                          is on screen: the first colour shows
+                                          the style's photo and still has none of
+                                          its own. */}
+                                      {ownShot ? 'Replace' : 'Add photo'}
+                                    </button>
+                                  </div>
+                                  <figcaption>
+                                    {/* Opens the style, like the frame above
+                                        it. The colour below is not a link to
+                                        anything. */}
+                                    <span className="sy-style can-open"
+                                      title={`Double-click to open ${r.name}`}
+                                      onDoubleClick={() => proxies.onOpen(r)}>
+                                      {r.name}
+                                    </span>
+                                    <span className="sy-color">{c}</span>
+                                    {/* Said so, or merely not ruled out. The
+                                        sheet never passes the second off as the
+                                        first. */}
+                                                    {!shoot && !said && (
+                                      <span className="sy-unsaid">channel not set</span>
+                                    )}
+                                  </figcaption>
+                                </figure>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

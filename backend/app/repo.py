@@ -22,6 +22,13 @@ from .db import pool, transaction
 # Columns on `styles` that the client sends and reads back unchanged.
 FLAT = [
     "style_name", "status", "style_number", "sku_code", "sub_group", "sell_sy", "sell_000",
+    # Where the garment sits on the web store, when that is not where it
+    # sits in the season (migration 0034). The season collection is
+    # collection_id and is handled apart from these, being a link.
+    "collection_sy",
+    # The name it is sold under on the web store, when that is not the
+    # one everything else matches on (migration 0035).
+    "style_name_sy",
     "construction", "composition_care", "color_sequence", "gauge_detail", "gauge",
     "tension",
     "total_ends", "logo_label", "details", "bagging_method", "polybag_sticker",
