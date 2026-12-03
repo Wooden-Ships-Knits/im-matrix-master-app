@@ -228,6 +228,19 @@ export const api = {
   // than a missing token.
   deleteReport: (id) => request(`/api/reports/${id}`, { method: 'DELETE' }),
 
+  // The season's release plan, synced from its Google Sheet
+  // (routers/release_plan.py). The link and the sync are operator-only.
+  releasePlan: (season) =>
+    request(`/api/release-plan?season=${encodeURIComponent(season)}`),
+  setReleasePlanSheet: (season, sheet) =>
+    request('/api/release-plan/source', {
+      method: 'PUT', body: JSON.stringify({ season, sheet }),
+    }),
+  syncReleasePlan: (season) =>
+    request('/api/release-plan/sync', {
+      method: 'POST', body: JSON.stringify({ season }),
+    }),
+
   uploadImage: (id, file) => {
     const form = new FormData();
     form.append('image', file);
