@@ -4470,6 +4470,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rp-colors { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .rp-color { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 2px; border-radius: 999px; background: var(--inset); font-size: 0.72rem; max-width: 100%; }
 .rp-color img, .rp-color i { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; background: var(--tile); }
+.rp-nosheet { margin-top: 18px; border-left: 4px solid var(--tan); line-height: 1.6; }
+.rp-nosheet code { font-size: 0.85em; background: var(--inset); padding: 1px 6px; border-radius: 6px; }
 .rp-nosy { margin: 2px 0 0; color: var(--muted); font-size: 0.78rem; font-style: italic; }
 .rp-color span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-problems { margin-top: 24px; }
