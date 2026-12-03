@@ -9,9 +9,14 @@ python-multipart==0.0.20
 
 # Sales fetching (app/sales). Shopify goes over plain urllib;
 # Salesforce needs the login and query paging this gives us.
-simple-salesforce==1.12.6
+simple-salesforce==1.12.10
 # Shrinks style photos on upload (routers/uploads.py)
 pillow==11.3.0
 # Style photos in Cloud Storage, with signed links (app/photos.py).
 # Unused — and never imported — on a machine with no GCS_BUCKET set.
 google-cloud-storage==2.19.0
+
+# The IM-to-Salesforce engine (backend/im2sf): the versions it was tested and run with in UPLOADS FALL
+pandas==2.2.2
+numpy==2.3.2
+openpyxl==3.1.5

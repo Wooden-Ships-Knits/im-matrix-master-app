@@ -1,0 +1,60 @@
+{
+  "_catatan": "Hanya untuk uji regresi terhadap template FALL F26 di folder 1-4. Pricebook ESSENTIALS F26 sebenarnya terpecah (Essentials Cotton / Essentials Grassy).",
+  "season": "F26",
+  "sheet": "F26",
+  "family_prefix": "F26 - ",
+  "collections": {
+    "ESSENTIALS": ["COTTON", "WINTER BEACH", "GRASSY"],
+    "GAME DAY": ["GRASSY & COTTON"],
+    "FALL": ["FALL BABE", "SPOOKY", "COZY - GRASSY", "COZY - COTTON", "THANKSGIVING"],
+    "LUXE": ["CHRISTMAS GRASSY", "CHRISTMAS COTTON", "SKI SNOW"]
+  },
+  "stop_marker": "WS COLLECTION",
+  "pricebooks": {
+    "standard_id": "01s90000000I8B4AAK",
+    "wholesale": "F26 Wholesale",
+    "collections": {
+      "ESSENTIALS": "F26 - Essentials Cotton",
+      "GAME DAY": "F26 - Game Day",
+      "FALL": "F26 - Fall",
+      "LUXE": "F26 - Luxe"
+    }
+  },
+  "bom_hang_tag": "#3 HORSE/#4 DESERT",
+  "columns": {
+    "cat": ["CAT"],
+    "season": [{"name": "SEASON", "nth": 1}],
+    "content": ["CONTENT"],
+    "gauge": ["GAUCE"],
+    "style": ["STYLE"],
+    "number": ["#"],
+    "description": ["DESCRIPTION"],
+    "finishing": ["FINAL FINISHING CATEGORY"],
+    "color": ["WS TAG COLOR*"],
+    "whs_mark": [{"name": "WHS", "after": "color"}],
+    "price": ["WHLS LINE PRICE - USA", "WHLS LINE PRICE"],
+    "construction": ["CONSTRUCTION"],
+    "care_label": ["COMPOSITION & CARE LABEL"],
+    "packing_volume": ["Packing Volume (ener in SF)", "Packing Volume (enter in SF)"],
+    "actual_weight": ["ACTUAL WT LBS / ITEM"],
+    "item_weight": ["FINISHED VOLUMETRIC LBS / ITEM"],
+    "unit_cost": ["RECEIVING COST IN BALI TO UPDATE IN SF"],
+    "duty_category": ["DUTY CATEG"],
+    "tariff": ["TARIFF CATEGORY"],
+    "distribution_wt": ["DISTRIBUTION WT"],
+    "bom_qty": ["C{n}Y%"],
+    "bom_ends": ["C{n} ENDS"],
+    "bom_color": ["COLOR{n}", "COLOR {n}"],
+    "lt_machine": ["MINUTES PER PC PER MACHINE IN PROD LINE"],
+    "lt_cp": ["CEK POLA"],
+    "lt_link": ["LINK"],
+    "lt_qclk": ["QC LINK"],
+    "lt_fin": ["FINISHING"],
+    "lt_qcfin": ["QC FINISHING"],
+    "lt_sew": ["LABEL SEWING: LOGO & CONTENT"],
+    "lt_st": ["STEAM"],
+    "lt_qcpre": ["QC PRE"],
+    "lt_emb": ["STAMP", "EMBRO/STAMP"],
+    "lt_qcfinal": ["QC FINAL"]
+  }
+}
