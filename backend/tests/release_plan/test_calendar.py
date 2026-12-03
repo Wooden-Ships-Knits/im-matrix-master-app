@@ -84,3 +84,14 @@ def test_no_answer_becomes_a_calendar_error(monkeypatch):
     monkeypatch.setattr(calendar.urllib.request, "urlopen", fake)
     with pytest.raises(calendar.CalendarError, match="did not answer"):
         calendar.release_items(date(2027, 1, 2), date(2027, 6, 13))
+
+
+@pytest.mark.parametrize("configured", [
+    "https://cal.example.com",
+    "https://cal.example.com/",
+    "https://cal.example.com/api/v1/blast-plan",
+    "https://cal.example.com/api/v1/blast-plan/",
+])
+def test_the_url_may_be_the_site_or_the_endpoint(monkeypatch, configured):
+    monkeypatch.setattr(settings, "marketing_calendar_url", configured)
+    assert calendar.endpoint() == "https://cal.example.com/api/v1/blast-plan"
