@@ -62,6 +62,17 @@ class Settings(BaseSettings):
     gcs_bucket: str = ""
     gcs_credentials: str = ""
 
+    # The release plan (app/release_plan). The sheet is read as a service
+    # account: this key, or the photos' GCS_CREDENTIALS when it is empty —
+    # the same pdm-photos account, so there is no second key to look after.
+    # The Marketing Calendar is optional: with no URL the sync uses the
+    # sheet's dates alone. PUBLIC_URL makes /api/v1's photo links absolute
+    # for the Blast Planner; empty, they stay /uploads/… paths.
+    release_plan_credentials: str = ""
+    marketing_calendar_url: str = ""
+    marketing_calendar_token: str = ""
+    public_url: str = ""
+
     # Sales fetching. Empty by default so the app still starts without them —
     # only a sales fetch fails, and it says which one is missing.
     salesforce_username: str = ""
