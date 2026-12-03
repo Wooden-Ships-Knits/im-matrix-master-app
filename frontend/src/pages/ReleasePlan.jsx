@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Ruler, TextSearch, RefreshCw, ExternalLink, TriangleAlert, ChevronDown } from 'lucide-react';
+import { RefreshCw, ExternalLink, TriangleAlert, ChevronDown } from 'lucide-react';
 import { api } from '../api.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
@@ -80,12 +80,13 @@ export default function ReleasePlan() {
 
   return (
     <>
+      {/* A bare band, like the Matrix and Browse since 30 Nov: the front
+          door is the way between boards, and the wordmark is the way back
+          to it. */}
       <header className="band">
         <div className="band-row">
           <Wordmark />
           <SeasonTag />
-          <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
-          <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
         </div>
       </header>
 
