@@ -64,3 +64,23 @@ export const splitByDate = (releases = []) => ({
   dated: (releases || []).filter((r) => r.date),
   undated: (releases || []).filter((r) => !r.date),
 });
+
+// A tab's date: "2 Jan", "16–17 Jan", "31 Jan–1 Feb", or "No date".
+export const fmtTab = (date, endDate) => {
+  if (!date) return 'No date';
+  const a = day(date);
+  const one = (d) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  if (!endDate) return one(a);
+  const b = day(endDate);
+  return a.getUTCMonth() === b.getUTCMonth()
+    ? `${a.getUTCDate()}–${one(b)}`
+    : `${one(a)}–${one(b)}`;
+};
+
+// The tab to open first: the next release still to come (or under way),
+// else the last one, else whatever there is. `today` is 'YYYY-MM-DD'.
+export const firstTab = (releases = [], today) => {
+  const dated = (releases || []).filter((r) => r.date);
+  const next = dated.find((r) => (r.end_date || r.date) >= today);
+  return (next || dated[dated.length - 1] || (releases || [])[0])?.id ?? null;
+};

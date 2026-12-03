@@ -4338,6 +4338,19 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 @keyframes rp-spin { to { transform: rotate(360deg); } }
 .rp-group { font-family: var(--display); font-weight: 500; font-size: 1.15rem; margin: 30px 4px 0; color: var(--muted); }
 .rp-release { margin-top: 18px; }
+/* One tab per release. The strip scrolls sideways on its own, so the page
+   never does, however many Saturdays a season has. */
+.rp-tabs { display: flex; gap: 8px; overflow-x: auto; margin-top: 18px; padding: 2px 2px 10px; scrollbar-width: thin; }
+.rp-tabbtn { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; row-gap: 2px; width: 168px; padding: 9px 12px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: inherit; cursor: pointer; transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease); }
+.rp-tabbtn:hover { border-color: var(--border-strong); }
+.rp-tabbtn:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rp-tabbtn.on { border-color: var(--green-deep); box-shadow: inset 0 -3px 0 var(--green-deep); }
+.rp-tabdate { white-space: nowrap; font-family: var(--display); font-size: 1.02rem; font-weight: 500; }
+.rp-tabcount { grid-column: 2; grid-row: 1; justify-self: end; font-size: 0.75rem; font-weight: 600; color: var(--muted); background: var(--inset); border-radius: 999px; padding: 1px 8px; }
+.rp-tabname { grid-column: 1 / -1; font-size: 0.74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-tabbtn.is-tbd .rp-tabdate::after { content: " TBD"; font-family: inherit; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
+.rp-tabbtn.is-cancelled { opacity: 0.55; }
+.rp-tabbtn.is-cancelled .rp-tabdate { text-decoration: line-through; }
 .rp-release.is-cancelled { opacity: 0.6; }
 .rp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin-bottom: 14px; }
 .rp-date { font-family: var(--display); font-size: 1.3rem; font-weight: 500; margin: 0; }

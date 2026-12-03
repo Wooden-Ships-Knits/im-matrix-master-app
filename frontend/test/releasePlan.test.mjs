@@ -40,3 +40,22 @@ test('undated releases are split off', () => {
   assert.equal(undated.length, 1);
   assert.deepEqual(splitByDate(undefined), { dated: [], undated: [] });
 });
+
+test('tab dates are short', async () => {
+  const { fmtTab } = await import('../src/releasePlan.js');
+  assert.equal(fmtTab('2027-01-02', null), '2 Jan');
+  assert.equal(fmtTab('2027-01-16', '2027-01-17'), '16–17 Jan');
+  assert.equal(fmtTab('2027-01-31', '2027-02-01'), '31 Jan–1 Feb');
+  assert.equal(fmtTab(null, null), 'No date');
+});
+
+test('the first tab is the next release to come', async () => {
+  const { firstTab } = await import('../src/releasePlan.js');
+  const rs = [{ id: 'a', date: '2027-01-02' }, { id: 'b', date: '2027-01-09', end_date: '2027-01-10' },
+              { id: 'c', date: null }];
+  assert.equal(firstTab(rs, '2026-12-03'), 'a');
+  assert.equal(firstTab(rs, '2027-01-10'), 'b');   // still under way
+  assert.equal(firstTab(rs, '2027-03-01'), 'b');   // all past: the last one
+  assert.equal(firstTab([{ id: 'c', date: null }], '2027-01-01'), 'c');
+  assert.equal(firstTab([], '2027-01-01'), null);
+});
