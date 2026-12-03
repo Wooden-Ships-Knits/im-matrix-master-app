@@ -72,6 +72,15 @@ def test_round_trip(s99):
     assert [r["name"] for r in rows] == ["NEW YEAR RELEASE"]
     assert store.synced_at(["S99"]) is not None
 
+    # A note is kept by release key and style, so the next sync keeps it.
+    assert store.release_exists(sid, "cal-77") and not store.release_exists(sid, "cal-1")
+    store.set_note(sid, "cal-77", a, "hero of the blast")
+    store.save_plan(sid, plan, [found])
+    first = store.page("S99")["releases"][0]["styles"][0]
+    assert first["note"] == "hero of the blast" and first["sheet_note"] is None
+    store.set_note(sid, "cal-77", a, "")
+    assert store.page("S99")["releases"][0]["styles"][0]["note"] is None
+
     store.save_error(sid, "boom")
     assert store.page("S99")["source"]["last_error"] == "boom"
     # A second sync replaces the first; it does not add to it.

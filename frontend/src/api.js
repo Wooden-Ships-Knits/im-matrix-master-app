@@ -233,6 +233,11 @@ export const api = {
   // operator-only; the sheet is set on the server, not here.
   releasePlan: (season) =>
     request(`/api/release-plan?season=${encodeURIComponent(season)}`),
+  // The team's note on a style in a release; an empty note removes it.
+  setReleaseNote: (season, release, styleId, note) =>
+    request('/api/release-plan/note', {
+      method: 'PUT', body: JSON.stringify({ season, release, style_id: styleId, note }),
+    }),
   syncReleasePlan: (season) =>
     request('/api/release-plan/sync', {
       method: 'POST', body: JSON.stringify({ season }),

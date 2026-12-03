@@ -27,6 +27,30 @@ def page(season: str = Query(...)):
     return body
 
 
+NOTE_MAX = 500
+
+
+@router.put("/api/release-plan/note")
+def set_note(payload: dict = Body(...)):
+    """{season, release, style_id, note}: the team's note on a style in a
+    release. Empty removes it. Operator-only, like every write."""
+    se = store.season(payload.get("season"))
+    if not se:
+        raise HTTPException(404, f"No season {payload.get('season')}")
+    key = str(payload.get("release") or "")
+    if not store.release_exists(se["id"], key):
+        raise HTTPException(404, "No such release in this season")
+    try:
+        style_id = int(payload.get("style_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "style_id must be a number") from None
+    note = " ".join(str(payload.get("note") or "").split())
+    if len(note) > NOTE_MAX:
+        raise HTTPException(400, f"A note is at most {NOTE_MAX} characters")
+    store.set_note(se["id"], key, style_id, note)
+    return {"note": note}
+
+
 @router.post("/api/release-plan/sync")
 def run_sync(payload: dict = Body(...)):
     """{season}: read the calendar, the sheet and the photo list now."""

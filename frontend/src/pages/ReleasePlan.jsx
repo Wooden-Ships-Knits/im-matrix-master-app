@@ -184,7 +184,8 @@ export default function ReleasePlan() {
 
         {open && (
           <div id="rp-panel" role="tabpanel" aria-labelledby={`rp-tab-${open.id}`}>
-            <ReleaseBlock release={open} sheetless={!linked} />
+            <ReleaseBlock release={open} sheetless={!linked} season={season}
+              onChanged={() => load(season).catch(() => {})} />
           </div>
         )}
 
@@ -207,7 +208,7 @@ export default function ReleasePlan() {
   );
 }
 
-function ReleaseBlock({ release: r, sheetless }) {
+function ReleaseBlock({ release: r, sheetless, season, onChanged }) {
   return (
     <section className={`card card-pad rp-release${r.cancelled ? ' is-cancelled' : ''}`}>
       <header className="rp-head">
@@ -231,7 +232,8 @@ function ReleaseBlock({ release: r, sheetless }) {
       ) : (
         <div className="rp-grid">
           {r.styles.map((s) => (
-            <StyleCard key={s.style_id} s={s} />
+            <StyleCard key={`${r.key}-${s.style_id}`} s={s} releaseKey={r.key}
+              season={season} onNoteSaved={onChanged} />
           ))}
         </div>
       )}
@@ -239,38 +241,87 @@ function ReleaseBlock({ release: r, sheetless }) {
   );
 }
 
-// A card is the style and its colours, nothing else: collection, slot
-// and sheet tab are in the API for whoever needs them, not on the card.
-function StyleCard({ s }) {
-  // Pointing at a colour puts its photo in the frame; the style's photo
-  // comes back when the pointer leaves.
-  const [shown, setShown] = useState(null);
+// A card is the style, its colours and the team's note. The photo and the
+// name open the style editor; a colour chip only changes the photo, and the
+// note is written in place — neither of those leaves the page.
+function StyleCard({ s, releaseKey, season, onNoteSaved }) {
+  const toast = useToast();
+  const [picked, setPicked] = useState(null);       // a colour chosen by click
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(s.note || '');
+  const [saving, setSaving] = useState(false);
   const base = cardPhoto(s);
-  const photo = shown?.url || base.url;
-  const showing = shown ? shown.colour : base.colour;
+  const photo = picked?.url || base.url;
+  const showing = picked ? picked.colour : base.colour;
+
+  const saveNote = async () => {
+    setSaving(true);
+    try {
+      await api.setReleaseNote(season, releaseKey, s.style_id, draft);
+      setEditing(false);
+      onNoteSaved?.();
+    } catch (err) {
+      toast?.(err.message || 'Could not save the note', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <Link to={`/edit/${s.style_id}`} className="rp-card">
-      <div className="rp-photo">
-        {photo
-          ? <img src={photo} alt={showing ? `${s.name} in ${showing}` : s.name} loading="lazy" />
-          : <span>No photo</span>}
-      </div>
-      <div className="rp-name">{s.name}</div>
+    <article className="rp-card">
+      <Link to={`/edit/${s.style_id}`} className="rp-card-link" title="Open in the style editor">
+        <div className="rp-photo">
+          {photo
+            ? <img src={photo} alt={showing ? `${s.name} in ${showing}` : s.name} loading="lazy" />
+            : <span>No photo</span>}
+        </div>
+        <div className="rp-name">{s.name}</div>
+      </Link>
       {s.colors.length === 0 ? (
         <p className="rp-nosy">Not on SY</p>
       ) : (
         <ul className="rp-colors" aria-label="SY colours">
           {s.colors.map((c, i) => (
-            <li key={`${i}-${c.name}`} title={c.name}
-              className={`rp-color${c.name === showing ? ' on' : ''}`}
-              onMouseEnter={() => c.photo_url && setShown({ url: c.photo_url, colour: c.name })}
-              onMouseLeave={() => setShown(null)}>
-              {c.photo_url ? <img src={c.photo_url} alt="" loading="lazy" /> : <i aria-hidden="true" />}
-              <span>{c.name}</span>
+            <li key={`${i}-${c.name}`}>
+              <button type="button" title={c.photo_url ? `Show ${c.name}` : `${c.name} — no photo`}
+                className={`rp-color${c.name === showing ? ' on' : ''}`}
+                aria-pressed={c.name === showing} disabled={!c.photo_url}
+                onClick={() => setPicked({ url: c.photo_url, colour: c.name })}>
+                {c.photo_url ? <img src={c.photo_url} alt="" loading="lazy" /> : <i aria-hidden="true" />}
+                <span>{c.name}</span>
+              </button>
             </li>
           ))}
         </ul>
       )}
-    </Link>
+      <div className="rp-notes">
+        {s.sheet_note && <span className="rp-sheetnote" title="From the sheet's INDEX">{s.sheet_note}</span>}
+        {editing ? (
+          <div className="rp-note-edit">
+            <textarea className="input" rows={2} maxLength={500} value={draft} autoFocus
+              placeholder="A note on this style in this release"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveNote(); }
+                if (e.key === 'Escape') { setEditing(false); setDraft(s.note || ''); }
+              }} />
+            <div className="rp-note-acts">
+              <button type="button" className="btn btn-ghost" disabled={saving}
+                onClick={() => { setEditing(false); setDraft(s.note || ''); }}>Cancel</button>
+              <button type="button" className="btn btn-save" disabled={saving} onClick={saveNote}>
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        ) : s.note ? (
+          <button type="button" className="rp-note" title="Edit the note"
+            onClick={() => { setDraft(s.note); setEditing(true); }}>{s.note}</button>
+        ) : (
+          <button type="button" className="rp-note-add" onClick={() => { setDraft(''); setEditing(true); }}>
+            + Note
+          </button>
+        )}
+      </div>
+    </article>
   );
 }

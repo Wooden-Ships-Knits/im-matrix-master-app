@@ -157,6 +157,7 @@ class Link:
     slot: int
     sheet_row: int
     tab: str          # the sheet tab INDEX put it in
+    sheet_note: str = ""   # INDEX's "TBD COLORS" cell: "TBD COLOR", "TBD SY"
 
 
 @dataclass
@@ -211,6 +212,7 @@ def _links(index, by_tab, styles, problems) -> list[Link]:
                                  "style": name, "value": value})
                 continue
             targets.append((slot, tab))
+        note = " ".join(str(row[3] if len(row) > 3 else "").split())
         found = by_name.get(name, [])
         if not found:
             problems.append({"kind": "style_not_found", "row": row_no, "name": name})
@@ -225,7 +227,7 @@ def _links(index, by_tab, styles, problems) -> list[Link]:
                     continue
                 seen.add((tab.key, s["id"]))
                 links.append(Link(key=tab.key, style_id=s["id"], slot=slot,
-                                  sheet_row=row_no, tab=tab.name))
+                                  sheet_row=row_no, tab=tab.name, sheet_note=note))
     return links
 
 
