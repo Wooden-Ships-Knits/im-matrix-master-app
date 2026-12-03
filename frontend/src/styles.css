@@ -4326,6 +4326,7 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 /* ================= Release Plan (pages/ReleasePlan.jsx) ================= */
 .rp-source { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
 .rp-sheet { flex: 1 1 320px; min-width: 0; }
+.rp-source a.btn { text-decoration: none; }
 .rp-status { margin: 12px 0 0; color: var(--muted); font-size: 0.92rem; }
 .rp-error { color: var(--danger); }
 .rp-spin { animation: rp-spin 0.9s linear infinite; }
