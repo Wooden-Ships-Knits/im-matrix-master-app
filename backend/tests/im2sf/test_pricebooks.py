@@ -78,7 +78,7 @@ def test_duplicate_and_inactive_block_without_guessing():
 def test_pricebook_names_follow_earlier_seasons(tmp_path):
     import json
     from pathlib import Path
-    data = json.loads((Path(__file__).resolve().parent.parent / "seasons" / "F27.json").read_text())
+    data = json.loads((Path(__file__).resolve().parents[2] / "seasons" / "F27.json").read_text())
     data["collections"] = {"ESSENTIALS COTTON": ["COTTON"], "GAME DAY": ["GRASSY & COTTON"]}
     data["families"] = {}
 

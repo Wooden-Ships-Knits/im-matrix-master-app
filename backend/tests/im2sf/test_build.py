@@ -15,7 +15,8 @@ import im2sf.build as build_module
 from im2sf.build import build, skip_error_products
 from im2sf.templates import PRICEBOOK_COLUMNS, STEP1_COLUMNS, STEP4_COLUMNS, step4_columns
 
-PROJECT = Path(__file__).resolve().parent.parent
+# backend/: the package and its seasons sit two folders up from this file (UPLOADS FALL had tests/ at the root)
+PROJECT = Path(__file__).resolve().parents[2]
 TEMPLATES = PROJECT.parent
 F27 = json.loads((PROJECT / "seasons" / "F27.json").read_text())
 
@@ -457,7 +458,7 @@ def test_f26_matches_fall_template(tmp_path):
     template = TEMPLATES / "1. Upload Product" / "Template Upload Product Fall.xlsx"
     if not im.exists() or not template.exists():
         pytest.skip("F26 IM atau template FALL tidak ada")
-    result = build(PROJECT / "tests" / "fixtures" / "F26.json", im, output_root=tmp_path)
+    result = build(Path(__file__).resolve().parent / "fixtures" / "F26.json", im, output_root=tmp_path)
     ours = result.templates["FALL"]["step1"]
     reference = pd.read_excel(template)
     reference["NAME"] = reference["NAME"].str.replace(r"\s*/\s*", "/", regex=True)
