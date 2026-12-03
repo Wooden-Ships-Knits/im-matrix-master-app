@@ -18,7 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from . import photos
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import checklist, colors, matrix, meta, reports, sales, styles, uploads
+from .routers import (checklist, colors, matrix, meta, release_plan, reports, sales, styles,
+                      uploads)
 from .settings import settings
 
 log = logging.getLogger("im_master")
@@ -72,6 +73,7 @@ app.include_router(checklist.router)
 app.include_router(matrix.router)
 app.include_router(colors.router)
 app.include_router(uploads.router)
+app.include_router(release_plan.router)
 
 
 # Two ways in, and only two. Signing in cannot need a token, or there would
@@ -113,12 +115,24 @@ async def guard_api(request: Request, call_next):
         role = read(token)
         if role is None:
             # A standing token reads, and does not write however it asks.
+            # /api/v1 is for other systems, and answers in the shape they
+            # were promised (docs/release-plan-api.md); the rest of /api
+            # keeps the plain one the React client reads.
+            v1 = path.startswith("/api/v1/")
             if reader(token) is None:
+                if v1:
+                    return JSONResponse({"error": {"code": "unauthorized",
+                                                   "message": "A valid token is required."}},
+                                        status_code=401)
                 return JSONResponse(
                     {"error": "Sign in to make changes" if writing
                               else "Sign in to read this"},
                     status_code=401)
             if writing:
+                if v1:
+                    return JSONResponse({"error": {"code": "forbidden",
+                                                   "message": "This token may only read."}},
+                                        status_code=403)
                 return JSONResponse(
                     {"error": "This token may only read"}, status_code=403)
         elif writing and role != OPERATOR:
