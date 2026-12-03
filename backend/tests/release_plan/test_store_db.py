@@ -1,0 +1,78 @@
+"""store.py against a real database. Writes a season S99 and removes it.
+
+    docker compose exec -T -e RELEASE_PLAN_DB_TESTS=1 backend \\
+        python -m pytest tests/release_plan/test_store_db.py -q
+
+Off by default: it writes, to whichever database this container points at.
+"""
+import os
+from datetime import date
+
+import pytest
+
+from app.db import pool, transaction
+from app.release_plan import build, store
+
+pytestmark = pytest.mark.skipif(os.environ.get("RELEASE_PLAN_DB_TESTS") != "1",
+                                reason="set RELEASE_PLAN_DB_TESTS=1 to run against the database")
+
+
+@pytest.fixture
+def s99():
+    pool.open(wait=True)
+    with transaction() as conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM seasons WHERE code = 'S99'")
+        cur.execute("INSERT INTO seasons (season_type, year_yy) VALUES ('SPRING', 99) RETURNING id")
+        sid = cur.fetchone()[0]
+        # Two real styles with a photo and at least two colourways, to link to.
+        cur.execute("""SELECT s.id FROM styles s JOIN style_colorways cw ON cw.style_id = s.id
+                       WHERE s.photo_url IS NOT NULL
+                       GROUP BY s.id HAVING count(*) >= 2 ORDER BY s.id LIMIT 2""")
+        ids = [r[0] for r in cur.fetchall()]
+    assert len(ids) == 2, "needs a database with styles in it"
+    yield sid, ids
+    with transaction() as conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM seasons WHERE id = %s", (sid,))
+
+
+SNAP = {"tabs": [{"gid": 1, "title": "INDEX"}, {"gid": 11, "title": "JAN 2-NH REPEATS"},
+                 {"gid": 12, "title": "TBD-ESS NEW"}],
+        "index": [["STYLE", "RELEASE 1", "RELEASE 2"],
+                  ["A", "JAN 2-NH REPEATS", "TBD-ESS NEW"],
+                  ["B", "JAN 2-NH REPEATS"],
+                  ["NOPE", "JAN 2-NH REPEATS"]]}
+
+
+def test_round_trip(s99):
+    sid, (a, b) = s99
+    store.set_source(sid, "abc123")
+    plan = build.build(SNAP, "S99", [{"id": a, "name": "A", "colorways": 2},
+                                     {"id": b, "name": "B", "colorways": 2}])
+    store.save_plan(sid, plan)
+
+    page = store.page("S99")
+    assert page["source"]["spreadsheet_id"] == "abc123" and page["source"]["synced_at"]
+    assert [r["name"] for r in page["releases"]] == ["JAN 2-NH REPEATS", "TBD-ESS NEW"]
+    jan2 = page["releases"][0]
+    assert jan2["id"] == "S99:11" and jan2["date"] == "2099-01-02"
+    assert [s["style_id"] for s in jan2["styles"]] == [a, b]
+    assert jan2["styles"][0]["colors"][0]["photo_url"]  # first colour: the style photo
+    assert page["problems"] == [{"kind": "style_not_found", "row": 4, "name": "NOPE"}]
+
+    rows = store.releases(start=date(2099, 1, 1), end=date(2099, 1, 31))
+    assert [r["name"] for r in rows] == ["JAN 2-NH REPEATS"]
+    assert store.synced_at(["S99"]) is not None
+    assert store.previous_calendar(sid)[11]["calendar_ids"] == []
+
+    store.save_error(sid, "boom")
+    assert store.page("S99")["source"]["last_error"] == "boom"
+    # A second sync replaces the first; it does not add to it.
+    store.save_plan(sid, plan)
+    again = store.page("S99")
+    assert len(again["releases"]) == 2 and again["source"]["last_error"] is None
+
+
+def test_unknown_season_and_no_source(s99):
+    assert store.page("S98") is None
+    page = store.page("S99")
+    assert page == {"season": "S99", "source": None, "problems": [], "releases": []}
