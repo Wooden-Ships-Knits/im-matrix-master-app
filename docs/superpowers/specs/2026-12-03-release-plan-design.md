@@ -131,7 +131,7 @@ Each sync stores a list of problems, shown under "Needs checking" on the page:
 
 The compose file passes `.env` to the backend already (`env_file`), so it needs no change.
 
-## 5. Data model (migration `0034_release_plan`)
+## 5. Data model (migration `0036_release_plan`)
 
 ```
 release_plan_sources
@@ -307,10 +307,10 @@ Authorization: Bearer blast-planner:<secret>
 
 ## 12. Working arrangement
 
-- **Branch**: `feat/release-plan`, cut from `c6d808b`, the last app commit before the im2sf work, so it does not
-  depend on `feat/sf-upload`. It is a worktree at `../im-matrix-master-app-release-plan`.
-- **Remote**: local only; no push or PR until asked.
-- **Migration number**: `0034`. If `feat/sf-upload` also adds a `0034`, the branch merged second renumbers its
-  migration.
+- **Branch**: built on `feat/release-plan`, cut from `c6d808b`, the last app commit before the im2sf work, so it
+  does not depend on `feat/sf-upload`. It is a worktree at `../im-matrix-master-app-release-plan`.
+- **Remote**: pushed as `feat/release-plan-dev`, the same commits on top of `feat/dev-environment` (2026-12-03).
+- **Migration number**: `0036`, after dev-environment's `0034_collection_sy` and `0035_style_name_sy`. It was
+  `0034` on `feat/release-plan`.
 - **Dev stack**: the worktree's stack uses the same ports as the main checkout, so only one of the two runs at a
   time.

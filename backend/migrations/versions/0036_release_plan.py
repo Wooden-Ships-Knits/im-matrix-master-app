@@ -13,14 +13,14 @@ each with the photo the bucket has under its name
 
 A sync replaces a season's releases in one transaction.
 
-Revision ID: 0034_release_plan
-Revises: 0033_colorway_photo
+Revision ID: 0036_release_plan
+Revises: 0035_style_name_sy
 Create Date: 2026-12-03
 """
 from alembic import op
 
-revision = "0034_release_plan"
-down_revision = "0033_colorway_photo"
+revision = "0036_release_plan"
+down_revision = "0035_style_name_sy"
 branch_labels = None
 depends_on = None
 
