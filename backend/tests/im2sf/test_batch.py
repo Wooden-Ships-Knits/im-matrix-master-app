@@ -238,18 +238,15 @@ def test_two_creates_in_the_same_second_each_record_their_own_input(env):
     assert meta["input_file"] == "input - A other.xlsx" and meta["input_sha256"] == B.sha256(other)
 
 
-def test_default_target_follows_dotenv(monkeypatch, tmp_path):
-    monkeypatch.setattr(S, "PROJECT_DIR", tmp_path)
+def test_default_target_follows_the_environment(monkeypatch):
+    # PDM reads its settings from the environment (.env through compose), not from a file next to the code
     monkeypatch.delenv("IM2SF_TARGET", raising=False)
-    assert S.default_target() == "sandbox"                      # no .env, no variable
-    (tmp_path / ".env").write_text("IM2SF_TARGET=production\n")
+    assert S.default_target() == "sandbox"
+    monkeypatch.setenv("IM2SF_TARGET", "production")
     assert S.default_target() == "production"
-    monkeypatch.setenv("IM2SF_TARGET", "sandbox")               # a long-running process still holds the old value
-    assert S.default_target() == "production"                   # the file wins
-    (tmp_path / ".env").write_text("IM2SF_TARGET=staging\n")
+    monkeypatch.setenv("IM2SF_TARGET", "staging")
     with pytest.raises(S.TargetError, match="staging"):
         S.default_target()
-
 
 def product_keys(d):
     s1 = next(iter(B.load_templates(d).values()))["step1"]
