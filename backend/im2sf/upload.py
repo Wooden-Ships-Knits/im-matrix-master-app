@@ -113,12 +113,37 @@ class Fields:
         out = {}
         for col, api in self.columns:
             v, f = py(row[col]), self.meta[api]
+            if isinstance(v, str) and f["type"] in ("picklist", "multipicklist") and f.get("picklistValues"):
+                # sent as Salesforce spells the value ('MACHINE KNIT' -> 'Machine Knit'): Salesforce stores its
+                # own spelling, so the IM's never compared equal and every re-run updated it (spec §10)
+                spelled = {p["value"].lower(): p["value"] for p in f["picklistValues"] if p.get("active", True)}
+                v = ";".join(spelled.get(part.strip().lower(), part.strip()) for part in v.split(";")) \
+                    if f["type"] == "multipicklist" else spelled.get(v.strip().lower(), v)
             if is_number(v) and f["type"] in ("double", "currency", "percent"):
                 v = round(v, f["scale"])
             elif isinstance(v, str) and f.get("length") and len(v) > f["length"]:
                 self.truncated[api].add(v)
                 v = v[:f["length"]]
             out[api] = v
+        return out
+
+    def too_big(self, row):
+        """'Api=value (max n digits before the point)' for each number that cannot fit its field: precision minus
+        scale digits before the decimal point, or digits for an integer field. Such a record fails at upload, so it
+        is skipped and reported, in the dry-run too (spec §10). A describe without precision is not checked."""
+        out = []
+        for col, api in self.columns:
+            v, f = py(row[col]), self.meta[api]
+            if not is_number(v):
+                continue
+            if f["type"] in ("double", "currency", "percent") and f.get("precision"):
+                room = f["precision"] - (f.get("scale") or 0)
+            elif f["type"] == "int" and f.get("digits"):
+                room = f["digits"]
+            else:
+                continue
+            if abs(round(v, f.get("scale") or 0)) >= 10 ** room:
+                out.append(f"{api}={v} (max {room} digits before the point)")
         return out
 
     def notes(self, step):
@@ -271,6 +296,9 @@ def upload_products(sf, season, templates, log):
             others = ", ".join(f"{r['Family']} ({r['Id']})" for r in foreign)
             log.add("step1", collection, key, f"dilewati (SKU sudah ada di Family lain: {others})")
             continue
+        if bad := fields.too_big(row):
+            log.add("step1", collection, key, f"dilewati (angka di luar batas field: {'; '.join(bad)})")
+            continue
         planned.append((collection, key, fields.data(row), target, {}))
     log.notes += fields.notes("Step 1")
     return names, upsert(sf, "step1", "Product2", planned, log)
@@ -305,6 +333,8 @@ def upload_prices(sf, season, templates, names, product_ids, pricebook_ids, log)
                 log.add(step, collection, key, f"dilewati (pricebook {book} tidak ada)")
             elif len(existing.get((prod_id, book_id), [])) > 1:
                 log.add(step, collection, key, "dilewati (harga dobel di Salesforce)")
+            elif bad := fields.too_big(row):
+                log.add(step, collection, key, f"dilewati (angka di luar batas field: {'; '.join(bad)})")
             else:
                 found = existing.get((prod_id, book_id), [None])[0]
                 product_of[key] = pkey
@@ -338,6 +368,8 @@ def upload_details(sf, templates, names, product_ids, log):
             log.add("step4", collection, key, "dilewati (produk tidak ada di Step 1)")
         elif len(existing.get(prod_id, [])) > 1:
             log.add("step4", collection, key, "dilewati (Additional Product Info dobel di Salesforce)")
+        elif bad := fields.too_big(row):
+            log.add("step4", collection, key, f"dilewati (angka di luar batas field: {'; '.join(bad)})")
         else:
             planned.append((collection, key, fields.data(row), existing.get(prod_id, [None])[0],
                             {REFERENCE_FIELD: prod_id}))
