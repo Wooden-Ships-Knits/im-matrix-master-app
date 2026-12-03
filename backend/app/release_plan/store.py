@@ -1,5 +1,7 @@
 """The release plan in PDM's database: what a sync writes, and what the page
 and /api/v1 read. SQL only; the rules are in build.py and view.py."""
+from contextlib import contextmanager
+
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
@@ -7,9 +9,36 @@ from ..db import pool, transaction
 # The SY-AV sheet's own rule for which colours are on SY: one sentence,
 # kept in one place (repo.py, and channel.js in the browser).
 from ..repo import _colour_filter
+from ..settings import settings
 from . import calendar, view
 
 SY_COLOURS = _colour_filter("sy", False)
+
+
+# The first key of the advisory lock that keeps a season to one sync at a
+# time; the season id is the second. Any number no other code uses.
+LOCK_SPACE = 7301
+
+
+@contextmanager
+def season_lock(season_id):
+    """One sync of a season at a time. The Sync button and the timer can
+    meet; the second waits for the first (a few seconds) rather than both
+    deleting and rewriting the same releases at once."""
+    with pool.connection() as conn:
+        conn.execute("SELECT pg_advisory_lock(%s, %s)", (LOCK_SPACE, season_id))
+        try:
+            yield
+        finally:
+            conn.execute("SELECT pg_advisory_unlock(%s, %s)", (LOCK_SPACE, season_id))
+
+
+def synced_seasons() -> list[str]:
+    """The seasons that have been synced at least once."""
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT se.code FROM release_plan_sources src
+                       JOIN seasons se ON se.id = src.season_id ORDER BY se.code""")
+        return [r[0] for r in cur.fetchall()]
 
 
 def season(code) -> dict | None:
@@ -167,6 +196,7 @@ def page(code) -> dict | None:
         # Where the plan comes from: the calendar for the releases, and
         # the season's sheet (RELEASE_PLAN_SHEETS) for the styles in them.
         "calendar": calendar.configured(),
+        "sync_minutes": settings.release_plan_sync_minutes,
         "source": None if not src else {
             "spreadsheet_id": src["spreadsheet_id"],
             "sheet_url": (view.sheet_url(src["spreadsheet_id"])

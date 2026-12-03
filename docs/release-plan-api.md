@@ -70,7 +70,7 @@ Accept: application/json
 | Field | Type | Meaning |
 |---|---|---|
 | `generated_at` | string, UTC timestamp | When the response was made |
-| `synced_at` | string, UTC timestamp, or null | The oldest last-sync among the seasons in the response. PDM copies the plan from the team's sheet when someone presses Sync, so this says how fresh it is. Null when `releases` is empty |
+| `synced_at` | string, UTC timestamp, or null | The oldest last-sync among the seasons in the response. PDM copies the plan from the Marketing Calendar and the team's sheet every 5 minutes by itself (`RELEASE_PLAN_SYNC_MINUTES`) and whenever someone presses Sync, so this says how fresh it is. Null when `releases` is empty |
 | `date_time_zone` | string | Always `America/New_York`, the zone of the dates |
 | `releases` | array | Ordered by `date`. Empty when nothing is planned |
 

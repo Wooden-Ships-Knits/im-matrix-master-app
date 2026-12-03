@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     # A season without one is synced from the Marketing Calendar alone —
     # its releases, with no styles in them.
     release_plan_sheets: str = ""
+    # How often the release plan syncs by itself, in minutes: the calendar,
+    # the sheets and the photo list, for every season in RELEASE_PLAN_SHEETS
+    # or synced before. 0 turns it off and leaves only the Sync button.
+    release_plan_sync_minutes: int = 5
     marketing_calendar_url: str = ""
     marketing_calendar_token: str = ""
     public_url: str = ""
