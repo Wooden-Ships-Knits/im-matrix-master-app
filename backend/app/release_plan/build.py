@@ -125,3 +125,101 @@ def calendar_range(releases) -> tuple[date, date] | None:
     start = min(r.date for r in dated)
     end = max(r.end_date or r.date for r in dated)
     return start, min(end, start + timedelta(days=MAX_RANGE_DAYS))
+
+
+class NotAReleasePlan(ValueError):
+    """INDEX does not start STYLE | RELEASE 1 | RELEASE 2."""
+
+
+HEADER = ["STYLE", "RELEASE 1", "RELEASE 2"]
+
+
+@dataclass
+class Link:
+    gid: int
+    style_id: int
+    slot: int
+    sheet_row: int
+
+
+@dataclass
+class Plan:
+    releases: list
+    links: list
+    problems: list
+
+
+def build(snapshot, season, styles, calendar=None, calendar_error=None,
+          previous=None) -> Plan:
+    """The whole plan from one read of the sheet.
+
+    snapshot        {tabs: [{gid, title}], index: [[cell, …], …]} (sheet.read)
+    styles          the season's styles, [{id, name, colorways}]
+    calendar        the calendar's release items, or None when it is not set up
+    calendar_error  why the calendar could not be read, when it could not
+    previous        {gid: {calendar_ids, calendar_names, tentative, cancelled}}
+                    from the last sync, kept when the calendar is unreachable
+    """
+    index = snapshot.get("index") or []
+    header = [norm(c) for c in (index[0] if index else [])][:3]
+    if header != HEADER:
+        raise NotAReleasePlan("INDEX does not look like a release plan "
+                              "(expected STYLE | RELEASE 1 | RELEASE 2)")
+    releases = releases_from_tabs(snapshot.get("tabs") or [], season)
+    by_tab = {norm(r.name): r for r in releases}
+    problems: list[dict] = []
+    links = _links(index, by_tab, styles, problems)
+    if calendar_error:
+        _keep_previous(releases, previous or {})
+        problems.append({"kind": "calendar_unreachable", "message": calendar_error})
+    elif calendar is not None:
+        problems += _merge_calendar(releases, calendar)
+    return Plan(releases, links, problems)
+
+
+def _links(index, by_tab, styles, problems) -> list[Link]:
+    """One link per (release, style). A name PDM has twice keeps the styles
+    that have colourways — an empty copy of a style is not what is released."""
+    by_name: dict[str, list] = {}
+    for s in styles:
+        by_name.setdefault(style_key(s["name"]), []).append(s)
+    links, seen = [], set()
+    for row_no, row in enumerate(index[1:], start=2):
+        name = style_key(row[0] if row else "")
+        if not name:
+            continue
+        targets = []
+        for slot in (1, 2):
+            value = " ".join(str(row[slot] if len(row) > slot else "").split())
+            if not value:
+                continue
+            tab = by_tab.get(norm(value))
+            if tab is None:
+                problems.append({"kind": "release_not_a_tab", "row": row_no,
+                                 "style": name, "value": value})
+                continue
+            targets.append((slot, tab.gid))
+        found = by_name.get(name, [])
+        if not found:
+            problems.append({"kind": "style_not_found", "row": row_no, "name": name})
+            continue
+        chosen = [s for s in found if s.get("colorways")] or found
+        if len(chosen) > 1:
+            problems.append({"kind": "style_ambiguous", "row": row_no, "name": name,
+                             "style_ids": sorted(s["id"] for s in chosen)})
+        for slot, gid in targets:
+            for s in chosen:
+                if (gid, s["id"]) in seen:
+                    continue
+                seen.add((gid, s["id"]))
+                links.append(Link(gid=gid, style_id=s["id"], slot=slot, sheet_row=row_no))
+    return links
+
+
+def _merge_calendar(releases, items) -> list[dict]:
+    """Placeholder until Task 4: the calendar is not merged yet."""
+    return []
+
+
+def _keep_previous(releases, previous) -> None:
+    """Placeholder until Task 4."""
