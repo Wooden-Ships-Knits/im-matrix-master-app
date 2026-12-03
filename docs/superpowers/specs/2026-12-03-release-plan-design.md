@@ -20,7 +20,7 @@ through a read-only API.
 | D2 | **Dates: from the sheet now, then the calendar.** Each release tab's row 4 holds its date. When the Marketing Calendar API is live, the release items on the same date supply the name, `tentative` and `cancelled`. |
 | D3 | **Synced into PDM's database.** An operator presses Sync; the page and the API read PDM's tables. If Google or the calendar is down, the last sync stays in place. |
 | D4 | **Consumer: the Blast Planner**, the project whose API proposal is `marketing-calendar.md`. It reads PDM with the existing `READ_TOKENS` (`blast-planner:<secret>`). |
-| D5 | The sheet is read as the service account `dialy-report-bot@dialy-report-automation.iam.gserviceaccount.com`. |
+| D5 | The sheet is read as **PDM's own service account**, `pdm-photos@ppic-tools.iam.gserviceaccount.com`, whose key is already in `credentials/` for the photos. There is no new key to fetch. (First proposed: `dialy-report-bot@dialy-report-automation…`; changed the same day because that key is not here.) |
 
 ## 3. The sheet as found (2026-12-03)
 
@@ -50,7 +50,7 @@ through a read-only API.
   release_plan/     release_plan/              styles + colourways
   sheet.py          calendar.py                (PDM database)
   Google Sheets     Marketing Calendar
-  (dialy-report-    GET /api/v1/blast-plan
+  (pdm-photos       GET /api/v1/blast-plan
    bot, read only)  (skipped while unset)
         └────────────────┼──────────────────────────┘
                          ▼
@@ -114,7 +114,7 @@ Each sync stores a list of problems, shown under "Needs checking" on the page:
 
 | Variable | Meaning |
 |---|---|
-| `RELEASE_PLAN_CREDENTIALS` | Path to the `dialy-report-bot` key JSON, e.g. `/app/credentials/dialy-report-bot.json`. The file goes in `credentials/`, which is gitignored and already mounted read-only into the backend. |
+| `RELEASE_PLAN_CREDENTIALS` | Path to a service account key JSON. **Empty = `GCS_CREDENTIALS`**, the `pdm-photos` key already used for the photos, so nothing new is needed. A different key can be named here later without a code change. `credentials/` is gitignored and already mounted read-only into the backend. |
 | `MARKETING_CALENDAR_URL` | Base URL, e.g. `https://marketing-calendar.pt-infashion.com`. While it is empty, the calendar step is skipped. |
 | `MARKETING_CALENDAR_TOKEN` | PDM's own token for the calendar, not the Blast Planner's. |
 | `PUBLIC_URL` | PDM's public base URL, used to make photo URLs absolute in `/api/v1`. While it is empty, the stored path (`/uploads/…`) is returned as it is. |
@@ -250,8 +250,9 @@ Authorization: Bearer blast-planner:<secret>
 
 | When | What happens |
 |---|---|
-| No `RELEASE_PLAN_CREDENTIALS`, or the file is missing | Sync answers 503 "Release plan credentials are not set up"; the old data is kept |
-| Sheet not shared with the service account (Google 403/404) | Sync answers 502 "The sheet is not shared with dialy-report-bot@…"; `last_error` is set and the old data kept |
+| Neither `RELEASE_PLAN_CREDENTIALS` nor `GCS_CREDENTIALS` is set, or the file is missing | Sync answers 503 "Release plan credentials are not set up"; the old data is kept |
+| Sheet not shared with the service account (Google 403/404) | Sync answers 502 "The sheet is not shared with <client_email from the key>"; `last_error` is set and the old data kept |
+| Sheets API not enabled in the key's project (Google 403 `SERVICE_DISABLED`) | 502 "Enable the Google Sheets API in project <project_id>"; the old data is kept |
 | Google times out or answers 5xx | 502 with Google's message; `last_error` is set and the old data kept |
 | INDEX header is not `STYLE, RELEASE 1, RELEASE 2, …` | 422 "INDEX does not look like a release plan"; nothing is written |
 | The calendar fails | The sync still succeeds, with a `calendar_unreachable` problem and the previous calendar fields kept |
@@ -271,8 +272,8 @@ Authorization: Bearer blast-planner:<secret>
 
 ## 10. Setup the user does
 
-1. Put the `dialy-report-bot` key JSON in `credentials/dialy-report-bot.json` and set `RELEASE_PLAN_CREDENTIALS`.
-2. Share each season's release-plan sheet with that service account (Viewer is enough).
+1. Enable the **Google Sheets API** in the `ppic-tools` project, if it is not on already.
+2. Share each season's release-plan sheet with `pdm-photos@ppic-tools.iam.gserviceaccount.com` (Viewer is enough).
 3. Set `READ_TOKENS=blast-planner:<secret>` and give the whole entry to the Blast Planner team. Set `PUBLIC_URL`.
 4. When the calendar is live:
    - Ask its owners for a second token, labelled `pdm`. Their proposal limits a token to one consumer.
