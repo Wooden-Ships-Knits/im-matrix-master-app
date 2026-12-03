@@ -47,16 +47,21 @@ SNAP = {"tabs": [{"gid": 1, "title": "INDEX"}, {"gid": 11, "title": "JAN 2-NH RE
 def test_round_trip(s99):
     sid, ((a, a_name, a_colour), (b, _, _)) = s99
     store.set_source(sid, "abc123")
+    cal = [{"id": "77", "type": "release", "date": "2099-01-02", "name": "NEW YEAR RELEASE"},
+           {"id": "78", "type": "release", "date": "2099-06-30", "name": "TBD", "tentative": True}]
     plan = build.build(SNAP, "S99", [{"id": a, "name": "A", "colorways": 2},
-                                     {"id": b, "name": "B", "colorways": 2}])
+                                     {"id": b, "name": "B", "colorways": 2}], calendar=cal)
     found = f"s99/colours/{view.slug(a_name)}_{view.slug(a_colour)}.jpg"
     store.save_plan(sid, plan, [found])
 
     page = store.page("S99")
     assert page["source"]["spreadsheet_id"] == "abc123" and page["source"]["synced_at"]
-    assert [r["name"] for r in page["releases"]] == ["JAN 2-NH REPEATS", "TBD-ESS NEW"]
+    assert [r["name"] for r in page["releases"]] == ["NEW YEAR RELEASE", "TBD", "TBD-ESS NEW"]
     jan2 = page["releases"][0]
-    assert jan2["id"] == "S99:11" and jan2["date"] == "2099-01-02"
+    assert jan2["id"] == "S99:cal-77" and jan2["date"] == "2099-01-02"
+    assert jan2["calendar_id"] == "77" and jan2["tabs"] == ["JAN 2-NH REPEATS"]
+    assert {s["tab"] for s in jan2["styles"]} == {"JAN 2-NH REPEATS"}
+    assert page["releases"][1]["tentative"] and page["releases"][1]["styles"] == []
     assert [s["style_id"] for s in jan2["styles"]] == [a, b]
     # Only SY colours, and the one named in the bucket has that photo.
     colour = next(c for c in jan2["styles"][0]["colors"] if c["name"] == a_colour)
@@ -64,19 +69,19 @@ def test_round_trip(s99):
     assert page["problems"] == [{"kind": "style_not_found", "row": 4, "name": "NOPE"}]
 
     rows = store.releases(start=date(2099, 1, 1), end=date(2099, 1, 31))
-    assert [r["name"] for r in rows] == ["JAN 2-NH REPEATS"]
+    assert [r["name"] for r in rows] == ["NEW YEAR RELEASE"]
     assert store.synced_at(["S99"]) is not None
-    assert store.previous_calendar(sid)[11]["calendar_ids"] == []
 
     store.save_error(sid, "boom")
     assert store.page("S99")["source"]["last_error"] == "boom"
     # A second sync replaces the first; it does not add to it.
     store.save_plan(sid, plan)
     again = store.page("S99")
-    assert len(again["releases"]) == 2 and again["source"]["last_error"] is None
+    assert len(again["releases"]) == 3 and again["source"]["last_error"] is None
 
 
 def test_unknown_season_and_no_source(s99):
     assert store.page("S98") is None
     page = store.page("S99")
-    assert page == {"season": "S99", "source": None, "problems": [], "releases": []}
+    assert page["source"] is None and page["problems"] == [] and page["releases"] == []
+    assert page["season"] == "S99" and "calendar" in page

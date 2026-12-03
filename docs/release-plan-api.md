@@ -30,10 +30,11 @@ Accept: application/json
   "date_time_zone": "America/New_York",
   "releases": [
     {
-      "id": "S27:429862976",
+      "id": "S27:cal-4675",
       "season": "S27",
-      "name": "JAN 9-VAL&AM REPEAT",
-      "calendar_names": ["V DAY RELEASE / REPEATS AMERICANA RELEASE"],
+      "name": "V DAY RELEASE / REPEATS AMERICANA RELEASE",
+      "calendar_id": "4675",
+      "tabs": ["JAN 9-VAL&AM REPEAT", "TBD JAN 9-VAL NEW", "JAN 9&10-TBD"],
       "date": "2027-01-09",
       "end_date": null,
       "tentative": false,
@@ -44,6 +45,7 @@ Accept: application/json
           "name": "AMERICAN DREAM CREW CHUNKY COTTON",
           "collection": "AMERICANA",
           "slot": 1,
+          "tab": "JAN 9-VAL&AM REPEAT",
           "photo_url": "https://<PDM>/uploads/s27/american-dream-crew_navy.jpg",
           "colors": [
             { "name": "NAVY", "photo_url": "https://<PDM>/uploads/s27/american-dream-crew_navy.jpg" },
@@ -71,13 +73,14 @@ Accept: application/json
 
 | Field | Type | Meaning |
 |---|---|---|
-| `id` | string | `<season>:<sheet tab id>`. Stable when the tab is renamed or its date moves |
+| `id` | string | `<season>:cal-<calendar id>` for a Marketing Calendar release; `<season>:tab-<sheet tab id>` for a sheet tab the calendar has no release for |
 | `season` | string | `S27`, `F27` … |
-| `name` | string | The release tab's title, as the team wrote it |
-| `calendar_names` | array of strings | The Marketing Calendar's release items on this date. Empty until PDM reads the calendar |
-| `date`, `end_date` | `YYYY-MM-DD`; `end_date` may be null | The day(s) of the release. `end_date` is null for one day |
-| `tentative` | boolean | Not confirmed: "TBD" in the tab title, or the calendar says so |
-| `cancelled` | boolean | Every calendar item on this date is cancelled |
+| `name` | string | The Marketing Calendar's name for the release (or the tab's title, for a tab the calendar does not have) |
+| `calendar_id` | string or null | The Marketing Calendar item's `id`: join on this. Null for a tab the calendar does not have |
+| `tabs` | array of strings | The release-plan sheet's tabs whose styles are in this release. Empty when the sheet has no tab for the date yet |
+| `date`, `end_date` | `YYYY-MM-DD`; `end_date` may be null | The day(s) of the release, from the calendar |
+| `tentative` | boolean | From the calendar (or "TBD" in the title, for a tab the calendar does not have) |
+| `cancelled` | boolean | From the calendar |
 | `styles` | array | In the order of the team's INDEX |
 
 ### Style
@@ -88,6 +91,7 @@ Accept: application/json
 | `name` | string | The style name |
 | `collection` | string or null | PDM's collection |
 | `slot` | 1 or 2 | Which release this is for the style: its first, or its second |
+| `tab` | string | The sheet tab that put the style in this release |
 | `photo_url` | string or null | The style's photo |
 | `colors` | array of `{name, photo_url}` | The style's colours **on SY**, as PDM's SY-AV sheet shows them (the release plan names styles, not colours). May be empty: the style is not on SY. A colour's `photo_url` is its own photo (PDM's, or the one in PDM's photo store named for the style and colour); the style's first colour falls back to the style photo, because that is the colour it was shot in; otherwise null |
 

@@ -2,9 +2,10 @@
 
 The contract is the Blast Planner's proposal (marketing-calendar.md):
 GET /api/v1/blast-plan?from=&to= with a bearer token, JSON back. PDM keeps
-only the `release` items, to name and confirm the dates the sheet already
-has. With MARKETING_CALENDAR_URL unset this is never called, and the sync
-uses the sheet alone.
+only the `release` items, which are the season's releases, and the `sale`
+items, which say which of the sheet's SALE tabs are sales rather than
+releases. With MARKETING_CALENDAR_URL unset this is never called, and the
+sync uses the sheet alone.
 """
 import json
 import urllib.error
@@ -57,14 +58,18 @@ def _code(exc) -> str:
         return "no error code"
 
 
+KEEP = ("release", "sale")
+
+
 def releases(body) -> list[dict]:
-    """The release items that carry a real date. Anything else is dropped."""
+    """The release and sale items that carry a real date. Blasts, holidays
+    and anything else are dropped."""
     items = body.get("items") if isinstance(body, dict) else None
     if not isinstance(items, list):
         raise CalendarError("Marketing Calendar sent something that is not a plan")
     out = []
     for i in items:
-        if not isinstance(i, dict) or i.get("type") != "release":
+        if not isinstance(i, dict) or i.get("type") not in KEEP:
             continue
         try:
             date.fromisoformat(str(i.get("date")))

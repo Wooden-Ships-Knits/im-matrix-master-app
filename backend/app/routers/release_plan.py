@@ -1,5 +1,5 @@
-"""The release plan: three routes for the PDM page, and /api/v1 for the
-Blast Planner.
+"""The release plan: two routes for the PDM page, and /api/v1 for the
+Blast Planner. The season's sheet is set in RELEASE_PLAN_SHEETS, not here.
 
 /api/v1 speaks the shape the Blast Planner's own proposal uses for the
 Marketing Calendar (marketing-calendar.md): errors as {"error": {"code",
@@ -19,29 +19,16 @@ router = APIRouter(tags=["release-plan"])
 
 @router.get("/api/release-plan")
 def page(season: str = Query(...)):
-    """The page for one season: the sheet, the last sync, releases, problems."""
+    """The page for one season: its sources, the last sync, releases, problems."""
     body = store.page(season)
     if body is None:
         raise HTTPException(404, f"No season {season}")
     return body
 
 
-@router.put("/api/release-plan/source")
-def set_source(payload: dict = Body(...)):
-    """{season, sheet}: link a season to its sheet, by URL or bare id."""
-    se = store.season(payload.get("season"))
-    if not se:
-        raise HTTPException(404, f"No season {payload.get('season')}")
-    sid = view.sheet_id(payload.get("sheet"))
-    if not sid:
-        raise HTTPException(400, "That is not a Google Sheets link")
-    store.set_source(se["id"], sid)
-    return store.page(se["code"])
-
-
 @router.post("/api/release-plan/sync")
 def run_sync(payload: dict = Body(...)):
-    """{season}: read the sheet (and the calendar) now."""
+    """{season}: read the calendar, the sheet and the photo list now."""
     try:
         return sync.run(payload.get("season") or "")
     except sync.SyncError as exc:

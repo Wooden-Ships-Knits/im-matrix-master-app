@@ -228,14 +228,11 @@ export const api = {
   // than a missing token.
   deleteReport: (id) => request(`/api/reports/${id}`, { method: 'DELETE' }),
 
-  // The season's release plan, synced from its Google Sheet
-  // (routers/release_plan.py). The link and the sync are operator-only.
+  // The season's release plan: the Marketing Calendar's releases with the
+  // styles its sheet puts in them (routers/release_plan.py). Sync is
+  // operator-only; the sheet is set on the server, not here.
   releasePlan: (season) =>
     request(`/api/release-plan?season=${encodeURIComponent(season)}`),
-  setReleasePlanSheet: (season, sheet) =>
-    request('/api/release-plan/source', {
-      method: 'PUT', body: JSON.stringify({ season, sheet }),
-    }),
   syncReleasePlan: (season) =>
     request('/api/release-plan/sync', {
       method: 'POST', body: JSON.stringify({ season }),
