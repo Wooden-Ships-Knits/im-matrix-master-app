@@ -51,7 +51,7 @@ through a read-only API.
   sheet.py          calendar.py                (PDM database)
   Google Sheets     Marketing Calendar
   (pdm-photos       GET /api/v1/blast-plan
-   bot, read only)  (skipped while unset)
+   SA, read only)   (skipped while unset)
         └────────────────┼──────────────────────────┘
                          ▼
                  release_plan/build.py  (pure: no I/O)
