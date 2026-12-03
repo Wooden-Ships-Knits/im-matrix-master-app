@@ -125,6 +125,7 @@ def test_api_body():
                 "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
                 "collection": "AMERICANA", "slot": 1, "tab": "JAN 9-VAL&AM REPEAT",
                 "photo_url": "https://pdm.example.com/uploads/s27/a.jpg",
+                "release_photo": None,
                 "colors": [
                     {"name": "NAVY", "photo_url": "https://pdm.example.com/uploads/s27/a.jpg"},
                     {"name": "BREAKER WHITE", "photo_url": None}],
@@ -132,3 +133,22 @@ def test_api_body():
         }],
     }
     assert view.api_body([], None, "", datetime(2026, 12, 3, tzinfo=timezone.utc))["synced_at"] is None
+
+
+def test_a_release_photo_is_the_photo_of_the_colour_it_was_tagged_with():
+    colors = [{"name": "NAVY", "photo_url": "/uploads/own.jpg", "first": True},
+              {"name": "RED", "photo_url": None, "first": False}]
+    tagged = {"NAVY": "/uploads/s27/release-plan/group.jpg"}
+    out = view.colour_photos(None, colors, {}, "X", 1, tagged)
+    assert [c["photo_url"] for c in out] == ["/uploads/s27/release-plan/group.jpg", None]
+
+
+def test_release_photo_names_are_readable_and_unique():
+    a = view.release_photo_name("S27", ["BEACH V COTTON", "HEART TEE COTTON"], "abc123")
+    assert a == "s27/release-plan/beach-v-cotton+heart-tee-cotton-abc123.jpg"
+    many = view.release_photo_name("S27", [f"STYLE {n}" for n in range(9)], "t")
+    assert many.startswith("s27/release-plan/style-0+style-1+style-2+6-more-t")
+
+
+def test_a_release_photo_keeps_the_type_it_was_stored_as():
+    assert view.release_photo_name("S27", ["X"], "t", ".png") == "s27/release-plan/x-t.png"

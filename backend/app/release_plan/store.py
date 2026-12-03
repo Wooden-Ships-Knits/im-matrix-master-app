@@ -125,6 +125,26 @@ def set_note(season_id, key, style_id, note) -> None:
                     (season_id, key, style_id, note))
 
 
+def season_style_names(season_id, style_ids) -> dict:
+    """{style id: name} for those of these ids that are styles of the season."""
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT id, style_name FROM styles WHERE season_id = %s AND id = ANY(%s)",
+                    (season_id, list(style_ids)))
+        return dict(cur.fetchall())
+
+
+def add_release_photo(season_id, path, tags) -> int:
+    """One photo and its styles, [(style_id, colour or None)], together."""
+    with transaction() as conn, conn.cursor() as cur:
+        cur.execute("INSERT INTO release_plan_photos (season_id, path) VALUES (%s, %s) RETURNING id",
+                    (season_id, path))
+        photo_id = cur.fetchone()[0]
+        cur.executemany("""INSERT INTO release_plan_photo_styles (photo_id, style_id, colour)
+                           VALUES (%s, %s, %s)""",
+                        [(photo_id, style_id, colour) for style_id, colour in tags])
+        return photo_id
+
+
 def save_error(season_id, message) -> None:
     """A sync that failed: say so, and leave the last good plan alone."""
     with transaction() as conn, conn.cursor() as cur:
@@ -190,6 +210,17 @@ def releases(season_id=None, start=None, end=None) -> list[dict]:
             WHERE rps.release_plan_id = ANY(%s)
             ORDER BY rps.sheet_row, s.id""", ([r["id"] for r in rows],))
         found = cur.fetchall()
+        # The newest release-plan photo tagged with each style (and colour).
+        cur.execute("""SELECT DISTINCT ON (t.style_id, coalesce(t.colour, ''))
+                              t.style_id, t.colour, p.path
+                       FROM release_plan_photo_styles t
+                       JOIN release_plan_photos p ON p.id = t.photo_id
+                       WHERE t.style_id = ANY(%s)
+                       ORDER BY t.style_id, coalesce(t.colour, ''), p.uploaded_at DESC, p.id DESC""",
+                    (list({s["style_id"] for s in found}),))
+        tagged = {}
+        for t in cur.fetchall():
+            tagged.setdefault(t["style_id"], {})[t["colour"]] = t["path"]
         cur.execute("""SELECT season_id, colour_photos FROM release_plan_sources
                        WHERE season_id = ANY(%s)""",
                     (list({r["season_id"] for r in rows}),))
@@ -197,9 +228,13 @@ def releases(season_id=None, start=None, end=None) -> list[dict]:
         by_id = {r["id"]: r for r in rows}
         for s in found:
             release = by_id[s.pop("release_plan_id")]
+            mine = tagged.get(s["style_id"], {})
+            # A photo of the style, or failing that the newest of it in any colour.
+            s["release_photo"] = mine.get(None) or next(iter(mine.values()), None)
             s["colors"] = view.colour_photos(s["photo_url"], s["colors"],
                                              files.get(release["season_id"]),
-                                             s["name"], s["style_id"])
+                                             s["name"], s["style_id"],
+                                             {c: u for c, u in mine.items() if c})
             release["styles"].append(s)
     return rows
 

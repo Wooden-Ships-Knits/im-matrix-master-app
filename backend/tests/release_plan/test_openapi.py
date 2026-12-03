@@ -32,7 +32,7 @@ def test_every_field_the_contract_promises_is_in_the_schema():
         "id", "season", "name", "calendar_id", "tabs", "date", "end_date",
         "tentative", "cancelled", "styles"}
     assert set(schema("Style")["properties"]) == {
-        "style_id", "name", "collection", "slot", "tab", "photo_url", "colors"}
+        "style_id", "name", "collection", "slot", "tab", "photo_url", "release_photo", "colors"}
     assert set(schema("Colour")["properties"]) == {"name", "photo_url"}
     assert set(schema("Error")["properties"]["error"]["$ref"].split("/")[-1:]) == {"ErrorDetail"}
 

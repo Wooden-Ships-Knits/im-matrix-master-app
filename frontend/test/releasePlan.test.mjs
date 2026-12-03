@@ -70,3 +70,11 @@ test('a card shows an SY colour, not the sample colour off SY', async () => {
   assert.deepEqual(cardPhoto(noneShot), { url: '/uploads/main.jpg', colour: null });
   assert.deepEqual(cardPhoto({ photo_url: null, colors: [] }), { url: '', colour: null });
 });
+
+test('a photo uploaded on the release plan is the card photo', async () => {
+  const { cardPhoto } = await import('../src/releasePlan.js');
+  assert.deepEqual(
+    cardPhoto({ release_photo: '/uploads/s27/release-plan/a+b-t.jpg', photo_url: '/m.jpg',
+      colors: [{ name: 'NAVY', photo_url: '/n.jpg' }] }),
+    { url: '/uploads/s27/release-plan/a+b-t.jpg', colour: null });
+});

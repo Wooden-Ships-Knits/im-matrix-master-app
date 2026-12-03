@@ -4,17 +4,15 @@ import { api } from '../api.js';
 import { Combo, useToast } from '../components/ui.jsx';
 
 /**
- * Upload a photo from the Release Plan: pick the style by typing its name,
- * pick what the photo is of — the style itself, or one of its colours — and
- * choose the file.
+ * Upload a photo for the release plan and tag it with the styles in it.
  *
- * The same two routes the SY-AV sheet and the style editor use
- * (routers/uploads.py), so the photo is the style's or the colour's own
- * from then on, everywhere in PDM, and shows on the release plan at once —
- * no Sync needed, because the page reads those photos as it draws.
+ * One photo can show several styles — a model in two sweaters, a flat lay of
+ * three — so styles are a list: at least one, as many as the photo shows,
+ * each found by typing its name and each with the colour it is in on the
+ * photo, if that matters. The photo goes to the season's release-plan folder
+ * in the bucket (routers/release_plan.py) and becomes the card photo of
+ * every style tagged; it does not replace anyone's product photo.
  */
-const MAIN = '__main__';
-
 // "MARINA CREW MERCER" twice in one season is two styles; the label has to
 // tell them apart, so a repeated name carries its id.
 export const styleLabels = (styles = []) => {
@@ -29,13 +27,11 @@ export const styleLabels = (styles = []) => {
 export default function ReleasePhotoUpload({ season, onUploaded, onClose }) {
   const toast = useToast();
   const [styles, setStyles] = useState([]);
-  const [label, setLabel] = useState('');
-  const [style, setStyle] = useState(null);       // the style picked, with its colourways
-  const [target, setTarget] = useState(MAIN);
+  // The styles in the photo: [{ id, label, colorways, colour }]
+  const [tags, setTags] = useState([]);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
-  // Bumped after an upload: a new key is a new, empty file input.
   const [fileKey, setFileKey] = useState(0);
 
   useEffect(() => {
@@ -50,16 +46,19 @@ export default function ReleasePhotoUpload({ season, onUploaded, onClose }) {
     () => styleLabels([...styles].sort((a, b) => a.name.localeCompare(b.name))),
     [styles]);
   const idOf = useMemo(() => Object.fromEntries(labels.map((l) => [l.label, l.id])), [labels]);
+  const taken = new Set(tags.map((t) => t.id));
+  const options = labels.filter((l) => !taken.has(l.id)).map((l) => l.label);
 
-  const pickStyle = (picked) => {
-    setLabel(picked);
-    setStyle(null);
-    setTarget(MAIN);
-    const id = idOf[picked];
-    if (!id) return;
-    api.getStyle(id).then((s) => setStyle({ id, colorways: s?.colorways || [] }))
-      .catch((err) => toast?.(err.message || 'Could not load that style', 'error'));
+  const addStyle = (label) => {
+    const id = idOf[label];
+    if (!id || taken.has(id)) return;
+    setTags((ts) => [...ts, { id, label, colorways: [], colour: '' }]);
+    api.getStyle(id)
+      .then((s) => setTags((ts) => ts.map((t) => (t.id === id ? { ...t, colorways: s?.colorways || [] } : t))))
+      .catch(() => {});
   };
+  const setColour = (id, colour) => setTags((ts) => ts.map((t) => (t.id === id ? { ...t, colour } : t)));
+  const remove = (id) => setTags((ts) => ts.filter((t) => t.id !== id));
 
   useEffect(() => {
     if (!file) { setPreview(''); return undefined; }
@@ -68,15 +67,18 @@ export default function ReleasePhotoUpload({ season, onUploaded, onClose }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  const ready = tags.length > 0 && file && !busy;
+
   const upload = async () => {
-    if (!style || !file) return;
+    if (!ready) return;
     setBusy(true);
     try {
-      if (target === MAIN) await api.uploadImage(style.id, file);
-      else await api.uploadColorwayImage(style.id, target, file);
-      toast?.(`Photo saved for ${label}${target === MAIN ? '' : ` — ${target}`}`);
+      await api.uploadReleasePhoto(season,
+        tags.map((t) => ({ style_id: t.id, colour: t.colour || null })), file);
+      toast?.(`Photo saved for ${tags.length} style${tags.length === 1 ? '' : 's'}`);
       setFile(null);
       setFileKey((k) => k + 1);
+      setTags([]);
       onUploaded?.();
     } catch (err) {
       toast?.(err.message || 'Upload failed', 'error');
@@ -93,41 +95,53 @@ export default function ReleasePhotoUpload({ season, onUploaded, onClose }) {
           <X size={15} />
         </button>
       </header>
+
       <div className="rp-upload-grid">
-        <label className="rp-upload-field">
-          <span>Style</span>
-          <Combo value={label} onChange={setLabel} onSelect={pickStyle} allowNew={false}
-            options={labels.map((l) => l.label)}
-            placeholder={styles.length ? `Type to search ${styles.length} styles in ${season}` : 'Loading styles…'} />
-        </label>
-        <label className="rp-upload-field">
-          <span>Photo of</span>
-          <select className="input" value={target} disabled={!style}
-            onChange={(e) => setTarget(e.target.value)}>
-            <option value={MAIN}>The style (main photo)</option>
-            {(style?.colorways || []).map((c) => (
-              <option key={c.name} value={c.name}>
-                {c.name}{c.whs_channel ? ` · ${c.whs_channel}` : ''}{c.photo_url ? ' · has a photo' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="rp-upload-field">
-          <span>File</span>
+        <div className="rp-upload-field">
+          <span>Styles in the photo <b className="rp-req">required</b></span>
+          <Combo value="" onChange={() => {}} onSelect={addStyle} allowNew={false} options={options}
+            placeholder={styles.length ? `Type to add a style — ${styles.length} in ${season}` : 'Loading styles…'} />
+          {tags.length === 0 ? (
+            <p className="rp-upload-empty">Add at least one style. Add more if the photo shows more.</p>
+          ) : (
+            <ul className="rp-tags">
+              {tags.map((t) => (
+                <li key={t.id} className="rp-tag">
+                  <span className="rp-tag-name">{t.label}</span>
+                  <select className="input" value={t.colour} aria-label={`Colour of ${t.label}`}
+                    onChange={(e) => setColour(t.id, e.target.value)}>
+                    <option value="">Any colour</option>
+                    {t.colorways.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.name}{c.whs_channel ? ` · ${c.whs_channel}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="rp-tag-x" aria-label={`Remove ${t.label}`}
+                    onClick={() => remove(t.id)}><X size={14} /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="rp-upload-field">
+          <span>File <b className="rp-req">required</b></span>
           <input key={fileKey} className="input" type="file" accept="image/jpeg,image/png,image/webp"
-            disabled={!style} onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        </label>
-        <div className="rp-upload-go">
-          {preview && <img src={preview} alt="" className="rp-upload-preview" />}
-          <button type="button" className="btn btn-save" disabled={!style || !file || busy}
-            onClick={upload}>
-            <Upload size={15} /> {busy ? 'Uploading…' : 'Upload'}
-          </button>
+            onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <div className="rp-upload-go">
+            {preview && <img src={preview} alt="" className="rp-upload-preview" />}
+            <button type="button" className="btn btn-save" disabled={!ready} onClick={upload}
+              title={tags.length ? undefined : 'Add at least one style first'}>
+              <Upload size={15} /> {busy ? 'Uploading…' : `Upload${tags.length > 1 ? ` for ${tags.length} styles` : ''}`}
+            </button>
+          </div>
         </div>
       </div>
       <p className="rp-upload-note">
-        JPEG, PNG or WebP. A colour&rsquo;s photo replaces the one it had, and shows on every
-        release that colour is in, straight away.
+        JPEG, PNG or WebP. The photo is kept in the season&rsquo;s release-plan folder and becomes the
+        card photo of every style above; a colour chosen for a style makes it that colour&rsquo;s photo
+        too. Product photos are not replaced.
       </p>
     </section>
   );
