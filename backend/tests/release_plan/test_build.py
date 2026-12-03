@@ -76,3 +76,65 @@ def test_calendar_range_spans_the_dated_tabs():
     rel = build.releases_from_tabs(SNAP["tabs"], "S27")
     assert build.calendar_range(rel) == (date(2027, 1, 2), date(2027, 6, 13))
     assert build.calendar_range([]) is None
+
+
+# ------------------------------------------------------------------ INDEX
+def test_every_index_cell_that_names_a_tab_becomes_a_link():
+    plan = build.build(SNAP, "S27", ALL)
+    # 114 RELEASE 1 cells, one of which is a colour, and 11 RELEASE 2 cells.
+    assert len(plan.links) == 113 + 11
+    rel = by_name(plan.releases)
+    crop = sorted((k.slot, k.gid) for k in plan.links
+                  if k.style_id == IDS["CROP BOYFRIEND CREW COTTON"])
+    assert crop == [(1, rel["JAN 2-NH REPEATS"].gid), (2, rel["TBD-ESS NEW"].gid)]
+
+
+def test_a_value_that_is_not_a_tab_is_a_problem():
+    plan = build.build(SNAP, "S27", ALL)
+    assert {"kind": "release_not_a_tab", "row": 85, "style": "PERFECT TEE COTTON",
+            "value": "DARKEST INDIGO"} in plan.problems
+
+
+def test_index_names_that_drift_from_the_tab_still_match():
+    plan = build.build(SNAP, "S27", ALL)
+    rel = by_name(plan.releases)
+    bumble = [k.gid for k in plan.links if k.style_id == IDS["BUMBLE BEE CREW CHUNKY COTTON"]]
+    assert bumble == [rel["TBD FEB 6 - BL"].gid]
+
+
+def test_styles_pdm_does_not_have_are_problems_not_links():
+    styles = [s for s in ALL if s["name"] != "SUNRISE ZIP HOODIE COTTON"]
+    plan = build.build(SNAP, "S27", styles)
+    assert {"kind": "style_not_found", "row": 108,
+            "name": "SUNRISE ZIP HOODIE COTTON"} in plan.problems
+    assert len(plan.links) == 124 - 1
+
+
+def test_style_names_match_ignoring_case_and_spacing():
+    styles = [{"id": 1, "name": "  marina crew   mercer ", "colorways": 3}]
+    plan = build.build(SNAP, "S27", styles)
+    assert [k.style_id for k in plan.links] == [1]
+
+
+def test_two_styles_of_one_name_keep_the_one_with_colourways():
+    styles = [{"id": 1, "name": "MARINA CREW MERCER", "colorways": 6},
+              {"id": 2, "name": "MARINA CREW MERCER", "colorways": 0}]
+    plan = build.build(SNAP, "S27", styles)
+    assert [k.style_id for k in plan.links] == [1]
+    assert not [p for p in plan.problems if p["kind"] == "style_ambiguous"]
+
+
+def test_two_styles_both_with_colourways_are_both_linked_and_reported():
+    styles = [{"id": 1, "name": "MARINA CREW MERCER", "colorways": 6},
+              {"id": 2, "name": "MARINA CREW MERCER", "colorways": 1}]
+    plan = build.build(SNAP, "S27", styles)
+    assert sorted(k.style_id for k in plan.links) == [1, 2]
+    assert {"kind": "style_ambiguous", "row": 69, "name": "MARINA CREW MERCER",
+            "style_ids": [1, 2]} in plan.problems
+
+
+def test_an_index_that_is_not_a_release_plan_is_refused():
+    with pytest.raises(build.NotAReleasePlan):
+        build.build({"tabs": SNAP["tabs"], "index": [["NAME", "DATE"]]}, "S27", ALL)
+    with pytest.raises(build.NotAReleasePlan):
+        build.build({"tabs": SNAP["tabs"], "index": []}, "S27", ALL)
