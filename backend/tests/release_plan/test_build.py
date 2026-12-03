@@ -211,3 +211,11 @@ def test_two_calendar_releases_on_one_day():
     assert by_name(plan.releases)["A"].tabs == ["JAN 2-NH REPEATS"]
     assert {"kind": "two_calendar_releases", "release": "JAN 2-NH REPEATS",
             "date": "2027-01-02", "calendar_ids": ["1", "2"]} in plan.problems
+
+
+def test_the_sheet_note_travels_with_the_style():
+    plan = build.build(SNAP, "S27", ALL, calendar=CAL)
+    notes = {k.style_id: k.sheet_note for k in plan.links if k.sheet_note}
+    assert notes[IDS["ANCHOR BACK V COTTON"]] == "TBD STYLE & COLOR"
+    assert notes[IDS["FLAG CREW COTTON"]] == "TBD SY"
+    assert IDS["AMERICANA V COTTON"] not in notes

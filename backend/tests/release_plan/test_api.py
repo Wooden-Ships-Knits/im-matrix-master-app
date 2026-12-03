@@ -89,3 +89,41 @@ def test_the_sheet_link_cannot_be_set_from_outside(client):
                    headers={"Authorization": "Bearer nope"})
     assert r.status_code == 401
     assert all(getattr(rt, "path", "") != "/api/release-plan/source" for rt in client.app.routes)
+
+
+
+
+
+def operator(monkeypatch):
+    from app.auth import OPERATOR as ROLE, issue
+    return {"Authorization": f"Bearer {issue(ROLE)['token']}"}
+
+
+def test_an_operator_writes_a_note(client, monkeypatch):
+    saved = {}
+    monkeypatch.setattr(store, "season", lambda code: {"id": 3, "code": "S27"} if code == "S27" else None)
+    monkeypatch.setattr(store, "release_exists", lambda sid, key: key == "cal-4675")
+    monkeypatch.setattr(store, "set_note", lambda sid, key, style, note: saved.update(
+        args=(sid, key, style, note)))
+    body = {"season": "S27", "release": "cal-4675", "style_id": 4812, "note": "  hero of the blast "}
+    r = client.put("/api/release-plan/note", json=body, headers=operator(monkeypatch))
+    assert r.status_code == 200 and r.json() == {"note": "hero of the blast"}
+    assert saved["args"] == (3, "cal-4675", 4812, "hero of the blast")
+
+
+def test_a_note_needs_a_real_release_and_a_sane_length(client, monkeypatch):
+    monkeypatch.setattr(store, "season", lambda code: {"id": 3, "code": "S27"})
+    monkeypatch.setattr(store, "release_exists", lambda sid, key: key == "cal-4675")
+    monkeypatch.setattr(store, "set_note", lambda *a: pytest.fail("must not save"))
+    h = operator(monkeypatch)
+    r = client.put("/api/release-plan/note", json={"season": "S27", "release": "cal-1", "style_id": 1,
+                                                   "note": "x"}, headers=h)
+    assert r.status_code == 404
+    r = client.put("/api/release-plan/note", json={"season": "S27", "release": "cal-4675", "style_id": 1,
+                                                   "note": "x" * 501}, headers=h)
+    assert r.status_code == 400
+
+
+def test_a_read_token_cannot_write_a_note(client):
+    r = client.put("/api/release-plan/note", json={}, headers=AUTH)
+    assert r.status_code == 403

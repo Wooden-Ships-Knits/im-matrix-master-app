@@ -91,15 +91,38 @@ def save_plan(season_id, plan, colour_photos=()) -> None:
                          r.end_date, r.tentative, r.cancelled, r.sort_order))
             ids[r.key] = cur.fetchone()[0]
         cur.executemany("""INSERT INTO release_plan_styles
-                               (release_plan_id, style_id, slot, sheet_row, tab)
-                           VALUES (%s, %s, %s, %s, %s)""",
-                        [(ids[k.key], k.style_id, k.slot, k.sheet_row, k.tab)
+                               (release_plan_id, style_id, slot, sheet_row, tab, sheet_note)
+                           VALUES (%s, %s, %s, %s, %s, %s)""",
+                        [(ids[k.key], k.style_id, k.slot, k.sheet_row, k.tab,
+                          k.sheet_note or None)
                          for k in plan.links])
         cur.execute("""UPDATE release_plan_sources
                        SET synced_at = now(), problems = %s, colour_photos = %s,
                            last_error = NULL, last_error_at = NULL
                        WHERE season_id = %s""",
                     (Jsonb(plan.problems), Jsonb(list(colour_photos)), season_id))
+
+
+def release_exists(season_id, key) -> bool:
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM release_plans WHERE season_id = %s AND key = %s",
+                    (season_id, key))
+        return cur.fetchone() is not None
+
+
+def set_note(season_id, key, style_id, note) -> None:
+    """The team's note on a style in a release. An empty note removes it."""
+    with transaction() as conn, conn.cursor() as cur:
+        if not note:
+            cur.execute("""DELETE FROM release_plan_notes
+                           WHERE season_id = %s AND release_key = %s AND style_id = %s""",
+                        (season_id, key, style_id))
+            return
+        cur.execute("""INSERT INTO release_plan_notes (season_id, release_key, style_id, note)
+                       VALUES (%s, %s, %s, %s)
+                       ON CONFLICT (season_id, release_key, style_id)
+                       DO UPDATE SET note = EXCLUDED.note, updated_at = now()""",
+                    (season_id, key, style_id, note))
 
 
 def save_error(season_id, message) -> None:
@@ -145,7 +168,8 @@ def releases(season_id=None, start=None, end=None) -> list[dict]:
             return rows
         # The style's own order is the Matrix's: sort_order, then name.
         cur.execute(f"""
-            SELECT rps.release_plan_id, rps.slot, rps.tab, s.id AS style_id,
+            SELECT rps.release_plan_id, rps.slot, rps.tab, rps.sheet_note, n.note,
+                   s.id AS style_id,
                    s.style_name AS name, c.name AS collection, s.photo_url,
                    coalesce((SELECT jsonb_agg(jsonb_build_object(
                                         'name', cw.ws_tag_color, 'photo_url', cw.photo_url,
@@ -157,7 +181,11 @@ def releases(season_id=None, start=None, end=None) -> list[dict]:
                              WHERE {SY_COLOURS}),
                             '[]'::jsonb) AS colors
             FROM release_plan_styles rps
+            JOIN release_plans rp ON rp.id = rps.release_plan_id
             JOIN styles s ON s.id = rps.style_id
+            LEFT JOIN release_plan_notes n
+                   ON n.season_id = rp.season_id AND n.release_key = rp.key
+                  AND n.style_id = s.id
             LEFT JOIN collections c ON c.id = s.collection_id
             WHERE rps.release_plan_id = ANY(%s)
             ORDER BY rps.sheet_row, s.id""", ([r["id"] for r in rows],))
@@ -206,5 +234,16 @@ def page(code) -> dict | None:
             "last_error_at": view.utc(src["last_error_at"]),
         },
         "problems": src["problems"] if src else [],
-        "releases": [view.api_release(r, None) for r in releases(season_id=se["id"])],
+        "releases": [_with_notes(view.api_release(r, None), r)
+                     for r in releases(season_id=se["id"])],
     }
+
+
+def _with_notes(out, row) -> dict:
+    """The page's release: the API's, plus the release's key and each style's
+    notes, which are for the team and not part of /api/v1."""
+    out["key"] = row["key"]
+    for style, src in zip(out["styles"], row["styles"]):
+        style["note"] = src.get("note")
+        style["sheet_note"] = src.get("sheet_note")
+    return out

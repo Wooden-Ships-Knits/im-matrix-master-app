@@ -4360,20 +4360,25 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rp-badge { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; background: var(--inset); color: var(--muted); border: 1px solid var(--border); }
 .rp-badge-cancel { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 .rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 14px; }
-.rp-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: inherit; text-decoration: none; transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease); }
+.rp-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease); }
 .rp-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
-.rp-card:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rp-card-link { display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; border-radius: 8px; }
+.rp-card-link:hover .rp-name { text-decoration: underline; }
+.rp-card-link:focus-visible { outline: 0; box-shadow: var(--focus); }
 .rp-photo { aspect-ratio: 3 / 4; border-radius: 8px; background: var(--inset); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: 0.8rem; }
 .rp-photo img { width: 100%; height: 100%; object-fit: cover; }
 .rp-name { font-family: var(--display); font-size: 0.95rem; line-height: 1.25; }
 .rp-meta { display: flex; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 0.8rem; }
 .rp-slot { color: var(--tan); font-weight: 600; }
+.rp-colors li { display: contents; }
 .rp-colors { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-.rp-color { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 2px; border-radius: 999px; background: var(--inset); font-size: 0.72rem; max-width: 100%; }
+.rp-color { border: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 2px; border-radius: 999px; background: var(--inset); font-size: 0.72rem; max-width: 100%; }
 .rp-color img, .rp-color i { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; background: var(--tile); }
 .rp-nosheet { margin-top: 18px; border-left: 4px solid var(--tan); line-height: 1.6; }
 .rp-nosheet code { font-size: 0.85em; background: var(--inset); padding: 1px 6px; border-radius: 6px; }
 .rp-nosy { margin: 2px 0 0; color: var(--muted); font-size: 0.78rem; font-style: italic; }
+.rp-color:disabled { cursor: default; opacity: 0.7; }
+.rp-color:focus-visible { outline: 0; box-shadow: var(--focus); }
 .rp-color.on { box-shadow: inset 0 0 0 1.5px var(--green-deep); }
 .rp-color span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-problems { margin-top: 24px; }
@@ -4391,3 +4396,12 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rp-upload-go { display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
 .rp-upload-preview { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
 .rp-upload-note { margin: 12px 0 0; font-size: 0.82rem; color: var(--muted); }
+.rp-notes { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; margin-top: auto; }
+.rp-sheetnote { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.03em; padding: 2px 8px; border-radius: 999px; background: #FFF4C2; color: #6B5600; }
+.rp-note { flex: 1 1 100%; text-align: left; border: 0; border-left: 3px solid var(--tan); background: var(--inset); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 0.8rem; color: var(--text); cursor: text; white-space: pre-wrap; }
+.rp-note-add { border: 1px dashed var(--border-strong); background: none; border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 0.75rem; color: var(--muted); cursor: pointer; }
+.rp-note-add:hover, .rp-note:hover { border-color: var(--green-deep); color: var(--text); }
+.rp-note-edit { flex: 1 1 100%; display: grid; gap: 6px; }
+.rp-note-edit textarea { font-size: 0.82rem; resize: vertical; }
+.rp-note-acts { display: flex; gap: 6px; justify-content: flex-end; }
+.rp-note-acts .btn { padding: 5px 12px; font-size: 0.8rem; }
