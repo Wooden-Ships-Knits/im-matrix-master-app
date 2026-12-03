@@ -17,7 +17,7 @@ through a read-only API.
 | # | Decision |
 |---|---|
 | D1 | **Colours: every colourway of the style, from PDM.** The sheet records only style → release. Which colours go out in which release exists only in the pasted pictures, which the API cannot read. |
-| D2 | **Dates: from the sheet now, then the calendar.** Each release tab's row 4 holds its date. When the Marketing Calendar API is live, the release items on the same date supply the name, `tentative` and `cancelled`. |
+| D2 | **Dates: from the sheet now, then the calendar.** Each release tab's title names its day and month (`JAN 16&17`), and the year comes from the season. When the Marketing Calendar API is live, the release items on the same date supply the name, `tentative` and `cancelled`. |
 | D3 | **Synced into PDM's database.** An operator presses Sync; the page and the API read PDM's tables. If Google or the calendar is down, the last sync stays in place. |
 | D4 | **Consumer: the Blast Planner**, the project whose API proposal is `marketing-calendar.md`. It reads PDM with the existing `READ_TOKENS` (`blast-planner:<secret>`). |
 | D5 | The sheet is read as **PDM's own service account**, `pdm-photos@ppic-tools.iam.gserviceaccount.com`, whose key is already in `credentials/` for the photos. There is no new key to fetch. (First proposed: `dialy-report-bot@dialy-report-automation…`; changed the same day because that key is not here.) |
@@ -27,10 +27,13 @@ through a read-only API.
 - **36 tabs**: `INDEX`, 34 release tabs (`JAN 2-NH REPEATS` … `JUN 12&13`), and `CXL`.
 - **INDEX**: row 1 is the header `STYLE | RELEASE 1 | RELEASE 2 | TBD COLORS | PB`, followed by 114 styles. A style can
   be in one release or two.
-- **A release tab**: row 1 holds the title and the colour legend, row 2 `LAST UPDATE`, row 3 `PRINT DATE`. **Row 4
-  holds the date as a real date** (A4 = serial 46389 = 2027-01-02). A two-day tab has a second date further along
-  row 4 (`JAN 16&17`: A4 = 16 Jan, G4 = 17 Jan). Everything below row 4 is images over the grid.
-- **No date**: `TBD-ESS NEW` has nothing in row 4. `CXL` (cancelled styles) has no date and INDEX does not point to it.
+- **A release tab**: row 1 holds the title and the colour legend, row 2 `LAST UPDATE`, row 3 `PRINT DATE`, and row 4
+  the day(s) shown as `2-Jan`. Everything below row 4 is images over the grid.
+- **The year in row 4 cannot be trusted.** Of the 31 date cells, 23 hold 2026 (`JAN 23&24` is 2026-01-23) and
+  `FEB 20&21-SALE` holds 2020-02-20 and 2021-02-21. The tabs were copied from older plans, and the `2-Jan` format hides
+  the year. Day and month always agree with the tab title, and two tabs with a date in the title have an empty row 4
+  (`TBD JAN 9-VAL NEW`, `TBD FEB 6 - BL`). **So the date is read from the title, and row 4 is not read at all.**
+- **No date**: `TBD-ESS NEW` names no day. `CXL` (cancelled styles) has no date and INDEX does not point to it.
 - **Names drift** between INDEX and the tab titles: INDEX says `TBD FEB 6-BL` where the tab is `TBD FEB 6 - BL`, and
   INDEX says `JAN 9-VAL&AM REPEAT` where the tab title ends in a space.
 - **Not a tab**: `PERFECT TEE COTTON → DARKEST INDIGO`, a colour typed into the RELEASE 1 column.
@@ -68,7 +71,7 @@ through a read-only API.
 
 | Module | Does | Depends on |
 |---|---|---|
-| `sheet.py` | Reads one spreadsheet: the tab list (gid, title), `INDEX!A:E`, and row 4 of every other tab in a single `values:batchGet` with `valueRenderOption=UNFORMATTED_VALUE` and `dateTimeRenderOption=SERIAL_NUMBER`. Returns a plain snapshot dict. | `google-auth` (`service_account.Credentials`, `AuthorizedSession`), scope `spreadsheets.readonly`. It is already installed with `google-cloud-storage`, so there is **no new dependency**. |
+| `sheet.py` | Reads one spreadsheet: the tab list (gid, title), `INDEX!A:E`, in two requests. Returns a plain snapshot dict `{title, tabs: [{gid, title}], index: [[…]]}`. | `google-auth` (`service_account.Credentials`, `AuthorizedSession`), scope `spreadsheets.readonly`. It is already installed with `google-cloud-storage`, so there is **no new dependency**. |
 | `calendar.py` | `release_items(from, to)` calls the calendar contract and returns only `type == "release"`. Raises `CalendarError` on any non-200 or timeout (10 s). | `urllib`, the same as `sales/shopify.py` |
 | `build.py` | `build(snapshot, styles, calendar_items | None, previous) → Plan`. Pure: tab rules, name normalisation, date reading, style matching, calendar merge, problems. | nothing |
 | `store.py` | Loads the season's styles and colourways for matching, writes a `Plan` in one transaction, and reads it back for the page and the API. | `db.pool` |
@@ -80,8 +83,12 @@ Routes live in `backend/app/routers/release_plan.py`.
 - **Which tabs are releases**: every tab except `INDEX` and `CXL`.
 - **Normalising a tab name** (applied to both sides before matching): uppercase, trim, collapse runs of whitespace,
   and drop spaces around `-` and `&`. That makes `TBD FEB 6 - BL` equal to `TBD FEB 6-BL`.
-- **Dates**: every number in row 4 is a Sheets date serial (day 0 = 1899-12-30). The smallest gives `date`, and the
-  largest gives `end_date` when it differs (otherwise null). A tab with no number in row 4 has no date.
+- **Dates, from the title**: the first `<MON> <day>` in the normalised title, followed by any `&<day>` or
+  `&<MON> <day>` (`JAN 16&17`, `MAY 29&30&31`, `JAN 9&10-TBD`). The first is `date`; the last is `end_date` when it
+  differs, otherwise null. A title with no month and day has no date.
+- **The year** is the one of season year −1, 0 or +1 that puts the date closest to the season's middle (Spring YY:
+  1 April 20YY; Fall YY: 1 October 20YY). For S27, every tab lands in Jan–Jun 2027, and a January tab in a fall plan
+  lands in the following year.
 - **Tentative, from the sheet**: true when the title starts with `TBD` or when there is no date.
 - **INDEX rows**: column A is the style name, and columns B and C give slots 1 and 2. A blank cell is skipped. A value
   that names no tab is recorded as a problem.
@@ -114,7 +121,7 @@ Each sync stores a list of problems, shown under "Needs checking" on the page:
 
 | Variable | Meaning |
 |---|---|
-| `RELEASE_PLAN_CREDENTIALS` | Path to a service account key JSON. **Empty = `GCS_CREDENTIALS`**, the `pdm-photos` key already used for the photos, so nothing new is needed. A different key can be named here later without a code change. `credentials/` is gitignored and already mounted read-only into the backend. |
+| `RELEASE_PLAN_CREDENTIALS` | Path to a service account key JSON. **Empty = `GCS_CREDENTIALS`**. Neither is set on this Mac today (photos are on the volume), so set it to `/app/credentials/pdm-photos.json`. A different key can be named here later without a code change. `credentials/` is gitignored and already mounted read-only into the backend. |
 | `MARKETING_CALENDAR_URL` | Base URL, e.g. `https://marketing-calendar.pt-infashion.com`. While it is empty, the calendar step is skipped. |
 | `MARKETING_CALENDAR_TOKEN` | PDM's own token for the calendar, not the Blast Planner's. |
 | `PUBLIC_URL` | PDM's public base URL, used to make photo URLs absolute in `/api/v1`. While it is empty, the stored path (`/uploads/…`) is returned as it is. |
@@ -260,9 +267,9 @@ Authorization: Bearer blast-planner:<secret>
 
 ## 9. Tests (`backend/tests/release_plan/`)
 
-- **`build.py`**, against a fixture JSON copied from the real S27 sheet (the INDEX rows and each tab's row 4):
+- **`build.py`**, against a fixture JSON copied from the real S27 sheet (the tab list and the INDEX rows):
   - name normalisation, including the `TBD FEB 6 - BL` and trailing-space cases
-  - dates from serials, including the two-day `JAN 16&17` tab
+  - dates from titles: `JAN 16&17`, `MAY 29&30&31`, `FEB 20&21-SALE` (2027, not the 2020 in its row 4), and the year rule for a fall season
   - undated tabs, and `CXL` ignored
   - the 4 unmatched styles, `DARKEST INDIGO`, and `MARINA CREW MERCER`
   - calendar merge: a match, no match, several items on one date, and the calendar unreachable
@@ -272,7 +279,7 @@ Authorization: Bearer blast-planner:<secret>
 
 ## 10. Setup the user does
 
-1. Enable the **Google Sheets API** in the `ppic-tools` project, if it is not on already.
+1. Set `RELEASE_PLAN_CREDENTIALS=/app/credentials/pdm-photos.json` in `.env`, and enable the **Google Sheets API** in the `ppic-tools` project if it is not on already.
 2. Share each season's release-plan sheet with `pdm-photos@ppic-tools.iam.gserviceaccount.com` (Viewer is enough).
 3. Set `READ_TOKENS=blast-planner:<secret>` and give the whole entry to the Blast Planner team. Set `PUBLIC_URL`.
 4. When the calendar is live:
