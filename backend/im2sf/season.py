@@ -4,12 +4,18 @@ Everything that changes between seasons lives in that file: sheet name,
 collections and their subgroups, pricebook names and IM column names. The code only knows the keys below.
 """
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .templates import SHOPIFY_STATUSES, WHOLESALE_STATUSES
 
 SEASONS_DIR = Path(__file__).resolve().parent.parent / "seasons"
+
+
+def seasons_dir():
+    """Where the season files are: IM2SF_SEASONS_DIR, else backend/seasons next to this package."""
+    return Path(os.environ["IM2SF_SEASONS_DIR"]) if os.environ.get("IM2SF_SEASONS_DIR") else SEASONS_DIR
 
 REQUIRED_KEYS = [
     "season", "sheet", "collections", "stop_marker",
@@ -85,7 +91,7 @@ class Season:
 def load_season(name_or_path):
     path = Path(name_or_path)
     if path.suffix != ".json":
-        path = SEASONS_DIR / f"{name_or_path}.json"
+        path = seasons_dir() / f"{name_or_path}.json"
     if not path.exists():
         raise SeasonError(f"File pengaturan season tidak ditemukan: {path}")
 
