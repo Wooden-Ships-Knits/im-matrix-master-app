@@ -5,6 +5,10 @@ import { CheckBox, Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
 import { effectiveChannel } from '../channel.js';
+// What a cell says, how two cells order, and which rows a set of
+// answers keeps. Out of this page since the bar went on all six
+// sheets and Sales Historical started asking the same questions.
+import { cellText, compare, holds, passesFilters, valuesFor } from '../attrs.js';
 import { readSeason, writeSeason, useSeason, seasonName } from '../season.js';
 import { colorwayPhoto } from '../photo.js';
 // The same card the printed sheet draws, so what is arranged here is
@@ -17,6 +21,7 @@ import Wordmark from '../components/Wordmark.jsx';
 import TbdTray from '../sections/TbdTray.jsx';
 import LegendKey from '../sections/LegendKey.jsx';
 import ColumnFilter from '../components/ColumnFilter.jsx';
+import AttrFilter from '../components/AttrFilter.jsx';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 
 /**
@@ -30,40 +35,6 @@ import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
  * The order is saved on the style, not in this browser — it is a decision the
  * team makes together, and the printed sheet reads the same column.
  */
-/**
- * A cell's value on the Attributes grid, as the text the cell SHOWS.
- *
- * Not the column underneath it. Weight is the reason: stored as 0.2435 and
- * shown as "0,244", a filter built on the stored number would offer a list
- * of values that appear nowhere on the screen being filtered.
- */
-export const cellText = (r, key) => {
-  if (key === 'name') return r.name || '';
-  if (key === 'weight_sm') return commaDecimal(roundFixed(r.weight_sm, 3));
-  return String(r[key] ?? '');
-};
-
-/**
- * Order two cells, for the column-header sort.
- *
- * `numeric`, so "3GG" sorts before "12GG" rather than after it — these
- * columns are full of numbers written inside words.
- *
- * Blanks go last BOTH ways, as a spreadsheet does: an empty cell is the
- * absence of an answer, not the smallest one, so it belongs at the end
- * whichever direction the answers run in. That is why the direction is
- * applied inside the comparator rather than by negating its result —
- * negating it sent every blank to the TOP of a Z-A sort, which is how this
- * was first written and what frontend/test/sheet.test.mjs now holds shut.
- */
-export const compare = (a, b, dir = 'asc') => {
-  if (a === b) return 0;
-  if (a === '') return 1;
-  if (b === '') return -1;
-  const cmp = a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-  return dir === 'desc' ? -cmp : cmp;
-};
-
 /**
  * One style's row on the Attributes grid, memoised.
  *
@@ -284,17 +255,6 @@ export default function Matrix() {
   const [tab, setTab] = useState(params.get('tab') === 'grid' ? 'grid' : 'layout');
   // What each card carries on the Layout tab — see BLOCKS_KEY above.
   const [blocks, setBlocks] = useState(readBlocks);
-  // Which attributes the bar is filtering on, in the order they were
-  // added — one empty slot to start with. The filters THEMSELVES are
-  // colFilters, the same ones the Attributes grid writes: one filter
-  // over two views, or narrowing the sheet and then switching tabs
-  // would quietly show a different set of styles.
-  //
-  // A list rather than one key because the questions are asked
-  // together: 1 Ply AND Raglan AND Cropped is the sheet somebody is
-  // actually looking for, and asking them one at a time means reading
-  // the answer three times.
-  const [filterKeys, setFilterKeys] = useState(['']);
   const showBlock = (key) => (on) => {
     const next = { ...blocks, [key]: on };
     setBlocks(next);
@@ -469,10 +429,7 @@ export default function Matrix() {
     [fields],
   );
 
-  const byText = (a, b) => compare(a, b);
-
-  const passes = (r, except = null) => Object.entries(colFilters).every(
-    ([key, kept]) => key === except || !kept || kept.includes(cellText(r, key)));
+  const passes = (r, except = null) => passesFilters(r, colFilters, except);
 
   const gridRows = useMemo(() => {
     const out = shown.filter((r) => passes(r));
@@ -483,19 +440,10 @@ export default function Matrix() {
       (a, b) => compare(cellText(a, colSort.key), cellText(b, colSort.key), colSort.dir));
   }, [shown, colFilters, colSort]);
 
-  // What each column offers to tick. Counted over the rows the OTHER columns
-  // allow, the way a spreadsheet does, so narrowing one column narrows the
-  // choices in the next — plus whatever this column already keeps, or a
-  // value could be ticked off and then be impossible to tick back on.
-  const colOptions = useMemo(() => {
-    const out = {};
-    for (const c of columns) {
-      const seen = new Set(colFilters[c.key] || []);
-      for (const r of shown) if (passes(r, c.key)) seen.add(cellText(r, c.key));
-      out[c.key] = [...seen].sort(byText);
-    }
-    return out;
-  }, [shown, colFilters, columns]);
+  // What each column still has to offer, counted the way a spreadsheet
+  // counts it — see valuesFor.
+  const colOptions = useMemo(() => valuesFor(shown, columns, colFilters),
+    [shown, colFilters, columns]);
 
   const filterCount = Object.values(colFilters).filter(Boolean).length;
   const clearColumns = () => { setColFilters({}); setColSort(null); };
@@ -508,16 +456,23 @@ export default function Matrix() {
     return next;
   });
 
-  const headFilter = (c) => (
-    <ColumnFilter
-      label={c.label}
-      values={colOptions[c.key] || []}
-      selected={colFilters[c.key] ?? null}
-      onChange={(kept) => setColumnFilter(c.key, kept)}
-      sort={colSort?.key === c.key ? colSort.dir : null}
-      onSort={(dir) => setColSort(dir ? { key: c.key, dir } : null)}
-    />
-  );
+  const headFilter = (c) => {
+    const f = colFilters[c.key];
+    return (
+      <ColumnFilter
+        label={c.label}
+        values={colOptions[c.key] || []}
+        // Ticks can only draw a list of values. A CONTAINS filter from
+        // the bar is named in the panel instead — see ColumnFilter.
+        selected={Array.isArray(f) ? f : null}
+        contains={holds(f) ? f.has : null}
+        onContains={() => setColumnFilter(c.key, null)}
+        onChange={(kept) => setColumnFilter(c.key, kept)}
+        sort={colSort?.key === c.key ? colSort.dir : null}
+        onSort={(dir) => setColSort(dir ? { key: c.key, dir } : null)}
+      />
+    );
+  };
 
   // Collections keep server order; only the cards inside one are arrangeable,
   // because which collection a style belongs to is data, not layout.
@@ -1151,91 +1106,57 @@ export default function Matrix() {
           </div>
           )}
 
-          {/* Narrow the sheet — every 1 Ply, every Raglan, both at
-              once. Selects rather than a box to type in: the values
-              are a closed list the season already has, and a typed
-              "ragln" finds nothing while looking like an empty season.
+          {/* The availability sheets' one switch, in the same place as
+              Matrix Master's three. It was a full-width white card of
+              its own below the bar, holding a single tick box — the
+              same 70px of page the search cost before it moved up here
+              on 1 Dec, and this one pushed the sheet down to say one
+              thing about it.
 
-              It writes the Attributes grid's own filters, so the two
-              views never disagree about which styles are being looked
-              at. */}
-          {season && sheet === 'master' && rows?.length > 0 && (
-          <div className="mx-bar-filter">
-            {filterKeys.map((key, slot) => (
-              // The slot's position is its identity: these are not
-              // reordered, and two empty slots are not the same slot.
-              // eslint-disable-next-line react/no-array-index-key
-              <span className="mx-bar-pair" key={slot}>
-                <select className="input" value={key}
-                  aria-label={`Filter ${slot + 1}, which attribute`}
-                  onChange={(e) => {
-                    const picked = e.target.value;
-                    setColFilters((was) => {
-                      const next = { ...was };
-                      // The attribute this slot used to ask about is
-                      // no longer being asked, so its answer goes too.
-                      if (key) delete next[key];
-                      return next;
-                    });
-                    setFilterKeys((was) => {
-                      const next = [...was];
-                      next[slot] = picked;
-                      // An emptied slot in the middle of the row is a
-                      // gap to nowhere; only the last one is kept, so
-                      // there is always somewhere to start.
-                      return picked || next.length === 1
-                        ? next : next.filter((_, i) => i !== slot);
-                    });
-                  }}>
-                  <option value="">Filter…</option>
-                  {columns.filter((c) => c.key !== 'name'
-                    && (c.key === key || !filterKeys.includes(c.key)))
-                    .map((c) => (
-                      <option key={c.key} value={c.key}>{c.label}</option>
-                    ))}
-                </select>
-
-                {key && (
-                  <select className="input mx-bar-value"
-                    value={(colFilters[key] || [])[0] ?? ''}
-                    aria-label={`${columns.find((c) => c.key === key)?.label} is`}
-                    onChange={(e) => setColFilters((was) => {
-                      const next = { ...was };
-                      // "Any" is not a value to keep — it is this
-                      // column saying nothing, which is the filter
-                      // removed.
-                      if (e.target.value === '') delete next[key];
-                      else next[key] = [e.target.value];
-                      return next;
-                    })}>
-                    <option value="">Any</option>
-                    {(colOptions[key] || []).map((v) => (
-                      <option key={v} value={v}>{v === '' ? '(blank)' : v}</option>
-                    ))}
-                  </select>
-                )}
-              </span>
-            ))}
-
-            {/* Only once the last slot is answering something: a row
-                of empty pickers is a row of nothing. */}
-            {filterKeys[filterKeys.length - 1] && (
-              <button type="button" className="btn-chip ghost"
-                onClick={() => setFilterKeys((was) => [...was, ''])}
-                title="Narrow it further">
-                <Plus size={14} /> Add filter
-              </button>
-            )}
-
-            {filterCount > 0 && (
-              <button type="button" className="btn-chip ghost"
-                onClick={() => { clearColumns(); setFilterKeys(['']); }}
-                title={filterCount === 1 ? 'Show every style again'
-                  : `${filterCount} filters — show every style again`}>
-                <X size={14} /> Clear{filterCount > 1 ? ` (${filterCount})` : ''}
-              </button>
+              One at a time, because the two sheets ask different
+              questions: Shoot is a list of work and opens on what is
+              left of it; the AV sheets are a list of what sells and
+              the tick lets the unanswered colours in beside it. */}
+          {season && av && rows?.length > 0 && (
+          <div className="mx-bar-shows">
+            {shoot ? (
+              <CheckBox label="Only the ones still to shoot"
+                checked={shootLeft} onChange={setShootLeft}
+                title={'A colour with no photograph of its own. The first'
+                  + ' colour of a style counts the style photo as its own,'
+                  + ' because that is the one the team shoots.'} />
+            ) : (
+              <CheckBox label="Show colours with no channel recorded"
+                checked={syUnset} onChange={setSyUnset}
+                title={'A colour with no channel has not been said to sell on'
+                  + ` ${AV_LABEL[av]}. Every imported colourway is in that`
+                  + ' state until the channels are filled in.'} />
             )}
           </div>
+          )}
+
+          {/* Narrow the sheet — every 1 Ply, every Raglan, both at
+              once. On all five sheets, not Matrix Master alone: SY-AV,
+              000-AV and Shoot draw the same styles as columns of
+              colours, and "show me the chunky ones" is the same
+              sentence there. Before this they had the whole season or
+              nothing.
+
+              Typed at, not picked from a list: ninety yarn types is a
+              long way to scroll, and the options sit under your hand as
+              you type so "ragln" cannot quietly show an empty sheet.
+
+              It writes the Attributes grid's own filters, so the two
+              views of Matrix Master never disagree about which styles
+              are being looked at. */}
+          {season && rows?.length > 0 && (
+            <AttrFilter
+              columns={columns}
+              filters={colFilters}
+              setFilters={setColFilters}
+              options={colOptions}
+              onClear={clearColumns}
+            />
           )}
 
           {/* Everything that steers the sheet, at the right. No labels:
@@ -1584,24 +1505,6 @@ export default function Matrix() {
             is edited where it is edited — the Matrix card and the style
             editor — and a third place to change it would be a third place
             to disagree. */}
-        {av && groups.length > 0 && (
-          <section className="card card-pad sy-head">
-            {shoot ? (
-              <CheckBox label="Only the ones still to shoot"
-                checked={shootLeft} onChange={setShootLeft}
-                title={'A colour with no photograph of its own. The first'
-                  + ' colour of a style counts the style photo as its own,'
-                  + ' because that is the one the team shoots.'} />
-            ) : (
-              <CheckBox label="Show colours with no channel recorded"
-                checked={syUnset} onChange={setSyUnset}
-                title={'A colour with no channel has not been said to sell on'
-                  + ` ${AV_LABEL[av]}. Every imported colourway is in that`
-                  + ' state until the channels are filled in.'} />
-            )}
-          </section>
-        )}
-
         {av && groups.map((g) => {
           const cols = g.items
             .map((r) => ({

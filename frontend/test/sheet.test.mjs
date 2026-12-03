@@ -1641,22 +1641,14 @@ is([styleAllows('sy', false, false), styleAllows('whs', false, false)], [true, t
    'a style with no channel recorded bars nothing — most rows are in that state');
 
 console.log('\n-- the Attributes grid sorts the way a spreadsheet does --');
-const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
-const { compare, cellText } = await import(
-  'data:text/javascript,' + encodeURIComponent(
-    // The real format.js, not a stand-in. A toFixed() stub rounded 0.2435
-    // down to 0,243 — which is the very thing roundFixed was written to get
-    // right, so a pin built on the stub would have asserted the bug.
-    fs.readFileSync('frontend/src/format.js', 'utf8').replaceAll('export ', '')
-    // cut() searches for the end marker from the start of the file, so each
-    // one has to be a string that appears nowhere earlier. Both slices run
-    // to the next declaration, carrying its doc comment along — complete
-    // block comments, so they parse.
-    + cut(mx, 'export const cellText =', 'export const compare =')
-      .replace('export const', 'const')
-    + cut(mx, 'export const compare =', 'const AttrRow = memo(')
-      .replace('export const', 'const')
-    + '\nexport { compare, cellText };'));
+// Imported outright, not read out of Matrix.jsx with cut(): the rules
+// moved to attrs.js when the filter went on all six sheets, and that
+// module is plain JS with no JSX in it. It pulls in the REAL format.js,
+// which is the point — a toFixed() stub once rounded 0.2435 down to
+// 0,243, the very thing roundFixed was written to get right, so a pin
+// built on the stub asserted the bug.
+const { compare, cellText, passesFilters, valuesFor, contains, holds } =
+  await import('../src/attrs.js');
 
 // "3GG" before "12GG": these columns hold numbers written inside words, and
 // a plain string sort puts 12 first.
@@ -1768,6 +1760,46 @@ is(/\.\.\.\(blocks\.checklist \? \{\} : \{ checklist: '0' \}\)/.test(barPage),
 is(/checklist: params\.get\('checklist'\) !== '0'/.test(sheetSrc), true,
    'which is the switch the printed sheet already reads');
 
+// ---- one address, however deep the name goes ----
+// A photo is "/uploads/<name>" to the database, the API and the
+// browser, and the name carries folders: "s27/..." for a garment,
+// "s27/colours/..." for one colour of one. The route guarding that
+// path allowed exactly ONE folder, which was every name there was
+// until the SY-AV variant photos landed a folder deeper — 179 rows
+// pointing at bytes that were really in the bucket, every one 404.
+const mainPy = fs.readFileSync('backend/app/main.py', 'utf8');
+const guard = /re\.fullmatch\(r"(\[a-z0-9\]\[a-z0-9\._-\]\*\(\/\[a-z0-9\]\[a-z0-9\._-\]\*\)\*)"/
+  .exec(mainPy);
+is(Boolean(guard), true, 'a photo name may be any depth of folders');
+// Run, not just read: this one is a regex and the only way to know
+// what it allows is to try it.
+if (guard) {
+  const ok = new RegExp(`^(?:${guard[1]})$`);
+  const serves = (n) => ok.test(n) && !n.includes('..');
+  for (const [name, want] of [
+    ['anapolis.jpg', true],
+    ['s27/anapolis.jpg', true],
+    ['s27/colours/anapolis_breaker-white.jpg', true],
+    // Checked rather than trusted, and still is.
+    ['s27/../s26/x.jpg', false],
+    ['../etc/passwd', false],
+    ['/etc/passwd', false],
+    ['s27//x.jpg', false],
+    ['a..b/c.jpg', false],
+    // Slug characters only: the names are made by slug(), which
+    // lowercases, and a capital here would be a name nothing wrote.
+    ['S27/x.jpg', false],
+  ]) {
+    is(serves(name), want,
+       `${want ? 'serves' : 'refuses'} ${name}`);
+  }
+}
+// The bytes land wherever this machine keeps photos, and on a machine
+// with no bucket a nested name is a real folder that has to exist.
+is(/out\.parent\.mkdir\(parents=True, exist_ok=True\)/.test(
+     fs.readFileSync('backend/app/photos.py', 'utf8')), true,
+   'and a nested name is a real folder on a machine with no bucket');
+
 // ---- the AV filter is SQL's, and says the same thing ----
 // The rule moved into the query on 2 Dec. It is the same sentence in
 // two languages, so the two have to be read side by side: a colour is
@@ -1796,38 +1828,286 @@ is(/channel: str \| None = Query\(None, pattern="\^\(sy\|000\)\$"\)/
 // filter is on the bar above both now, so it has to mean the same
 // thing on both — a sheet narrowed to "1 Ply" that goes back to 313
 // cards when you switch tab is two filters, not one.
-is(/<div className="mx-bar-filter">/.test(barPage), true,
+const attrBar = fs.readFileSync('frontend/src/components/AttrFilter.jsx', 'utf8');
+is(/<div className="mx-bar-filter">/.test(attrBar), true,
    'the bar can narrow the sheet to one answer');
 is(/const kept = useMemo\(\(\) => shown\.filter\(\(r\) => passes\(r\)\)/
    .test(barPage), true, 'and the Layout blocks are built from what passes');
 is(/for \(const r of kept\) \{/.test(barPage), true,
    'which is what the collections are grouped from');
 // One state, two views: the bar writes the grid's own colFilters.
-is(/else next\[key\] = \[e\.target\.value\];/.test(barPage), true,
-   'the bar writes the filter the grid reads');
+is(/if \(picked === ANY\) delete next\[key\]; else next\[key\] = \[picked\];/
+   .test(attrBar), true, 'the bar writes the filter the grid reads');
 // "Any" is the column saying nothing, which is the filter removed —
-// not a value to keep and match against.
-is(/if \(e\.target\.value === ''\) delete next\[key\];/.test(barPage),
-   true, 'and Any takes the filter off rather than matching nothing');
+// not a value to keep and match against. It is a sentinel and not the
+// empty string, because the empty string is a real answer: the styles
+// whose gauge nobody has filled in. They shared one <option value="">
+// in the select this replaced, so "(blank)" was unpickable — choosing
+// it came back as "Any" and showed the whole season.
+is(/export const ANY = '\\u0000any';/.test(attrBar), true,
+   'Any is its own value, not the blank one');
+is(attrBar.includes("{ value: ANY, label: 'Any' }"), true,
+   'and it is offered as a value like the rest');
+is(attrBar.includes("{ value: v, label: v === BLANK ? BLANK_LABEL : v }"), true,
+   'so the blank answer can be asked for on its own');
+is(/export const BLANK_LABEL = '\(Blank\)';/.test(
+     fs.readFileSync('frontend/src/components/ColumnFilter.jsx', 'utf8')), true,
+   'spelled the one way the column funnel spells it');
 // Several at once: 1 Ply AND Raglan AND Cropped is the sheet somebody
 // is looking for, and asked one at a time it is three readings.
-is(barPage.includes("const [filterKeys, setFilterKeys] = useState(['']);"),
+is(attrBar.includes("const [slots, setSlots] = useState([{ key: '', op: OPS[0][0] }]);"),
    true, 'the bar holds a list of filters, not one');
-is(/onClick=\{\(\) => setFilterKeys\(\(was\) => \[\.\.\.was, ''\]\)\}/
-   .test(barPage), true, 'Add filter adds another');
+is(/onClick=\{\(\) => setSlots\(\(was\) => \[\.\.\.was, \{ key: '', op: OPS\[0\]\[0\] \}\]\)\}/
+   .test(attrBar), true, 'Add filter adds another');
 // A row of empty pickers is a row of nothing.
-is(/\{filterKeys\[filterKeys\.length - 1\] && \(/.test(barPage), true,
+is(/\{slots\[slots\.length - 1\]\.key && \(/.test(attrBar), true,
    'and only once the last one is answering something');
 // An attribute already being asked about is not offered again: two
 // slots on one column would fight, the second winning silently.
-is(/\(c\.key === key \|\| !filterKeys\.includes\(c\.key\)\)/.test(barPage),
+is(/\(c\.key === key \|\| !keys\.includes\(c\.key\)\)/.test(attrBar),
    true, 'the same attribute cannot be filtered twice');
 // Changing a slot's attribute drops the question it used to ask.
-is(/if \(key\) delete next\[key\];/.test(barPage), true,
-   'and changing one takes its old answer with it');
+is(/const askAbout = \(slot, was, picked\) => \{\n[\s\S]{0,160}?forget\(was\);/
+   .test(attrBar), true, 'and changing one takes its old answer with it');
 // The count beside the search says what is ON SCREEN.
 is(/\{query\.trim\(\) \|\| filterCount\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
    .test(barPage), true, 'and the count counts what survived both');
+
+// The rules themselves, run rather than read. passesFilters is what
+// every one of the six sheets is narrowed by.
+const ply1 = { name: 'A', ply: 1, gg: '7GG' };
+const ply2 = { name: 'B', ply: 2, gg: '' };
+is(passesFilters(ply1, {}), true, 'no filter keeps everything');
+is(passesFilters(ply1, { ply: ['1'] }), true, 'a matching answer keeps the row');
+is(passesFilters(ply2, { ply: ['1'] }), false, 'and a different one drops it');
+is(passesFilters(ply1, { ply: ['1'], gg: ['7GG'] }), true,
+   'two answers are AND, not OR');
+is(passesFilters(ply1, { ply: ['1'], gg: ['3GG'] }), false,
+   'so failing either one is out');
+// The blank is a real answer to filter on — "which styles still have
+// no gauge" is the question this grid gets asked most.
+is(passesFilters(ply2, { gg: [''] }), true, 'and a blank cell is an answer');
+is(passesFilters(ply1, { gg: [''] }), false, 'that a filled one fails');
+// The other way round, which is the one a "blanks are exempt" shortcut
+// breaks: a style with no gauge is NOT one of the 7GG ones.
+is(passesFilters(ply2, { gg: ['7GG'] }), false,
+   'and an unanswered cell is dropped by a filter that does not name it');
+// `except` is how the next picker works out what it still has to
+// offer: the column being asked about leaves itself out.
+is(passesFilters(ply2, { ply: ['1'] }, 'ply'), true,
+   'a column left out of the question cannot drop the row');
+
+// What each attribute offers is counted over the rows the OTHER
+// attributes allow, the way a spreadsheet does — plus whatever this
+// one already keeps, or a value could be ticked off and then be
+// impossible to tick back on.
+const cols = [{ key: 'ply' }, { key: 'gg' }];
+is(valuesFor([ply1, ply2], cols, {}).ply, ['1', '2'],
+   'every value is on offer when nothing is filtered');
+is(valuesFor([ply1, ply2], cols, { ply: ['1'] }).gg, ['7GG'],
+   'narrowing one attribute narrows the choices in the next');
+is(valuesFor([ply1, ply2], cols, { ply: ['1'] }).ply, ['1', '2'],
+   'but never its own, or the answer could not be changed back');
+is(valuesFor([ply1, ply2], cols, {}).gg, ['7GG', ''],
+   'and the blank sorts last, as it does everywhere else');
+
+// ---- Equal to, or Contains ----
+// "Equal to" is the whole cell off a list of the values that exist.
+// "Contains" is a fragment typed at it: cotton finds JERSEY COTTON and
+// RIB COTTON and COTTON SLUB in one slot rather than three.
+is(attrBar.includes("['eq', 'Equal to']") && attrBar.includes("['has', 'Contains']"),
+   true, 'the bar can ask either way');
+is(/const \[slots, setSlots\] = useState\(\[\{ key: '', op: OPS\[0\]\[0\] \}\]\);/
+   .test(attrBar), true, 'and opens on Equal to, which cannot be got wrong');
+// The two take different SHAPES of answer, so the old one cannot ride
+// across the change: an exact value is not a fragment.
+is(/const askHow = \(slot, key, op\) => \{\n\s*forget\(key\);/.test(attrBar), true,
+   'changing how it asks drops what it was asking');
+// An empty fragment is every cell, which is no filter — not a filter
+// that keeps everything and leaves Clear lit with nothing to clear.
+is(/if \(!text\) delete next\[key\]; else next\[key\] = contains\(text\);/
+   .test(attrBar), true, 'and an emptied fragment takes the filter off');
+// Free typing, because the answer is the text and not a pick off a
+// list — the list beside it is advice.
+is(/<Suggest\n\s*free\n/.test(attrBar), true,
+   'a fragment is typed, not chosen');
+// Two choices is a select. The typeahead is for the lists long enough
+// to lose your place in, and it sits between two of them, so it is
+// sized rather than left to the longest word the browser finds.
+is(/<select className="input mx-bar-op" value=\{op\}/.test(attrBar), true,
+   'but how to ask is picked, because there are two of them');
+is(/\.mx-bar-op \{ width: \d+px; min-width: 0; \}/.test(cssSrcEarly), true,
+   'and it is sized for the longer of the two words');
+is(/options=\{likeFor\(key\)\}/.test(attrBar), true,
+   'with the sheet’s own values listed under it as advice');
+
+// The two are told apart by their shape, not by a flag beside them —
+// one fact, so they cannot be stored one way and read the other.
+is([holds(contains('x')), holds(['x']), holds(null), holds({})],
+   [true, false, false, false],
+   'a filter says which kind it is by being that kind');
+
+// The rule itself, run. A fragment is matched case-folded both ways:
+// the sheet shouts its values in capitals and nobody types that way.
+const yarn = { name: 'A', yarn_type: 'JERSEY COTTON' };
+is(passesFilters(yarn, { yarn_type: contains('cotton') }), true,
+   'Contains ignores the case on both sides');
+is(passesFilters(yarn, { yarn_type: contains('COTTON') }), true,
+   'whichever way round it is typed');
+is(passesFilters(yarn, { yarn_type: contains('wool') }), false,
+   'and a fragment that is not in there drops the row');
+is(passesFilters(yarn, { yarn_type: contains('') }), true,
+   'an empty fragment is every cell, not none of them');
+// Equal to is still the whole cell, which is the difference between
+// the two: a fragment is not an answer.
+is(passesFilters(yarn, { yarn_type: ['COTTON'] }), false,
+   'Equal to is the whole cell and nothing less');
+is(passesFilters(yarn, { yarn_type: ['JERSEY COTTON'] }), true,
+   'which is what the ticks on the grid mean too');
+// Both shapes read off one map, so a sheet can be narrowed by one
+// attribute each way at once.
+is(passesFilters(yarn, { yarn_type: contains('cotton'), name: ['A'] }), true,
+   'the two shapes live in the one set of filters');
+// A CONTAINS filter has no values of its own to put back on offer,
+// and new Set({has}) throws.
+is(valuesFor([yarn, { yarn_type: 'WOOL' }], [{ key: 'yarn_type' }],
+             { yarn_type: contains('zz') }), { yarn_type: ['JERSEY COTTON', 'WOOL'] },
+   'and it still leaves its own column every value to choose from');
+
+// Ticks cannot draw "every yarn with cotton in it" — it is a question,
+// not a set — so the column funnel names it instead. A funnel that
+// looked clean while the grid was short would be the filter nobody
+// can find.
+const colf = fs.readFileSync('frontend/src/components/ColumnFilter.jsx', 'utf8');
+is(/const filtered = selected !== null \|\| contains !== null;/.test(colf), true,
+   'a column held by a fragment reads as filtered');
+is(/Cells containing &ldquo;\{contains\}&rdquo;/.test(colf), true,
+   'and the panel says which fragment');
+is(/onClick=\{\(\) => onContains\(null\)\}/.test(colf), true,
+   'with the way to take it off');
+is(/\.colf-held \{\n\s*display: flex;/.test(cssSrcEarly), true,
+   'on one line above the sorts, with the clear at its end');
+// The ticks themselves only ever see a list, or they would try to
+// iterate the other shape.
+is(/selected=\{Array\.isArray\(f\) \? f : null\}/.test(barPage), true,
+   'the ticks are only ever handed a list of values');
+is(/contains=\{holds\(f\) \? f\.has : null\}/.test(barPage), true,
+   'and the fragment goes to the line that can say it');
+
+// ---- the bar is on every sheet, not Matrix Master alone ----
+// SY-AV, 000-AV and Shoot draw the same styles as columns of colours;
+// "show me the chunky ones" is the same sentence there, and before
+// this they had the whole season or nothing.
+is(/\{season && rows\?\.length > 0 && \(\n\s*<AttrFilter/.test(barPage), true,
+   'the filter bar asks nothing about which sheet is open');
+// All five read their cards out of `groups`, which is built from
+// `kept` — so narrowing the bar narrows every one of them.
+for (const [sheet, re] of [
+  ['Matrix Master', /\{sheet === 'master' && tab === 'layout' && groups\.map/],
+  ['Pricing', /\{sheet === 'pricing' && groups\.map/],
+  ['the two AV sheets and Shoot', /\{av && groups\.map/],
+]) {
+  is(re.test(barPage), true, `${sheet} draws what the bar let through`);
+}
+// And Sales Historical, which is its own page.
+const repPage = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
+is(/<AttrFilter/.test(repPage), true, 'Sales Historical has the same bar');
+is(/\.filter\(\n\s*\(r\) => passesFilters\(r, colFilters\) && \(!q \|\| matches\(r, q\)\)\);/
+   .test(repPage), true, 'over the same rule, and the same find box');
+is(/for \(const r of kept\) \{/.test(repPage), true,
+   'and its blocks are built from what passed');
+// Read off the right thing and then memoised against the wrong one is
+// a bar that does nothing: the blocks have to be rebuilt when what
+// passed changes, not when the fetch returns.
+is(/numbers: numberCards\(g\.items\) \}\)\);\n  \}, \[kept\]\);/.test(repPage),
+   true, 'and rebuilt whenever that changes');
+is(/const kept = useMemo\(\(\) => shown\.filter\(\(r\) => passes\(r\)\),\n\s*\[shown, colFilters\]\)/
+   .test(barPage), true, 'as the Matrix\u2019s are');
+// Its attribute list is the Matrix's, fetched rather than read off the
+// rows: a column nobody has filled in is still a column to ask about.
+is(/api\.matrixFields\(\)\.then\(setFields\)/.test(repPage), true,
+   'asking about the same attributes the Matrix offers');
+
+// ---- and wears the same header as the other five ----
+// It had the season and the collection riding up beside the tabs on
+// one line, which made this the only sheet whose bar was a different
+// shape from the bar beside it. Two lines now, as on the Matrix: the
+// name and the sheets above, what decides which cards below.
+const repLine = repPage.indexOf('className="band-row mx-bar-line"');
+is(repLine > 0, true, 'Sales Historical has the Matrix\u2019s second line');
+for (const [what, mark] of [
+  ['the find box', 'className="mx-bar-find"'],
+  ['the season', 'className="input mx-bar-season"'],
+  ['the collection', 'className="input mx-bar-coll"'],
+  ['the printer', 'to={previewHref}'],
+]) {
+  is(repPage.indexOf(mark) > repLine, true, `and ${what} is on it, not above it`);
+}
+// Left to right in the same order on both, or the two bars are the
+// same parts rearranged, which is harder to read than two different
+// bars would be.
+for (const [page, src, print] of [
+  ['the Matrix', barPage, 'to={printHref}'],
+  ['Sales Historical', repPage, 'to={previewHref}'],
+]) {
+  const at = ['className="mx-bar-find"', 'className="input mx-bar-season"',
+              'className="input mx-bar-coll"', print].map((m) => src.indexOf(m));
+  is(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1])), true,
+     `${page} steers in one order: find, season, collection, print`);
+}
+// Print belongs beside the pickers, not in the form: next to Run it
+// read as a second way to run the report rather than as the printer.
+is(cut(repPage, 'className="rep-submit"', '</form>').includes('previewHref'),
+   false, 'and the printer is out of the form\u2019s submit row');
+// Narrowed down to nothing, a sheet has to say so — the cards simply
+// vanishing reads as a season with no sales in it.
+is(/\{sheetRows\?\.length > 0 && kept\.length === 0 && \(/.test(repPage), true,
+   'a sheet filtered down to nothing says which question emptied it');
+
+// ---- the pickers are typed at, not scrolled through ----
+// Ninety yarn types is a long way to drag a mouse. A plain text box is
+// worse: "ragln" matches nothing and an empty sheet reads as an empty
+// season rather than a typo. So the options sit under your hand as you
+// type, and only a pick commits.
+const sug = fs.readFileSync('frontend/src/components/Suggest.jsx', 'utf8');
+is(attrBar.includes('<Suggest'), true, 'the bar picks with the typeahead');
+is(/role="combobox"/.test(sug), true, 'which is a combobox, and says so');
+is(/const \[typed, setTyped\] = useState\(null\);/.test(sug), true,
+   'the typing is held apart from the answer');
+is(/const shown = typed !== null \? typed\n\s*: \(free \? \(value \?\? ''\) : \(chosen\?\.label \?\? ''\)\);/
+   .test(sug), true, 'so an empty box is not read as a chosen blank');
+is(/return options\.filter\(\(o\) => String\(o\.label\)\.toLowerCase\(\)\.includes\(q\)\);/
+   .test(sug), true, 'and what is typed narrows what is listed');
+// Closed list: a fragment is not an answer, and leaving the box
+// half-typed has to put the chosen label back rather than filter on it.
+is(/setTyped\(e\.target\.value\); setOpen\(true\); setHi\(-1\);\n[\s\S]{0,160}?if \(free\) onChange\(e\.target\.value\);/
+   .test(sug), true, 'typing alone never changes a CLOSED list\u2019s answer');
+is(/const shut = \(\) => \{ setOpen\(false\); setTyped\(null\); setHi\(-1\); \};/
+   .test(sug), true, 'and closing puts the chosen one back');
+is(/onChange\(option\.value\);/.test(sug), true, 'only a pick commits');
+// The keyboard has to reach the list, or this is a mouse control with
+// a text box on the front.
+is(/if \(e\.key === 'ArrowDown' \|\| e\.key === 'ArrowUp'\) \{/.test(sug), true,
+   'the arrows walk the list');
+is(/return Math\.max\(0, Math\.min\(matches\.length - 1, next\)\);/.test(sug), true,
+   'stopping at both ends rather than wrapping');
+is(/aria-activedescendant=/.test(sug), true, 'and a reader is told where it is');
+// The click would blur the input first and shut the list out from
+// under itself.
+is(/onMouseDown=\{\(e\) => \{ e\.preventDefault\(\); pick\(o\); \}\}/.test(sug), true,
+   'a pick happens on mouse down, before the blur');
+// Narrowing the list from under a highlight of 7 leaves Enter pointing
+// at nothing.
+is(/setHi\(\(was\) => \(was >= matches\.length \? -1 : was\)\); \}, \[matches\.length\]\)/
+   .test(sug), true, 'the highlight cannot outlive the row it is on');
+// Drawn for the dark band, but the list is white: the values are read.
+is(/\.sug-list \{\n\s*position: absolute;[^}]*background: #fff;/.test(cssSrcEarly),
+   true, 'the list is drawn on white, whatever it hangs from');
+is(/\.mx-bar \.sug \.sug-input, \.home-bar \.sug \.sug-input \{/.test(cssSrcEarly),
+   true, 'and the box keeps its room for the caret on the band');
+// Nothing to its left on the four sheets with no switches above them.
+is(/\.mx-bar-filter:first-child \{ padding-left: 0; border-left: 0; \}/
+   .test(cssSrcEarly), true, 'no divider with nothing on the other side of it');
 
 // ---- Layout first ----
 // It is what the team opens the Matrix for; filling in attributes is
@@ -2346,6 +2626,20 @@ is(/!shoot \|\| !shootLeft\n\s*\|\| !colorwayPhoto\(r\.colorway_photos\?\.\[c\],
 // The tab that was commented out on 26 Nov is back.
 is(/onClick=\{\(\) => setSheet\('pricing'\)\}>Pricing Matrix<\/button>/.test(syMx),
    true, 'and the Pricing Matrix tab is no longer hidden');
+
+// Both switches are in the bar, beside Matrix Master's three. They
+// were a full-width white card below it holding a single tick box —
+// 70px of page to say one thing, which is what the search cost before
+// it moved up on 1 Dec.
+is(/\{season && av && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-shows">/
+   .test(syMx), true, 'the availability switch is in the bar');
+is(/className="card card-pad sy-head"/.test(syMx), false,
+   'and the card it had to itself is gone');
+is(/\.sy-head/.test(cssSrcEarly), false, 'with nothing left styling it');
+// It is still the thing that decides what is FETCHED, not just what is
+// drawn — a colour with no channel is left out by the query.
+is(/channel: AV_OF\[sheet\], \.\.\.\(syUnset \? \{ with_unset: true \} : \{\}\)/
+   .test(syMx), true, 'and it still reaches the query it steers');
 
 // Colourway names contain slashes — "KHAKI/BREAKER WHITE" is ordinary — so
 // the name travels as a query parameter. A %2F inside a path segment is

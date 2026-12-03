@@ -410,6 +410,47 @@ select.input {
 .combo-option.add { color: var(--green-deep); font-weight: 700; }
 .combo-empty { padding: 10px 12px; color: var(--muted); font-size: 0.92rem; }
 
+/* ================= Suggest =================
+   The other half of the pair: Combo above INVENTS a value, this one
+   chooses between the ones that exist. Same shape, so the two do not
+   read as two different controls — a box you type in, with what you
+   are typing towards listed under your hand. */
+.sug { position: relative; display: inline-flex; align-items: center; }
+/* Room at the right for the caret, or for the X that replaces it. */
+.sug .sug-input { width: 100%; padding-right: 26px; text-overflow: ellipsis; }
+.sug-caret, .sug-clear {
+  position: absolute; right: 7px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sug-caret { color: var(--muted); pointer-events: none; }
+.sug-clear {
+  width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 50%; background: none;
+  color: var(--muted); cursor: pointer;
+}
+.sug-clear:hover { background: var(--inset); color: var(--text); }
+/* Over the band, which is z-index 45 and a stacking context of its own,
+   so this only has to clear its own siblings. */
+.sug-list {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 46;
+  min-width: 100%; max-width: 340px; max-height: 300px; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--border, #ddd); border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+}
+.sug-opt {
+  display: block; width: 100%; padding: 6px 9px;
+  border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 0.84rem; text-align: left; color: #1b1b1b;
+  cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* The pointer and the keyboard mark the same row the same way: two
+   different highlights at once is two cursors to follow. */
+.sug-opt:hover, .sug-opt.hl { background: #eef1ec; }
+.sug-opt.on { font-weight: 700; }
+.sug-none { padding: 7px 9px; font-size: 0.82rem; color: #888; }
+
 /* ================= Cards & layout ================= */
 .page { flex: 1; padding: 26px 32px 60px; max-width: 1440px; margin: 0 auto; width: 100%; }
 
@@ -2651,12 +2692,31 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.18);
 }
 .mx-bar-filter { flex-wrap: wrap; }
+/* Nothing to its left on the sheets with no switches — SY-AV, 000-AV,
+   Shoot, Sales Historical — and a divider with nothing on the other
+   side of it is a line to nowhere. */
+.mx-bar-filter:first-child { padding-left: 0; border-left: 0; }
 /* One attribute and its answer, kept together when the row wraps. */
 .mx-bar-pair { display: inline-flex; align-items: center; gap: 6px; }
-.mx-bar-filter .input { min-width: 120px; }
+.mx-bar-filter .sug { width: 148px; }
+/* Two words, so it is sized for the longer of them and no more. A
+   select, not a box to type at: the typeahead is for the lists long
+   enough to lose your place in. */
+.mx-bar-op { width: 102px; min-width: 0; }
 /* The values are the season's own words — "Jersey + Intarsia 1x1" —
    and they are longer than the attribute names. */
-.mx-bar-value { max-width: 240px; }
+.mx-bar-filter .sug.mx-bar-value { width: 210px; }
+/* The box is drawn for the dark band; the list is not, because the
+   values are read and white on white is not reading. */
+/* .mx-bar .input is written later in this file and at the same weight,
+   so the box's own width and the room it keeps for the caret have to be
+   said again here or the caret sits on top of the text. */
+.mx-bar .sug .sug-input, .home-bar .sug .sug-input {
+  width: 100%; padding-right: 24px;
+}
+.mx-bar .sug-caret { color: rgba(240, 243, 238, 0.45); }
+.mx-bar .sug-clear { color: rgba(240, 243, 238, 0.6); }
+.mx-bar .sug-clear:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 /* Everything else goes right, and wraps as one block rather than
    scattering the season to one line and the collection to the next. */
@@ -2665,7 +2725,9 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
 }
 .mx-bar-find { display: inline-flex; gap: 8px; align-items: center; }
-.mx-bar-find .result-count { margin: 0; white-space: nowrap; color: rgba(240, 243, 238, 0.6); }
+.mx-bar-find .result-count, .mx-bar-pick > .result-count {
+  margin: 0; white-space: nowrap; color: rgba(240, 243, 238, 0.6);
+}
 
 /* The fields are on a dark band now, so they are drawn for one: a filled
    white box here is a hole punched in the bar. min-height comes down
@@ -3935,6 +3997,18 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   text-align: left; text-transform: none; font-size: 0.82rem;
 }
 
+/* What the bar is matching this column on, when ticks cannot draw it:
+   "every yarn with cotton in it" is a question, not a set. Named at
+   the top of the panel, because a funnel that looked clean while the
+   grid was short would be the filter nobody can find. */
+.colf-held {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 7px 9px; margin-bottom: 6px;
+  border-radius: 7px; background: var(--inset);
+  font-size: 0.78rem; color: var(--text);
+}
+.colf-held span { overflow: hidden; text-overflow: ellipsis; }
+.colf-held .colf-link { margin-left: auto; white-space: nowrap; }
 .colf-sorts { display: flex; gap: 5px; }
 .colf-sort {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
@@ -4103,7 +4177,6 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    height, so the rows line up across the sheet without a single row having
    to know about its neighbours. It scrolls sideways — a season runs to
    sixty styles and no screen is sixty columns wide. */
-.sy-head { margin-bottom: 14px; }
 .sy-grid {
   display: flex; align-items: flex-start; gap: 10px;
   overflow-x: auto; padding-bottom: 6px;

@@ -138,12 +138,19 @@ async def guard_api(request: Request, call_next):
 if photos.on_gcs():
     @app.get("/uploads/{name:path}")
     def _photo(name: str):
-        # A name is a season folder and a file — "f27/voyage-crew_red.jpg" —
-        # since the imported photos are named for what they are and two
-        # seasons can hold the same garment in the same colour. Checked
-        # rather than trusted: no dot-dot, no leading slash, nothing but
-        # the characters a slug is made of.
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)?",
+        # A name carries folders — "f27/voyage-crew_red.jpg" for a
+        # garment, "s27/colours/maui-v_khaki.jpg" for one colour of one
+        # — since the imported photos are named for what they are and
+        # two seasons can hold the same garment in the same colour.
+        #
+        # ANY DEPTH of them. It allowed exactly one folder, which was
+        # every name there was until the SY-AV variant photos arrived a
+        # folder deeper and every one of them 404ed: the bytes were in
+        # the bucket, the row pointed at them, and this said no.
+        #
+        # Checked rather than trusted: no dot-dot, no leading slash,
+        # nothing but the characters a slug is made of.
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")
         return RedirectResponse(photos.link(name), status_code=307)

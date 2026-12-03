@@ -67,9 +67,12 @@ def put(name: str, data: bytes, content_type: str = "image/jpeg") -> None:
         _bucket().blob(f"{PREFIX}/{name}").upload_from_string(
             data, content_type=content_type)
         return
-    folder = Path(settings.upload_dir)
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / name).write_bytes(data)
+    # parents of the FILE, not just the folder: a name can carry a
+    # path — "s27/colours/maui-v_khaki.jpg" — and on a bucket machine
+    # that is just a longer key, so it has to be a real folder here.
+    out = Path(settings.upload_dir) / name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
 
 
 def link(name: str) -> str | None:
