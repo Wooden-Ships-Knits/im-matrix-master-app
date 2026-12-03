@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw, ExternalLink, TriangleAlert, ChevronDown } from 'lucide-react';
 import { api } from '../api.js';
@@ -6,7 +6,10 @@ import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import { useToast } from '../components/ui.jsx';
 import { useSeason } from '../season.js';
-import { fmtRelease, fmtSynced, problemText, splitByDate } from '../releasePlan.js';
+import { firstTab, fmtRelease, fmtSynced, fmtTab, problemText } from '../releasePlan.js';
+
+// Today as the calendar writes it, in the reader's own day.
+const todayIso = () => new Date().toLocaleDateString('sv-SE');
 
 /**
  * The season's release plan: which styles go out on which date, in PDM's
@@ -27,6 +30,10 @@ export default function ReleasePlan() {
   const [plan, setPlan] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
+  // The release whose tab is open. Kept across a Sync while it still
+  // exists; otherwise the next release to come.
+  const [tab, setTab] = useState(null);
+  const tabRefs = useRef({});
 
   const load = (s) => api.releasePlan(s).then(setPlan);
 
@@ -61,7 +68,24 @@ export default function ReleasePlan() {
 
   const src = plan?.source;
   const problems = plan?.problems || [];
-  const { dated, undated } = splitByDate(plan?.releases);
+  const releases = plan?.releases || [];
+  const openId = releases.some((r) => r.id === tab) ? tab : firstTab(releases, todayIso());
+  const open = releases.find((r) => r.id === openId);
+
+  useEffect(() => {
+    tabRefs.current[openId]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [openId]);
+
+  // Left and right move between tabs, as a tab list should.
+  const onTabKey = (e) => {
+    const at = releases.findIndex((r) => r.id === openId);
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step === undefined || at < 0) return;
+    e.preventDefault();
+    const next = releases[Math.min(Math.max(at + step, 0), releases.length - 1)];
+    setTab(next.id);
+    tabRefs.current[next.id]?.focus();
+  };
   const linked = src?.sheet_url || '';
 
   return (
@@ -129,13 +153,28 @@ export default function ReleasePlan() {
           </section>
         )}
 
-        {dated.map((r) => <ReleaseBlock key={r.id} release={r} sheetless={!linked} />)}
+        {releases.length > 0 && (
+          <nav className="rp-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
+            {releases.map((r) => (
+              <button key={r.id} type="button" role="tab" id={`rp-tab-${r.id}`}
+                ref={(el) => { tabRefs.current[r.id] = el; }}
+                aria-selected={r.id === openId} aria-controls="rp-panel"
+                tabIndex={r.id === openId ? 0 : -1} title={r.name}
+                className={`rp-tabbtn${r.id === openId ? ' on' : ''}`
+                  + `${r.tentative ? ' is-tbd' : ''}${r.cancelled ? ' is-cancelled' : ''}`}
+                onClick={() => setTab(r.id)}>
+                <span className="rp-tabdate">{fmtTab(r.date, r.end_date)}</span>
+                <span className="rp-tabname">{r.name}</span>
+                <span className="rp-tabcount">{r.styles.length}</span>
+              </button>
+            ))}
+          </nav>
+        )}
 
-        {undated.length > 0 && (
-          <>
-            <h2 className="rp-group">No date yet</h2>
-            {undated.map((r) => <ReleaseBlock key={r.id} release={r} sheetless={!linked} />)}
-          </>
+        {open && (
+          <div id="rp-panel" role="tabpanel" aria-labelledby={`rp-tab-${open.id}`}>
+            <ReleaseBlock release={open} sheetless={!linked} />
+          </div>
         )}
 
         {problems.length > 0 && (
