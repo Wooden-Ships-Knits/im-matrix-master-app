@@ -15,6 +15,7 @@ from datetime import date
 from ..settings import settings
 
 TIMEOUT = 10
+PATH = "/api/v1/blast-plan"
 
 
 class CalendarError(Exception):
@@ -25,10 +26,17 @@ def configured() -> bool:
     return bool(settings.marketing_calendar_url.strip())
 
 
+def endpoint() -> str:
+    """MARKETING_CALENDAR_URL may be the site or the endpoint itself — the
+    calendar's owners hand out the latter — and both mean the same thing."""
+    url = settings.marketing_calendar_url.strip().rstrip("/")
+    return url if url.endswith(PATH) else url + PATH
+
+
 def release_items(start: date, end: date) -> list[dict]:
     qs = urllib.parse.urlencode({"from": start.isoformat(), "to": end.isoformat()})
     req = urllib.request.Request(
-        f"{settings.marketing_calendar_url.strip().rstrip('/')}/api/v1/blast-plan?{qs}",
+        f"{endpoint()}?{qs}",
         headers={"Authorization": f"Bearer {settings.marketing_calendar_token}",
                  "Accept": "application/json"})
     try:
