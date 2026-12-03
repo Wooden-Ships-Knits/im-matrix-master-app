@@ -117,12 +117,24 @@ export default function ReleasePlan() {
 
         {season && plan === null && <p className="result-count">Loading…</p>}
 
-        {dated.map((r) => <ReleaseBlock key={r.id} release={r} />)}
+        {/* A season without a sheet still has its releases, from the
+            calendar, but nothing can say which styles are in them. Said
+            once, here, rather than "no tab" under every release. */}
+        {season && plan && !linked && (
+          <section className="card card-pad rp-nosheet">
+            <b>No release-plan sheet is set for {season}, so no styles can be shown.</b>
+            {' '}The releases below come from the Marketing Calendar alone. To fill them, add
+            this season&rsquo;s sheet on the server: <code>RELEASE_PLAN_SHEETS={season}:&lt;sheet id&gt;</code>,
+            then Sync. Spring 27 has one.
+          </section>
+        )}
+
+        {dated.map((r) => <ReleaseBlock key={r.id} release={r} sheetless={!linked} />)}
 
         {undated.length > 0 && (
           <>
             <h2 className="rp-group">No date yet</h2>
-            {undated.map((r) => <ReleaseBlock key={r.id} release={r} />)}
+            {undated.map((r) => <ReleaseBlock key={r.id} release={r} sheetless={!linked} />)}
           </>
         )}
 
@@ -145,7 +157,7 @@ export default function ReleasePlan() {
   );
 }
 
-function ReleaseBlock({ release: r }) {
+function ReleaseBlock({ release: r, sheetless }) {
   return (
     <section className={`card card-pad rp-release${r.cancelled ? ' is-cancelled' : ''}`}>
       <header className="rp-head">
@@ -163,7 +175,8 @@ function ReleaseBlock({ release: r }) {
       </header>
       {r.styles.length === 0 ? (
         <p className="result-count">
-          {r.tabs.length ? 'INDEX puts no style in this release.' : 'No tab in the sheet for this date yet.'}
+          {r.tabs.length ? 'INDEX puts no style in this release.'
+            : sheetless ? 'No sheet for this season.' : 'No tab in the sheet for this date yet.'}
         </p>
       ) : (
         <div className="rp-grid">
