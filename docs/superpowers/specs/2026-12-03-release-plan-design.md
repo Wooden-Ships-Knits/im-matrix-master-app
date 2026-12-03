@@ -1,0 +1,301 @@
+# Release Plan in PDM
+
+Date: 2026-12-03. Status: design agreed in conversation, awaiting review of this document.
+
+## 1. Why
+
+The season's release plan lives in a Google Sheet, "S27 RELEASE PLAN"
+(`19p31inHf4FXH5ycHN_OhxXFVd2MJ7a3x2dijmeU9bjQ`). Its INDEX tab says which release each style goes out in. There
+is one tab per release date, and on those tabs the team pastes in pictures of the garments. The Marketing Calendar,
+which is still being built, will own the dates. PDM already holds the styles, their colourways and their photos.
+
+This feature shows the release plan **inside PDM, with PDM's own photos**, and serves it to the Blast Planner
+through a read-only API.
+
+## 2. Decisions (user, 2026-12-03)
+
+| # | Decision |
+|---|---|
+| D1 | **Colours: every colourway of the style, from PDM.** The sheet records only style → release. Which colours go out in which release exists only in the pasted pictures, which the API cannot read. |
+| D2 | **Dates: from the sheet now, then the calendar.** Each release tab's row 4 holds its date. When the Marketing Calendar API is live, the release items on the same date supply the name, `tentative` and `cancelled`. |
+| D3 | **Synced into PDM's database.** An operator presses Sync; the page and the API read PDM's tables. If Google or the calendar is down, the last sync stays in place. |
+| D4 | **Consumer: the Blast Planner**, the project whose API proposal is `marketing-calendar.md`. It reads PDM with the existing `READ_TOKENS` (`blast-planner:<secret>`). |
+| D5 | The sheet is read as the service account `dialy-report-bot@dialy-report-automation.iam.gserviceaccount.com`. |
+
+## 3. The sheet as found (2026-12-03)
+
+- **36 tabs**: `INDEX`, 34 release tabs (`JAN 2-NH REPEATS` … `JUN 12&13`), and `CXL`.
+- **INDEX**: row 1 is the header `STYLE | RELEASE 1 | RELEASE 2 | TBD COLORS | PB`, followed by 114 styles. A style can
+  be in one release or two.
+- **A release tab**: row 1 holds the title and the colour legend, row 2 `LAST UPDATE`, row 3 `PRINT DATE`. **Row 4
+  holds the date as a real date** (A4 = serial 46389 = 2027-01-02). A two-day tab has a second date further along
+  row 4 (`JAN 16&17`: A4 = 16 Jan, G4 = 17 Jan). Everything below row 4 is images over the grid.
+- **No date**: `TBD-ESS NEW` has nothing in row 4. `CXL` (cancelled styles) has no date and INDEX does not point to it.
+- **Names drift** between INDEX and the tab titles: INDEX says `TBD FEB 6-BL` where the tab is `TBD FEB 6 - BL`, and
+  INDEX says `JAN 9-VAL&AM REPEAT` where the tab title ends in a space.
+- **Not a tab**: `PERFECT TEE COTTON → DARKEST INDIGO`, a colour typed into the RELEASE 1 column.
+- **Against PDM's S27 styles**: 110 of the 114 names match exactly. The four that do not:
+  `ANNA TEE CHUNKY TOP COTTON` (PDM has `ANNA TEE TOP CHUNKY COTTON`), `LEOPARD BUTTON CARDI LIGHTWEIGHT`,
+  `OH CRAB! SHIRT TAIL CREW COTTON`, `SUNRISE ZIP HOODIE COTTON`.
+  One name has two PDM styles: `MARINA CREW MERCER` (ESSENTIALS with 6 colourways, SPRING TWO with none).
+- **Photos (local database)**: every S27 style has a style photo. No S27 colourway has its own photo yet.
+
+## 4. Architecture
+
+```
+ operator ── Sync ──► POST /api/release-plan/sync {season}
+                         │
+        ┌────────────────┼──────────────────────────┐
+        ▼                ▼                          ▼
+  release_plan/     release_plan/              styles + colourways
+  sheet.py          calendar.py                (PDM database)
+  Google Sheets     Marketing Calendar
+  (dialy-report-    GET /api/v1/blast-plan
+   bot, read only)  (skipped while unset)
+        └────────────────┼──────────────────────────┘
+                         ▼
+                 release_plan/build.py  (pure: no I/O)
+                         ▼
+                 release_plan/store.py  (one transaction)
+                         ▼
+     release_plan_sources · release_plans · release_plan_styles
+                │                                   │
+   GET /api/release-plan?season=        GET /api/v1/release-plan?from=&to=
+   (the PDM page)                       (the Blast Planner, READ_TOKENS)
+```
+
+### 4.1 Modules (`backend/app/release_plan/`)
+
+| Module | Does | Depends on |
+|---|---|---|
+| `sheet.py` | Reads one spreadsheet: the tab list (gid, title), `INDEX!A:E`, and row 4 of every other tab in a single `values:batchGet` with `valueRenderOption=UNFORMATTED_VALUE` and `dateTimeRenderOption=SERIAL_NUMBER`. Returns a plain snapshot dict. | `google-auth` (`service_account.Credentials`, `AuthorizedSession`), scope `spreadsheets.readonly`. It is already installed with `google-cloud-storage`, so there is **no new dependency**. |
+| `calendar.py` | `release_items(from, to)` calls the calendar contract and returns only `type == "release"`. Raises `CalendarError` on any non-200 or timeout (10 s). | `urllib`, the same as `sales/shopify.py` |
+| `build.py` | `build(snapshot, styles, calendar_items | None, previous) → Plan`. Pure: tab rules, name normalisation, date reading, style matching, calendar merge, problems. | nothing |
+| `store.py` | Loads the season's styles and colourways for matching, writes a `Plan` in one transaction, and reads it back for the page and the API. | `db.pool` |
+
+Routes live in `backend/app/routers/release_plan.py`.
+
+### 4.2 Rules in `build.py`
+
+- **Which tabs are releases**: every tab except `INDEX` and `CXL`.
+- **Normalising a tab name** (applied to both sides before matching): uppercase, trim, collapse runs of whitespace,
+  and drop spaces around `-` and `&`. That makes `TBD FEB 6 - BL` equal to `TBD FEB 6-BL`.
+- **Dates**: every number in row 4 is a Sheets date serial (day 0 = 1899-12-30). The smallest gives `date`, and the
+  largest gives `end_date` when it differs (otherwise null). A tab with no number in row 4 has no date.
+- **Tentative, from the sheet**: true when the title starts with `TBD` or when there is no date.
+- **INDEX rows**: column A is the style name, and columns B and C give slots 1 and 2. A blank cell is skipped. A value
+  that names no tab is recorded as a problem.
+- **Style matching**: exact match on the uppercased, trimmed `style_name` within the sheet's season. When several
+  styles match, keep the ones that have colourways (all of them if none has). If that still leaves more than one,
+  link them all and record a problem.
+- **Calendar range**: the calendar is asked for the span from the earliest `date` to the latest `end_date` or `date`
+  in the sheet. With no dated tab, it is not asked at all.
+- **Calendar merge**, when the calendar was read: a release item belongs to a tab when its `date` falls within the
+  tab's `date`…`end_date`. Its `id`s and `name`s are stored on the tab. When at least one item matches, the calendar
+  wins: `tentative` is true if any live item is tentative, and `cancelled` is true only if every matched item is
+  cancelled. When nothing matches, the sheet's values stand.
+- **Calendar unreadable**: each tab keeps the calendar fields from the previous sync (matched by gid), and the sync
+  records a `calendar_unreachable` problem.
+
+### 4.3 Problems
+
+Each sync stores a list of problems, shown under "Needs checking" on the page:
+
+| `kind` | Detail |
+|---|---|
+| `style_not_found` | INDEX row, name |
+| `release_not_a_tab` | INDEX row, style, value (`DARKEST INDIGO`) |
+| `style_ambiguous` | name, the style ids linked |
+| `date_not_in_calendar` | tab, date (only when the calendar was read) |
+| `calendar_release_without_tab` | calendar id, name, date, within the range of the sheet's dates |
+| `calendar_unreachable` | the error message |
+
+### 4.4 Settings (`backend/app/settings.py`, `.env.example`)
+
+| Variable | Meaning |
+|---|---|
+| `RELEASE_PLAN_CREDENTIALS` | Path to the `dialy-report-bot` key JSON, e.g. `/app/credentials/dialy-report-bot.json`. The file goes in `credentials/`, which is gitignored and already mounted read-only into the backend. |
+| `MARKETING_CALENDAR_URL` | Base URL, e.g. `https://marketing-calendar.pt-infashion.com`. While it is empty, the calendar step is skipped. |
+| `MARKETING_CALENDAR_TOKEN` | PDM's own token for the calendar, not the Blast Planner's. |
+| `PUBLIC_URL` | PDM's public base URL, used to make photo URLs absolute in `/api/v1`. While it is empty, the stored path (`/uploads/…`) is returned as it is. |
+
+The compose file passes `.env` to the backend already (`env_file`), so it needs no change.
+
+## 5. Data model (migration `0034_release_plan`)
+
+```
+release_plan_sources
+  season_id       bigint PK → seasons(id) ON DELETE CASCADE
+  spreadsheet_id  text NOT NULL
+  synced_at       timestamptz            -- last successful sync
+  problems        jsonb NOT NULL DEFAULT '[]'
+  last_error      text                   -- last failed sync, cleared on success
+  last_error_at   timestamptz
+
+release_plans
+  id              bigint identity PK
+  season_id       bigint NOT NULL → seasons(id) ON DELETE CASCADE
+  sheet_gid       bigint NOT NULL
+  name            text NOT NULL          -- the tab title, trimmed
+  date            date
+  end_date        date
+  tentative       boolean NOT NULL
+  cancelled       boolean NOT NULL DEFAULT false
+  calendar_ids    text[] NOT NULL DEFAULT '{}'
+  calendar_names  text[] NOT NULL DEFAULT '{}'
+  sort_order      int NOT NULL           -- tab order in the sheet
+  UNIQUE (season_id, sheet_gid)
+
+release_plan_styles
+  release_plan_id bigint → release_plans(id) ON DELETE CASCADE
+  style_id        bigint → styles(id) ON DELETE CASCADE
+  slot            smallint NOT NULL CHECK (slot IN (1, 2))
+  sheet_row       int NOT NULL           -- INDEX row, for ordering and problems
+  PRIMARY KEY (release_plan_id, style_id)
+```
+
+A sync replaces the season's `release_plans` (and, by cascade, their styles) and updates its
+`release_plan_sources` row, all in one transaction. A failed sync writes only `last_error` and `last_error_at`.
+
+## 6. API
+
+### 6.1 For the PDM page (`/api/release-plan`)
+
+| | Endpoint | Who | Does |
+|---|---|---|---|
+| `GET` | `/api/release-plan?season=S27` | any token | The source (sheet link, `synced_at`, `last_error`), the releases in date order with undated ones last, each release's styles with their colourways and photos, and the problems |
+| `PUT` | `/api/release-plan/source` | operator | `{season, sheet}`: accepts a full sheet URL or a bare id, and stores the id |
+| `POST` | `/api/release-plan/sync` | operator | `{season}`: runs the sync and returns the same body as the GET |
+
+Operator-only writes come from the existing middleware: a `POST` or `PUT` needs an operator token, so nothing new is
+needed there.
+
+### 6.2 For the Blast Planner (`/api/v1/release-plan`)
+
+```
+GET /api/v1/release-plan?from=2027-01-01&to=2027-06-30
+Authorization: Bearer blast-planner:<secret>
+```
+
+```json
+{
+  "generated_at": "2026-12-03T02:15:00Z",
+  "synced_at": "2026-12-03T01:50:12Z",
+  "date_time_zone": "America/New_York",
+  "releases": [
+    {
+      "id": "S27:429862976",
+      "season": "S27",
+      "name": "JAN 9-VAL&AM REPEAT",
+      "calendar_names": ["V DAY RELEASE / REPEATS AMERICANA RELEASE"],
+      "date": "2027-01-09",
+      "end_date": null,
+      "tentative": false,
+      "cancelled": false,
+      "styles": [
+        {
+          "style_id": 4812,
+          "name": "AMERICAN DREAM CREW CHUNKY COTTON",
+          "collection": "AMERICANA",
+          "slot": 1,
+          "photo_url": "https://<PUBLIC_URL>/uploads/s27/american-dream-crew_navy.jpg",
+          "colors": [
+            { "name": "NAVY", "photo_url": "https://<PUBLIC_URL>/uploads/s27/american-dream-crew_navy.jpg" },
+            { "name": "BREAKER WHITE", "photo_url": null }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **`from` and `to` are both required**, at most 400 days apart. A release is returned when its
+  `date`…`end_date` overlaps the range. Every season is included, without paging. Undated releases are left out.
+- **`id`** is `<season>:<tab gid>`. It stays the same when the tab is renamed or its date moves.
+- **`synced_at`** is the oldest `synced_at` among the seasons in the response, so the consumer can see how stale it is.
+- **Order**: releases by `date` and then sheet order; styles in INDEX order; colours in `style_colorways.sort_order`.
+- **Colour photos** follow `frontend/src/photo.js`: a colour's own photo, or the style's photo for the first colour,
+  or null.
+- **Photos are not behind the token.** `/uploads/` is outside `/api/`. When photos are on GCS the URL redirects to a
+  signed link that lasts an hour, so the consumer stores PDM's URL and never the redirect target.
+- **Errors** use the calendar contract's shape, `{"error": {"code", "message"}}`:
+  - **401 `unauthorized`**: the middleware answers in this shape for paths under `/api/v1/`, and keeps its present
+    answer everywhere else.
+  - **422 `invalid_range`**: `from` and `to` are validated by hand rather than by FastAPI, so a missing parameter
+    gives this code too.
+  - **404 `not_found`**: a catch-all `/api/v1/{rest:path}`.
+  - **An empty result is not an error**: 200 with `"releases": []`.
+- **For the Blast Planner team**: `docs/release-plan-api.md` sets out this contract in the same format as
+  `marketing-calendar.md`.
+
+## 7. UI (`frontend/src/pages/ReleasePlan.jsx`)
+
+- **Entry**: a "Release Plan" card on Home, in the Indexes section beside Browse. The route is `/release-plan`
+  (`App.jsx`). The season comes from `season.js`, like every other page. Guest sessions still get only Browse
+  (`App.jsx`), so this page is for signed-in operators.
+- **Top bar**: the sheet link (editable), a **Sync** button, and a line such as "Last synced 3 Dec 10:12 · 4 need
+  checking", or the last error in red.
+- **Body**: one block per release, in date order.
+  - Each block has a header with the date ("Sat 9 Jan 2027", or a range), the tab name, the calendar names when
+    there are any, and **TBD** / **Cancelled** badges.
+  - Under the header is a grid of style cards. Each card shows the style photo, name and collection, and one chip per
+    colourway with its name and a thumbnail (`colorwayPhoto`). A card is marked "Release 2" when the style is in slot
+    2, and clicking it opens `/edit/:id`.
+- **After the dated releases**: "No date yet" (for example `TBD-ESS NEW`), then "Needs checking" (collapsed), which
+  lists the problems.
+- **Language**: screens in English, like the rest of PDM.
+
+## 8. Errors
+
+| When | What happens |
+|---|---|
+| No `RELEASE_PLAN_CREDENTIALS`, or the file is missing | Sync answers 503 "Release plan credentials are not set up"; the old data is kept |
+| Sheet not shared with the service account (Google 403/404) | Sync answers 502 "The sheet is not shared with dialy-report-bot@…"; `last_error` is set and the old data kept |
+| Google times out or answers 5xx | 502 with Google's message; `last_error` is set and the old data kept |
+| INDEX header is not `STYLE, RELEASE 1, RELEASE 2, …` | 422 "INDEX does not look like a release plan"; nothing is written |
+| The calendar fails | The sync still succeeds, with a `calendar_unreachable` problem and the previous calendar fields kept |
+| No source for the season | The GET returns `source: null` and the page asks for the sheet link |
+
+## 9. Tests (`backend/tests/release_plan/`)
+
+- **`build.py`**, against a fixture JSON copied from the real S27 sheet (the INDEX rows and each tab's row 4):
+  - name normalisation, including the `TBD FEB 6 - BL` and trailing-space cases
+  - dates from serials, including the two-day `JAN 16&17` tab
+  - undated tabs, and `CXL` ignored
+  - the 4 unmatched styles, `DARKEST INDIGO`, and `MARINA CREW MERCER`
+  - calendar merge: a match, no match, several items on one date, and the calendar unreachable
+- **`sheet.py` / `calendar.py`**: response parsing from recorded JSON. No network in tests.
+- **`/api/v1/release-plan`**, with `store` stubbed: 401 shape, 422 on a missing, bad, reversed or too-wide range,
+  the overlap rule, the absolute photo URLs, and the empty 200.
+
+## 10. Setup the user does
+
+1. Put the `dialy-report-bot` key JSON in `credentials/dialy-report-bot.json` and set `RELEASE_PLAN_CREDENTIALS`.
+2. Share each season's release-plan sheet with that service account (Viewer is enough).
+3. Set `READ_TOKENS=blast-planner:<secret>` and give the whole entry to the Blast Planner team. Set `PUBLIC_URL`.
+4. When the calendar is live:
+   - Ask its owners for a second token, labelled `pdm`. Their proposal limits a token to one consumer.
+   - Make sure the oauth2-proxy skip route covers PDM's calls as well.
+   - Set `MARKETING_CALENDAR_URL` and `MARKETING_CALENDAR_TOKEN`.
+
+## 11. Not in scope
+
+- Choosing colours per release (D1). If the team wants it later, it is a `release_plan_colors` table and a picker.
+- Reading the pictures on the release tabs.
+- Writing to the sheet or the calendar.
+- Scheduled sync. Sync is manual; `synced_at` tells the consumer how fresh the plan is.
+- Fuzzy name matching. The four mismatches are corrected in the sheet or in PDM.
+- Following a date moved only in the calendar. That shows up as `date_not_in_calendar` until the sheet is updated.
+- `/uploads/` answering without a token. This already happens today and the API relies on it. It is noted here and
+  not changed.
+
+## 12. Working arrangement
+
+- **Branch**: `feat/release-plan`, cut from `c6d808b`, the last app commit before the im2sf work, so it does not
+  depend on `feat/sf-upload`. It is a worktree at `../im-matrix-master-app-release-plan`.
+- **Remote**: local only; no push or PR until asked.
+- **Migration number**: `0034`. If `feat/sf-upload` also adds a `0034`, the branch merged second renumbers its
+  migration.
+- **Dev stack**: the worktree's stack uses the same ports as the main checkout, so only one of the two runs at a
+  time.
