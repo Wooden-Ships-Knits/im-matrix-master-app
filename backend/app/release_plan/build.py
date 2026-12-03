@@ -217,9 +217,43 @@ def _links(index, by_tab, styles, problems) -> list[Link]:
 
 
 def _merge_calendar(releases, items) -> list[dict]:
-    """Placeholder until Task 4: the calendar is not merged yet."""
-    return []
+    """The calendar's release items onto the tabs whose days they fall on.
+
+    Where any item matches, the calendar decides: tentative if a live item is,
+    cancelled only if every item is. Problems both ways: a dated tab the
+    calendar has nothing for, and a live calendar release with no tab.
+    """
+    problems, used = [], set()
+    for r in releases:
+        if not r.date:
+            continue
+        end = r.end_date or r.date
+        hits = [i for i in items if r.date <= date.fromisoformat(i["date"]) <= end]
+        if not hits:
+            problems.append({"kind": "date_not_in_calendar", "release": r.name,
+                             "date": r.date.isoformat()})
+            continue
+        used.update(str(i["id"]) for i in hits)
+        r.calendar_ids = [str(i["id"]) for i in hits]
+        r.calendar_names = [i.get("name") or "" for i in hits]
+        r.cancelled = all(i.get("cancelled") for i in hits)
+        r.tentative = any(i.get("tentative") and not i.get("cancelled") for i in hits)
+    for i in items:
+        if str(i["id"]) not in used and not i.get("cancelled"):
+            problems.append({"kind": "calendar_release_without_tab",
+                             "calendar_id": str(i["id"]), "name": i.get("name") or "",
+                             "date": i["date"]})
+    return problems
 
 
 def _keep_previous(releases, previous) -> None:
-    """Placeholder until Task 4."""
+    """The calendar is down: each tab keeps what the last sync learned from
+    it, rather than falling back to the sheet's TBD and losing a cancellation."""
+    for r in releases:
+        old = previous.get(r.gid)
+        if not old or not old.get("calendar_ids"):
+            continue
+        r.calendar_ids = list(old["calendar_ids"])
+        r.calendar_names = list(old["calendar_names"])
+        r.tentative = bool(old["tentative"])
+        r.cancelled = bool(old["cancelled"])

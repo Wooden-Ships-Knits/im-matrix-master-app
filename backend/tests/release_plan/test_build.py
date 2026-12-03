@@ -138,3 +138,64 @@ def test_an_index_that_is_not_a_release_plan_is_refused():
         build.build({"tabs": SNAP["tabs"], "index": [["NAME", "DATE"]]}, "S27", ALL)
     with pytest.raises(build.NotAReleasePlan):
         build.build({"tabs": SNAP["tabs"], "index": []}, "S27", ALL)
+
+
+# ------------------------------------------------------------------ calendar
+def item(id, day, name="X", tentative=False, cancelled=False):
+    return {"id": id, "type": "release", "unit": "retail", "channel": None,
+            "date": day, "end_date": None, "name": name, "collections": [],
+            "tentative": tentative, "cancelled": cancelled,
+            "updated_at": "2026-12-01T00:00:00Z"}
+
+
+def test_without_a_calendar_the_sheet_decides():
+    plan = build.build(SNAP, "S27", ALL, calendar=None)
+    assert by_name(plan.releases)["JAN 9-VAL&AM REPEAT"].calendar_names == []
+    assert not [p for p in plan.problems if "calendar" in p["kind"]]
+
+
+def test_calendar_items_on_the_tab_dates_name_and_confirm_it():
+    cal = [item("18339", "2027-01-09", "V DAY RELEASE / REPEATS AMERICANA RELEASE")]
+    rel = by_name(build.build(SNAP, "S27", ALL, calendar=cal).releases)
+    r = rel["JAN 9-VAL&AM REPEAT"]
+    assert r.calendar_ids == ["18339"]
+    assert r.calendar_names == ["V DAY RELEASE / REPEATS AMERICANA RELEASE"]
+    assert not r.tentative and not r.cancelled
+    # Every tab on that day takes it, and the calendar's word beats "TBD".
+    assert rel["TBD JAN 9-VAL NEW"].calendar_ids == ["18339"]
+    assert not rel["TBD JAN 9-VAL NEW"].tentative
+    assert rel["JAN 9&10-TBD"].calendar_ids == ["18339"]
+
+
+def test_a_tab_whose_items_are_all_cancelled_is_cancelled():
+    cal = [item("1", "2027-01-02", cancelled=True)]
+    r = by_name(build.build(SNAP, "S27", ALL, calendar=cal).releases)["JAN 2-NH REPEATS"]
+    assert r.cancelled and not r.tentative
+
+
+def test_several_items_on_one_date():
+    cal = [item("1", "2027-01-02", "A", tentative=True), item("2", "2027-01-02", "B")]
+    r = by_name(build.build(SNAP, "S27", ALL, calendar=cal).releases)["JAN 2-NH REPEATS"]
+    assert r.calendar_names == ["A", "B"] and r.tentative and not r.cancelled
+
+
+def test_dates_and_items_that_do_not_meet_are_problems():
+    cal = [item("9", "2027-01-03", "ORPHAN"), item("10", "2027-01-04", "GONE", cancelled=True)]
+    problems = build.build(SNAP, "S27", ALL, calendar=cal).problems
+    assert {"kind": "date_not_in_calendar", "release": "JAN 2-NH REPEATS",
+            "date": "2027-01-02"} in problems
+    assert {"kind": "calendar_release_without_tab", "calendar_id": "9",
+            "name": "ORPHAN", "date": "2027-01-03"} in problems
+    # A cancelled item with no tab is not worth anyone's attention.
+    assert not [p for p in problems if p.get("calendar_id") == "10"]
+
+
+def test_an_unreadable_calendar_keeps_what_the_last_sync_had():
+    gid = 1701329994  # JAN 2-NH REPEATS
+    previous = {gid: {"calendar_ids": ["1"], "calendar_names": ["NH"],
+                      "tentative": True, "cancelled": False}}
+    message = "Marketing Calendar answered 503: no error code"
+    plan = build.build(SNAP, "S27", ALL, calendar_error=message, previous=previous)
+    r = by_name(plan.releases)["JAN 2-NH REPEATS"]
+    assert r.calendar_names == ["NH"] and r.tentative
+    assert {"kind": "calendar_unreachable", "message": message} in plan.problems
