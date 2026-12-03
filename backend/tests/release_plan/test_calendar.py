@@ -30,8 +30,10 @@ class Answer(io.BytesIO):
         return False
 
 
-def test_only_release_items_with_a_date():
-    assert [i["id"] for i in calendar.releases(BODY)] == ["18339"]
+def test_only_release_and_sale_items_with_a_date():
+    sale = {"id": "18401", "type": "sale", "date": "2027-02-20", "name": "SAS"}
+    body = {**BODY, "items": BODY["items"] + [sale]}
+    assert [i["id"] for i in calendar.releases(body)] == ["18339", "18401"]
 
 
 def test_a_body_that_is_not_a_plan():
@@ -95,3 +97,8 @@ def test_no_answer_becomes_a_calendar_error(monkeypatch):
 def test_the_url_may_be_the_site_or_the_endpoint(monkeypatch, configured):
     monkeypatch.setattr(settings, "marketing_calendar_url", configured)
     assert calendar.endpoint() == "https://cal.example.com/api/v1/blast-plan"
+
+
+def test_the_season_sheets_come_from_settings(monkeypatch):
+    monkeypatch.setattr(settings, "release_plan_sheets", " s27:abc , F27:def ,junk, :x")
+    assert settings.release_plan_sheet_map == {"S27": "abc", "F27": "def"}

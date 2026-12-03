@@ -103,10 +103,11 @@ def utc(ts) -> str | None:
 def api_release(r, base) -> dict:
     """One release row (store.releases) as /api/v1 and the page give it."""
     return {
-        "id": f"{r['season']}:{r['sheet_gid']}",
+        "id": f"{r['season']}:{r['key']}",
         "season": r["season"],
         "name": r["name"],
-        "calendar_names": list(r["calendar_names"] or []),
+        "calendar_id": r["calendar_id"],
+        "tabs": list(r["tabs"] or []),
         "date": r["date"].isoformat() if r["date"] else None,
         "end_date": r["end_date"].isoformat() if r["end_date"] else None,
         "tentative": r["tentative"],
@@ -116,6 +117,7 @@ def api_release(r, base) -> dict:
             "name": s["name"],
             "collection": s["collection"],
             "slot": s["slot"],
+            "tab": s["tab"],
             "photo_url": absolute(s["photo_url"], base),
             "colors": [{"name": c["name"], "photo_url": absolute(c["photo_url"], base)}
                        for c in s["colors"]],

@@ -11,10 +11,11 @@ from app.settings import settings
 TOKEN = "blast-planner:s3cret"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 RANGE = "from=2027-01-01&to=2027-06-30"
-ROW = {"id": 7, "sheet_gid": 429862976, "name": "JAN 9-VAL&AM REPEAT",
+ROW = {"id": 7, "key": "cal-4675", "calendar_id": "4675", "sheet_gid": None,
+       "name": "V DAY RELEASE / REPEATS AMERICANA RELEASE", "tabs": ["JAN 9-VAL&AM REPEAT"],
        "date": date(2027, 1, 9), "end_date": None, "tentative": False, "cancelled": False,
-       "calendar_ids": [], "calendar_names": [], "season": "S27", "season_id": 3,
-       "styles": [{"slot": 1, "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
+       "season": "S27", "season_id": 3,
+       "styles": [{"slot": 1, "tab": "JAN 9-VAL&AM REPEAT", "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
                    "collection": "AMERICANA", "photo_url": "/uploads/s27/a.jpg",
                    "colors": [{"name": "NAVY", "photo_url": "/uploads/s27/a.jpg"}]}]}
 
@@ -69,7 +70,7 @@ def test_the_v1_shape(client, monkeypatch):
     body = r.json()
     assert body["synced_at"] == "2026-12-03T01:50:12Z"
     rel = body["releases"][0]
-    assert rel["id"] == "S27:429862976"
+    assert rel["id"] == "S27:cal-4675" and rel["calendar_id"] == "4675"
     assert rel["styles"][0]["photo_url"] == "https://pdm.example.com/uploads/s27/a.jpg"
 
 
@@ -81,3 +82,10 @@ def test_an_unknown_v1_path_is_404(client):
 def test_a_read_token_cannot_sync(client):
     r = client.post("/api/release-plan/sync", json={"season": "S27"}, headers=AUTH)
     assert r.status_code == 403
+
+
+def test_the_sheet_link_cannot_be_set_from_outside(client):
+    r = client.put("/api/release-plan/source", json={"season": "S27", "sheet": "x"},
+                   headers={"Authorization": "Bearer nope"})
+    assert r.status_code == 401
+    assert all(getattr(rt, "path", "") != "/api/release-plan/source" for rt in client.app.routes)

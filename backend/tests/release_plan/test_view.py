@@ -8,11 +8,12 @@ from app.release_plan import view
 SID = "19p31inHf4FXH5ycHN_OhxXFVd2MJ7a3x2dijmeU9bjQ"
 
 ROW = {  # one release as store.releases() returns it
-    "id": 7, "sheet_gid": 429862976, "name": "JAN 9-VAL&AM REPEAT",
+    "id": 7, "key": "cal-4675", "calendar_id": "4675", "sheet_gid": None,
+    "name": "V DAY RELEASE / REPEATS AMERICANA RELEASE",
+    "tabs": ["JAN 9-VAL&AM REPEAT", "TBD JAN 9-VAL NEW"],
     "date": date(2027, 1, 9), "end_date": None, "tentative": False, "cancelled": False,
-    "calendar_ids": ["18339"], "calendar_names": ["V DAY RELEASE / REPEATS AMERICANA RELEASE"],
     "season": "S27", "season_id": 3,
-    "styles": [{"slot": 1, "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
+    "styles": [{"slot": 1, "tab": "JAN 9-VAL&AM REPEAT", "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
                 "collection": "AMERICANA", "photo_url": "/uploads/s27/a.jpg",
                 "colors": [{"name": "NAVY", "photo_url": "/uploads/s27/a.jpg"},
                            {"name": "BREAKER WHITE", "photo_url": None}]}],
@@ -104,12 +105,13 @@ def test_api_body():
         "synced_at": "2026-12-03T01:50:12Z",
         "date_time_zone": "America/New_York",
         "releases": [{
-            "id": "S27:429862976", "season": "S27", "name": "JAN 9-VAL&AM REPEAT",
-            "calendar_names": ["V DAY RELEASE / REPEATS AMERICANA RELEASE"],
+            "id": "S27:cal-4675", "season": "S27",
+            "name": "V DAY RELEASE / REPEATS AMERICANA RELEASE",
+            "calendar_id": "4675", "tabs": ["JAN 9-VAL&AM REPEAT", "TBD JAN 9-VAL NEW"],
             "date": "2027-01-09", "end_date": None, "tentative": False, "cancelled": False,
             "styles": [{
                 "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
-                "collection": "AMERICANA", "slot": 1,
+                "collection": "AMERICANA", "slot": 1, "tab": "JAN 9-VAL&AM REPEAT",
                 "photo_url": "https://pdm.example.com/uploads/s27/a.jpg",
                 "colors": [
                     {"name": "NAVY", "photo_url": "https://pdm.example.com/uploads/s27/a.jpg"},

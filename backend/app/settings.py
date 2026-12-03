@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     # sheet's dates alone. PUBLIC_URL makes /api/v1's photo links absolute
     # for the Blast Planner; empty, they stay /uploads/… paths.
     release_plan_credentials: str = ""
+    # Which sheet holds each season's release plan, set here rather than
+    # pasted into the page: "S27:<spreadsheet id>,F27:<spreadsheet id>".
+    # A season without one is synced from the Marketing Calendar alone —
+    # its releases, with no styles in them.
+    release_plan_sheets: str = ""
     marketing_calendar_url: str = ""
     marketing_calendar_token: str = ""
     public_url: str = ""
@@ -88,6 +93,16 @@ class Settings(BaseSettings):
     def read_token_entries(self) -> list[str]:
         """The read-only tokens, as the consumers send them."""
         return [t.strip() for t in self.read_tokens.split(",") if t.strip()]
+
+    @property
+    def release_plan_sheet_map(self) -> dict[str, str]:
+        """{season code: spreadsheet id} from RELEASE_PLAN_SHEETS."""
+        out = {}
+        for entry in self.release_plan_sheets.split(","):
+            code, _, sheet = entry.strip().partition(":")
+            if code.strip() and sheet.strip():
+                out[code.strip().upper()] = sheet.strip()
+        return out
 
     @property
     def conninfo(self) -> dict:

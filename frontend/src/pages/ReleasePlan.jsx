@@ -12,8 +12,11 @@ import { fmtRelease, fmtSynced, problemText, splitByDate } from '../releasePlan.
  * The season's release plan: which styles go out on which date, in PDM's
  * own photos.
  *
- * The plan itself is the team's Google Sheet — INDEX says which release
- * each style is in, one tab per release date — pulled into PDM by Sync.
+ * The releases are the Marketing Calendar's — its dates, names, TBD and
+ * cancelled. The styles in them come from the season's Google Sheet, whose
+ * INDEX puts each style in a tab; a tab joins the calendar release on its
+ * day. The sheet is set on the server (RELEASE_PLAN_SHEETS), not pasted
+ * here. Sync pulls all of it into PDM.
  * A style shows its SY-AV colours, each with the photo the bucket has under
  * its name: the sheet names styles, not colours
  * (docs/superpowers/specs/2026-12-03-release-plan-design.md, D1 and D6).
@@ -22,21 +25,17 @@ export default function ReleasePlan() {
   const toast = useToast();
   const season = useSeason();
   const [plan, setPlan] = useState(null);
-  const [sheet, setSheet] = useState('');
   const [busy, setBusy] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
 
-  const load = (s) => api.releasePlan(s).then((p) => {
-    setPlan(p);
-    setSheet(p.source?.sheet_url || '');
-  });
+  const load = (s) => api.releasePlan(s).then(setPlan);
 
   useEffect(() => {
     if (!season) { setPlan(null); return undefined; }
     let live = true;
     setPlan(null);
     api.releasePlan(season)
-      .then((p) => { if (live) { setPlan(p); setSheet(p.source?.sheet_url || ''); } })
+      .then((p) => { if (live) setPlan(p); })
       .catch((err) => {
         if (!live) return;
         setPlan({ releases: [], problems: [], source: null });
@@ -44,20 +43,6 @@ export default function ReleasePlan() {
       });
     return () => { live = false; };
   }, [season]);
-
-  const saveSheet = async () => {
-    setBusy(true);
-    try {
-      const p = await api.setReleasePlanSheet(season, sheet.trim());
-      setPlan(p);
-      setSheet(p.source?.sheet_url || '');
-      toast?.('Sheet linked — press Sync to read it');
-    } catch (err) {
-      toast?.(err.message || 'Could not save that link', 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const sync = async () => {
     setBusy(true);
@@ -97,18 +82,21 @@ export default function ReleasePlan() {
           {!season && <p className="result-count">Choose a season on the main menu.</p>}
           {season && (
             <div className="rp-source">
-              <input className="input rp-sheet" value={sheet} aria-label="Release-plan sheet"
-                placeholder="Link to this season's release-plan Google Sheet"
-                onChange={(e) => setSheet(e.target.value)} />
-              <button type="button" className="btn btn-ghost"
-                disabled={busy || !sheet.trim() || sheet.trim() === linked}
-                onClick={saveSheet}>Save link</button>
-              {linked && (
-                <a className="btn btn-ghost" href={linked} target="_blank" rel="noreferrer">
-                  <ExternalLink size={15} /> Open
-                </a>
-              )}
-              <button type="button" className="btn btn-save" disabled={busy || !src}
+              <ul className="rp-sources">
+                <li>
+                  <b>Releases</b> Marketing Calendar
+                  {!plan?.calendar && <em> · not set up</em>}
+                </li>
+                <li>
+                  <b>Styles</b>{' '}
+                  {linked ? (
+                    <a href={linked} target="_blank" rel="noreferrer">
+                      {season} release-plan sheet <ExternalLink size={13} />
+                    </a>
+                  ) : <em>no sheet for {season} (RELEASE_PLAN_SHEETS)</em>}
+                </li>
+              </ul>
+              <button type="button" className="btn btn-save" disabled={busy || !plan}
                 onClick={sync}>
                 <RefreshCw size={15} className={busy ? 'rp-spin' : undefined} />
                 {busy ? ' Syncing…' : ' Sync'}
@@ -161,28 +149,33 @@ function ReleaseBlock({ release: r }) {
     <section className={`card card-pad rp-release${r.cancelled ? ' is-cancelled' : ''}`}>
       <header className="rp-head">
         <h3 className="rp-date">{fmtRelease(r.date, r.end_date)}</h3>
-        <span className="rp-tab">{r.name}</span>
+        <span className="rp-name-rel">{r.name}</span>
         {r.tentative && <span className="rp-badge">TBD</span>}
         {r.cancelled && <span className="rp-badge rp-badge-cancel">Cancelled</span>}
-        {r.calendar_names?.length > 0 && (
-          <span className="rp-cal">{r.calendar_names.join(' · ')}</span>
+        {!r.calendar_id && <span className="rp-badge">Not in calendar</span>}
+        {r.calendar_id && r.tabs.length > 0 && (
+          <span className="rp-tab">Sheet: {r.tabs.join(' · ')}</span>
         )}
         <span className="rp-count">
           {r.styles.length} style{r.styles.length === 1 ? '' : 's'}
         </span>
       </header>
       {r.styles.length === 0 ? (
-        <p className="result-count">INDEX puts no style in this release.</p>
+        <p className="result-count">
+          {r.tabs.length ? 'INDEX puts no style in this release.' : 'No tab in the sheet for this date yet.'}
+        </p>
       ) : (
         <div className="rp-grid">
-          {r.styles.map((s) => <StyleCard key={s.style_id} s={s} />)}
+          {r.styles.map((s) => (
+            <StyleCard key={s.style_id} s={s} tab={r.tabs.length > 1 ? s.tab : null} />
+          ))}
         </div>
       )}
     </section>
   );
 }
 
-function StyleCard({ s }) {
+function StyleCard({ s, tab }) {
   // Pointing at a colour puts its photo in the frame; the style's photo
   // comes back when the pointer leaves.
   const [shown, setShown] = useState(null);
@@ -199,6 +192,7 @@ function StyleCard({ s }) {
         <span>{s.collection || '—'}</span>
         {s.slot === 2 && <span className="rp-slot">Release 2</span>}
       </div>
+      {tab && <div className="rp-from">{tab}</div>}
       {s.colors.length === 0 ? (
         <p className="rp-nosy">Not on SY</p>
       ) : (

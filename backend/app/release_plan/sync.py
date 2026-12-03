@@ -1,8 +1,15 @@
-"""One sync: read the sheet (and the calendar, when there is one), build the
-plan, list the season's colour photos, store it all. A failure before the
-store leaves the last good plan where it was and records why; a calendar or
-photo-listing failure does not stop the sync at all."""
+"""One sync: the Marketing Calendar's releases, the styles the season's sheet
+puts in them, and the colour photos the bucket has; built, then stored whole.
+
+The sheet is the one RELEASE_PLAN_SHEETS names for the season — nobody pastes
+a link. A season without one is synced from the calendar alone, and a
+machine without the calendar from the sheet alone.
+
+A failure to read the sheet or the calendar leaves the last good plan where it
+was and records why. A failure to list the photos does not stop the sync.
+"""
 from .. import photos
+from ..settings import settings
 from . import build, calendar, sheet, store
 
 
@@ -23,31 +30,35 @@ def run(code: str, snapshot: dict | None = None) -> dict:
     se = store.season(code)
     if not se:
         raise SyncError(404, f"No season {code}")
-    src = store.source(se["id"])
-    if not src:
-        raise SyncError(400, f"No release-plan sheet is linked to {se['code']} yet")
-    if snapshot is None:
-        try:
-            snapshot = sheet.read(src["spreadsheet_id"])
-        except sheet.SheetError as exc:
-            store.save_error(se["id"], str(exc))
-            raise SyncError(exc.status, str(exc)) from exc
+    sheet_id = settings.release_plan_sheet_map.get(se["code"])
+    if not sheet_id and snapshot is None and not calendar.configured():
+        raise SyncError(400, f"Nothing to sync for {se['code']}: set RELEASE_PLAN_SHEETS "
+                             "or the Marketing Calendar")
+    store.set_source(se["id"], sheet_id)
+    src = store.source(se["id"]) or {}
 
-    span = build.calendar_range(build.releases_from_tabs(snapshot.get("tabs") or [], se["code"]))
-    items = error = None
-    if calendar.configured() and span:
+    def fail(status, message):
+        store.save_error(se["id"], message)
+        return SyncError(status, message)
+
+    if snapshot is None and sheet_id:
         try:
-            items = calendar.release_items(*span)
+            snapshot = sheet.read(sheet_id)
+        except sheet.SheetError as exc:
+            raise fail(exc.status, str(exc)) from exc
+
+    items = None
+    if calendar.configured():
+        tabs = build.releases_from_tabs((snapshot or {}).get("tabs") or [], se["code"])
+        try:
+            items = calendar.release_items(*build.calendar_range(tabs, se["code"]))
         except calendar.CalendarError as exc:
-            error = str(exc)
+            raise fail(502, str(exc)) from exc
 
     try:
-        plan = build.build(snapshot, se["code"], store.season_styles(se["id"]),
-                           calendar=items, calendar_error=error,
-                           previous=store.previous_calendar(se["id"]))
+        plan = build.build(snapshot, se["code"], store.season_styles(se["id"]), calendar=items)
     except build.NotAReleasePlan as exc:
-        store.save_error(se["id"], str(exc))
-        raise SyncError(422, str(exc)) from exc
+        raise fail(422, str(exc)) from exc
 
     # The colour photos are in the bucket under <season>/colours/, named for
     # the style and colour; which ones exist is read here, once per sync.

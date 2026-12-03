@@ -7,7 +7,10 @@ import pytest
 
 from app.release_plan import build
 
-SNAP = json.loads((Path(__file__).parent / "fixtures" / "s27_sheet.json").read_text())
+FIX = Path(__file__).parent / "fixtures"
+SNAP = json.loads((FIX / "s27_sheet.json").read_text())
+# The Marketing Calendar's releases and sales for Jan-Jun 2027, as it answered on 3 Dec 2026.
+CAL = json.loads((FIX / "s27_calendar.json").read_text())["items"]
 # Every style INDEX names, as if PDM had all of them.
 ALL = [{"id": i, "name": row[0], "colorways": 2}
        for i, row in enumerate(SNAP["index"][1:], start=1)]
@@ -69,13 +72,17 @@ def test_index_and_cxl_are_not_releases():
     assert sum(1 for r in rel if r.date is None) == 1
     # Titles trimmed, gids as Google gave them, order as in the sheet.
     assert rel[0].name == "TBD-ESS NEW" and rel[0].gid == 910823523
+    assert rel[0].key == "tab-910823523" and rel[0].tabs == ["TBD-ESS NEW"]
     assert by_name(rel)["JAN 9-VAL&AM REPEAT"].gid == 429862976
 
 
-def test_calendar_range_spans_the_dated_tabs():
+def test_the_calendar_is_asked_for_the_whole_season():
     rel = build.releases_from_tabs(SNAP["tabs"], "S27")
-    assert build.calendar_range(rel) == (date(2027, 1, 2), date(2027, 6, 13))
-    assert build.calendar_range([]) is None
+    assert build.calendar_range(rel, "S27") == (date(2027, 1, 1), date(2027, 6, 30))
+    assert build.calendar_range([], "F27") == (date(2027, 7, 1), date(2027, 12, 31))
+    # A tab dated outside the season stretches it.
+    late = build.releases_from_tabs([{"gid": 1, "title": "JUL 3"}], "S27")
+    assert build.calendar_range(late, "S27")[1] == date(2027, 7, 3)
 
 
 # ------------------------------------------------------------------ INDEX
@@ -84,9 +91,10 @@ def test_every_index_cell_that_names_a_tab_becomes_a_link():
     # 114 RELEASE 1 cells, one of which is a colour, and 11 RELEASE 2 cells.
     assert len(plan.links) == 113 + 11
     rel = by_name(plan.releases)
-    crop = sorted((k.slot, k.gid) for k in plan.links
+    crop = sorted((k.slot, k.key, k.tab) for k in plan.links
                   if k.style_id == IDS["CROP BOYFRIEND CREW COTTON"])
-    assert crop == [(1, rel["JAN 2-NH REPEATS"].gid), (2, rel["TBD-ESS NEW"].gid)]
+    assert crop == [(1, rel["JAN 2-NH REPEATS"].key, "JAN 2-NH REPEATS"),
+                    (2, rel["TBD-ESS NEW"].key, "TBD-ESS NEW")]
 
 
 def test_a_value_that_is_not_a_tab_is_a_problem():
@@ -98,8 +106,8 @@ def test_a_value_that_is_not_a_tab_is_a_problem():
 def test_index_names_that_drift_from_the_tab_still_match():
     plan = build.build(SNAP, "S27", ALL)
     rel = by_name(plan.releases)
-    bumble = [k.gid for k in plan.links if k.style_id == IDS["BUMBLE BEE CREW CHUNKY COTTON"]]
-    assert bumble == [rel["TBD FEB 6 - BL"].gid]
+    bumble = [k.key for k in plan.links if k.style_id == IDS["BUMBLE BEE CREW CHUNKY COTTON"]]
+    assert bumble == [rel["TBD FEB 6 - BL"].key]
 
 
 def test_styles_pdm_does_not_have_are_problems_not_links():
@@ -141,61 +149,65 @@ def test_an_index_that_is_not_a_release_plan_is_refused():
 
 
 # ------------------------------------------------------------------ calendar
-def item(id, day, name="X", tentative=False, cancelled=False):
-    return {"id": id, "type": "release", "unit": "retail", "channel": None,
-            "date": day, "end_date": None, "name": name, "collections": [],
-            "tentative": tentative, "cancelled": cancelled,
-            "updated_at": "2026-12-01T00:00:00Z"}
-
-
-def test_without_a_calendar_the_sheet_decides():
+def test_without_a_calendar_the_tabs_are_the_releases():
     plan = build.build(SNAP, "S27", ALL, calendar=None)
-    assert by_name(plan.releases)["JAN 9-VAL&AM REPEAT"].calendar_names == []
-    assert not [p for p in plan.problems if "calendar" in p["kind"]]
+    assert len(plan.releases) == 34 and all(r.calendar_id is None for r in plan.releases)
 
 
-def test_calendar_items_on_the_tab_dates_name_and_confirm_it():
-    cal = [item("18339", "2027-01-09", "V DAY RELEASE / REPEATS AMERICANA RELEASE")]
-    rel = by_name(build.build(SNAP, "S27", ALL, calendar=cal).releases)
-    r = rel["JAN 9-VAL&AM REPEAT"]
-    assert r.calendar_ids == ["18339"]
-    assert r.calendar_names == ["V DAY RELEASE / REPEATS AMERICANA RELEASE"]
-    assert not r.tentative and not r.cancelled
-    # Every tab on that day takes it, and the calendar's word beats "TBD".
-    assert rel["TBD JAN 9-VAL NEW"].calendar_ids == ["18339"]
-    assert not rel["TBD JAN 9-VAL NEW"].tentative
-    assert rel["JAN 9&10-TBD"].calendar_ids == ["18339"]
+def test_the_calendar_says_which_releases_there_are():
+    plan = build.build(SNAP, "S27", ALL, calendar=CAL)
+    cal = [r for r in plan.releases if r.calendar_id]
+    assert len(cal) == 23                       # every release item, once
+    jan9 = by_name(plan.releases)["V DAY RELEASE / REPEATS AMERICANA RELEASE"]
+    assert (jan9.key, jan9.date, jan9.tentative) == ("cal-4675", date(2027, 1, 9), False)
+    # Its three tabs are one release, and their styles are all in it.
+    assert jan9.tabs == ["JAN 9-VAL&AM REPEAT", "TBD JAN 9-VAL NEW", "JAN 9&10-TBD"]
+    in_jan9 = [k for k in plan.links if k.key == "cal-4675"]
+    assert {k.tab for k in in_jan9} == {"JAN 9-VAL&AM REPEAT", "TBD JAN 9-VAL NEW"}
+    # HEART TEE is in two of those tabs; it is in the release once, as slot 1.
+    heart = [k for k in in_jan9 if k.style_id == IDS["HEART TEE COTTON"]]
+    assert [(k.slot, k.tab) for k in heart] == [(1, "JAN 9-VAL&AM REPEAT")]
 
 
-def test_a_tab_whose_items_are_all_cancelled_is_cancelled():
-    cal = [item("1", "2027-01-02", cancelled=True)]
-    r = by_name(build.build(SNAP, "S27", ALL, calendar=cal).releases)["JAN 2-NH REPEATS"]
-    assert r.cancelled and not r.tentative
+def test_a_calendar_release_with_no_tab_is_still_a_release():
+    plan = build.build(SNAP, "S27", ALL, calendar=CAL)
+    game_day = by_name(plan.releases)["PRE-RELEASE GAME DAY"]
+    assert game_day.date == date(2027, 6, 30) and game_day.tabs == []
+    assert not [k for k in plan.links if k.key == game_day.key]
 
 
-def test_several_items_on_one_date():
-    cal = [item("1", "2027-01-02", "A", tentative=True), item("2", "2027-01-02", "B")]
-    r = by_name(build.build(SNAP, "S27", ALL, calendar=cal).releases)["JAN 2-NH REPEATS"]
-    assert r.calendar_names == ["A", "B"] and r.tentative and not r.cancelled
+def test_a_tab_the_calendar_has_no_release_for_stands_alone():
+    plan = build.build(SNAP, "S27", ALL, calendar=CAL)
+    rel = by_name(plan.releases)
+    assert rel["MAR 1-GD"].key == "tab-1829344941" and rel["MAR 1-GD"].calendar_id is None
+    assert {"kind": "date_not_in_calendar", "release": "MAR 1-GD",
+            "date": "2027-03-01"} in plan.problems
 
 
-def test_dates_and_items_that_do_not_meet_are_problems():
-    cal = [item("9", "2027-01-03", "ORPHAN"), item("10", "2027-01-04", "GONE", cancelled=True)]
-    problems = build.build(SNAP, "S27", ALL, calendar=cal).problems
-    assert {"kind": "date_not_in_calendar", "release": "JAN 2-NH REPEATS",
-            "date": "2027-01-02"} in problems
-    assert {"kind": "calendar_release_without_tab", "calendar_id": "9",
-            "name": "ORPHAN", "date": "2027-01-03"} in problems
-    # A cancelled item with no tab is not worth anyone's attention.
-    assert not [p for p in problems if p.get("calendar_id") == "10"]
+def test_a_sale_tab_on_a_calendar_sale_day_is_left_out():
+    plan = build.build(SNAP, "S27", ALL, calendar=CAL)
+    names = {r.name for r in plan.releases}
+    assert "FEB 20&21-SALE" not in names and "JUN 5&6-SALE" not in names
+    assert not [p for p in plan.problems if "SALE" in p.get("release", "")]
 
 
-def test_an_unreadable_calendar_keeps_what_the_last_sync_had():
-    gid = 1701329994  # JAN 2-NH REPEATS
-    previous = {gid: {"calendar_ids": ["1"], "calendar_names": ["NH"],
-                      "tentative": True, "cancelled": False}}
-    message = "Marketing Calendar answered 503: no error code"
-    plan = build.build(SNAP, "S27", ALL, calendar_error=message, previous=previous)
-    r = by_name(plan.releases)["JAN 2-NH REPEATS"]
-    assert r.calendar_names == ["NH"] and r.tentative
-    assert {"kind": "calendar_unreachable", "message": message} in plan.problems
+def test_undated_tabs_stay_and_everything_is_in_date_order():
+    plan = build.build(SNAP, "S27", ALL, calendar=CAL)
+    assert plan.releases[-1].name == "TBD-ESS NEW" and plan.releases[-1].date is None
+    dated = [r.date for r in plan.releases if r.date]
+    assert dated == sorted(dated)
+    assert [r.sort_order for r in plan.releases] == list(range(len(plan.releases)))
+
+
+def test_the_calendar_alone_needs_no_sheet():
+    plan = build.build(None, "S27", ALL, calendar=CAL)
+    assert len(plan.releases) == 23 and plan.links == [] and plan.problems == []
+
+
+def test_two_calendar_releases_on_one_day():
+    two = [{"id": "1", "type": "release", "date": "2027-01-02", "name": "A"},
+           {"id": "2", "type": "release", "date": "2027-01-02", "name": "B"}]
+    plan = build.build(SNAP, "S27", ALL, calendar=two)
+    assert by_name(plan.releases)["A"].tabs == ["JAN 2-NH REPEATS"]
+    assert {"kind": "two_calendar_releases", "release": "JAN 2-NH REPEATS",
+            "date": "2027-01-02", "calendar_ids": ["1", "2"]} in plan.problems

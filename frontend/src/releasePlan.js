@@ -49,11 +49,9 @@ export const problemText = (p) => {
     case 'style_ambiguous':
       return `INDEX row ${p.row}: ${p.style_ids.length} styles are called “${p.name}”; all are shown`;
     case 'date_not_in_calendar':
-      return `${p.release}: the Marketing Calendar has no release on ${fmtDay(p.date)}`;
-    case 'calendar_release_without_tab':
-      return `Marketing Calendar: “${p.name}” on ${fmtDay(p.date)} has no tab in the sheet`;
-    case 'calendar_unreachable':
-      return `The Marketing Calendar could not be read: ${p.message}`;
+      return `${p.release}: the Marketing Calendar has no release on ${fmtDay(p.date)}, so it is shown on its own`;
+    case 'two_calendar_releases':
+      return `${p.release}: the Marketing Calendar has ${p.calendar_ids.length} releases on ${fmtDay(p.date)}; its styles went to the first`;
     case 'photos_unreachable':
       return `The colour photos could not be listed, so the last list was kept: ${p.message}`;
     default:
