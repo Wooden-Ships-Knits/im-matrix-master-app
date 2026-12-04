@@ -7,10 +7,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Photos live here; the compose file mounts a named volume over it.
-RUN mkdir -p /app/data/uploads
+# Photos and the Salesforce upload's batch store live here; the compose file
+# mounts a named volume over each.
+RUN mkdir -p /app/data/uploads /app/data/im2sf
 
 EXPOSE 8080
 
-# Run migrations, then serve.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8080"]
+# Migrations, the im2sf worker, then the API (start.sh).
+CMD ["sh", "/app/start.sh"]

@@ -20,8 +20,9 @@ services:
     environment:
       APP_DEV: "true"
     volumes:
-      # The source, so uvicorn --reload sees an edit. The uploads volume from
-      # the base file still mounts over /app/data/uploads.
+      # The source, so uvicorn --reload sees an edit. The uploads and
+      # im2sf-data volumes from the base file still mount over
+      # /app/data/uploads and /app/data/im2sf.
       - ./backend:/app
       # Where the team's workbooks are read FROM, read-only. The default is
       # the project folder, which is where YARN ANALYSIS NOV 10.xlsx sits
@@ -38,9 +39,10 @@ services:
       # override file REPLACES the base file's rather than adding to it,
       # so the base's credentials mount never reaches this container.
       - ./credentials:/app/credentials:ro
-    command: >
-      sh -c "alembic upgrade head &&
-             uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload"
+    # backend/start.sh, as in production, with uvicorn's --reload. The im2sf
+    # worker it also starts does not reload: after changing it,
+    # `docker compose restart backend`.
+    command: ["sh", "/app/start.sh", "--reload"]
 
   web:
     image: node:20-alpine

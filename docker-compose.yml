@@ -32,6 +32,10 @@ services:
 
   backend:
     build: ./backend
+    # Migrations, the Salesforce upload's worker, then the API: two processes
+    # in one container (backend/start.sh; spec
+    # docs/superpowers/specs/2026-12-02-sf-upload-in-pdm-design.md §4.3).
+    command: ["sh", "/app/start.sh"]
     env_file: .env
     environment:
       # Passed as separate parts, NOT as a URL. A password is not URL-safe —
@@ -54,6 +58,9 @@ services:
       # read. It lives in credentials/, which is gitignored.
       GCS_BUCKET: ${GCS_BUCKET:-}
       GCS_CREDENTIALS: ${GCS_CREDENTIALS:-}
+      # Bali time: the Salesforce upload names its batch folders after the
+      # local time they were made (spec §4.6).
+      TZ: Asia/Makassar
     volumes:
       # The signing key, read-only. An empty folder on a machine with
       # no bucket, which is why nothing breaks without one.
@@ -71,6 +78,11 @@ services:
       # container has no bind-mounted source tree to write them into, and
       # they are the audit trail of what was read.
       - imports:/app/import
+      # The Salesforce upload's batch store (spec §4.4): per season, every
+      # batch's IM, templates, findings, dry-run and upload logs. The upload
+      # logs are the only record of what was sent, so back this up alongside
+      # pg_dump.
+      - im2sf-data:/app/data/im2sf
     ports:
       # For `npm run dev`: vite on :5173 proxies /api here (vite.config.js).
       # Host 8085 because 8080 is taken by ppic-order-export on this machine.
@@ -101,3 +113,4 @@ volumes:
   pgdata:
   uploads:
   imports:
+  im2sf-data:
