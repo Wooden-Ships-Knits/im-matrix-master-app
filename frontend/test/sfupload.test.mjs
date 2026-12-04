@@ -446,6 +446,18 @@ is(/const TABS = \[\['review', 'Review'\], \['history', 'History'\], \['editlog'
 is(/setInterval\(async \(\) => \{/.test(section) && /\}, POLL_MS\);/.test(section), true,
   'a running job is followed until it ends');
 is(/saveBlob\(blob, savedName\(id, file\.name\)\)/.test(section), true, 'downloads are saved from a Blob');
+console.log('\n-- the styles --');
+const css = read('frontend/src/styles.css');
+const sfuCss = css.slice(css.indexOf('/* ================= Salesforce upload (sections/Sf*.jsx)'));
+is(sfuCss.length > 0 && css.includes('/* ================= Salesforce upload (sections/Sf*.jsx)'), true,
+  'the section has its block of styles');
+const used = new Set(sfScreens.flatMap((f) => [...read(`frontend/src/sections/${f}`)
+  .matchAll(/className=\{?[`"]([^`"]+)[`"]/g)].flatMap((m) => m[1].split(/\s+/))
+  .filter((c) => /^sfu-[a-z-]+$/.test(c))));
+is([...used].filter((c) => !new RegExp(`\\.${c}\\b`).test(css)), [], 'every sfu- class the screens use is styled');
+is(/\.sfu-line \{ display: block; \}/.test(sfuCss), true, 'the confirm dialog’s lines stay lines inside its <p>');
+is(['.sfu-pill.ready', '.sfu-pill.done', '.sfu-pill.busy', '.sfu-pill.bad', '.sfu-pill.old']
+  .every((p) => sfuCss.includes(p)), true, 'a pill colour for every status tone');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

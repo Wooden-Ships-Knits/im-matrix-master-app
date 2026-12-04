@@ -4608,3 +4608,177 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 @media print {
   .legend-gear, .legend-shut, .legend-tune { display: none !important; }
 }
+
+/* ================= Salesforce upload (sections/Sf*.jsx) =================
+   Spec docs/superpowers/specs/2026-12-02-sf-upload-in-pdm-design.md §7.
+   Built from the tokens like every other screen, so it follows the season. */
+.sfu { display: flex; flex-direction: column; gap: 16px; }
+.sfu .card-title { margin: 0; }
+.sfu-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.sfu-season { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; font-weight: 600; }
+.sfu-season .input { width: auto; min-width: 120px; }
+.sfu-tabs, .sfu-steps {
+  display: flex; gap: 22px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+.sfu-steps { padding: 14px 18px 0; gap: 18px; }
+.sfu-steps .card-title.tab { font-size: 0.95rem; }
+
+.sfu-banner {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 18px; border-radius: var(--radius);
+  background: var(--danger-soft); color: var(--danger);
+  border: 1px solid #EAD4D1;
+}
+.sfu-banner div { display: flex; flex-direction: column; gap: 3px; }
+.sfu-banner span { color: var(--text); font-size: 0.92rem; }
+
+.sfu-error {
+  margin: 10px 0 0; padding: 10px 14px; border-radius: var(--radius-sm);
+  background: var(--danger-soft); color: var(--danger); font-size: 0.92rem;
+}
+.sfu-note {
+  margin: 10px 0 0; padding: 10px 14px; border-radius: var(--radius-sm);
+  background: var(--inset); font-size: 0.92rem;
+}
+.sfu-note summary { cursor: pointer; font-weight: 600; }
+.sfu-note ul { margin: 8px 0 0; padding-left: 18px; }
+.sfu-warn { margin: 6px 0 0; color: var(--danger); font-weight: 700; font-size: 0.88rem; }
+.sfu-bad { color: var(--danger); }
+
+.sfu-card-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sfu-card-title { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.25rem; }
+.sfu-target {
+  font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--muted);
+}
+.sfu-target.production { border-color: var(--danger); color: var(--danger); }
+
+.sfu-pill {
+  display: inline-block; white-space: nowrap;
+  font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 6px;
+  background: var(--tile); color: var(--primary);
+}
+.sfu-pill.ready { background: #E3EDE5; color: var(--green-deep); }
+.sfu-pill.done  { background: var(--success); color: #fff; }
+.sfu-pill.busy  { background: #F3E7D3; color: #8A6320; }
+.sfu-pill.warn  { background: #F3E7D3; color: #8A6320; }
+.sfu-pill.bad   { background: var(--danger-soft); color: var(--danger); }
+.sfu-pill.old   { background: var(--inset); color: var(--muted); }
+
+.sfu-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 14px 0 0; }
+.sfu-facts div { display: flex; flex-direction: column; }
+.sfu-facts dt {
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+}
+.sfu-facts dd { margin: 2px 0 0; font-weight: 600; }
+
+.sfu-dry { margin-top: 14px; border-collapse: collapse; font-size: 0.92rem; min-width: 420px; }
+.sfu-dry caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+.sfu-dry th, .sfu-dry td { padding: 5px 14px 5px 0; border-bottom: 1px solid var(--inset); text-align: right; }
+.sfu-dry th[scope="row"], .sfu-dry thead th:first-child { text-align: left; }
+.sfu-dry thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.sfu-dry td { font-variant-numeric: tabular-nums; }
+
+.sfu-attempt { margin: 10px 0 0; font-size: 0.9rem; }
+.sfu-attempt.bad { color: var(--danger); }
+
+.sfu-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+.sfu-downloads { position: relative; }
+.sfu-downloads summary { list-style: none; cursor: pointer; }
+.sfu-downloads summary::-webkit-details-marker { display: none; }
+.sfu-downloads-list {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-width: 300px; max-height: 360px; overflow-y: auto;
+  padding: 8px; background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-lift);
+}
+.sfu-link {
+  background: none; border: 0; padding: 4px 6px; font: inherit; font-weight: 600;
+  color: var(--green-deep); cursor: pointer; text-align: left; border-radius: 6px;
+}
+.sfu-link:hover { text-decoration: underline; }
+
+.sfu-job { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 0.92rem; }
+.sfu-job-other { color: var(--muted); }
+.sfu-progress {
+  width: 100%; max-width: 520px; height: 8px; border: 0; border-radius: 999px; overflow: hidden;
+  background: var(--inset); accent-color: var(--green-deep);
+}
+.sfu-progress::-webkit-progress-bar { background: var(--inset); }
+.sfu-progress::-webkit-progress-value { background: var(--green-deep); }
+.sfu-progress::-moz-progress-bar { background: var(--green-deep); }
+
+.sfu-findings h4 { margin: 14px 0 2px; font-size: 1rem; }
+.sfu-findings .muted { margin: 0; font-size: 0.88rem; }
+.sfu-group { border-left: 3px solid var(--border-strong); padding-left: 12px; margin-top: 12px; }
+.sfu-group.bad { border-left-color: var(--danger); }
+.sfu-group.warn { border-left-color: #C9A45C; }
+.sfu-codes { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sfu-code-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sfu-code { font-size: 0.8rem; font-weight: 700; background: var(--inset); padding: 2px 6px; border-radius: 5px; }
+.sfu-count { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2.5em; }
+.sfu-code-text { flex: 1 1 260px; font-size: 0.92rem; }
+.sfu-code-actions { display: inline-flex; gap: 6px; }
+.btn-chip.ghost.on { border-color: var(--green-deep); color: var(--green-deep); }
+.sfu-list { margin: 8px 0 4px; }
+
+.sfu-review { padding: 0; overflow: hidden; }
+.sfu-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 18px; }
+.sfu-toolbar .chk-toggle { padding-bottom: 0; }
+.sfu-search { width: 240px; }
+.sfu-select { width: auto; }
+.sfu-spacer { flex: 1; }
+.sfu-focus {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 18px 12px; padding: 8px 12px; border-radius: var(--radius-sm);
+  background: rgba(var(--accent-rgb), 0.08); font-size: 0.92rem;
+}
+
+.sfu-scroll { overflow-x: auto; }
+.sfu-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.sfu-table th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--green-deep); color: #fff; text-align: left; white-space: nowrap;
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em; padding: 8px 10px;
+}
+.sfu-table th .colf-btn { color: rgba(255, 255, 255, 0.8); }
+.sfu-table td { padding: 7px 10px; border-top: 1px solid var(--border); white-space: nowrap; vertical-align: top; }
+.sfu-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sfu-table .sfu-wrap { white-space: normal; min-width: 280px; }
+.sfu-rows tbody tr { cursor: pointer; }
+.sfu-rows tbody tr:hover td { background: var(--inset); }
+.sfu-table tr.is-picked td { background: rgba(var(--accent-rgb), 0.07); }
+.sfu-table td.is-edited, .sfu-kv td.is-edited { background: #FFF4C9; font-weight: 600; }
+.sfu-table tbody.is-loading { opacity: 0.5; }
+.sfu-pick { width: 34px; text-align: center; }
+.sfu-lock { color: var(--danger); display: inline-flex; }
+.sfu-attempts { list-style: none; margin: 0; padding: 0; }
+.sfu-pager {
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 10px 18px; font-size: 0.88rem; font-variant-numeric: tabular-nums;
+}
+.sfu-pager .icon-btn { width: 34px; height: 34px; }
+
+.sfu-detail { max-width: 860px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.sfu-detail-head { display: flex; align-items: flex-start; gap: 12px; }
+.sfu-detail-head > div { flex: 1; }
+.sfu-detail-head p { margin: 2px 0 0; }
+.sfu-detail h4 { margin: 20px 0 6px; font-size: 1rem; }
+.sfu-detail .muted { margin: 0 0 6px; font-size: 0.9rem; }
+.sfu-kv { border-collapse: collapse; font-size: 0.88rem; width: 100%; }
+.sfu-kv th, .sfu-kv td { padding: 5px 10px 5px 0; border-bottom: 1px solid var(--inset); text-align: left; }
+.sfu-kv th[scope="row"] { width: 34%; color: var(--muted); font-weight: 600; }
+.sfu-kv thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.sfu-kv td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sfu-edits th[scope="row"] { width: auto; }
+.sfu-edits .input { min-width: 160px; }
+.sfu-edit-actions { white-space: nowrap; }
+.sfu-edit-actions .btn-chip { min-height: 32px; padding: 5px 12px; font-size: 0.85rem; }
+
+/* The confirm dialog's lines: ConfirmDialog puts its message in a <p>, so
+   each line is a span that behaves as a block. */
+.sfu-line { display: block; }
+.sfu-undo { margin-top: 10px; color: var(--danger); font-weight: 600; }
