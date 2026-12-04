@@ -4601,24 +4601,30 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-key-box { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.03em; padding: 3px 8px; border: 1px solid #1B1B1B; color: #111; }
 .rpb-key-box.is-repeat { background: #00B0F0; }
 .rpb-key-box.is-new { background: #FFFFFF; }
-.rpb-sheet { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
-.rpb-col { position: relative; width: 132px; display: grid; gap: 8px; padding: 4px; border-radius: 6px; cursor: grab; }
-.rpb-col:hover { background: var(--inset); }
+/* The release as a grid, gridlines and all: a style per column, the columns
+   all one width, and every cell one height, so the second colour of each
+   style sits on one line across, as on the sheet. Empty cells under a short
+   column keep their lines (the repeating background, one line per cell). */
+.rpb-sheet { --cell-h: 206px; --grid: #C9CED6; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); border-top: 1px solid var(--grid); border-left: 1px solid var(--grid); background: #FFFFFF; }
+.rpb-col { position: relative; min-width: 0; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--cell-h) - 1px), var(--grid) calc(var(--cell-h) - 1px), var(--grid) var(--cell-h)); cursor: grab; }
+.rpb-col:hover { background-color: #F4F7F5; }
 .rpb-col:active { cursor: grabbing; }
-.rpb-col.is-gone { outline: 1.5px solid var(--danger); }
-.rpb-col-x { position: absolute; top: 2px; right: 2px; z-index: 1; border: 0; background: rgba(255, 255, 255, 0.9); color: var(--muted); cursor: pointer; padding: 3px; border-radius: 4px; opacity: 0; transition: opacity 0.12s var(--ease); }
+.rpb-col.is-gone { box-shadow: inset 0 0 0 2px var(--danger); }
+.rpb-col-x { position: absolute; top: 4px; right: 4px; z-index: 1; border: 0; background: rgba(255, 255, 255, 0.92); color: var(--muted); cursor: pointer; padding: 3px; border-radius: 4px; opacity: 0; transition: opacity 0.12s var(--ease); }
 .rpb-col:hover .rpb-col-x, .rpb-col-x:focus-visible { opacity: 1; }
 .rpb-col-x:hover { color: var(--danger); background: var(--danger-soft); }
-.rpb-cell { display: grid; gap: 4px; }
-.rpb-cell-photo { height: 124px; display: grid; place-items: center; background: #FFFFFF; border-radius: 4px; overflow: hidden; }
+.rpb-cell { box-sizing: border-box; height: var(--cell-h); padding: 6px 6px 7px; display: grid; grid-template-rows: minmax(0, 1fr) 74px; gap: 5px; }
+.rpb-cell-photo { min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .rpb-cell-photo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .rpb-cell-photo span { font-size: 0.68rem; color: var(--muted); }
-.rpb-cell-label { display: grid; gap: 3px; padding: 5px 6px 6px; border: 1px solid #1B1B1B; background: var(--inset); color: #111; text-align: center; line-height: 1.2; }
-.rpb-cell-label b { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
-.rpb-cell-label span { font-size: 0.58rem; text-transform: uppercase; }
+.rpb-cell-label { box-sizing: border-box; height: 74px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 5px; border: 1px solid #1B1B1B; background: var(--inset); color: #111; text-align: center; line-height: 1.2; overflow: hidden; }
+.rpb-cell-label b, .rpb-cell-label span { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; text-transform: uppercase; }
+.rpb-cell-label b { -webkit-line-clamp: 3; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.02em; }
+.rpb-cell-label span { -webkit-line-clamp: 2; font-size: 0.58rem; }
 .rpb-cell-label.is-repeat { background: #00B0F0; }
 .rpb-cell-label.is-new { background: #FFFFFF; }
-.rpb-col .rp-doubles { margin-top: 0; }
+.rpb-cell-doubles { display: block; overflow: auto; }
+.rpb-cell-doubles .rp-doubles { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .rpb-col-x { transition: none; } }
 @media (hover: none) { .rpb-col-x { opacity: 1; } }
 @media (max-width: 900px) {
