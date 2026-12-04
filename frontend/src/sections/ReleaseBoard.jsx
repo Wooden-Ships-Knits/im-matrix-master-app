@@ -6,7 +6,7 @@ import { useToast } from '../components/ui.jsx';
 import {
   boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey,
 } from '../releasePlan.js';
-import DoublePhotos from './DoublePhotos.jsx';
+import DoublePhotos, { DoubleHeader } from './DoublePhotos.jsx';
 
 /**
  * The planning board: the season's SY-AV styles on the left, the Marketing
@@ -393,6 +393,7 @@ export default function ReleaseBoard({ season, onChanged }) {
         </nav>
         {[open].filter(Boolean).map((r) => {
           const zones = r.collections.length ? [...r.collections, ''] : [''];
+          const releaseIds = new Set(zones.flatMap((c) => (inZone[zoneId(r.key, c)] || []).map((p) => p.style_id)));
           const sizes = Object.fromEntries(zones.map((c) => [c, inZone[zoneId(r.key, c)]?.length || 0]));
           // The collection last opened here; else the first with styles in it.
           const openZone = zones.includes(zoneTab[r.key]) ? zoneTab[r.key]
@@ -450,6 +451,8 @@ export default function ReleaseBoard({ season, onChanged }) {
                   return (
                     <div key={c || '-'} role={zones.length > 1 ? 'tabpanel' : undefined} {...zoneProps(r.key, c)}>
                       {zones.length === 1 && <div className="rpb-zone-name">{zoneName(c)}</div>}
+                      <DoubleHeader styles={items.map((p) => byId[p.style_id]).filter(Boolean)}
+                        release={releaseIds} />
                       <ul className="rpb-sheet">
                         {items.map((p) => {
                           const s = byId[p.style_id];
@@ -553,9 +556,6 @@ function StyleColumn({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDra
           })()}
         </div>
       ))}
-      {s.double_photos?.length > 0 && (
-        <div className="rpb-cell rpb-cell-doubles"><DoublePhotos style={s} max={2} /></div>
-      )}
     </li>
   );
 }
@@ -564,6 +564,7 @@ function StyleColumn({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDra
 // LAST UPDATE and PRINT DATE, then every collection with its styles.
 function ReleasePrint({ release: r, at, season, inZone, byId, marks }) {
   const zones = r.collections.length ? [...r.collections, ''] : [''];
+  const releaseIds = new Set(zones.flatMap((c) => (inZone[zoneId(r.key, c)] || []).map((p) => p.style_id)));
   const when = r.unscheduled ? 'NO DATE' : fmtRelease(r.date, r.end_date).toUpperCase();
   return (
     <div className="rp-print-root">
@@ -583,6 +584,7 @@ function ReleasePrint({ release: r, at, season, inZone, byId, marks }) {
         return (
           <section key={c || '-'} className="rp-print-zone">
             {r.collections.length > 0 && <h2>{c || 'No collection'}</h2>}
+            <DoubleHeader styles={items.map((p) => byId[p.style_id])} release={releaseIds} max={4} printOnly />
             <ul className="rpb-sheet">
               {items.map((p) => (
                 <StyleColumn key={p.style_id} s={byId[p.style_id]} releaseKey={r.key} marks={marks} printOnly />
