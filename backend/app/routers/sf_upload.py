@@ -461,3 +461,109 @@ def edit_log(season: str, batch: str = "", sku: str = "", field: str = "", page:
     if sku:
         entries = [e for e in entries if sku.lower() in str(e.get("key", "")).lower()]
     return page_of(entries, page, size)
+
+
+# ---- jobs -------------------------------------------------------------------------------------------------------
+
+def save_im(source, name, folder, max_mb):
+    """Copy an uploaded IM into ``folder`` under its own name and return the path. Raises ValueError, leaving
+    nothing behind, for a name that is not .xlsx, an empty or too big file, or a file that is not a workbook (an
+    .xlsx is a zip)."""
+    name = Path(name or "").name.strip()
+    if not name.lower().endswith(".xlsx"):
+        raise ValueError("The IM must be an .xlsx file")
+    limit = max_mb * 1024 * 1024
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    size = 0
+    try:
+        with path.open("wb") as out:
+            while chunk := source.read(1024 * 1024):
+                if size == 0 and not chunk.startswith(b"PK\x03\x04"):
+                    raise ValueError("This file is not an Excel workbook (.xlsx)")
+                size += len(chunk)
+                if size > limit:
+                    raise ValueError(f"The IM is larger than {max_mb} MB")
+                out.write(chunk)
+        if size == 0:
+            raise ValueError("The IM file is empty")
+    except Exception:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return path
+
+
+def job_out(job):
+    """A job as the page sees it: the chosen keys counted, not listed; a running upload with the engine's step."""
+    params = dict(job["params"] or {})
+    if "keys" in params:
+        params["keys"] = len(params["keys"] or [])
+    out = {**job, "params": params}
+    if job["kind"] == "upload" and job["status"] == "running" and job["batch_id"]:
+        try:
+            meta = B.read_meta(root_of(job["season"]) / job["batch_id"])
+            record = B.pilihan_record(meta)["upload"] if job["part"] == "selected" else meta.get("upload") or {}
+            out["step"] = record.get("step")
+        except (OSError, ValueError, HTTPException):
+            out["step"] = None
+    return out
+
+
+def enqueue(season, kind, cleanup=None, **fields):
+    """Queue a job, or 409 job_running while the season has one (``cleanup``: a staged folder to remove then)."""
+    try:
+        return job_out(sf_jobs.enqueue(season, kind, **fields))
+    except sf_jobs.JobRunning:
+        if cleanup is not None:
+            shutil.rmtree(cleanup, ignore_errors=True)
+        raise HTTPException(409, JOB_RUNNING) from None
+
+
+@router.post("/{season}/im", status_code=202)
+def upload_im(season: str, file: UploadFile = File(...)):
+    """Upload IM: the workbook is checked and staged, and a create job makes the batch from it."""
+    root = root_of(season)
+    if sf_jobs.active(season):
+        raise HTTPException(409, JOB_RUNNING)
+    staged = uuid.uuid4().hex
+    folder = root / ".uploads" / staged
+    try:
+        path = save_im(file.file, file.filename, folder, settings.im2sf_max_im_mb)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return {"job": enqueue(season, "create", cleanup=folder, params={"upload": staged, "im_name": path.name})}
+
+
+@router.post("/{season}/rebuild", status_code=202)
+def rebuild(season: str):
+    """Process again: a new batch from the IM kept in the newest batch."""
+    newest = B.latest_batch(root_of(season))
+    stored = B.read_meta(newest).get("input_file") if newest else None
+    if not stored or not (newest / stored).is_file():
+        raise HTTPException(409, "There is no IM yet: upload one first")
+    return {"job": enqueue(season, "rebuild", params={"upload": uuid.uuid4().hex, "from_batch": newest.name,
+                                                      "im_name": stored.removeprefix(STORED_PREFIX)})}
+
+
+@router.post("/{season}/batches/{batch_id}/retry-dry-run", status_code=202)
+def retry_dry_run(season: str, batch_id: str):
+    d = batch_dir(season, batch_id)
+    if not B.is_latest(d) or not B.read_meta(d).get("dry_run_failed"):
+        raise HTTPException(409, "Only the newest batch, after its dry-run failed, can retry it")
+    return {"job": enqueue(season, "retry_dry_run", batch_id=batch_id)}
+
+
+@router.get("/jobs/{job_id}")
+def job(job_id: int):
+    found = sf_jobs.get(job_id)
+    if found is None:
+        raise HTTPException(404, f"No job {job_id}")
+    return job_out(found)
+
+
+@router.get("/{season}/jobs")
+def jobs(season: str):
+    """The season's jobs, newest first, and the one queued or running (None when the season is free)."""
+    season_of(season)
+    running = sf_jobs.active(season)
+    return {"jobs": [job_out(j) for j in sf_jobs.for_season(season)], "active": job_out(running) if running else None}
