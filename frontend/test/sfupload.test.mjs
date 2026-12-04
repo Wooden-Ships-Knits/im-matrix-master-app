@@ -318,6 +318,33 @@ is([sf.skipReason('dilewati (SKU sudah ada di Family lain: F27)'),
    'A number does not fit its Salesforce field: Packing_Volume__c=1e16 (max 14 digits before the point)',
    'Pricebook FW27 Wholesale does not exist'], 'why the dry-run skipped a row');
 is(sf.stepLabel('4 Additional Product Info'), 'Step 4 product details', 'and in which step');
+// -------------------------------------------------------------- the screens --
+console.log('\n-- the batch card --');
+// Every screen of the section asks through api.js, never fetch: a bare fetch
+// sends no token (sheet.test.mjs keeps the same rule for api.js itself).
+const sfScreens = fs.readdirSync('frontend/src/sections').filter((f) => /^Sf.*\.jsx$/.test(f));
+is(sfScreens.filter((f) => /\bfetch\(/.test(read(`frontend/src/sections/${f}`))), [],
+  'no Salesforce upload screen calls fetch itself');
+is(sfScreens.filter((f) => /href=\{?["'`]\/api\/sf/.test(read(`frontend/src/sections/${f}`))), [],
+  'and no download is a plain link (it would get 401)');
+const card = read('frontend/src/sections/SfBatchCard.jsx');
+is(/<input ref=\{input\} type="file" accept="\.xlsx" hidden/.test(card), true,
+  'Upload IM takes an .xlsx, its input hidden by the browser');
+is(['Upload IM', 'Process again', 'Retry dry-run', 'Downloads', 'No batch yet'].every((w) => card.includes(w)), true,
+  'the card’s buttons, and the card of a season with no batch');
+is(/\{batch\.is_latest && batch\.dry_run_failed && \(/.test(card), true,
+  'Retry dry-run only when the newest batch’s dry-run failed');
+is(/disabled=\{busy\} title=\{busyTitle\}/.test(card) && /const busyTitle = busy \? JOB_RUNNING : undefined;/.test(card),
+  true, 'while a job runs, the job buttons wait and say why');
+is(/\{!mine && <span className="sfu-job-other"> — \{JOB_RUNNING\}<\/span>\}/.test(card), true,
+  'a job started elsewhere says "Another job is running"');
+is(/<progress className="sfu-progress" max=\{1\} value=\{value \?\? undefined\} \/>/.test(card), true,
+  'with a progress bar');
+is(/Do not restart PDM while the upload runs\./.test(card), true, 'an upload warns not to restart PDM (spec §9)');
+is(/batchFiles\(batch\)\.map\(\(f\) => \(/.test(card) && /onClick=\{\(\) => onDownload\(batch\.id, f\)\}/.test(card),
+  true, 'every download goes to the page’s own download, which carries the token');
+is(/\{batch\.error && <p className="sfu-error">\{englishMessage\(batch\.error\)\}<\/p>\}/.test(card), true,
+  'a build or dry-run that failed says why, in English');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
