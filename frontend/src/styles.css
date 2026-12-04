@@ -4452,11 +4452,12 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-search .input { flex: 1; }
 .rpb-free { font-size: 0.82rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .rpb-lib-list { list-style: none; margin: 0; padding: 0 2px 0 0; overflow-y: auto; display: grid; gap: 8px; }
-.rpb-item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); cursor: grab; }
+/* The style's photo grows with the library (the bar beside it widens it). */
+.rpb-item { display: grid; grid-template-columns: clamp(110px, 32%, 220px) minmax(0, 1fr); gap: 12px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); cursor: grab; }
 .rpb-item:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
 .rpb-item:active { cursor: grabbing; }
 .rpb-item.is-placed { background: var(--inset); }
-.rpb-item-photo .rpb-thumb { width: 64px; height: 84px; border-radius: 6px; }
+.rpb-item-photo .rpb-thumb { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: contain; background: #FFFFFF; border-radius: 6px; }
 .rpb-item-name { font-family: var(--display); font-size: 0.9rem; line-height: 1.25; }
 .rpb-item-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .rpb-tag { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.03em; padding: 1px 7px; border-radius: 999px; background: var(--inset); color: var(--muted); text-transform: uppercase; }
@@ -4464,9 +4465,9 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-tag.is-new { background: #E6F4EA; color: #1E6B3A; }
 .rpb-tag.is-count { background: #FFF4C2; color: #6B5600; }
 .rpb-item-colours { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
-.rpb-item-colours li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: 0.72rem; }
+.rpb-item-colours li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 7px; align-items: center; font-size: 0.74rem; }
 .rpb-item-colours li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rpb-item-colours .rpb-thumb { width: 20px; height: 20px; border-radius: 50%; }
+.rpb-item-colours .rpb-thumb { width: 28px; height: 28px; border-radius: 50%; }
 .rpb-item-colours b { font-size: 0.6rem; padding: 0 5px; border-radius: 4px; }
 .rpb-item-colours b.is-new { background: #E6F4EA; color: #1E6B3A; }
 .rpb-item-colours b.is-repeat { background: #E3EEF9; color: #23527C; }
