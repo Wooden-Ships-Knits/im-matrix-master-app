@@ -270,6 +270,17 @@ export const api = {
     request('/api/release-plan/board/double', {
       method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, slot, photo_url: photoUrl }),
     }),
+  // The note on a double photo slot (0, 1) over a style on a release; empty removes it.
+  setHeadNote: (season, release, styleId, slot, note) =>
+    request('/api/release-plan/board/head-note', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, slot, note }),
+    }),
+  // A style's colour cells on a release, in the order they were dragged
+  // into; [] goes back to SY-AV's.
+  setColourOrder: (season, release, styleId, colours) =>
+    request('/api/release-plan/board/order', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, colours }),
+    }),
   // A release printed from the board: its PRINT DATE.
   releasePrinted: (season, release) =>
     request('/api/release-plan/board/printed', { method: 'POST', body: JSON.stringify({ season, release }) }),

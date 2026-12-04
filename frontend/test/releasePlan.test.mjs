@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  boxLegend, doubleLabel, fmtDay, fmtRelease, fmtSheetDate, LEGEND, problemText,
+  boxLegend, doubleLabel, fmtDay, fmtRelease, fmtSheetDate, LEGEND, moveItem, orderColours, problemText,
   splitByDate, styleDoubles,
 } from '../src/releasePlan.js';
 
@@ -117,4 +117,21 @@ test('a style offers its two-colour double photos first', () => {
     { photo_url: '/pair.jpg', shoot: 'S26', colours: ['BLACK'], with: [{ style_id: 7, name: 'X', colours: [] }] },
   ] };
   assert.deepEqual(styleDoubles(maui, new Set([4, 7])).map((d) => d.photo_url), ['/two.jpg', '/pair.jpg', '/flat.jpg']);
+});
+
+test('colour cells keep the order they were dragged into', () => {
+  const colours = ['NAVY', 'RED', 'WHITE', 'SAGE'].map((name) => ({ name }));
+  const names = (list) => list.map((c) => c.name);
+  assert.deepEqual(names(orderColours(colours, null)), ['NAVY', 'RED', 'WHITE', 'SAGE']);
+  // SAGE is new on SY-AV since the order was saved, and GONE has left it.
+  assert.deepEqual(names(orderColours(colours, ['WHITE', 'GONE', 'NAVY', 'RED'])),
+    ['WHITE', 'NAVY', 'RED', 'SAGE']);
+});
+
+test('an item is moved to where it was dropped', () => {
+  assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 3, 1), ['a', 'd', 'b', 'c']);
+  const same = ['a', 'b'];
+  assert.equal(moveItem(same, 1, 1), same);
+  assert.equal(moveItem(same, 0, 5), same);
 });

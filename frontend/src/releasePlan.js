@@ -157,3 +157,23 @@ export const styleDoubles = (style, release = new Set()) => {
   }).sort((a, b) => b.own - a.own || b.score - a.score || shootOrder(b.shoot) - shootOrder(a.shoot)
     || a.photo_url.localeCompare(b.photo_url));
 };
+
+// A style's colours in the order its cells were dragged into on a release
+// (`saved`, colour names); a colour not in it — new on SY-AV since — after
+// the rest, in SY-AV's order.
+export const orderColours = (colors, saved) => {
+  if (!saved?.length) return colors;
+  const at = new Map(saved.map((name, i) => [name, i]));
+  return colors.map((c, i) => ({ c, i }))
+    .sort((a, b) => (at.get(a.c.name) ?? saved.length + a.i) - (at.get(b.c.name) ?? saved.length + b.i))
+    .map(({ c }) => c);
+};
+
+// The list with the item at `from` taken out and put back at `to`.
+export const moveItem = (list, from, to) => {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const out = [...list];
+  const [item] = out.splice(from, 1);
+  out.splice(to, 0, item);
+  return out;
+};

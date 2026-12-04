@@ -200,3 +200,23 @@ def test_a_picked_double_photo_is_kept_and_let_go(s99):
     store.set_double_pick(sid, "cal-77", a, 0, None)
     assert store.double_picks(sid) == []
     assert store.is_double_of(sid, a, "/uploads/s99/doubles/x.jpg") is False
+
+
+def test_colour_order_and_notes_on_a_style_and_its_double_photo(s99):
+    sid, ((a, _, _), _) = s99
+    store.save_plan(sid, build.build(None, "S99", [], calendar=[
+        {"id": "77", "type": "release", "date": "2099-01-02", "name": "R"}]))
+    store.set_colour_order(sid, "cal-77", a, ["RED", "NAVY"])
+    store.set_colour_order(sid, "cal-77", a, ["NAVY", "RED"])
+    store.set_note(sid, "unscheduled", a, "later")
+    store.set_head_note(sid, "cal-77", a, 1, "for the email")
+    board = store.board("S99")
+    assert board["orders"] == [{"release_key": "cal-77", "style_id": a, "colours": ["NAVY", "RED"]}]
+    assert board["notes"] == [{"release_key": "unscheduled", "style_id": a, "note": "later"}]
+    assert board["head_notes"] == [{"release_key": "cal-77", "style_id": a, "slot": 1, "note": "for the email"}]
+    r77 = next(r for r in board["releases"] if r["key"] == "cal-77")
+    assert r77["updated_at"] and board["unscheduled"]["updated_at"]
+    store.set_colour_order(sid, "cal-77", a, [])
+    store.set_head_note(sid, "cal-77", a, 1, "")
+    store.set_note(sid, "unscheduled", a, "")
+    assert store.colour_orders(sid) == [] and store.head_notes(sid) == [] and store.style_notes(sid) == []

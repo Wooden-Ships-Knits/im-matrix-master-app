@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, Search, X } from 'lucide-react';
+import { GripVertical, Printer, Search, StickyNote, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useToast } from '../components/ui.jsx';
 import {
-  boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey, styleDoubles,
+  boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey, moveItem,
+  orderColours, styleDoubles,
 } from '../releasePlan.js';
 import DoublePhotos, { DoubleHead } from './DoublePhotos.jsx';
 
@@ -20,6 +21,11 @@ import DoublePhotos, { DoubleHead } from './DoublePhotos.jsx';
  * BEACH REPEATS. A style dragged over either kind of tab opens it; dropped
  * on a collection tab it goes under that collection, on a release tab under
  * the release's only collection or none.
+ *
+ * A colour's cell is dragged to another place in its style's block, the way
+ * a cell was moved on the sheet; the block keeps that order on that
+ * release. A style takes a note under its block, and each double photo over
+ * it a note under the photo.
  *
  * Each colour box carries the sheet's legend (ALREADY RELEASED … REPEAT
  * COLOR, white for new), set by clicking the box; without one, SY-AV's
@@ -37,6 +43,9 @@ import DoublePhotos, { DoubleHead } from './DoublePhotos.jsx';
  * drop is saved at once; the board is redrawn from the server after it.
  */
 const DRAG = 'application/x-release-style';
+// A colour cell on the move, inside its own style's block only.
+const CELL = 'application/x-release-colour';
+const isStyleDrag = (e) => [...(e.dataTransfer?.types || [])].includes(DRAG);
 const UNSCHEDULED = 'unscheduled';
 const zoneId = (key, collection) => `${key}::${collection || ''}`;
 // How long a drag rests on a tab before the tab opens.
@@ -112,6 +121,15 @@ export default function ReleaseBoard({ season, onChanged }) {
     return out;
   }, [board]);
 
+  // {"release|style": colour names}: the order its cells were dragged into.
+  const orders = useMemo(() => Object.fromEntries((board?.orders || []).map((o) => [
+    `${o.release_key}|${o.style_id}`, o.colours])), [board]);
+  // {"release|style": note} and {"release|style|slot": note}: the notes.
+  const notes = useMemo(() => Object.fromEntries((board?.notes || []).map((n) => [
+    `${n.release_key}|${n.style_id}`, n.note])), [board]);
+  const headNotes = useMemo(() => Object.fromEntries((board?.head_notes || []).map((n) => [
+    `${n.release_key}|${n.style_id}|${n.slot}`, n.note])), [board]);
+
   const byId = useMemo(() => Object.fromEntries(library.map((s) => [s.style_id, s])), [library]);
   const placed = board?.placed || [];
   const times = useMemo(() => {
@@ -163,6 +181,31 @@ export default function ReleaseBoard({ season, onChanged }) {
         && p.slot === slot)), ...(url ? [{ release_key: release, style_id: styleId, slot, photo_url: url }] : [])],
     }));
     api.pickDouble(season, release, styleId, slot, url).then(saved, failed);
+  };
+  const reorder = (release, styleId, colours) => {
+    setBoard((b) => ({
+      ...b,
+      orders: [...(b.orders || []).filter((o) => !(o.release_key === release && o.style_id === styleId)),
+        { release_key: release, style_id: styleId, colours }],
+    }));
+    api.setColourOrder(season, release, styleId, colours).then(saved, failed);
+  };
+  const saveNote = (release, styleId, note) => {
+    setBoard((b) => ({
+      ...b,
+      notes: [...(b.notes || []).filter((n) => !(n.release_key === release && n.style_id === styleId)),
+        ...(note ? [{ release_key: release, style_id: styleId, note }] : [])],
+    }));
+    return api.setReleaseNote(season, release, styleId, note).then(saved, failed);
+  };
+  const saveHeadNote = (release, styleId, slot, note) => {
+    setBoard((b) => ({
+      ...b,
+      head_notes: [...(b.head_notes || []).filter((n) => !(n.release_key === release
+        && n.style_id === styleId && n.slot === slot)),
+      ...(note ? [{ release_key: release, style_id: styleId, slot, note }] : [])],
+    }));
+    return api.setHeadNote(season, release, styleId, slot, note).then(saved, failed);
   };
   const setLegend = (release, styleId, colour, legend) => {
     setMenu(null);
@@ -228,7 +271,12 @@ export default function ReleaseBoard({ season, onChanged }) {
     const id = zoneId(key, collection);
     return {
       className: `rpb-zone${over === id ? ' is-over' : ''}`,
-      onDragOver: (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== id) setOver(id); },
+      onDragOver: (e) => {
+        if (!isStyleDrag(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (over !== id) setOver(id);
+      },
       onDragLeave: () => { if (over === id) setOver(null); },
       onDrop: (e) => {
         e.preventDefault();
@@ -267,6 +315,7 @@ export default function ReleaseBoard({ season, onChanged }) {
   // goes in, under the release's only collection or under none.
   const tabDrag = (r) => ({
     onDragOver: (e) => {
+      if (!isStyleDrag(e)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       if (over !== `tab:${r.key}`) setOver(`tab:${r.key}`);
@@ -296,6 +345,7 @@ export default function ReleaseBoard({ season, onChanged }) {
     const id = `ctab:${zoneId(r.key, c)}`;
     return {
       onDragOver: (e) => {
+        if (!isStyleDrag(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
         if (over !== id) setOver(id);
@@ -326,7 +376,7 @@ export default function ReleaseBoard({ season, onChanged }) {
       {/* ---- the library ---- */}
       <aside className={`card rpb-lib${over === 'library' ? ' is-over' : ''}`}
         aria-label="Style library"
-        onDragOver={(e) => { e.preventDefault(); if (over !== 'library') setOver('library'); }}
+        onDragOver={(e) => { if (!isStyleDrag(e)) return; e.preventDefault(); if (over !== 'library') setOver('library'); }}
         onDragLeave={() => { if (over === 'library') setOver(null); }}
         onDrop={(e) => {
           e.preventDefault();
@@ -385,8 +435,9 @@ export default function ReleaseBoard({ season, onChanged }) {
             ))}
           </div>
           <p>
-            Each style is a column with its SY colours down it. Click a colour&rsquo;s box to set its legend;
-            drag a column to move the style; × takes it off.
+            Each style is a block with its SY colours in it. Click a colour&rsquo;s box to set its legend;
+            drag a colour&rsquo;s cell to another place in its style (or Alt + arrow keys); drag a style&rsquo;s bar
+            to move it; × takes it off. Notes go under a style and under its double photo.
           </p>
         </div>
         <nav className="rp-tabs rpb-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
@@ -473,6 +524,12 @@ export default function ReleaseBoard({ season, onChanged }) {
                               picks={picks[`${p.release_key}|${p.style_id}`]}
                               onPickDouble={(slot, url) => pickDouble(p.release_key, p.style_id, slot, url)}
                               releaseKey={p.release_key} marks={marks}
+                              order={orders[`${p.release_key}|${p.style_id}`]}
+                              onReorder={(colours) => reorder(p.release_key, p.style_id, colours)}
+                              note={notes[`${p.release_key}|${p.style_id}`]}
+                              onNote={(note) => saveNote(p.release_key, p.style_id, note)}
+                              headNotes={[0, 1].map((k) => headNotes[`${p.release_key}|${p.style_id}|${k}`])}
+                              onHeadNote={(slot, note) => saveHeadNote(p.release_key, p.style_id, slot, note)}
                               menu={menu?.release === p.release_key && menu?.styleId === p.style_id ? menu : null}
                               onMenu={(colour) => setMenu(colour
                                 ? { release: p.release_key, styleId: p.style_id, colour } : null)}
@@ -492,7 +549,8 @@ export default function ReleaseBoard({ season, onChanged }) {
       </div>
       {printing && createPortal(
         <ReleasePrint release={printing.release} at={printing.at} season={season}
-          inZone={inZone} byId={byId} marks={marks} picks={picks} />, document.body)}
+          inZone={inZone} byId={byId} marks={marks} picks={picks} orders={orders} notes={notes}
+          headNotes={headNotes} />, document.body)}
     </div>
   );
 }
@@ -504,15 +562,65 @@ export default function ReleaseBoard({ season, onChanged }) {
 // colours side by side for up to six, three for more; the photos fill the
 // width. Every cell is one height (styles.css, --cell-h), so blocks side by
 // side line up; a block with no double photo keeps the row, empty, when
-// others in the collection have one.
+// others in the collection have one. Its note sits under it, outside the
+// grid, so a long one does not push the next line's cells out of line.
+//
+// A colour's cell is dragged onto another cell of the same block to take
+// its place (or moved with Alt + an arrow key on its box); the order is
+// kept for this release (`order`, colour names).
 const blockColumns = (n) => (n <= 2 ? Math.max(n, 1) : n <= 6 ? 2 : 3);
 
 function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDragStart, onRemove,
-  release, heads, picks, onPickDouble, printOnly = false }) {
-  const cells = s.colors.length
-    ? s.colors
+  release, heads, picks, onPickDouble, order, onReorder, note, onNote, headNotes, onHeadNote,
+  printOnly = false }) {
+  const ordered = orderColours(s.colors, order);
+  const cells = ordered.length
+    ? ordered
     : [{ name: 'Not on SY', photo_url: cardPhoto(s).url, new: true, off: true }];
   const cols = blockColumns(cells.length);
+  const [moving, setMoving] = useState(null);   // the colour whose cell is being dragged
+  const [target, setTarget] = useState(null);   // the cell it is over
+  const [writing, setWriting] = useState(0);    // notes open: the block is not dragged meanwhile
+  const writingNote = (on) => setWriting((n) => Math.max(0, n + (on ? 1 : -1)));
+  const canMove = !printOnly && !!onReorder && ordered.length > 1;
+  const moveTo = (name, to) => {
+    const names = ordered.map((c) => c.name);
+    const next = moveItem(names, names.indexOf(name), to);
+    if (next !== names) onReorder(next);
+  };
+  const from = moving ? ordered.findIndex((c) => c.name === moving) : -1;
+  const cellDrag = (c, i) => (canMove ? {
+    draggable: true,
+    onDragStart: (e) => {
+      e.stopPropagation();
+      e.dataTransfer.setData(CELL, c.name);
+      e.dataTransfer.effectAllowed = 'move';
+      setMoving(c.name);
+    },
+    onDragEnd: (e) => { e.stopPropagation(); setMoving(null); setTarget(null); },
+    onDragOver: (e) => {
+      if (!moving) return;                       // a cell of another block, or a style
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      if (target !== i) setTarget(i);
+    },
+    onDrop: (e) => {
+      if (!moving) return;
+      e.preventDefault();
+      e.stopPropagation();
+      moveTo(moving, i);
+      setMoving(null);
+      setTarget(null);
+    },
+  } : {});
+  const moveByKey = (e, c, i) => {
+    if (!canMove || !e.altKey) return;
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    moveTo(c.name, Math.min(Math.max(i + step, 0), ordered.length - 1));
+  };
   // The double photo slots across the top, two columns each until the
   // width is filled; each shows the photo picked for it, else the next one
   // offered (releasePlan.js, styleDoubles).
@@ -526,7 +634,7 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
   }
   const fill = (cols - (cells.length % cols)) % cols;
   const said = { sheet: 'copied from the sheet', manual: 'set on the board', sy: 'from SY-AV' };
-  const box = (c) => {
+  const box = (c, i) => {
     if (c.off) {
       return (
         <div className="rpb-cell-label" title={`${s.name} · ${c.name}`}>
@@ -550,8 +658,9 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
       <div className="rpb-cell-legend">
         <button type="button" className={`rpb-cell-label is-pick${lg.source === 'sy' ? '' : ' is-marked'}`}
           style={{ background: def.fill }} aria-haspopup="menu" aria-expanded={open}
-          title={`${s.name} · ${c.name} — ${def.label} (${said[lg.source]}). Click to change.`}
-          onClick={() => onMenu(open ? null : c.name)}>
+          title={`${s.name} · ${c.name} — ${def.label} (${said[lg.source]}). Click to change`
+            + `${canMove ? '; Alt + arrow keys move it' : ''}.`}
+          onClick={() => onMenu(open ? null : c.name)} onKeyDown={(e) => moveByKey(e, c, i)}>
           <b>{s.name}</b>
           <span>{c.name}</span>
         </button>
@@ -559,38 +668,101 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
       </div>
     );
   };
+  const dropSide = (i) => {
+    if (target !== i || from < 0 || i === from) return '';
+    return i < from ? ' is-drop-before' : ' is-drop-after';
+  };
   return (
-    <li className={`rpb-sblock${heads ? ' has-head' : ''}${gone ? ' is-gone' : ''}`}
+    <li className={`rpb-sblock${gone ? ' is-gone' : ''}`}
       data-style={s.style_id} data-double={s.double_photos?.length ? '1' : '0'}
-      style={{ '--n': cols }} draggable={!printOnly} onDragStart={printOnly ? undefined : onDragStart}
-      title={printOnly ? undefined : gone ? 'Its release is no longer in the calendar' : `Drag ${s.name} to move it`}>
+      style={{ '--n': cols }} draggable={!printOnly && !writing}
+      onDragStart={printOnly ? undefined : onDragStart}>
+      {/* The handle: the style moves by its bar, now that its cells move on their own. */}
       {!printOnly && (
-        <button type="button" className="rpb-col-x" aria-label={`Take ${s.name} off`}
-          onClick={onRemove}><X size={13} /></button>
-      )}
-      {heads && slots.map((span, k) => (
-        <div key={`slot-${k}`} className="rpb-sblock-dh" style={{ gridColumn: `span ${span}` }}>
-          <DoubleHead photos={photos} start={k} picked={picks?.[k] || null} printOnly={printOnly}
-            onPick={onPickDouble ? (url) => onPickDouble(k, url) : undefined} />
+        <div className="rpb-sblock-bar"
+          title={gone ? 'Its release is no longer in the calendar'
+            : `Drag ${s.name} to another release or collection`}>
+          <GripVertical size={14} aria-hidden="true" />
+          <span>{s.name}</span>
+          <button type="button" className="rpb-sblock-x" aria-label={`Take ${s.name} off`}
+            title={`Take ${s.name} off this release`} onClick={onRemove}><X size={13} /></button>
         </div>
-      ))}
-      {heads && (!slots.length || left > 0) && (
-        <div className="rpb-sblock-dh is-empty" aria-hidden="true"
-          style={{ gridColumn: slots.length ? `span ${left}` : '1 / -1' }} />
       )}
-      {cells.map((c, i) => (
-        <div key={`${i}-${c.name}`} className="rpb-cell">
-          <div className="rpb-cell-photo">
-            {c.photo_url
-              ? <img src={c.photo_url} alt={`${s.name} in ${c.name}`} loading={printOnly ? 'eager' : 'lazy'}
-                draggable="false" />
-              : <span>No photo</span>}
+      <div className={`rpb-sblock-grid${heads ? ' has-head' : ''}`}>
+        {heads && slots.map((span, k) => (
+          <div key={`slot-${k}`} className="rpb-sblock-dh" style={{ gridColumn: `span ${span}` }}>
+            <DoubleHead photos={photos} start={k} picked={picks?.[k] || null} printOnly={printOnly}
+              onPick={onPickDouble ? (url) => onPickDouble(k, url) : undefined} />
+            <NoteField value={headNotes?.[k]} kind="head" label="Note on this double photo"
+              printOnly={printOnly} onSave={onHeadNote ? (n) => onHeadNote(k, n) : undefined}
+              onWriting={writingNote} />
           </div>
-          {box(c)}
-        </div>
-      ))}
-      {Array.from({ length: fill }, (_, i) => <div key={`fill-${i}`} className="rpb-cell is-fill" aria-hidden="true" />)}
+        ))}
+        {heads && (!slots.length || left > 0) && (
+          <div className="rpb-sblock-dh is-empty" aria-hidden="true"
+            style={{ gridColumn: slots.length ? `span ${left}` : '1 / -1' }} />
+        )}
+        {cells.map((c, i) => (
+          <div key={c.name} className={`rpb-cell${moving === c.name ? ' is-moving' : ''}${dropSide(i)}`}
+            title={canMove ? `Drag ${c.name} to another place in ${s.name}` : undefined} {...cellDrag(c, i)}>
+            <div className="rpb-cell-photo">
+              {c.photo_url
+                ? <img src={c.photo_url} alt={`${s.name} in ${c.name}`} loading={printOnly ? 'eager' : 'lazy'}
+                  draggable="false" />
+                : <span>No photo</span>}
+            </div>
+            {box(c, i)}
+          </div>
+        ))}
+        {Array.from({ length: fill }, (_, i) => <div key={`fill-${i}`} className="rpb-cell is-fill" aria-hidden="true" />)}
+      </div>
+      <NoteField value={note} kind="style" label={`Note on ${s.name}`} printOnly={printOnly}
+        onSave={onNote} onWriting={writingNote} />
     </li>
+  );
+}
+
+// A note on the board, written where it is shown: a click opens it, Enter
+// or a click away keeps it, Escape leaves it as it was; emptied, it is
+// gone. On paper, only a note that has something in it.
+function NoteField({ value, kind, label, onSave, onWriting, printOnly = false }) {
+  const [draft, setDraft] = useState(null);       // null: not being written
+  const closed = useRef(false);
+  const writing = draft !== null;
+  useEffect(() => {
+    if (!writing) return undefined;
+    onWriting?.(true);
+    return () => onWriting?.(false);
+  }, [writing]);
+  if (printOnly || !onSave) {
+    return value ? <p className={`rpb-note is-${kind}`}>{value}</p> : null;
+  }
+  const close = (keep) => {
+    if (closed.current) return;
+    closed.current = true;
+    const next = (draft || '').trim();
+    setDraft(null);
+    if (keep && next !== (value || '')) onSave(next);
+  };
+  if (!writing) {
+    return (
+      <button type="button" className={`rpb-note is-${kind}${value ? '' : ' is-empty'}`}
+        title={value ? `${label}: ${value} — click to change` : `Add a ${label.toLowerCase()}`}
+        onClick={() => { closed.current = false; setDraft(value || ''); }}>
+        {value || <><StickyNote size={12} aria-hidden="true" /> Add note</>}
+      </button>
+    );
+  }
+  return (
+    <textarea className={`rpb-note-edit is-${kind}`} autoFocus value={draft} maxLength={500} rows={2}
+      aria-label={label} placeholder={`${label}…`}
+      onFocus={(e) => { const end = e.target.value.length; e.target.setSelectionRange(end, end); }}
+      onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') { e.preventDefault(); close(false); }
+        if (e.key === 'Enter') { e.preventDefault(); close(true); }
+      }}
+      onBlur={() => close(true)} />
   );
 }
 
@@ -636,7 +808,7 @@ function ZoneSheet({ items, byId, block }) {
 
 // A release on paper, as the sheet's tab printed: its title, the legend,
 // LAST UPDATE and PRINT DATE, then every collection with its styles.
-function ReleasePrint({ release: r, at, season, inZone, byId, marks, picks }) {
+function ReleasePrint({ release: r, at, season, inZone, byId, marks, picks, orders, notes, headNotes }) {
   const zones = r.collections.length ? [...r.collections, ''] : [''];
   const releaseIds = new Set(zones.flatMap((c) => (inZone[zoneId(r.key, c)] || []).map((p) => p.style_id)));
   const when = r.unscheduled ? 'NO DATE' : fmtRelease(r.date, r.end_date).toUpperCase();
@@ -661,7 +833,9 @@ function ReleasePrint({ release: r, at, season, inZone, byId, marks, picks }) {
             <ZoneSheet items={items} byId={byId}
               block={(p, heads) => (
                 <StyleBlock key={p.style_id} s={byId[p.style_id]} releaseKey={r.key} marks={marks}
-                  heads={heads} release={releaseIds} picks={picks[`${r.key}|${p.style_id}`]} printOnly />
+                  heads={heads} release={releaseIds} picks={picks[`${r.key}|${p.style_id}`]}
+                  order={orders[`${r.key}|${p.style_id}`]} note={notes[`${r.key}|${p.style_id}`]}
+                  headNotes={[0, 1].map((k) => headNotes[`${r.key}|${p.style_id}|${k}`])} printOnly />
               )} />
           </section>
         );

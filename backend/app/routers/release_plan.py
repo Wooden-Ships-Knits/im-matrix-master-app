@@ -42,17 +42,24 @@ def set_note(payload: dict = Body(...)):
     if not se:
         raise HTTPException(404, f"No season {payload.get('season')}")
     key = str(payload.get("release") or "")
-    if not store.release_exists(se["id"], key):
+    # The board's "No date yet" is no calendar release, but its styles take notes too.
+    if key != store.UNSCHEDULED and not store.release_exists(se["id"], key):
         raise HTTPException(404, "No such release in this season")
     try:
         style_id = int(payload.get("style_id"))
     except (TypeError, ValueError):
         raise HTTPException(400, "style_id must be a number") from None
+    note = _note(payload)
+    store.set_note(se["id"], key, style_id, note)
+    return {"note": note}
+
+
+def _note(payload):
+    """A note as written, on one line; too long is refused."""
     note = " ".join(str(payload.get("note") or "").split())
     if len(note) > NOTE_MAX:
         raise HTTPException(400, f"A note is at most {NOTE_MAX} characters")
-    store.set_note(se["id"], key, style_id, note)
-    return {"note": note}
+    return note
 
 
 @router.post("/api/release-plan/photos")
@@ -187,6 +194,44 @@ def board_double(payload: dict = Body(...)):
         raise HTTPException(400, "That is not one of the style's double photos")
     store.set_double_pick(se["id"], key, style_id, slot, photo)
     return {"release": key, "style_id": style_id, "slot": slot, "photo_url": photo}
+
+
+@router.post("/api/release-plan/board/head-note")
+def board_head_note(payload: dict = Body(...)):
+    """{season, release, style_id, slot, note}: the note on a double photo
+    slot (0, 1) over a style on a release. Empty removes it."""
+    se, key, style_id = _board_target(payload)
+    if store.placeable(se["id"], key) is None:
+        raise HTTPException(404, "No such release in this season")
+    try:
+        slot = int(payload.get("slot") or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "slot must be a number") from None
+    if slot not in (0, 1):
+        raise HTTPException(400, "slot is 0 or 1")
+    note = _note(payload)
+    store.set_head_note(se["id"], key, style_id, slot, note)
+    return {"release": key, "style_id": style_id, "slot": slot, "note": note}
+
+
+ORDER_MAX = 60      # colours in one style's order; SY-AV's longest is far under
+
+
+@router.post("/api/release-plan/board/order")
+def board_order(payload: dict = Body(...)):
+    """{season, release, style_id, colours}: a style's colour cells on a
+    release, in the order they were dragged into. [] goes back to SY-AV's."""
+    se, key, style_id = _board_target(payload)
+    if store.placeable(se["id"], key) is None:
+        raise HTTPException(404, "No such release in this season")
+    colours = payload.get("colours")
+    if not isinstance(colours, list) or not all(isinstance(c, str) and c.strip() for c in colours):
+        raise HTTPException(400, "colours is a list of colour names")
+    colours = [c.strip() for c in colours]
+    if len(colours) > ORDER_MAX or len(set(colours)) != len(colours):
+        raise HTTPException(400, f"colours is at most {ORDER_MAX} names, each once")
+    store.set_colour_order(se["id"], key, style_id, colours)
+    return {"release": key, "style_id": style_id, "colours": colours}
 
 
 @router.post("/api/release-plan/board/printed")
