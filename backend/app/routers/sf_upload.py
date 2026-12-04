@@ -210,3 +210,176 @@ def detail(season: str, batch_id: str):
             "can_upload_selected": on and is_latest and not s.wip and B.running_part(meta) is None and dry_run_clean,
             "upload_running": B.upload_running(d.parent),
             "not_in_im": B.edits_not_in_im(d.parent) if is_latest else []}
+
+
+# ---- the Step 1–4 tables ----------------------------------------------------------------------------------------
+
+def check_step(step):
+    if step not in STEPS:
+        raise HTTPException(422, "step must be step1, step2, step3 or step4")
+
+
+def view(d):
+    """The batch's templates with its edits applied, the product key of every row, and the edited cells."""
+    def compute():
+        meta = B.read_meta(d)
+        edits = B.load_edits(d)
+        templates = B.load_templates(d)
+        if edits:
+            templates = apply_edits(templates, edits, B.batch_season(d, meta))
+        keys = {}   # (collection, step, row label) -> key
+        for key, p in index_products(templates).items():
+            c = p["collection"]
+            keys[(c, "step1", p["step1"])] = key
+            for s in ("step2", "step4"):
+                for label in p[s]:
+                    keys[(c, s, label)] = key
+            for label, _ in p["step3"]:
+                keys[(c, "step3", label)] = key
+        marks = {}   # (key, step, column, pricebook or None) -> edit
+        for e in edits:
+            for step, column in LINKED_CELLS.get(e["field"]) or [field_column(e["field"])]:
+                book = e["pricebook"] if step == "step3" and e["field"] not in LINKED_CELLS else None
+                marks[(e["key"], step, column, book)] = e
+        return templates, keys, marks
+    return cached(d, "view", [d / "templates.pkl", d / "edits.json"], compute)
+
+
+def step_rows(d, step):
+    """Every row of one step (edits applied), with its product key and edited cells."""
+    def compute():
+        templates, keys, marks = view(d)
+        columns, items = [], []
+        for c, steps in templates.items():
+            df = steps[step]
+            columns = list(df.columns)
+            for label, rec in zip(df.index, df.to_dict("records")):
+                key = keys.get((c, step, label))
+                book = rec.get("PRICEBOOK2ID") if step == "step3" else None
+                cell_edits = {}
+                if key:
+                    for col in columns:
+                        e = marks.get((key, step, col, None)) or marks.get((key, step, col, book))
+                        if e:
+                            cell_edits[col] = e
+                items.append({"_collection": c, "_key": key, "_pricebook": book, "_edits": cell_edits,
+                              **{k: clean(v) for k, v in rec.items()}})
+        kinds = {col: F.column_kind([r.get(col) for r in items]) for col in ["_collection", *columns]}
+        return columns, items, kinds
+    return cached(d, f"rows-{step}", [d / "templates.pkl", d / "edits.json"], compute)
+
+
+def held_of(d):
+    """Keys of the products with a blocking (BERAT) finding; None: all of them (a finding not tied to a product)."""
+    def compute():
+        try:
+            return B.held_keys(d)
+        except ValueError:
+            return None
+    return cached(d, "held", [d / "templates.pkl", d / "laporan_validasi.xlsx"], compute)
+
+
+def upload_statuses(d):
+    return cached(d, "upload-statuses", [d / B.PRODUCT_STATUS_FILE], lambda: B.product_statuses(d))
+
+
+def selected_rows(d, step, q, edited, filters, skip=None):
+    """The rows a search and the column filters leave, each with UPLOAD (the last upload of its product),
+    ``_upload`` (that upload's record) and ``_held`` (its product has a blocking finding)."""
+    columns, items, kinds = step_rows(d, step)
+    held, statuses = held_of(d), upload_statuses(d)
+    items = [{**r, UPLOAD_COLUMN: UPLOAD_LABEL.get((statuses.get(r["_key"]) or {}).get("status"), "belum"),
+              "_upload": statuses.get(r["_key"]), "_held": held is None or r["_key"] in held} for r in items]
+    columns, kinds = [UPLOAD_COLUMN, *columns], {**kinds, UPLOAD_COLUMN: "text"}
+    if edited:
+        items = [r for r in items if r["_edits"]]
+    needle = q.strip().lower()
+    if needle:
+        items = [r for r in items if any(needle in str(v).lower() for k, v in r.items()
+                                         if not k.startswith("_") or k == "_collection")]
+    return columns, F.apply(items, filters, skip=skip), kinds
+
+
+@router.get("/{season}/batches/{batch_id}/rows")
+def rows(season: str, batch_id: str, step: str = "step1", q: str = "", edited: bool = False, filters: str = "",
+         sort: str = "", page: int = 1, size: int = 50):
+    check_step(step)
+    d = batch_dir(season, batch_id)
+    columns, items, kinds = selected_rows(d, step, q, edited, F.parse(filters))
+    items = F.sort(items, sort, lambda col: kinds.get(col, "text"))
+    editable = [col for col in columns if col not in NOT_EDITABLE and col != UPLOAD_COLUMN]
+    return {"columns": columns, "editable": editable, "kinds": kinds, **page_of(items, page, size)}
+
+
+@router.get("/{season}/batches/{batch_id}/values")
+def values(season: str, batch_id: str, column: str, step: str = "step1", q: str = "", edited: bool = False,
+           filters: str = ""):
+    """A column's values for its filter's tick list: under the other filters, and all of them."""
+    check_step(step)
+    d = batch_dir(season, batch_id)
+    _, all_items, kinds = selected_rows(d, step, "", False, {})
+    _, items, _ = selected_rows(d, step, q, edited, F.parse(filters), skip=column)
+    kind = kinds.get(column, "text")
+
+    def distinct(found):
+        seen = {F.to_text(r.get(column)): r.get(column) for r in found}
+        order = sorted(seen, key=(lambda t: (F.to_number(seen[t]) if seen[t] not in (None, "") else float("inf")))
+                       if kind == "number" else (lambda t: (t == "", t.lower())))
+        return order[:2000]
+    return {"values": distinct(items), "universe": distinct(all_items), "kind": kind}
+
+
+@router.get("/{season}/batches/{batch_id}/keys")
+def keys(season: str, batch_id: str, step: str = "step1", q: str = "", edited: bool = False, filters: str = ""):
+    """The products of the rows a search and the filters show ("Select all filtered"): their keys, the held ones
+    left out and counted."""
+    check_step(step)
+    d = batch_dir(season, batch_id)
+    _, items, _ = selected_rows(d, step, q, edited, F.parse(filters))
+    found = {r["_key"]: r["_held"] for r in items if r["_key"]}
+    return {"keys": [k for k, held in found.items() if not held], "held": sum(found.values())}
+
+
+@router.get("/{season}/batches/{batch_id}/issues")
+def issues(season: str, batch_id: str, level: str = "", code: str = "", q: str = "", page: int = 1,
+           size: int = 50):
+    """The build's findings (laporan_validasi.xlsx), each with its product's key, and counts per level and code
+    (always of every finding)."""
+    d = batch_dir(season, batch_id)
+    path = d / "laporan_validasi.xlsx"
+    df = cached(d, "issues", [path],
+                lambda: pd.read_excel(path, sheet_name="Masalah") if path.exists() else pd.DataFrame())
+    product_keys = cached(d, "issue-keys", [d / "templates.pkl"], lambda: {
+        (c, name): f"{sku} | {family}"
+        for c, steps in B.load_templates(d).items()
+        for sku, family, name in zip(steps["step1"]["SKU__C"], steps["step1"]["FAMILY"], steps["step1"]["NAME"])})
+    items = [{k: clean(v) for k, v in r.items()} for r in df.to_dict("records")]
+    for r in items:
+        r["_key"] = product_keys.get((r.get("COLLECTION"), r.get("NAME")))
+    if level:
+        items = [r for r in items if r.get("JENIS") == level]
+    if code:
+        items = [r for r in items if r.get("KODE") == code]
+    if q:
+        items = [r for r in items if q.lower() in " ".join(str(v) for v in r.values()).lower()]
+    counts = {}
+    for r in df.to_dict("records"):
+        counts.setdefault(r["JENIS"], {}).setdefault(r["KODE"], 0)
+        counts[r["JENIS"]][r["KODE"]] += 1
+    return {**page_of(items, page, size), "counts": counts}
+
+
+@router.get("/{season}/batches/{batch_id}/skipped")
+def skipped(season: str, batch_id: str, q: str = "", page: int = 1, size: int = 50):
+    """The dry-run's skipped rows (dilewati …)."""
+    d = batch_dir(season, batch_id)
+    path = d / "dryrun_upload_log.xlsx"
+    log = cached(d, "skipped", [path],
+                 lambda: pd.read_excel(path, sheet_name="Log") if path.exists() else pd.DataFrame())
+    if log.empty:
+        return page_of([], page, size)
+    found = log[log["AKSI"].astype(str).str.startswith("dilewati")]
+    items = [{k: clean(v) for k, v in r.items()} for r in found.to_dict("records")]
+    if q:
+        items = [r for r in items if q.lower() in str(r.get("KUNCI", "")).lower()]
+    return page_of(items, page, size)
