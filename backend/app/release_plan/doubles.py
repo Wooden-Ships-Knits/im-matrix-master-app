@@ -1,0 +1,151 @@
+"""Double photos: two people, two styles or more (or one style in two
+colours), one picture.
+
+The shoot marks them with a "D" before the frame number —
+`S26 KATE STRIPED V CT CAPRICE PINK D M0117 - CC.jpg` — and files a copy in
+the Dropbox folder of every style in the picture (`S26-KATE STRIPED V
+COTTON/`, `S26-MINI DAISY V COTTON/`), byte for byte the same. So a double is
+one content hash, and its styles are the folders it is in; the colour is the
+one of the style's colours its file name spells out there.
+
+Pure, like build.py: what a double is, whose it is, and which copy of a
+frame a style keeps. Dropbox is read in sync.py, the result kept in store.py.
+"""
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+
+from .view import named_for, slug
+
+IMAGES = (".jpg", ".jpeg", ".png")
+
+# "<style, shortened> <colour> [T|S] D [(S)] <frame>[ - CC| (2)|…]"
+_MARK = re.compile(r"^(?P<before>.*?) D (?:\(S\) )?(?P<shot>[A-Z]?\d{3,})\b")
+
+# The team's working folders inside a style's folder that hold pictures of
+# something other than this season's product: an earlier season's photos,
+# old ones that might be recoloured, an old design, a cancelled or held
+# style. A double there is not a photo of what is released.
+NOT_THIS_SHOOT = re.compile(r"/[^/]*(RECOLOR|PAST SEASON|OLD DESIGN|CANCEL|HOLD FROM)[^/]*/")
+
+
+@dataclass
+class Double:
+    content_hash: str
+    path: str                   # one of its files, to fetch it from
+    size: int | None
+    shot: str                   # the frame number, M0117
+    styles: dict = field(default_factory=dict)      # style id -> its colours on it
+
+
+def parse(name) -> tuple[str, str] | None:
+    """(the name before the D, the frame) for a double photo's file name;
+    None for anything else — a single photo, a raw file, a macOS '._' shadow."""
+    name = str(name or "")
+    if name.startswith("._") or not name.lower().endswith(IMAGES):
+        return None
+    m = _MARK.match(name.rsplit(".", 1)[0])
+    return (m["before"], m["shot"]) if m else None
+
+
+def style_folder(path, season) -> str | None:
+    """The style a file is filed under: its nearest folder called
+    '<season>-<STYLE NAME>', less the ' (S)' some of them carry."""
+    prefix = f"{str(season).upper()}-"
+    for part in reversed(str(path).split("/")[:-1]):
+        if part.upper().startswith(prefix):
+            return re.sub(r"\s*\(S\)\s*$", "", part[len(prefix):]).strip() or None
+    return None
+
+
+def colour_in(before, colours) -> str | None:
+    """Which of the style's colours a file name spells out before the D: the
+    last one in it (a colour word in the style's own name comes earlier),
+    the longest of those that end there. By slug, because a file name
+    cannot hold the '/' of DARKEST INDIGO/WHITE/RED."""
+    text = f"-{slug(before)}-"
+    best, at = None, (-1, -1)
+    for c in colours or []:
+        s = slug(c)
+        i = text.rfind(f"-{s}-") if s else -1
+        if i >= 0 and (i + len(s), len(s)) > at:
+            best, at = c, (i + len(s), len(s))
+    return best
+
+
+def _rank(path) -> tuple:
+    """Which copy of a frame is best: corrected ('- CC' in its name, or in a
+    "… CC" or "… EDITED …" folder), then not waiting in NEED EDITING, then
+    in a REVIEWED folder."""
+    p = str(path).upper()
+    folders, name = p.rsplit("/", 1)
+    corrected = ("- CC" in name or bool(re.search(r"/[^/]* CC(/|$)", folders))
+                 or bool(re.search(r"/[^/]*\bEDITED\b[^/]*(/|$)", folders)))
+    return (corrected, "/NEED EDITING/" not in p, "REVIEWED" in p)
+
+
+def plan(files, season, styles) -> tuple[list[Double], list[str]]:
+    """The double photos among `files` (Dropbox listing rows: name,
+    path_display, path_lower, content_hash, size) that show any of the
+    season's `styles` ([{id, name, colours}]), and the style folders with
+    doubles in them that are no style of the season.
+
+    The shoot keeps several copies of a frame — as shot, colour-corrected,
+    reviewed — each its own file. A style shows one of them, the best
+    (_rank); a copy that is no style's best is left out. So is anything in a
+    working folder of other seasons' or old pictures (NOT_THIS_SHOOT).
+    """
+    by_slug: dict = {}
+    for s in styles:
+        by_slug.setdefault(slug(s["name"]), []).append(s)
+    groups: dict = {}
+    unknown = set()
+    for f in files:
+        parsed = parse(f["name"])
+        if not parsed or NOT_THIS_SHOOT.search(str(f["path_display"]).upper()):
+            continue
+        folder = style_folder(f["path_display"], season)
+        if not folder:
+            continue
+        candidates = by_slug.get(slug(folder))
+        if not candidates:
+            unknown.add(folder)
+            continue
+        before, shot = parsed
+        colour_of = {s["id"]: colour_in(before, s["colours"]) for s in candidates}
+        # Two styles of one name: the one whose colour the file spells.
+        named = [s for s in candidates if colour_of[s["id"]]] or candidates
+        g = groups.setdefault(f["content_hash"], {"files": [], "shots": Counter(), "styles": {}})
+        g["files"].append(f)
+        g["shots"][shot] += 1
+        for s in named:
+            colours = g["styles"].setdefault(s["id"], set())
+            if colour_of[s["id"]]:
+                colours.add(colour_of[s["id"]])
+
+    found = []
+    for h, g in groups.items():
+        first = min(g["files"], key=lambda x: x["path_lower"])
+        found.append((max(_rank(x["path_display"]) for x in g["files"]),
+                      Double(h, first["path_lower"], first.get("size"),
+                             g["shots"].most_common(1)[0][0],
+                             {sid: sorted(c) for sid, c in g["styles"].items()})))
+    # Each style keeps its best copy of each frame.
+    best: dict = {}
+    for rank, d in found:
+        for sid in d.styles:
+            key = (sid, d.shot)
+            if key not in best or (rank, d.content_hash) > best[key][0]:
+                best[key] = ((rank, d.content_hash), d)
+    for _, d in found:
+        d.styles = {sid: c for sid, c in d.styles.items() if best[(sid, d.shot)][1] is d}
+    kept = sorted((d for _, d in found if d.styles), key=lambda d: (d.shot, d.content_hash))
+    return kept, sorted(unknown)
+
+
+def photo_name(season, style_names, shot, content_hash, ext=".jpg") -> str:
+    """Where a double's copy is kept in PDM's photos: the season's doubles
+    folder, named for its styles and frame, and the start of its hash so two
+    frames of one number stay apart — s27/doubles/kate-…+mini-…-m0117-0123456789.jpg."""
+    return (f"{str(season).lower()}/doubles/{named_for(style_names)}-{slug(shot)}-"
+            f"{content_hash[:10]}{ext}")

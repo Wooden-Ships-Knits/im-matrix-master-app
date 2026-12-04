@@ -15,6 +15,9 @@ info:
     **Auth:** `Authorization: Bearer blast-planner:<secret>` — a standing read-only
     token from PDM's `READ_TOKENS`. It never expires and is revoked on PDM's side.
 
+    **Double photos** (`double_photos`) are the shoot's pictures of two styles or more,
+    from its Dropbox, copied into PDM's photos as they come in.
+
     **Photos** (`photo_url`) are links to PDM's `/uploads/…` and need no token. In
     Cloud Storage mode they answer 307 to a signed URL that lasts an hour: keep
     PDM's link, never the one it redirects to.
@@ -91,6 +94,15 @@ paths:
                     - name: DARKEST INDIGO/REAL RED/WHITE
                       photo_url: https://dev-plm-master.pt-infashion.com/uploads/s27/american-dream-crew-chunky-cotton_darkest-indigo-real-red-white.jpg
                     - name: WHITE/SCARLET MACAW/HUDSON BAY
+                    double_photos:
+                    - photo_url: https://dev-plm-master.pt-infashion.com/uploads/s27/doubles/american-dream-crew-chunky-cotton+flag-crew-cotton-h0117-0123456789.jpg
+                      colours:
+                      - DARKEST INDIGO/REAL RED/WHITE
+                      with:
+                      - style_id: 4790
+                        name: FLAG CREW COTTON
+                        colours:
+                        - BREAKER WHITE
         '401':
           description: Token missing, wrong or revoked.
           content:
@@ -148,6 +160,65 @@ components:
       - photo_url
       title: Colour
       description: One colour of the style that is on SY, as PDM's SY-AV sheet shows it.
+    DoublePhoto:
+      properties:
+        photo_url:
+          type: string
+          title: Photo Url
+          examples:
+          - https://dev-plm-master.pt-infashion.com/uploads/s27/doubles/kate-striped-v-cotton+mini-daisy-v-cotton-m0117-0123456789.jpg
+        colours:
+          items:
+            type: string
+          type: array
+          title: Colours
+          description: This style's colours on the photo; empty when the file name does not say.
+          examples:
+          - - CAPRICE PINK
+        with:
+          items:
+            $ref: '#/components/schemas/DoubleWith'
+          type: array
+          title: With
+          description: The other styles in the photo. Empty when it is this style alone, in two colours,
+            or the other style is not in PDM.
+      type: object
+      required:
+      - photo_url
+      - colours
+      - with
+      title: DoublePhoto
+      description: |-
+        A double photo: two people, two styles or more (or one style in two colours), from
+        the shoot's Dropbox, where the file name has a "D" before the frame number.
+    DoubleWith:
+      properties:
+        style_id:
+          type: integer
+          title: Style Id
+          examples:
+          - 4977
+        name:
+          type: string
+          title: Name
+          examples:
+          - MINI DAISY V COTTON
+        colours:
+          items:
+            type: string
+          type: array
+          title: Colours
+          description: Its colours on the photo, as the file name says them; empty when the name does
+            not say.
+          examples:
+          - - CHERRY PASTILLE
+      type: object
+      required:
+      - style_id
+      - name
+      - colours
+      title: DoubleWith
+      description: Another style in the same double photo.
     Error:
       properties:
         error:
@@ -335,6 +406,13 @@ components:
           type: array
           title: Colors
           description: 'The style''s colours on SY. Empty: not on SY.'
+        double_photos:
+          items:
+            $ref: '#/components/schemas/DoublePhoto'
+          type: array
+          title: Double Photos
+          description: The shoot's double photos with this style in them, by frame. The same photo is
+            on every style in it. Empty when there are none (yet).
       type: object
       required:
       - style_id
@@ -345,6 +423,7 @@ components:
       - photo_url
       - release_photo
       - colors
+      - double_photos
       title: Style
   securitySchemes:
     HTTPBearer:

@@ -22,8 +22,17 @@ def test_one_failing_season_does_not_stop_the_others(monkeypatch):
             raise RuntimeError("database went away")
         done.append(code)
     monkeypatch.setattr(sync, "run", run)
+    read = []
+
+    def doubles(code):
+        read.append(code)
+        if code == "F27":
+            raise sync.SyncError(502, "Dropbox answered 401")
+    monkeypatch.setattr(sync, "doubles", doubles)
     auto.run_once()
     assert done == ["F27"]
+    # The double photos are read for every season, whatever its sync did.
+    assert read == ["F26", "S27", "F27"]
 
 
 def test_zero_minutes_is_off(monkeypatch):

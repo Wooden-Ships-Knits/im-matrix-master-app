@@ -115,3 +115,44 @@ def test_unknown_season_and_no_source(s99):
     page = store.page("S99")
     assert page["source"] is None and page["problems"] == [] and page["releases"] == []
     assert page["season"] == "S99" and "calendar" in page
+
+
+def test_double_photos_round_trip(s99, monkeypatch):
+    from app.release_plan import doubles, dropbox
+    monkeypatch.setattr(dropbox, "configured", lambda: True)
+    sid, ((a, _, a_colour), (b, b_name, _)) = s99
+    store.save_plan(sid, build.build(None, "S99", [], calendar=[
+        {"id": "77", "type": "release", "date": "2099-01-02", "name": "R"}]))
+    store.place(sid, "cal-77", "", a)
+
+    def f(path, h):
+        return {"tag": "file", "name": path.rsplit("/", 1)[-1], "path_display": f"/P/99SPRING/{path}",
+                "path_lower": f"/p/99spring/{path}".lower(), "content_hash": h, "size": 10}
+    store.dropbox_listed(sid, "ns:1/99SPRING", [
+        f("S99-A/A CT X D M0001.jpg", "h1"), f("S99-B/B CT Y D M0001.jpg", "h1"),
+        f("S99-A/EXTRA/A CT X D M0002.jpg", "h2")], "c1", full=True)
+    assert len(store.dropbox_files(sid)) == 3
+    # What changed: a folder gone takes its files; the cursor moves on.
+    store.dropbox_listed(sid, "ns:1/99SPRING", [
+        {"tag": "deleted", "name": "EXTRA", "path_display": "/P/99SPRING/S99-A/EXTRA",
+         "path_lower": "/p/99spring/s99-a/extra", "content_hash": None, "size": None}],
+        "c2", full=False)
+    assert {r["content_hash"] for r in store.dropbox_files(sid)} == {"h1"}
+    assert store.dropbox_state(sid)["cursor"] == "c2"
+
+    pic = "/uploads/s99/doubles/a+b-m0001-h1.jpg"
+    store.save_doubles(sid, [doubles.Double("h1", "/p/x.jpg", 10, "M0001", {a: [a_colour], b: []})],
+                       {"h1": pic}, pending=2, unknown=["OLD NAME CREW"])
+    assert store.double_paths(sid) == {"h1": pic}
+    page = store.page("S99")
+    assert page["doubles"]["photos"] == 1 and page["doubles"]["pending"] == 2
+    assert {"kind": "double_folder_unknown", "folder": "OLD NAME CREW"} in page["problems"]
+    assert page["releases"][0]["styles"][0]["double_photos"] == [{
+        "photo_url": pic, "colours": [a_colour],
+        "with": [{"style_id": b, "name": b_name, "colours": []}]}]
+
+    # Gone from Dropbox: gone from the plan. A failed read is said, and keeps them.
+    store.save_doubles(sid, [], {}, pending=0, unknown=[])
+    assert store.double_paths(sid) == {}
+    store.dropbox_error(sid, "ns:1/99SPRING", "Dropbox answered 401")
+    assert store.page("S99")["doubles"]["last_error"] == "Dropbox answered 401"
