@@ -404,6 +404,19 @@ is(/Upload selected \(\{count\(selection\.size\)\}\)/.test(table) && />\s*Upload
 is(/onClick=\{\(\) => onUpload\('selected'\)\}/.test(table) && /onClick=\{\(\) => onUpload\('main'\)\}/.test(table),
   true, 'and they only ask: the section confirms and sends');
 is(/api\.sfUpload/.test(table), false, 'the table never uploads by itself');
+console.log('\n-- the product --');
+const detail = read('frontend/src/sections/SfProductDetail.jsx');
+is(/STEPS\.map\(\(s\) => api\.sfRows\(season, batch\.id, \{ step: s\.id, filters, size: 500 \}\)\)/.test(detail), true,
+  'its Step 1–4 rows, one product’s');
+is(/bomLines\(details\)/.test(detail) && /<h4>Prices<\/h4>/.test(detail), true, 'BOM 1–40 and its prices per pricebook');
+is(/EDIT_FIELDS\.map\(\(f\) => \{/.test(detail), true, 'the edits of Release 1: price, status, name');
+is(/step: f\.step, column: f\.column, key: productKey, value: drafts\[f\.field\], pricebook: null,/.test(detail), true,
+  'saved to the batch through the cell each is made in');
+is(/await api\.sfRevertEdit\(season, batch\.id, edit\.id\);/.test(detail) && /Revert to IM/.test(detail), true,
+  'Revert to IM cancels one');
+is(/const off = !!blocked \|\| noPrice \|\| saving === f\.field;/.test(detail), true,
+  'nothing to edit where the batch may not be edited');
+is(/showToast\(englishMessage\(err\.message\), 'error'\)/.test(detail), true, 'and a refusal is read in English');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
