@@ -109,7 +109,8 @@ export default function ReleasePlan() {
         </div>
       </header>
 
-      <main className="page">
+      {/* Full width: a release reads like the sheet, style columns side by side. */}
+      <main className="page page-wide">
         <section className="card card-pad">
           <div className="rp-titlebar">
             <h2 className="card-title">Release Plan</h2>
