@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { api } from '../api.js';
 import { useSeason, seasonName } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
@@ -30,14 +31,43 @@ function pickRow(rows, channel) {
   return rows.find((r) => r[key] === true) || rows.find((r) => r.variant === 'FAF') || rows[0];
 }
 
-function Margin({ value, low, high, min, max }) {
-  const b = band(value, min, max);
-  const spread = low != null && high != null && Math.abs(Number(high) - Number(low)) >= 0.005;
+/*
+ * The board shows one channel at a time. Side by side, the two channels
+ * were eleven columns and two margins a line to read across; apart, each is
+ * five figures, and the band, the target and the filters are that channel's
+ * own.
+ */
+const CHANNELS = {
+  '000': {
+    label: 'Wholesale', code: '000', pick: '000', sells: 'sells_000',
+    min: 'min_whls_margin', target: 'target_whls_margin', max: 'max_whls_margin',
+    cost: 'landed_usd', costLabel: 'Landed',
+    price: 'whls', priceLabel: 'WHLS', dp: 2,
+    margin: 'margin_whls', low: 'margin_whls_low', high: 'margin_whls_high',
+    atTarget: 'whls_at_target',
+  },
+  sy: {
+    label: 'Retail', code: 'SY', pick: 'SY', sells: 'sells_sy',
+    min: 'min_retail_margin', target: 'target_retail_margin', max: 'max_retail_margin',
+    cost: 'sy1_usd', costLabel: 'SY landed',
+    price: 'retail', priceLabel: 'Retail', dp: 0,
+    margin: 'margin_retail_1pc', low: 'margin_retail_low', high: 'margin_retail_high',
+    atTarget: 'retail_at_target',
+  },
+};
+
+const PRICE_EST = new Set(['whls', 'retail']);
+
+function SortTh({ k, sort, setSort, children, className = '' }) {
+  const on = sort.key === k;
+  const Icon = sort.dir > 0 ? ArrowUp : ArrowDown;
   return (
-    <span className={b ? `m-${b}` : ''} title={b ? BAND_LABEL[b] : undefined}>
-      {pct(value)}
-      {spread && <span className="mg-spread"> {pct(low, 0)}–{pct(high, 0)}</span>}
-    </span>
+    <th className={className} aria-sort={on ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}>
+      <button type="button" className={`th-sort${on ? ' on' : ''}`}
+        onClick={() => setSort(on ? { key: k, dir: -sort.dir } : { key: k, dir: 1 })}>
+        {children}{on && <Icon size={12} strokeWidth={2.5} />}
+      </button>
+    </th>
   );
 }
 
@@ -46,7 +76,10 @@ function Board({ season }) {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [show, setShow] = useState('all');
-  const [sort, setSort] = useState('name');
+  const [sort, setSort] = useState({ key: 'name', dir: 1 });
+  const [params, setParams] = useSearchParams();
+  const ch = params.get('ch') === 'sy' ? 'sy' : '000';
+  const c = CHANNELS[ch];
 
   useEffect(() => {
     if (!season) return;
@@ -55,131 +88,186 @@ function Board({ season }) {
   }, [season]);
 
   const s = data?.season || {};
+
+  // One entry per style, holding the row each channel sells it on.
   const styles = useMemo(() => {
     const by = new Map();
     (data?.rows || []).forEach((r) => {
       if (!by.has(r.style_id)) by.set(r.style_id, []);
       by.get(r.style_id).push(r);
     });
-    return [...by.values()].map((rows) => {
-      const w = pickRow(rows, '000');
-      const y = pickRow(rows, 'SY');
-      const est = [...new Set(rows.flatMap((r) => r.estimated || []))];
-      const missing = [...new Set(rows.flatMap((r) => r.missing || []))];
-      return {
-        id: w.style_id, name: w.style_name, collection: w.collection, w, y, est, missing,
-        sells000: w.sells_000, sellsSy: w.sells_sy,
-        bw: w.sells_000 ? band(w.margin_whls, s.min_whls_margin, s.max_whls_margin) : null,
-        by: y.sells_sy ? band(y.margin_retail_1pc, s.min_retail_margin, s.max_retail_margin) : null,
-        undecided: rows.length > 1 && !rows.some((r) => r.chosen_000 || r.chosen_sy),
-      };
-    });
-  }, [data, s.min_whls_margin, s.max_whls_margin, s.min_retail_margin, s.max_retail_margin]);
+    return [...by.values()].map((rows) => ({
+      id: rows[0].style_id,
+      name: rows[0].style_name,
+      rows: { '000': pickRow(rows, '000'), sy: pickRow(rows, 'SY') },
+      undecided: rows.length > 1 && !rows.some((r) => r.chosen_000 || r.chosen_sy),
+    }));
+  }, [data]);
 
-  const count = (f) => styles.filter(f).length;
-  const shown = styles
-    .filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase()))
-    .filter((x) => ({
-      all: true,
-      low: x.bw === 'low' || x.by === 'low',
-      high: x.bw === 'high' || x.by === 'high',
-      est: x.est.length > 0,
-      missing: x.missing.length > 0,
-    }[show]))
+  // The styles this channel sells, each with its figures and flags.
+  const lines = useMemo(() => styles
+    .filter((x) => x.rows[ch][c.sells])
+    .map((x) => {
+      const r = x.rows[ch];
+      const est = r.estimated || [];
+      return {
+        ...x, r,
+        b: band(r[c.margin], s[c.min], s[c.max]),
+        costEst: est.filter((e) => !PRICE_EST.has(e)),
+        priceEst: est.includes(c.price),
+        missing: r.missing || [],
+      };
+    }), [styles, ch, c, s]);
+
+  const FILTERS = {
+    all: () => true,
+    low: (x) => x.b === 'low',
+    ok: (x) => x.b === 'ok',
+    high: (x) => x.b === 'high',
+    est: (x) => x.costEst.length > 0 || x.priceEst,
+    missing: (x) => x.missing.length > 0,
+  };
+  const count = (k) => lines.filter(FILTERS[k]).length;
+
+  const num = (v) => (v == null ? null : Number(v));
+  const value = {
+    name: (x) => x.name,
+    cost: (x) => num(x.r[c.cost]),
+    price: (x) => num(x.r[c.price]),
+    margin: (x) => num(x.r[c.margin]),
+  }[sort.key];
+  const needle = q.trim().toLowerCase();
+  const shown = lines
+    .filter((x) => !needle || x.name.toLowerCase().includes(needle))
+    .filter(FILTERS[show] || FILTERS.all)
     .sort((a, b) => {
-      if (sort === 'whls') return (a.w.margin_whls ?? 9) - (b.w.margin_whls ?? 9);
-      if (sort === 'retail') return (a.y.margin_retail_1pc ?? 9) - (b.y.margin_retail_1pc ?? 9);
-      return a.name.localeCompare(b.name);
+      const va = value(a);
+      const vb = value(b);
+      if (va == null || vb == null) return (va == null) - (vb == null);   // blanks last, either way
+      return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * sort.dir;
     });
 
   if (error) return <p className="costing-missing">{error}</p>;
   if (!data) return <p className="muted">Loading {seasonName(season)}…</p>;
 
-  const target = (lo, t, hi) => (t == null ? 'none in the sheet'
-    : `${pct(t, 1)} (${pct(lo, 1)} – ${pct(hi, 1)})`);
-  const chips = [
-    ['all', `All ${styles.length}`],
-    ['low', `Below the band ${count((x) => x.bw === 'low' || x.by === 'low')}`],
-    ['high', `Above the band ${count((x) => x.bw === 'high' || x.by === 'high')}`],
-    ['est', `Using estimates ${count((x) => x.est.length > 0)}`],
-    ['missing', `Missing an input ${count((x) => x.missing.length > 0)}`],
-  ];
+  const pills = [
+    ['all', 'All'],
+    ['low', 'Below band', 'low'],
+    ['ok', 'In band', 'ok'],
+    ['high', 'Above band', 'high'],
+    ['est', 'Estimated'],
+    ['missing', 'Missing input', 'miss'],
+  ].filter(([k]) => k === 'all' || k === show || count(k) > 0);
+
+  const setChannel = (k) => {
+    setParams(k === 'sy' ? { ch: 'sy' } : {}, { replace: true });
+    setShow('all');
+  };
 
   return (
     <>
-      <div className="mg-head">
-        <div className="mg-targets">
-          <span><b>WHLS</b> target {target(s.min_whls_margin, s.target_whls_margin, s.max_whls_margin)}</span>
-          <span><b>Retail</b> target {target(s.min_retail_margin, s.target_retail_margin, s.max_retail_margin)}</span>
-          {s.rates_source?.file && (
-            <span className="muted">rates from {s.rates_source.file}
-              {s.rates_source.targets_from && s.rates_source.targets_from !== season
-                ? ` · targets from ${s.rates_source.targets_from}` : ''}</span>
+      <div className="mg-toolbar">
+        <div className="seg mg-channel" role="tablist" aria-label="Channel">
+          {Object.entries(CHANNELS).map(([k, x]) => (
+            <button key={k} type="button" role="tab" aria-selected={ch === k}
+              className={`seg-btn${ch === k ? ' on' : ''}`} onClick={() => setChannel(k)}>
+              {x.label} <span className="mg-channel-code">{x.code}</span>
+              <span className="mg-channel-n">{styles.filter((y) => y.rows[k][x.sells]).length}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mg-target">
+          {s[c.target] == null ? <span className="muted">No {c.priceLabel} target in the sheet</span> : (
+            <>
+              <span>Target <b>{pct(s[c.target], 1)}</b></span>
+              <span className="mg-target-band">band {pct(s[c.min], 1)} – {pct(s[c.max], 1)}</span>
+            </>
           )}
         </div>
         <input className="input mg-find" placeholder="Find a style" value={q}
           onChange={(e) => setQ(e.target.value)} aria-label="Find a style" />
       </div>
-      <div className="mg-chips" role="tablist">
-        {chips.map(([k, label]) => (
-          <button key={k} type="button" className={`btn-chip${show === k ? '' : ' ghost'}`}
-            onClick={() => setShow(k)}>{label}</button>
+
+      <div className="mg-pills" role="group" aria-label="Show">
+        {pills.map(([k, label, dot]) => (
+          <button key={k} type="button" aria-pressed={show === k}
+            className={`mg-pill${show === k ? ' on' : ''}`} onClick={() => setShow(k)}>
+            {dot && <span className={`mg-dot ${dot}`} />}
+            {label}<span className="mg-pill-n">{count(k)}</span>
+          </button>
         ))}
       </div>
 
-      <div className="calc-scroll">
+      <div className="mg-scroll">
         <table className="calc-table mg-table">
           <thead>
             <tr>
-              <th><button type="button" className="th-sort" onClick={() => setSort('name')}>Style</button></th>
-              <th>000</th>
-              <th className="n">Landed</th>
-              <th className="n">WHLS</th>
-              <th className="n"><button type="button" className="th-sort" onClick={() => setSort('whls')}>WHLS margin</button></th>
+              <SortTh k="name" sort={sort} setSort={setSort}>Style</SortTh>
+              <th className="mg-fin-col">Finishing</th>
+              <SortTh k="cost" sort={sort} setSort={setSort} className="n">{c.costLabel}</SortTh>
+              <SortTh k="price" sort={sort} setSort={setSort} className="n">{c.priceLabel}</SortTh>
+              <SortTh k="margin" sort={sort} setSort={setSort} className="n mg-margin-col">Margin</SortTh>
               <th className="n">At target</th>
-              <th>SY</th>
-              <th className="n">SY landed</th>
-              <th className="n">Retail</th>
-              <th className="n"><button type="button" className="th-sort" onClick={() => setSort('retail')}>Retail margin</button></th>
-              <th>Notes</th>
             </tr>
           </thead>
           <tbody>
+            {shown.length === 0 && (
+              <tr><td colSpan={6} className="mg-empty">No {c.label.toLowerCase()} styles match.</td></tr>
+            )}
             {shown.map((x) => (
               <tr key={x.id}>
-                <td><Link to={`/edit/${x.id}`} className="mg-style">{x.name}</Link></td>
-                <td>{x.sells000 ? x.w.variant : <span className="muted">—</span>}</td>
-                <td className="n">{x.sells000 ? usd(x.w.landed_usd) : ''}</td>
-                <td className="n">{x.sells000 ? usd(x.w.whls) : ''}{x.sells000 && (x.w.estimated || []).includes('whls')
-                  && <sup className="est-mark" title="Estimated WHLS price">est.</sup>}</td>
-                <td className="n">{x.sells000 && (
-                  <Margin value={x.w.margin_whls} low={x.w.margin_whls_low} high={x.w.margin_whls_high}
-                    min={s.min_whls_margin} max={s.max_whls_margin} />)}</td>
-                <td className="n muted">{x.sells000 ? usd(x.w.whls_at_target) : ''}</td>
-                <td>{x.sellsSy ? x.y.variant : <span className="muted">—</span>}</td>
-                <td className="n">{x.sellsSy ? usd(x.y.sy1_usd) : ''}</td>
-                <td className="n">{x.sellsSy ? usd(x.y.retail, 0) : ''}{x.sellsSy && (x.y.estimated || []).includes('retail')
-                  && <sup className="est-mark" title="Estimated retail price">est.</sup>}</td>
-                <td className="n">{x.sellsSy && (
-                  <Margin value={x.y.margin_retail_1pc} low={x.y.margin_retail_low} high={x.y.margin_retail_high}
-                    min={s.min_retail_margin} max={s.max_retail_margin} />)}</td>
-                <td className="mg-notes">
-                  {x.missing.length > 0 && <span className="mg-flag miss">missing {x.missing.join(', ')}</span>}
-                  {x.est.filter((e) => e !== 'whls' && e !== 'retail').length > 0 && (
-                    <span className="mg-flag est" title={x.est.map((e) => ESTIMATED[e] || e).join(', ')}>
-                      cost uses {x.est.filter((e) => e !== 'whls' && e !== 'retail').length} estimate
-                      {x.est.filter((e) => e !== 'whls' && e !== 'retail').length > 1 ? 's' : ''}
-                    </span>)}
-                  {x.undecided && <span className="mg-flag">FAF/FAH not decided — FAF shown</span>}
+                <td>
+                  <Link to={`/edit/${x.id}`} className="mg-style">{x.name}</Link>
+                  {x.missing.length > 0 && (
+                    <span className="mg-flag miss">missing {x.missing.map((m) => ESTIMATED[m] || m).join(', ')}</span>
+                  )}
                 </td>
+                <td className="mg-fin-col">
+                  <span className={`mg-fin${x.undecided ? ' undecided' : ''}`}
+                    title={x.undecided ? 'FAF or FAH not decided yet: FAF shown' : undefined}>
+                    {x.r.variant}{x.undecided ? '?' : ''}
+                  </span>
+                </td>
+                <td className="n">
+                  {usd(x.r[c.cost])}
+                  {x.costEst.length > 0 && (
+                    <sup className="est-mark"
+                      title={`Cost uses ${x.costEst.length} estimated input${x.costEst.length > 1 ? 's' : ''}: ${
+                        x.costEst.map((e) => ESTIMATED[e] || e).join(', ')}`}>
+                      est.
+                    </sup>
+                  )}
+                </td>
+                <td className="n">
+                  {usd(x.r[c.price], c.dp)}
+                  {x.priceEst && <sup className="est-mark" title={`Estimated ${c.priceLabel} price`}>est.</sup>}
+                </td>
+                <td className="n mg-margin-col">
+                  <div className="mg-margin"
+                    title={[
+                      x.b && BAND_LABEL[x.b],
+                      x.r[c.low] != null && x.r[c.high] != null
+                        && `${pct(x.r[c.low])} – ${pct(x.r[c.high])} across sizes`,
+                    ].filter(Boolean).join(' · ') || undefined}>
+                    <span className={`mg-m${x.b ? ` ${x.b}` : ''}`}>{pct(x.r[c.margin])}</span>
+                  </div>
+                </td>
+                <td className="n mg-at">{usd(x.r[c.atTarget], c.dp)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="calc-note">
-        At M/L, the size each sheet types first; a small range beside a margin is its spread across the other
-        sizes. &ldquo;At target&rdquo; is the WHLS that would give the season&rsquo;s target margin, to the next half dollar.
+        Figures at M/L; hover a margin for its band and its spread across sizes.
+        {' '}<span className="est-mark">est.</span> = leans on an estimate
+        · <span className="mg-fin undecided">FAF?</span> = FAF/FAH not decided, FAF shown · &ldquo;At
+        target&rdquo; = the {c.priceLabel} that gives the target margin.
+        {s.rates_source?.file && (
+          <> Rates from {s.rates_source.file}
+            {s.rates_source.targets_from && s.rates_source.targets_from !== season
+              ? `, targets from ${s.rates_source.targets_from}` : ''}.</>
+        )}
       </p>
       {data.uncosted?.length > 0 && (
         <p className="calc-note">
