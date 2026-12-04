@@ -4483,6 +4483,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 
 /* A release as the sheet draws it: style columns side by side, colours down
    each. The label boxes take the sheet's legend: REPEAT COLOR is its blue. */
+.rpb-tabs { margin-top: 0; }
+.rp-tabbtn.is-over { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); }
 .rpb-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 0.74rem; color: var(--muted); }
 .rpb-key-box { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.03em; padding: 3px 8px; border: 1px solid #1B1B1B; color: #111; }
 .rpb-key-box.is-repeat { background: #00B0F0; }
