@@ -4,7 +4,7 @@
 
 **Goal:** Put the UPLOADS FALL `im2sf` engine and its season files into PDM's backend, reading its settings from PDM's environment, with the upload hold and the two engine fixes, and its test suite green inside the backend container.
 
-**Architecture:** Spec `docs/superpowers/specs/2026-12-02-sf-upload-in-pdm-design.md` §4.1, §6, §10, §11. The engine is copied as a package (`backend/im2sf/`) next to `backend/app/`; only salesforce.py, season.py, upload.py and pricebooks.py change, plus a new `hold.py`. No PDM router, table or screen yet (Plans B–D). Release 1 is split: A engine, B staff sign-in, C jobs + worker + `/api/sf`, D Browse UI.
+**Architecture:** Spec `docs/superpowers/specs/2026-12-02-sf-upload-in-pdm-design.md` §4.1, §6, §10, §11. The engine is copied as a package (`backend/im2sf/`) next to `backend/app/`; only salesforce.py, season.py, upload.py and pricebooks.py change, plus a new `hold.py`. No PDM router, table or screen yet (Plans B–D). Release 1 is split: A engine, B staff sign-in (dropped 2026-12-04, spec D3), C jobs + worker + `/api/sf`, D Browse UI.
 
 **Tech Stack:** Python 3.11 (backend image), pandas 2.2.2, numpy 2.3.2, openpyxl 3.1.5, simple-salesforce 1.12.10, pytest, Docker Compose (dev).
 

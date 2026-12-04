@@ -16,7 +16,7 @@ to PDM's own database (§12).
 |---|---|
 | D1 | The IM workbook stays the source for now. The `im2sf` engine moves into PDM's backend unchanged; its five dashboard screens are rebuilt in PDM's UI under Browse. |
 | D2 | Long term PDM replaces the IM. Every batch records its source (`im` now, `pdm` later), and nothing after "source → product records" depends on where the records came from. |
-| D3 | Sign-in for the upload section: the **dashboard.pt-infashion.com accounts** (warehouse table `auth.users`, the same accounts as the Wholesale Dashboard). The email is recorded; only emails in `UPLOADERS` may upload. |
+| D3 | Sign-in for the upload section: **PDM's own sign-in** (the operator password). Every operator may upload IM, edit and send to Salesforce (once uploads are on); guests may not see the section. *Changed 2026-12-04 (user): it was the dashboard.pt-infashion.com accounts with an `UPLOADERS` list; that sign-in was built (Plan B) and dropped, kept on branch `backup/sf-upload-plan-b-staff-login`.* |
 | D4 | **Local first**: it runs on PDM on this Mac. The reports-vm deployment comes later. Work stays on a local branch; no push or PR until asked. |
 | D5 | **No Salesforce writes** (sandbox or production) until the user lifts the hold. Uploads ship switched off. **Reading is allowed**: dry-runs may log in to production and query. |
 | D6 | The F27 main products (~2,871, never uploaded) wait until the PDM version is ready. The old dashboard is frozen. |
@@ -31,7 +31,7 @@ to PDM's own database (§12).
 - Review: batch card, findings, Step 1–4 tables with column filters, product detail, edits (price, status, name) with edit log.
 - Upload all / Upload selected — present but **refused while uploads are off** (§6).
 - History (batches and upload attempts) and Edit log.
-- Staff sign-in, `UPLOADERS`, the jobs table and the worker.
+- The jobs table and the worker. Access is PDM's operator sign-in (D3); no separate sign-in.
 - Two engine fixes (§10).
 
 **Release 2**: Reps samples (sample-list JSON upload, sample upload per group) and Swatches (`F27-SWATCH`, WIP rules).
@@ -46,13 +46,13 @@ to PDM's own database (§12).
                                               ▼
  ┌──────────────── backend container ─────────────────────────────┐
  │  process 1: uvicorn (API)            process 2: im2sf worker     │
- │   /api/auth/staff-login               polls im2sf_jobs          │
+ │   (operator session, as today)        polls im2sf_jobs          │
  │   /api/sf/…  ── enqueue ──► im2sf_jobs ──► create batch,        │
  │                read batch files            dry-run, upload      │
  │  shared: backend/im2sf (engine), backend/seasons, volume         │
  │          im2sf-data (/app/data/im2sf)                            │
  └──────────────────────────────────────────────────────────────────┘
-        │ Postgres (PDM db): im2sf_jobs          │ warehouse (tunnel): auth.users
+        │ Postgres (PDM db): im2sf_jobs
         │                                         │ Salesforce: login + query (dry-run)
 ```
 
@@ -110,26 +110,20 @@ Unchanged file format (batch folder, `batch.json`, `templates.pkl`, `dryrun_*`, 
 `status_produk.json`, `upload_<n>/`, `upload_pilihan_<n>/`) on a named volume `im2sf-data` → `/app/data/im2sf`,
 one folder per season as today (`F27/`, later `F27 SWATCH/`).
 
-### 4.5 Staff sign-in
+### 4.5 Access
 
-- `POST /api/auth/staff-login {email, password}` checks `auth.users` in the warehouse (scrypt format
-  `scrypt$n$r$p$salt$hash`, as `wholesale_api/auth.py` and web-apps do; active users only), with the same lockout
-  (5 wrong passwords in 15 minutes). Connection: `WAREHOUSE_AUTH_DATABASE_URL`, a read-only role that can select
-  from `auth.users` only. Locally it goes through the warehouse tunnel (`web-apps/tools/db-tunnel.sh`, port 15433,
-  `host.docker.internal` from the container).
-- It returns a PDM token of a new kind, `staff`, which carries the email, expires like operator sessions, and has
-  operator rights: `guard_api` (c6d808b) accepts it wherever it accepts an operator. Tokens are signed as today
-  (backend/app/auth.py).
-- `/api/sf/*` requires a staff token for every call, reads included (prices and costs; guests can read every other
-  GET since c6d808b). A valid operator or guest session gets `403 {error, code: "staff_required"}`, not 401: PDM's
-  client clears the session on any 401 (frontend/src/api.js), which would sign the operator out of the rest of PDM.
-  Upload calls also require the email to be in `UPLOADERS`.
+- PDM's operator session, as everywhere else in PDM (backend/app/auth.py): no new sign-in, no new token kind.
+- `/api/sf/*` requires an **operator** for every call, reads included (prices and costs; guests can read every other
+  GET since c6d808b): `require_operator` on each route. A guest gets 403, so PDM's client (which clears the session
+  on any 401) does not sign them out.
+- PDM has no accounts, so there is no person to record: jobs, batches and edits are recorded as made by `operator`
+  (the engine's `user` / `requested_by` fields get that word). Who did it is not known, as with the rest of PDM.
 
 ### 4.6 Settings (`backend/app/settings.py`, `.env.example`)
 
 `IM2SF_DATA_DIR`, `IM2SF_SEASONS_DIR`, `IM2SF_TARGET`, `IM2SF_UPLOADS_ENABLED` (default `false`),
 `IM2SF_SF_USERNAME`, `IM2SF_SF_PASSWORD`, `IM2SF_SF_SECURITY_TOKEN`, `IM2SF_SF_SANDBOX_*`, `IM2SF_MAX_IM_MB`
-(default 32), `UPLOADERS` (comma-separated emails), `WAREHOUSE_AUTH_DATABASE_URL`, `TZ=Asia/Makassar` (compose).
+(default 32), `TZ=Asia/Makassar` (compose).
 
 ### 4.7 Dependencies (`backend/requirements.txt`)
 
@@ -148,22 +142,22 @@ The old dashboard's 25 routes, as PDM routers, per season (`{season}` = `F27`):
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| GET | `/api/sf/me` | staff | email, uploader yes/no, uploads enabled yes/no, seasons with settings |
-| GET | `/api/sf/{season}/batches` | staff | batches, newest first, effective status (Outdated for an open, non-newest batch) |
-| GET | `/api/sf/{season}/batches/latest`, `/{id}` | staff | batch detail: status, counts, dry-run summary, can_edit, can_upload, can_upload_selected, source, IM name |
-| GET | `/api/sf/{season}/batches/{id}/rows` | staff | Step 1–4 rows, server-side filters and sort (port of `filters.py`), paged ≤ 500 |
-| GET | `…/values`, `…/keys` | staff | a column's values under the other filters; the unheld product keys of the filtered rows ("Select all filtered") |
-| GET | `…/issues`, `…/skipped` | staff | validation findings (paged, counts per level and code); dry-run "skipped" rows |
-| GET | `…/files/{name}` | staff | xlsx downloads (validation report, Step files, upload logs); never the stored IM |
-| GET/PUT/DELETE | `…/edits`, `…/edits/{edit_id}` | staff | edits of this batch (newest batch only, editable statuses) |
-| GET | `/api/sf/{season}/edit-log` | staff | season-wide edit log, filters |
-| POST | `…/selected-preview` | staff | what "Upload selected" would send (total, held, insert, update, already uploaded, edits) |
-| POST | `/api/sf/{season}/im` | staff | multipart IM upload (≤ `IM2SF_MAX_IM_MB`) → `create` job |
-| POST | `/api/sf/{season}/rebuild`, `…/batches/{id}/retry-dry-run` | staff | jobs |
-| POST | `…/batches/{id}/upload` `{part: main|selected, keys?, confirm}` | uploader | upload job — **403 while uploads are off** |
-| GET | `/api/sf/jobs/{id}`, `/api/sf/{season}/jobs` | staff | job status, progress, error |
+| GET | `/api/sf/me` | operator | uploads enabled yes/no, seasons with settings |
+| GET | `/api/sf/{season}/batches` | operator | batches, newest first, effective status (Outdated for an open, non-newest batch) |
+| GET | `/api/sf/{season}/batches/latest`, `/{id}` | operator | batch detail: status, counts, dry-run summary, can_edit, can_upload, can_upload_selected, source, IM name |
+| GET | `/api/sf/{season}/batches/{id}/rows` | operator | Step 1–4 rows, server-side filters and sort (port of `filters.py`), paged ≤ 500 |
+| GET | `…/values`, `…/keys` | operator | a column's values under the other filters; the unheld product keys of the filtered rows ("Select all filtered") |
+| GET | `…/issues`, `…/skipped` | operator | validation findings (paged, counts per level and code); dry-run "skipped" rows |
+| GET | `…/files/{name}` | operator | xlsx downloads (validation report, Step files, upload logs); never the stored IM |
+| GET/PUT/DELETE | `…/edits`, `…/edits/{edit_id}` | operator | edits of this batch (newest batch only, editable statuses) |
+| GET | `/api/sf/{season}/edit-log` | operator | season-wide edit log, filters |
+| POST | `…/selected-preview` | operator | what "Upload selected" would send (total, held, insert, update, already uploaded, edits) |
+| POST | `/api/sf/{season}/im` | operator | multipart IM upload (≤ `IM2SF_MAX_IM_MB`) → `create` job |
+| POST | `/api/sf/{season}/rebuild`, `…/batches/{id}/retry-dry-run` | operator | jobs |
+| POST | `…/batches/{id}/upload` `{part: main|selected, keys?, confirm}` | operator | upload job — **403 while uploads are off** |
+| GET | `/api/sf/jobs/{id}`, `/api/sf/{season}/jobs` | operator | job status, progress, error |
 
-Errors keep PDM's shape (`{error}`, plus a `code` where the page acts on it: `staff_required`, `uploads_off`,
+Errors keep PDM's shape (`{error}`, plus a `code` where the page acts on it: `uploads_off`,
 `job_running`). Only a missing or invalid token is a 401 (§4.5).
 
 ## 6. The upload hold (D5)
@@ -183,7 +177,6 @@ user's go-ahead. The page shows "Uploads to Salesforce are switched off" and dis
 - **Tabs** in Browse's header: *Styles* (today's page, unchanged) and *Salesforce upload*
   (`/#/browse?view=salesforce`). Not shown to guests. Built in `frontend/src/sections/` (no new lazy page; the
   `sheet.test.mjs` pins stay: nine lazy pages, two chunk boundaries, Browse's checked strings).
-- **Sign-in card** when the session is not a staff session: "Sign in with your dashboard.pt-infashion.com account".
 - **Season** follows PDM's season picker; a season without `seasons/<SEASON>.json` shows "No upload settings for
   S28 yet".
 - **Batch card**: status pill, created by/at, source and IM name, target, product count, dry-run summary (new /
@@ -212,10 +205,8 @@ user's go-ahead. The page shows "Uploads to Salesforce are switched off" and dis
 
 | | See | Upload IM, Process again, edit | Upload to Salesforce |
 |---|---|---|---|
-| Guest | no (tab hidden, API 401) | no | no |
-| PDM password only | no (asked to sign in as staff) | no | no |
-| dashboard.pt-infashion.com account | yes | yes | no |
-| … and in `UPLOADERS` | yes | yes | yes, when uploads are on |
+| Guest | no (tab hidden, API 403) | no | no |
+| Operator (PDM password) | yes | yes | yes, when uploads are on |
 
 ## 9. Errors
 
@@ -224,7 +215,6 @@ user's go-ahead. The page shows "Uploads to Salesforce are switched off" and dis
   restart PDM.
 - Salesforce login fails (changed password or token) → a clear message; the batch is unchanged.
 - IM too big or not an `.xlsx` → 422 before anything is stored.
-- Warehouse unreachable at sign-in → "Can't reach the account database" (locally: start the tunnel).
 
 ## 10. Engine fixes in Release 1
 
@@ -262,8 +252,8 @@ Also later: deploy to reports-vm (single host, volume backed up with the databas
 
 | # | Question | Meanwhile |
 |---|---|---|
-| H1 | Who is in `UPLOADERS`? | Empty: nobody can upload (and uploads are off anyway). |
-| H2 | Who creates the read-only warehouse role for `auth.users`, and with which name? | Locally, a URL the user provides. |
+| H1 | ~~Who is in `UPLOADERS`?~~ | Dropped 2026-12-04 with D3: every operator may upload. |
+| H2 | ~~Who creates the read-only warehouse role for `auth.users`?~~ | Dropped 2026-12-04 with D3: no warehouse sign-in, the role was never created. |
 | H3 | Which is authoritative for price, channel/status and name: PDM's Matrix or batch edits? | Batch edits change only that batch's upload, as today; PDM's values do not reach Salesforce (shown in Release 3). |
 | H4 | Who writes and approves `seasons/*.json` (pricebooks, families, BOM slots, hang tag), and which season after F27? | F27 and F27-SWATCH only. |
 | H5 | Sandbox trials from PDM: a per-batch target, or a "try on sandbox" action? | Target from `IM2SF_TARGET`; no trial button in Release 1 (writes are off). |
