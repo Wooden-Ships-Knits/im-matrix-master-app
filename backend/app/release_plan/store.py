@@ -597,6 +597,9 @@ def board(code) -> dict | None:
         # A placement whose release left the calendar is shown, not lost.
         "placed": [{**p, "gone": p["release_key"] not in keys} for p in placed],
         "library": library,
+        # The legend of each colour box (legend.py): set by hand or from the sheet.
+        "marks": colour_marks(se["id"]),
+        "legend_copy": legend_state(se["id"]),
     }
 
 
@@ -638,6 +641,65 @@ def unplace(season_id, key, style_id) -> None:
         cur.execute("""DELETE FROM release_plan_assignments
                        WHERE season_id = %s AND release_key = %s AND style_id = %s""",
                     (season_id, key, style_id))
+
+
+# ------------------------------------------------------------ the legend
+def colour_marks(season_id) -> list[dict]:
+    """[{release_key, style_id, colour, legend, source}]: the boxes' legend
+    as set in PDM, by hand or from the sheet (release_plan/legend.py)."""
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT release_key, style_id, colour, legend, source
+                       FROM release_plan_colour_marks WHERE season_id = %s
+                       ORDER BY release_key, style_id, colour""", (season_id,))
+        return cur.fetchall()
+
+
+def set_colour_mark(season_id, key, style_id, colour, legend) -> None:
+    """A box's legend set on the board; None takes the mark off (SY-AV's word
+    again)."""
+    with transaction() as conn, conn.cursor() as cur:
+        if legend is None:
+            cur.execute("""DELETE FROM release_plan_colour_marks
+                           WHERE season_id = %s AND release_key = %s AND style_id = %s
+                             AND colour = %s""", (season_id, key, style_id, colour))
+            return
+        cur.execute("""INSERT INTO release_plan_colour_marks
+                           (season_id, release_key, style_id, colour, legend, source)
+                       VALUES (%s, %s, %s, %s, %s, 'manual')
+                       ON CONFLICT (season_id, release_key, style_id, colour)
+                       DO UPDATE SET legend = EXCLUDED.legend, source = 'manual',
+                                     updated_at = now()""",
+                    (season_id, key, style_id, colour, legend))
+
+
+def replace_sheet_marks(season_id, marks) -> int:
+    """The marks copied from the sheet, [(key, style id, colour, legend)],
+    in place of the last copy's; a box set by hand on the board stays."""
+    with transaction() as conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM release_plan_colour_marks WHERE season_id = %s AND source = 'sheet'",
+                    (season_id,))
+        cur.executemany("""INSERT INTO release_plan_colour_marks
+                               (season_id, release_key, style_id, colour, legend, source)
+                           VALUES (%s, %s, %s, %s, %s, 'sheet')
+                           ON CONFLICT (season_id, release_key, style_id, colour) DO NOTHING""",
+                        [(season_id, *m) for m in marks])
+        cur.execute("SELECT count(*) FROM release_plan_colour_marks WHERE season_id = %s AND source = 'sheet'",
+                    (season_id,))
+        return cur.fetchone()[0]
+
+
+def set_legend_state(season_id, state) -> None:
+    with transaction() as conn, conn.cursor() as cur:
+        cur.execute("""INSERT INTO release_plan_sources (season_id, legend_state) VALUES (%s, %s)
+                       ON CONFLICT (season_id) DO UPDATE SET legend_state = EXCLUDED.legend_state""",
+                    (season_id, Jsonb(state)))
+
+
+def legend_state(season_id) -> dict | None:
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT legend_state FROM release_plan_sources WHERE season_id = %s", (season_id,))
+        row = cur.fetchone()
+        return row[0] if row else None
 
 
 def placed_style_ids(season_id) -> set:

@@ -4496,10 +4496,14 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-ctab.is-over { color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); border-color: var(--green-deep); }
 .rpb-ctab-count { font-size: 0.7rem; font-weight: 600; letter-spacing: 0; color: var(--muted); background: var(--inset); border-radius: 999px; padding: 0 7px; }
 .rp-tabbtn.is-over { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); }
-.rpb-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 0.74rem; color: var(--muted); }
-.rpb-key-box { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.03em; padding: 3px 8px; border: 1px solid #1B1B1B; color: #111; }
-.rpb-key-box.is-repeat { background: #00B0F0; }
-.rpb-key-box.is-new { background: #FFFFFF; }
+.rpb-key { display: grid; gap: 8px; margin: 0; font-size: 0.74rem; color: var(--muted); }
+.rpb-key p { margin: 0; }
+.rpb-key-boxes { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid #1B1B1B; width: fit-content; max-width: 100%; }
+.rpb-key-box { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.03em; padding: 5px 9px; color: #111; border-right: 1px solid #1B1B1B; max-width: 220px; line-height: 1.25; }
+.rpb-key-box:last-child { border-right: 0; }
+.rpb-key-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rpb-key-state { font-size: 0.74rem; color: var(--muted); }
+.rpb-key-state.is-error { color: var(--danger); }
 /* The release as a grid, gridlines and all: a style per column, the columns
    all one width, and every cell one height, so the second colour of each
    style sits on one line across, as on the sheet. Empty cells under a short
@@ -4520,8 +4524,17 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-cell-label b, .rpb-cell-label span { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; text-transform: uppercase; }
 .rpb-cell-label b { -webkit-line-clamp: 3; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.02em; }
 .rpb-cell-label span { -webkit-line-clamp: 2; font-size: 0.58rem; }
-.rpb-cell-label.is-repeat { background: #00B0F0; }
-.rpb-cell-label.is-new { background: #FFFFFF; }
+.rpb-cell-legend { position: relative; display: grid; }
+.rpb-cell-label.is-pick { font: inherit; width: 100%; cursor: pointer; }
+.rpb-cell-label.is-pick:hover, .rpb-cell-label.is-pick:focus-visible { outline: 2px solid #1B1B1B; outline-offset: 1px; }
+.rpb-cell-label.is-marked { box-shadow: inset 0 0 0 1px #1B1B1B; }
+.rpb-legend-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; width: 248px; display: grid; padding: 4px; background: var(--card); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
+.rpb-legend-menu button { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 8px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; font-size: 0.7rem; font-weight: 600; text-align: left; cursor: pointer; }
+.rpb-legend-menu button:hover, .rpb-legend-menu button:focus-visible { background: var(--inset); outline: 0; }
+.rpb-legend-menu button.on { background: var(--inset); box-shadow: inset 3px 0 0 var(--green-deep); }
+.rpb-legend-menu i { width: 16px; height: 16px; border: 1px solid #1B1B1B; display: block; }
+.rpb-legend-menu .is-auto { font-weight: 500; color: var(--muted); border-top: 1px solid var(--border); border-radius: 0; margin-top: 2px; }
+.rpb-legend-menu .is-auto i { background: linear-gradient(135deg, #00B0F0 50%, #FFFFFF 50%); }
 .rpb-cell-doubles { display: block; overflow: auto; }
 .rpb-cell-doubles .rp-doubles { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .rpb-col-x { transition: none; } }

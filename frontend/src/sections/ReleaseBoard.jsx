@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useToast } from '../components/ui.jsx';
-import { cardPhoto, firstTab, fmtTab } from '../releasePlan.js';
+import { boxLegend, cardPhoto, firstTab, fmtSynced, fmtTab, LEGEND, legendByKey } from '../releasePlan.js';
 import DoublePhotos from './DoublePhotos.jsx';
 
 /**
@@ -17,6 +17,10 @@ import DoublePhotos from './DoublePhotos.jsx';
  * BEACH REPEATS. A style dragged over either kind of tab opens it; dropped
  * on a collection tab it goes under that collection, on a release tab under
  * the release's only collection or none.
+ *
+ * Each colour box carries the sheet's legend (ALREADY RELEASED … REPEAT
+ * COLOR, white for new): copied from the sheet's release tabs, or set by
+ * clicking the box; without either, SY-AV's repeat or new.
  *
  * A release reads like the team's release-plan sheet: each style a column,
  * its SY colours down it, each a photo over a box with the style and the
@@ -44,6 +48,7 @@ export default function ReleaseBoard({ season, onChanged }) {
   const [seeding, setSeeding] = useState(false);
   const [tab, setTab] = useState(null);         // the open release's key
   const [zoneTab, setZoneTab] = useState({});   // {release key: its open collection}
+  const [menu, setMenu] = useState(null);       // the box whose legend is being chosen
   const openZoneOf = (key, c) => setZoneTab((z) => ({ ...z, [key]: c }));
   const tabRefs = useRef({});
   const opening = useRef(null);                 // {key, timer} while a drag rests on a tab
@@ -57,6 +62,15 @@ export default function ReleaseBoard({ season, onChanged }) {
   }, [season]);
 
   const library = board?.library || [];
+  const marks = useMemo(() => Object.fromEntries((board?.marks || []).map((m) => [
+    `${m.release_key}|${m.style_id}|${m.colour}`, m])), [board]);
+  const copying = board?.legend_copy?.status === 'running';
+  // While the sheet is being read (a minute or so), look again now and then.
+  useEffect(() => {
+    if (!copying) return undefined;
+    const t = setTimeout(() => load().catch(() => {}), 5000);
+    return () => clearTimeout(t);
+  }, [board]);
   const byId = useMemo(() => Object.fromEntries(library.map((s) => [s.style_id, s])), [library]);
   const placed = board?.placed || [];
   const times = useMemo(() => {
@@ -99,6 +113,25 @@ export default function ReleaseBoard({ season, onChanged }) {
       placed: b.placed.filter((p) => !(p.style_id === styleId && p.release_key === key)),
     }));
     api.unplaceStyle(season, key, styleId).then(saved, failed);
+  };
+
+  const setLegend = (release, styleId, colour, legend) => {
+    setMenu(null);
+    setBoard((b) => {
+      const rest = (b.marks || []).filter((m) => !(m.release_key === release && m.style_id === styleId
+        && m.colour === colour));
+      return { ...b, marks: legend ? [...rest, { release_key: release, style_id: styleId, colour, legend, source: 'manual' }] : rest };
+    });
+    api.setColourLegend(season, release, styleId, colour, legend).then(saved, failed);
+  };
+  const copyLegend = async () => {
+    try {
+      await api.copyLegendFromSheet(season);
+      toast?.('Reading the colours from the sheet — about a minute');
+      load().catch(() => {});
+    } catch (err) {
+      toast?.(err.message || 'Could not start the copy', 'error');
+    }
   };
 
   const seed = async () => {
@@ -262,11 +295,23 @@ export default function ReleaseBoard({ season, onChanged }) {
 
       {/* ---- the releases ---- */}
       <div className="rpb-releases">
-        <p className="rpb-key">
-          <span className="rpb-key-box is-repeat">REPEAT COLOR</span>
-          <span className="rpb-key-box is-new">NEW COLOR</span>
-          Each style is a column with its SY colours down it. Drag a column to move the style; × takes it off.
-        </p>
+        <div className="rpb-key">
+          <div className="rpb-key-boxes" aria-label="Legend">
+            {LEGEND.map((l) => (
+              <span key={l.key} className="rpb-key-box" style={{ background: l.fill }}>{l.label}</span>
+            ))}
+          </div>
+          <p>
+            Each style is a column with its SY colours down it. Click a colour&rsquo;s box to set its legend;
+            drag a column to move the style; × takes it off.
+          </p>
+          <div className="rpb-key-copy">
+            <button type="button" className="btn btn-ghost" disabled={copying} onClick={copyLegend}>
+              {copying ? 'Reading the sheet…' : 'Copy colours from the sheet'}
+            </button>
+            <LegendCopyState state={board.legend_copy} />
+          </div>
+        </div>
         <nav className="rp-tabs rpb-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
           {releases.map((r) => (
             <button key={r.key} type="button" role="tab" id={`rpb-tab-${r.key}`}
@@ -337,6 +382,11 @@ export default function ReleaseBoard({ season, onChanged }) {
                           if (!s) return null;
                           return (
                             <StyleColumn key={p.style_id} s={s} gone={p.gone}
+                              releaseKey={p.release_key} marks={marks}
+                              menu={menu?.release === p.release_key && menu?.styleId === p.style_id ? menu : null}
+                              onMenu={(colour) => setMenu(colour
+                                ? { release: p.release_key, styleId: p.style_id, colour } : null)}
+                              onLegend={(colour, legend) => setLegend(p.release_key, p.style_id, colour, legend)}
                               onDragStart={(e) => startDrag(e, p.style_id, p.release_key)}
                               onRemove={() => remove(p.style_id, p.release_key)} />
                           );
@@ -360,10 +410,11 @@ export default function ReleaseBoard({ season, onChanged }) {
 // and the colour, blue when the colour is a repeat. Every cell is the same
 // height (styles.css, --cell-h), so the rows line up across the columns. A
 // style not on SY shows its own photo once.
-function StyleColumn({ s, gone, onDragStart, onRemove }) {
+function StyleColumn({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDragStart, onRemove }) {
   const cells = s.colors.length
     ? s.colors
     : [{ name: 'Not on SY', photo_url: cardPhoto(s).url, new: true, off: true }];
+  const said = { sheet: 'copied from the sheet', manual: 'set on the board', sy: 'from SY-AV' };
   return (
     <li className={`rpb-col${gone ? ' is-gone' : ''}`} draggable onDragStart={onDragStart}
       title={gone ? 'Its release is no longer in the calendar' : `Drag ${s.name} to move it`}>
@@ -376,17 +427,81 @@ function StyleColumn({ s, gone, onDragStart, onRemove }) {
               ? <img src={c.photo_url} alt={`${s.name} in ${c.name}`} loading="lazy" draggable="false" />
               : <span>No photo</span>}
           </div>
-          <div className={`rpb-cell-label${c.off ? '' : c.new ? ' is-new' : ' is-repeat'}`}
-            title={`${s.name} · ${c.name}${c.off ? '' : ` — ${c.new ? 'new colour' : 'repeat colour'}`}`}>
-            <b>{s.name}</b>
-            <span>{c.name}</span>
-          </div>
+          {c.off ? (
+            <div className="rpb-cell-label" title={`${s.name} · ${c.name}`}>
+              <b>{s.name}</b>
+              <span>{c.name}</span>
+            </div>
+          ) : (() => {
+            const lg = boxLegend(marks, releaseKey, s.style_id, c.name, c.new);
+            const def = legendByKey[lg.key] || legendByKey.new;
+            const open = menu?.colour === c.name;
+            return (
+              <div className="rpb-cell-legend">
+                <button type="button" className={`rpb-cell-label is-pick${lg.source === 'sy' ? '' : ' is-marked'}`}
+                  style={{ background: def.fill }} aria-haspopup="menu" aria-expanded={open}
+                  title={`${s.name} · ${c.name} — ${def.label} (${said[lg.source]}). Click to change.`}
+                  onClick={() => onMenu(open ? null : c.name)}>
+                  <b>{s.name}</b>
+                  <span>{c.name}</span>
+                </button>
+                {open && (
+                  <LegendMenu current={lg} onPick={(key) => onLegend(c.name, key)} onClose={() => onMenu(null)} />
+                )}
+              </div>
+            );
+          })()}
         </div>
       ))}
       {s.double_photos?.length > 0 && (
         <div className="rpb-cell rpb-cell-doubles"><DoublePhotos style={s} max={2} /></div>
       )}
     </li>
+  );
+}
+
+// The legend's choices for one box, and "SY-AV" to take the mark off.
+function LegendMenu({ current, onPick, onClose }) {
+  const ref = useRef(null);
+  // Escape, or a click anywhere else, closes it.
+  useEffect(() => {
+    const key = (e) => { if (e.key === 'Escape') onClose(); };
+    const away = (e) => { if (ref.current && !ref.current.parentNode.contains(e.target)) onClose(); };
+    window.addEventListener('keydown', key);
+    document.addEventListener('mousedown', away);
+    return () => {
+      window.removeEventListener('keydown', key);
+      document.removeEventListener('mousedown', away);
+    };
+  }, [onClose]);
+  return (
+    <div className="rpb-legend-menu" role="menu" ref={ref}>
+      {LEGEND.map((l) => (
+        <button key={l.key} type="button" role="menuitemradio"
+          aria-checked={current.source !== 'sy' && current.key === l.key}
+          className={current.source !== 'sy' && current.key === l.key ? 'on' : undefined}
+          onClick={() => onPick(l.key)}>
+          <i style={{ background: l.fill }} aria-hidden="true" />{l.label}
+        </button>
+      ))}
+      <button type="button" role="menuitemradio" aria-checked={current.source === 'sy'}
+        className={`is-auto${current.source === 'sy' ? ' on' : ''}`} onClick={() => onPick(null)}>
+        <i aria-hidden="true" />Automatic — SY-AV&rsquo;s repeat / new
+      </button>
+    </div>
+  );
+}
+
+function LegendCopyState({ state }) {
+  if (!state) return <span className="rpb-key-state">Not copied from the sheet yet</span>;
+  if (state.status === 'running') return <span className="rpb-key-state">Started {fmtSynced(state.started_at)}</span>;
+  if (state.status === 'failed') {
+    return <span className="rpb-key-state is-error">Copy failed: {state.error}</span>;
+  }
+  return (
+    <span className="rpb-key-state">
+      Copied {fmtSynced(state.finished_at)} · {state.kept} boxes from the sheet
+    </span>
   );
 }
 

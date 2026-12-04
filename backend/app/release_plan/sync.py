@@ -15,11 +15,12 @@ copying new ones can take a minute, and the releases should not wait for it.
 """
 import hashlib
 import logging
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 
 from .. import photos
 from ..settings import settings
-from . import build, calendar, dropbox, sheet, store, view
+from . import build, calendar, dropbox, legend, sheet, store, view
 from . import doubles as rules
 
 log = logging.getLogger("im_master.release_plan")
@@ -263,6 +264,53 @@ def doubles(code: str) -> dict | None:
                 "repeat_copied": len(copied_r),
                 "pending": pending, "failed": len(failed),
                 "folders": [f.rsplit("/", 1)[-1] for f in folders]}
+
+
+def legend_from_sheet(code: str) -> dict:
+    """Copy the legend of every colour box on the sheet's release tabs onto
+    the board: the whole workbook is fetched (the boxes are shapes the Sheets
+    API cannot see), each box's style and colour matched to the season's
+    (repeats under their earlier names too), and its fill read as a legend
+    (legend.marks). Boxes set by hand on the board stay. Runs in the
+    background (the route starts it); its state is kept on the season."""
+    se = store.season(code)
+    if not se:
+        raise SyncError(404, f"No season {code}")
+    sheet_id = settings.release_plan_sheet_map.get(se["code"])
+    if not sheet_id:
+        raise SyncError(400, f"No release-plan sheet for {se['code']} in RELEASE_PLAN_SHEETS")
+    now = lambda: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    started = now()
+    store.set_legend_state(se["id"], {"status": "running", "started_at": started})
+    try:
+        snapshot = sheet.read(sheet_id)
+        items = calendar.release_items(*build.season_window(se["code"])) if calendar.configured() else None
+        plan = build.build(snapshot, se["code"], store.season_styles(se["id"]), calendar=items)
+        tab_release = {}
+        for r in plan.releases:
+            for t in r.tabs:
+                tab_release[build.norm(t)] = r.key if r.calendar_id else store.UNSCHEDULED
+        by_date = {}
+        for r in plan.releases:
+            if r.calendar_id and r.date:
+                by_date.setdefault(r.date.isoformat(), r.key)
+        styles, _ = store.double_styles(se["id"])
+        labels = legend.read_labels(sheet.export_xlsx(sheet_id))
+        found, missed = legend.marks(labels, se["code"], tab_release, by_date, styles)
+        kept = store.replace_sheet_marks(se["id"], found)
+    except (sheet.SheetError, calendar.CalendarError, build.NotAReleasePlan) as exc:
+        state = {"status": "failed", "started_at": started, "finished_at": now(), "error": str(exc)}
+        store.set_legend_state(se["id"], state)
+        return state
+    except Exception as exc:  # noqa: BLE001 - recorded on the page, not lost in a thread
+        log.exception("release plan %s: copying the legend from the sheet failed", se["code"])
+        state = {"status": "failed", "started_at": started, "finished_at": now(), "error": str(exc)}
+        store.set_legend_state(se["id"], state)
+        return state
+    state = {"status": "done", "started_at": started, "finished_at": now(),
+             "boxes": len(found), "kept": kept, "missed": missed}
+    store.set_legend_state(se["id"], state)
+    return state
 
 
 def _attempt(fn, arg):

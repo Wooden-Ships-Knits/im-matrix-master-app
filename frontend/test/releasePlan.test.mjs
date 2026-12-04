@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { doubleLabel, fmtDay, fmtRelease, problemText, splitByDate } from '../src/releasePlan.js';
+import { boxLegend, doubleLabel, fmtDay, fmtRelease, LEGEND, problemText, splitByDate } from '../src/releasePlan.js';
 
 test('a day reads the same in every time zone', () => {
   assert.equal(fmtDay('2027-01-09'), 'Sat 9 Jan 2027');
@@ -90,4 +90,13 @@ test('a double photo says who is in it, and in which colours', () => {
   assert.equal(
     problemText({ kind: 'double_folder_unknown', folder: 'OLD NAME CREW COTTON' }),
     'Dropbox has double photos in “OLD NAME CREW COTTON”, and no style of this season is called that');
+});
+
+test('a colour box goes by its mark, else by SY-AV', () => {
+  const marks = { 'cal-1|7|NAVY': { legend: 'future_release', source: 'manual' } };
+  assert.deepEqual(boxLegend(marks, 'cal-1', 7, 'NAVY', true), { key: 'future_release', source: 'manual' });
+  assert.deepEqual(boxLegend(marks, 'cal-2', 7, 'NAVY', true), { key: 'new', source: 'sy' });
+  assert.deepEqual(boxLegend({}, 'cal-1', 7, 'RED', false), { key: 'repeat', source: 'sy' });
+  assert.equal(LEGEND.length, 6);
+  assert.equal(LEGEND.find((l) => l.key === 'repeat').fill, '#00B0F0');
 });

@@ -9,13 +9,14 @@ out for them. A read-only token (READ_TOKENS) gets in; nothing here writes.
 """
 import json
 import secrets
-from datetime import datetime, timezone
+import threading
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Body, File, Form, HTTPException, Query, Security, UploadFile
 from fastapi.security import HTTPBearer
 
 from .. import photos
-from ..release_plan import auto, openapi, store, sync, view
+from ..release_plan import auto, legend, openapi, store, sync, view
 from ..settings import settings
 from .uploads import ALLOWED, shrink
 
@@ -149,6 +150,42 @@ def board_seed(payload: dict = Body(...)):
         return sync.seed(payload.get("season") or "", force=bool(payload.get("force")))
     except sync.SyncError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+
+
+@router.post("/api/release-plan/board/legend")
+def board_legend(payload: dict = Body(...)):
+    """{season, release, style_id, colour, legend}: what one colour box on a
+    release means — a key of legend.LEGEND, or null to go by SY-AV again."""
+    se, key, style_id = _board_target(payload)
+    if store.placeable(se["id"], key) is None:
+        raise HTTPException(404, "No such release in this season")
+    colour = str(payload.get("colour") or "").strip()
+    if not colour:
+        raise HTTPException(400, "colour is required")
+    mark = payload.get("legend")
+    if mark is not None and mark not in legend.LEGEND:
+        raise HTTPException(400, f"legend must be one of {', '.join(legend.LEGEND)}, or null")
+    store.set_colour_mark(se["id"], key, style_id, colour, mark)
+    return {"release": key, "style_id": style_id, "colour": colour, "legend": mark}
+
+
+@router.post("/api/release-plan/board/legend/copy", status_code=202)
+def board_legend_copy(payload: dict = Body(...)):
+    """{season}: copy every box's legend colour from the sheet's release
+    tabs, in the background; the board's `legend_copy` says how it went."""
+    se = store.season(payload.get("season"))
+    if not se:
+        raise HTTPException(404, f"No season {payload.get('season')}")
+    if se["code"] not in settings.release_plan_sheet_map:
+        raise HTTPException(400, f"No release-plan sheet for {se['code']} in RELEASE_PLAN_SHEETS")
+    state = store.legend_state(se["id"]) or {}
+    # A copy left "running" by a restart is not one: after 15 minutes, go again.
+    if state.get("status") == "running" and state.get("started_at", "") > (
+            datetime.now(timezone.utc) - timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%SZ"):
+        return {"status": "running"}
+    threading.Thread(target=sync.legend_from_sheet, args=(se["code"],),
+                     name="release-plan-legend", daemon=True).start()
+    return {"status": "running"}
 
 
 @router.post("/api/release-plan/sync")

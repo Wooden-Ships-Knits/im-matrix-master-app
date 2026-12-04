@@ -112,3 +112,23 @@ export const doubleLabel = (styleName, photo) => {
   const me = inColours(styleName, photo?.colours);
   return others.length ? `${me}, with ${others.join(', ')}` : me;
 };
+
+// The release-plan sheet's legend, in its order, with its own fills
+// (release_plan/legend.py). A colour box is one of these.
+export const LEGEND = [
+  { key: 'already_released', label: 'ALREADY RELEASED', fill: '#1EFF00' },
+  { key: 'future_release', label: 'FUTURE RELEASE', fill: '#FFC000' },
+  { key: 'same_date', label: 'SAME RELEASE DATE BUT DIFFERENT COLLECTION', fill: '#B379FF' },
+  { key: 'o4', label: 'O4 STYLES/COLORS (#PCS OF POSSIBLE)', fill: '#00FDFF' },
+  { key: 'repeat', label: 'REPEAT COLOR', fill: '#00B0F0' },
+  { key: 'new', label: 'NEW COLOR', fill: '#FFFFFF' },
+];
+export const legendByKey = Object.fromEntries(LEGEND.map((l) => [l.key, l]));
+
+// A box's legend on a release: the mark set for it in PDM (by hand, or
+// copied from the sheet), else SY-AV's word — repeat colour or new.
+export const boxLegend = (marks, release, styleId, colour, isNew) => {
+  const mark = marks?.[`${release}|${styleId}|${colour}`];
+  if (mark) return { key: mark.legend, source: mark.source };
+  return { key: isNew ? 'new' : 'repeat', source: 'sy' };
+};

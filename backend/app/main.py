@@ -165,8 +165,9 @@ if photos.on_gcs():
         # level for the colour photos, "s27/colours/beach-v-cotton_khaki.jpg",
         # which the release plan finds by name. Checked rather than
         # trusted: no dot-dot, no leading slash, nothing but the characters
-        # a slug is made of.
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*){0,2}",
+        # a slug is made of — and "+", which joins the styles of a photo of
+        # several (s27/doubles/kate-…+mini-daisy-…-m0117-….jpg).
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*(/[a-z0-9][a-z0-9._+-]*){0,2}",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")
         return RedirectResponse(photos.link(name), status_code=307)
