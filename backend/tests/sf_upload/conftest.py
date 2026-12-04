@@ -101,3 +101,27 @@ def make_batch(store):
                               output_root=settings.im2sf_data_dir, now=datetime(2026, 1, 2, 10, minute),
                               created_by="operator")
     return make
+
+
+def bearer(role):
+    from app import auth
+    return {"Authorization": f"Bearer {auth.issue(role)['token']}"}
+
+
+@pytest.fixture
+def operator():
+    """PDM's API as an operator. No lifespan: the pool is the scratch one, already open."""
+    from fastapi.testclient import TestClient
+
+    from app import auth
+    from app.main import app
+    return TestClient(app, headers=bearer(auth.OPERATOR))
+
+
+@pytest.fixture
+def guest():
+    from fastapi.testclient import TestClient
+
+    from app import auth
+    from app.main import app
+    return TestClient(app, headers=bearer(auth.GUEST))
