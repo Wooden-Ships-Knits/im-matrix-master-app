@@ -129,6 +129,7 @@ def test_api_body():
                 "colors": [
                     {"name": "NAVY", "photo_url": "https://pdm.example.com/uploads/s27/a.jpg"},
                     {"name": "BREAKER WHITE", "photo_url": None}],
+                "double_photos": [],
             }],
         }],
     }

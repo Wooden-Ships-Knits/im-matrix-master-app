@@ -78,6 +78,18 @@ class Settings(BaseSettings):
     # the sheets and the photo list, for every season in RELEASE_PLAN_SHEETS
     # or synced before. 0 turns it off and leaves only the Sync button.
     release_plan_sync_minutes: int = 5
+
+    # Dropbox, where the shoot's photos are: the release plan takes its
+    # double photos (two people, two or more styles; a "D" in the file name)
+    # from the season's folder. An app key, its secret and a refresh token —
+    # the app gets a fresh access token itself, so nothing here expires.
+    # The root is the Photos shared folder ("/Web Admin/Photos"), by its
+    # namespace id so it does not depend on whose Dropbox mounts it where.
+    # Empty key: no Dropbox, and no double photos.
+    dropbox_app_key: str = ""
+    dropbox_app_secret: str = ""
+    dropbox_refresh_token: str = ""
+    dropbox_photos_root: str = "ns:1935628336"
     marketing_calendar_url: str = ""
     marketing_calendar_token: str = ""
     public_url: str = ""

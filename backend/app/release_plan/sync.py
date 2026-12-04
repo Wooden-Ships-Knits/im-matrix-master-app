@@ -9,12 +9,25 @@ where its tabs stand in for the releases.
 A failure to read the calendar (or that sheet) leaves the last good plan
 where it was and records why. A failure to list the photos does not stop
 the sync.
+
+The double photos (`doubles`) are read from Dropbox after it, on their own:
+copying new ones can take a minute, and the releases should not wait for it.
 """
+import logging
 from concurrent.futures import ThreadPoolExecutor
 
 from .. import photos
 from ..settings import settings
-from . import build, calendar, sheet, store, view
+from . import build, calendar, dropbox, sheet, store, view
+from . import doubles as rules
+
+log = logging.getLogger("im_master.release_plan")
+
+# How many new double photos one read copies into PDM's photos; the rest
+# wait for the next (pending). A season's shoot comes in over weeks, a few
+# dozen photos at a time, so this keeps up — and a first read of a whole
+# season catches up over an afternoon instead of holding one sync for hours.
+DOUBLES_PER_READ = 60
 
 
 class SyncError(Exception):
@@ -128,3 +141,81 @@ def seed(code: str, snapshot: dict | None = None, force: bool = False) -> dict:
             "problems": [p for p in plan.problems
                          if p["kind"] in ("style_not_found", "release_not_a_tab",
                                           "style_ambiguous", "date_not_in_calendar")]}
+
+
+def doubles(code: str) -> dict | None:
+    """Bring a season's double photos up to date from Dropbox: list what
+    changed in the shoot's folder since last time (all of it, the first
+    time), work out the doubles and their styles (doubles.plan), and copy
+    the new ones — Dropbox's large thumbnail, shrunk like every PDM upload —
+    into <season>/doubles/ in PDM's photos.
+
+    Returns {photos, copied, pending, failed}; None when Dropbox is not set
+    up, there is no such season, or another read of it is under way. A
+    failure is recorded on the season and the photos already copied stay.
+    """
+    from ..routers.uploads import shrink  # noqa: PLC0415 - the one resize every upload gets
+
+    se = store.season(code)
+    if not se or not dropbox.configured():
+        return None
+    with store.doubles_lock(se["id"]) as mine:
+        if not mine:
+            return None
+        folder = dropbox.season_folder(se["code"])
+        state = store.dropbox_state(se["id"]) or {}
+        try:
+            full = not (state.get("cursor") and state.get("folder") == folder)
+            if not full:
+                try:
+                    entries, cursor = dropbox.changes(state["cursor"])
+                except dropbox.CursorReset:
+                    full = True
+            if full:
+                entries, cursor = dropbox.list_folder(folder)
+        except dropbox.DropboxError as exc:
+            store.dropbox_error(se["id"], folder, str(exc))
+            raise SyncError(502, str(exc)) from exc
+        store.dropbox_listed(se["id"], folder,
+                             [e for e in entries if e["tag"] == "deleted" or rules.parse(e["name"])],
+                             cursor, full)
+
+        styles = store.season_style_colours(se["id"])
+        names = {s["id"]: s["name"] for s in styles}
+        found, unknown = rules.plan(store.dropbox_files(se["id"]), se["code"], styles)
+        have = store.double_paths(se["id"])
+        todo = [d for d in found if d.content_hash not in have]
+
+        def copy(d):
+            stored, ext = shrink(dropbox.photo(d.path, d.size))
+            name = rules.photo_name(se["code"], [names[i] for i in d.styles], d.shot,
+                                    d.content_hash, ext)
+            photos.put(name, stored, {".jpg": "image/jpeg", ".png": "image/png",
+                                      ".webp": "image/webp"}.get(ext, "application/octet-stream"))
+            return f"/uploads/{name}"
+
+        copied, failed = {}, []
+        with ThreadPoolExecutor(4) as pool:
+            batch = todo[:DOUBLES_PER_READ]
+            for d, done in zip(batch, pool.map(lambda d: _attempt(copy, d), batch)):
+                if isinstance(done, Exception):
+                    failed.append(f"{d.path}: {done}")
+                else:
+                    copied[d.content_hash] = done
+        store.save_doubles(se["id"], found, copied, len(todo) - len(copied), unknown,
+                           f"{len(failed)} double photo(s) could not be copied; first: {failed[0]}"
+                           if failed else None)
+        if failed:
+            log.warning("release plan %s: %d double photos not copied, e.g. %s",
+                        se["code"], len(failed), failed[0])
+        return {"photos": sum(1 for d in found if d.content_hash in have or d.content_hash in copied),
+                "copied": len(copied), "pending": len(todo) - len(copied), "failed": len(failed)}
+
+
+def _attempt(fn, arg):
+    """fn(arg), or the exception it raised: one photo that will not copy
+    must not stop the others."""
+    try:
+        return fn(arg)
+    except Exception as exc:  # noqa: BLE001 - Dropbox, Pillow or the bucket: reported per photo
+        return exc

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Body, File, Form, HTTPException, Query, Security,
 from fastapi.security import HTTPBearer
 
 from .. import photos
-from ..release_plan import openapi, store, sync, view
+from ..release_plan import auto, openapi, store, sync, view
 from ..settings import settings
 from .uploads import ALLOWED, shrink
 
@@ -153,11 +153,14 @@ def board_seed(payload: dict = Body(...)):
 
 @router.post("/api/release-plan/sync")
 def run_sync(payload: dict = Body(...)):
-    """{season}: read the calendar, the sheet and the photo list now."""
+    """{season}: read the calendar, the sheet and the photo list now. The
+    double photos are read from Dropbox after the answer (auto.read_doubles)."""
     try:
-        return sync.run(payload.get("season") or "")
+        body = sync.run(payload.get("season") or "")
     except sync.SyncError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+    auto.read_doubles_soon(body["season"])
+    return body
 
 
 # The token is checked by the middleware (main.py), for every /api/ path.

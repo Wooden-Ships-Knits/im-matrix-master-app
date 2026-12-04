@@ -76,9 +76,14 @@ def release_photo_name(season, style_names, token, ext=".jpg") -> str:
     release-plan folder, named for the styles in it, so the bucket reads
     for itself — s27/release-plan/beach-v-cotton+heart-tee-cotton-<token>.jpg.
     Three names at most, then how many more."""
+    return f"{str(season).lower()}/release-plan/{named_for(style_names)}-{token}{ext}"
+
+
+def named_for(style_names) -> str:
+    """Styles as a file name says them: three at most, then how many more."""
     names = [slug(n) for n in style_names if slug(n)]
     shown = "+".join(names[:3]) + (f"+{len(names) - 3}-more" if len(names) > 3 else "")
-    return f"{str(season).lower()}/release-plan/{shown or 'photo'}-{token}{ext}"
+    return shown or "photo"
 
 
 def colour_photos(style_photo, colors, files=None, style_name="", style_id=None,
@@ -157,6 +162,11 @@ def api_release(r, base) -> dict:
             "release_photo": absolute(s.get("release_photo"), base),
             "colors": [{"name": c["name"], "photo_url": absolute(c["photo_url"], base)}
                        for c in s["colors"]],
+            "double_photos": [{"photo_url": absolute(d["photo_url"], base),
+                               "colours": d["colours"],
+                               "with": [{"style_id": o["style_id"], "name": o["name"],
+                                         "colours": o["colours"]} for o in d["with"]]}
+                              for d in s.get("double_photos") or []],
         } for s in r["styles"]],
     }
 

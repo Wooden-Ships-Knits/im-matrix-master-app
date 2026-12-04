@@ -28,3 +28,11 @@ def test_names_from_the_bucket(monkeypatch):
     monkeypatch.setattr(photos, "_bucket", lambda: Bucket())
     assert photos.names("s27/colours") == ["s27/colours/beach-v-cotton_khaki.jpg"]
     assert seen["prefix"] == "uploads/s27/colours/"
+
+
+def test_a_photo_named_with_its_folder_is_stored_on_the_volume(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "gcs_bucket", "")
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+    photos.put("s27/doubles/a+b-h0117-0123456789.jpg", b"jpeg")
+    assert (tmp_path / "s27" / "doubles" / "a+b-h0117-0123456789.jpg").read_bytes() == b"jpeg"
+    assert photos.names("s27/doubles") == ["s27/doubles/a+b-h0117-0123456789.jpg"]

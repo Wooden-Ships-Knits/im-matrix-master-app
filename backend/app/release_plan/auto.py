@@ -34,6 +34,25 @@ def run_once() -> None:
             log.warning("release plan %s: sync failed (%s): %s", code, exc.status, exc)
         except Exception:  # noqa: BLE001 - one bad season must not stop the timer
             log.exception("release plan %s: sync failed", code)
+        read_doubles(code)
+
+
+def read_doubles(code) -> None:
+    """The season's double photos from Dropbox (sync.doubles), logged and
+    never raised: the timer goes on to the next season, and the Sync button
+    runs this after answering."""
+    try:
+        sync.doubles(code)
+    except sync.SyncError as exc:
+        log.warning("release plan %s: Dropbox read failed: %s", code, exc)
+    except Exception:  # noqa: BLE001 - one bad season must not stop the timer
+        log.exception("release plan %s: Dropbox read failed", code)
+
+
+def read_doubles_soon(code) -> None:
+    """read_doubles in a thread of its own, so a request need not wait."""
+    threading.Thread(target=read_doubles, args=(code,), name="release-plan-doubles",
+                     daemon=True).start()
 
 
 def start(stop: threading.Event) -> threading.Thread | None:

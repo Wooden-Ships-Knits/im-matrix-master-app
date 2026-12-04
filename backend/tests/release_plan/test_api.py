@@ -17,7 +17,11 @@ ROW = {"id": 7, "key": "cal-4675", "calendar_id": "4675", "sheet_gid": None,
        "season": "S27", "season_id": 3,
        "styles": [{"slot": 1, "tab": "JAN 9-VAL&AM REPEAT", "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
                    "collection": "AMERICANA", "photo_url": "/uploads/s27/a.jpg",
-                   "colors": [{"name": "NAVY", "photo_url": "/uploads/s27/a.jpg"}]}]}
+                   "colors": [{"name": "NAVY", "photo_url": "/uploads/s27/a.jpg"}],
+                   "double_photos": [{"photo_url": "/uploads/s27/doubles/a+b-h0117-0123456789.jpg",
+                                "colours": ["NAVY"],
+                                "with": [{"style_id": 4790, "name": "FLAG CREW COTTON",
+                                          "colours": []}]}]}]}
 
 
 @pytest.fixture
@@ -72,6 +76,10 @@ def test_the_v1_shape(client, monkeypatch):
     rel = body["releases"][0]
     assert rel["id"] == "S27:cal-4675" and rel["calendar_id"] == "4675"
     assert rel["styles"][0]["photo_url"] == "https://pdm.example.com/uploads/s27/a.jpg"
+    assert rel["styles"][0]["double_photos"] == [{
+        "photo_url": "https://pdm.example.com/uploads/s27/doubles/a+b-h0117-0123456789.jpg",
+        "colours": ["NAVY"],
+        "with": [{"style_id": 4790, "name": "FLAG CREW COTTON", "colours": []}]}]
 
 
 def test_an_unknown_v1_path_is_404(client):
@@ -209,3 +217,12 @@ def test_a_read_token_cannot_change_the_board(client, board_store):
     r = client.post("/api/release-plan/board/place", headers=AUTH,
                     json={"season": "S27", "release": "cal-4685", "style_id": 668})
     assert r.status_code == 403 and "place" not in board_store
+
+
+def test_sync_answers_then_reads_the_double_photos(client, monkeypatch):
+    from app.release_plan import auto, sync
+    monkeypatch.setattr(sync, "run", lambda code: {"season": "S27", "releases": []})
+    later = []
+    monkeypatch.setattr(auto, "read_doubles_soon", later.append)
+    r = client.post("/api/release-plan/sync", json={"season": "s27"}, headers=operator(monkeypatch))
+    assert r.status_code == 200 and later == ["S27"]

@@ -24,6 +24,9 @@ no older than `RELEASE_PLAN_SYNC_MINUTES` (5); the board's changes are live.
 **Auth:** `Authorization: Bearer blast-planner:<secret>` — a standing read-only
 token from PDM's `READ_TOKENS`. It never expires and is revoked on PDM's side.
 
+**Double photos** (`double_photos`) are the shoot's pictures of two styles or more,
+from its Dropbox, copied into PDM's photos as they come in.
+
 **Photos** (`photo_url`) are links to PDM's `/uploads/…` and need no token. In
 Cloud Storage mode they answer 307 to a signed URL that lasts an hour: keep
 PDM's link, never the one it redirects to.
@@ -45,6 +48,29 @@ class Colour(BaseModel):
         examples=["https://dev-plm-master.pt-infashion.com/uploads/s27/colours/beach-v-cotton_mykonos-breaker-white.jpg"])
 
 
+class DoubleWith(BaseModel):
+    """Another style in the same double photo."""
+    style_id: int = Field(examples=[4977])
+    name: str = Field(examples=["MINI DAISY V COTTON"])
+    colours: list[str] = Field(description="Its colours on the photo, as the file name says them; "
+                                           "empty when the name does not say.",
+                               examples=[["CHERRY PASTILLE"]])
+
+
+class DoublePhoto(BaseModel):
+    """A double photo: two people, two styles or more (or one style in two colours), from
+    the shoot's Dropbox, where the file name has a "D" before the frame number."""
+    photo_url: str = Field(examples=["https://dev-plm-master.pt-infashion.com/uploads/s27/doubles/"
+                                     "kate-striped-v-cotton+mini-daisy-v-cotton-m0117-0123456789.jpg"])
+    colours: list[str] = Field(description="This style's colours on the photo; empty when the file "
+                                           "name does not say.",
+                               examples=[["CAPRICE PINK"]])
+    with_: list[DoubleWith] = Field(alias="with", description="The other styles in the photo. Empty "
+                                                              "when it is this style alone, in two "
+                                                              "colours, or the other style is not in "
+                                                              "PDM.")
+
+
 class Style(BaseModel):
     style_id: int = Field(description="PDM's style id.", examples=[4812])
     name: str = Field(examples=["AMERICAN DREAM CREW CHUNKY COTTON"])
@@ -59,6 +85,9 @@ class Style(BaseModel):
         description="The newest photo uploaded on PDM's release plan and tagged with this "
                     "style — often a shot of several styles together. Null when there is none.")
     colors: list[Colour] = Field(description="The style's colours on SY. Empty: not on SY.")
+    double_photos: list[DoublePhoto] = Field(
+        description="The shoot's double photos with this style in them, by frame. The same "
+                    "photo is on every style in it. Empty when there are none (yet).")
 
 
 class Release(BaseModel):
@@ -128,6 +157,12 @@ EXAMPLE = {
                  "photo_url": "https://dev-plm-master.pt-infashion.com/uploads/s27/american-dream-crew-chunky-cotton_darkest-indigo-real-red-white.jpg"},
                 {"name": "WHITE/SCARLET MACAW/HUDSON BAY", "photo_url": None},
             ],
+            "double_photos": [{
+                "photo_url": "https://dev-plm-master.pt-infashion.com/uploads/s27/doubles/american-dream-crew-chunky-cotton+flag-crew-cotton-h0117-0123456789.jpg",
+                "colours": ["DARKEST INDIGO/REAL RED/WHITE"],
+                "with": [{"style_id": 4790, "name": "FLAG CREW COTTON",
+                          "colours": ["BREAKER WHITE"]}],
+            }],
         }],
     }],
 }

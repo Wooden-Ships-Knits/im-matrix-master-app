@@ -34,8 +34,10 @@ def test_every_field_the_contract_promises_is_in_the_schema():
         "tentative", "cancelled", "styles"}
     assert set(schema("Style")["properties"]) == {
         "style_id", "name", "collection", "slot", "release_collection", "photo_url",
-        "release_photo", "colors"}
+        "release_photo", "colors", "double_photos"}
     assert set(schema("Colour")["properties"]) == {"name", "photo_url"}
+    assert set(schema("DoublePhoto")["properties"]) == {"photo_url", "colours", "with"}
+    assert set(schema("DoubleWith")["properties"]) == {"style_id", "name", "colours"}
     assert set(schema("Error")["properties"]["error"]["$ref"].split("/")[-1:]) == {"ErrorDetail"}
 
 
@@ -43,8 +45,8 @@ def test_the_document_for_the_blast_planner_holds_only_v1():
     doc = v1_document()
     assert list(doc["paths"]) == ["/api/v1/release-plan"]
     assert doc["info"]["title"] == "PDM release plan API"
-    assert {"ReleasePlan", "Release", "Style", "Colour", "Error", "ErrorDetail"} \
-        <= set(doc["components"]["schemas"])
+    assert {"ReleasePlan", "Release", "Style", "Colour", "DoublePhoto", "DoubleWith", "Error",
+            "ErrorDetail"} <= set(doc["components"]["schemas"])
     assert "HTTPBearer" in doc["components"]["securitySchemes"]
     # Nothing of the rest of PDM leaks into it.
     assert not any(n.startswith(("Body_", "HTTPValidation")) for n in doc["components"]["schemas"])

@@ -142,3 +142,142 @@ def test_the_fill_needs_the_sheet(db, monkeypatch):
     with pytest.raises(sync.SyncError) as err:
         sync.seed("S27")
     assert err.value.status == 400
+
+
+# ------------------------------------------------------------ double photos
+ROOT = "/web admin/photos/27spring"
+
+
+def entry(path, h="h1", tag="file", size=9_000_000):
+    name = path.rsplit("/", 1)[-1]
+    return {"tag": tag, "name": name, "path_display": f"{ROOT}/{path}".upper(),
+            "path_lower": f"{ROOT}/{path}".lower(), "content_hash": h, "size": size}
+
+
+KATE_D = entry("S27 X/S27-KATE STRIPED V COTTON/S27 KATE STRIPED V CT CAPRICE PINK D H0117.jpg")
+DAISY_D = entry("S27 X/S27-MINI DAISY V COTTON/S27 MINI DAISY V CT CHERRY PASTILLE D H0117.jpg")
+SINGLE = entry("S27 X/S27-KATE STRIPED V COTTON/S27 KATE STRIPED V CT CAPRICE PINK H0118.jpg", "h9")
+
+
+@pytest.fixture
+def box(db, monkeypatch):
+    """Dropbox and the store's double-photo tables, in memory."""
+    from app.release_plan import dropbox
+    kept = {"state": None, "files": {}, "doubles": {}, "put": [], "fetched": []}
+    monkeypatch.setattr(dropbox, "configured", lambda: True)
+    monkeypatch.setattr(dropbox, "season_folder", lambda code: "ns:1/27SPRING")
+    monkeypatch.setattr(dropbox, "list_folder", lambda folder: ([KATE_D, DAISY_D, SINGLE], "c1"))
+    monkeypatch.setattr(dropbox, "changes", lambda cursor: ([], cursor))
+    monkeypatch.setattr(dropbox, "photo", lambda path, size: kept["fetched"].append(path) or b"jpeg")
+    monkeypatch.setattr(store, "doubles_lock", lambda sid: contextlib.nullcontext(True))
+    monkeypatch.setattr(store, "dropbox_state", lambda sid: kept["state"])
+
+    def listed(sid, folder, entries, cursor, full):
+        if full:
+            kept["files"].clear()
+        for e in entries:
+            if e["tag"] == "deleted":
+                for p in [p for p in kept["files"]
+                          if p == e["path_lower"] or p.startswith(e["path_lower"] + "/")]:
+                    del kept["files"][p]
+            else:
+                kept["files"][e["path_lower"]] = e
+        kept["state"] = {"folder": folder, "cursor": cursor}
+    monkeypatch.setattr(store, "dropbox_listed", listed)
+    monkeypatch.setattr(store, "dropbox_files", lambda sid: list(kept["files"].values()))
+    monkeypatch.setattr(store, "season_style_colours", lambda sid: [
+        {"id": 11, "name": "KATE STRIPED V COTTON", "colours": ["CAPRICE PINK"]},
+        {"id": 12, "name": "MINI DAISY V COTTON", "colours": ["CHERRY PASTILLE"]}])
+    monkeypatch.setattr(store, "double_paths", lambda sid: dict(kept["doubles"]))
+
+    def save(sid, found, copied, pending, unknown, error=None):
+        kept["doubles"] = {d.content_hash: copied.get(d.content_hash) or kept["doubles"][d.content_hash]
+                           for d in found if d.content_hash in copied or d.content_hash in kept["doubles"]}
+        kept.update(found=found, pending=pending, unknown=unknown, error=error)
+    monkeypatch.setattr(store, "save_doubles", save)
+    monkeypatch.setattr(store, "dropbox_error", lambda sid, folder, msg: kept.update(error=msg))
+    monkeypatch.setattr(photos, "put", lambda name, data, ctype: kept["put"].append((name, ctype)))
+    import app.routers.uploads as uploads
+    monkeypatch.setattr(uploads, "shrink", lambda data: (b"small", ".jpg"))
+    return kept
+
+
+def test_a_double_in_two_folders_is_copied_once_and_tagged_with_both(box):
+    out = sync.doubles("S27")
+    assert out == {"photos": 1, "copied": 1, "pending": 0, "failed": 0}
+    # Only the D photo's files are kept, and the picture is fetched once.
+    assert len(box["files"]) == 2 and len(box["fetched"]) == 1
+    assert box["put"] == [("s27/doubles/kate-striped-v-cotton+mini-daisy-v-cotton-h0117-h1.jpg",
+                           "image/jpeg")]
+    assert box["found"][0].styles == {11: ["CAPRICE PINK"], 12: ["CHERRY PASTILLE"]}
+    assert box["doubles"] == {"h1": "/uploads/s27/doubles/kate-striped-v-cotton+mini-daisy-v-cotton-h0117-h1.jpg"}
+
+
+def test_the_next_read_asks_only_for_what_changed(box, monkeypatch):
+    from app.release_plan import dropbox
+    sync.doubles("S27")
+    asked = []
+
+    def changes(cursor):
+        asked.append(cursor)
+        return [entry("S27 X/S27-MINI DAISY V COTTON", tag="deleted")], "c2"
+    monkeypatch.setattr(dropbox, "changes", changes)
+    monkeypatch.setattr(dropbox, "list_folder", lambda folder: pytest.fail("listed it all again"))
+    out = sync.doubles("S27")
+    assert asked == ["c1"] and box["state"]["cursor"] == "c2"
+    # DAISY's folder went: the photo is KATE's alone now, and not copied again.
+    assert box["found"][0].styles == {11: ["CAPRICE PINK"]}
+    assert out["copied"] == 0 and len(box["fetched"]) == 1
+
+
+def test_a_cursor_dropbox_no_longer_knows_lists_it_all(box, monkeypatch):
+    from app.release_plan import dropbox
+    sync.doubles("S27")
+
+    def reset(cursor):
+        raise dropbox.CursorReset("Dropbox answered 409", "reset/")
+    monkeypatch.setattr(dropbox, "changes", reset)
+    listed = []
+    monkeypatch.setattr(dropbox, "list_folder", lambda folder: listed.append(folder) or ([], "c3"))
+    sync.doubles("S27")
+    assert listed == ["ns:1/27SPRING"] and box["files"] == {} and box["found"] == []
+
+
+def test_a_photo_that_will_not_copy_waits_for_the_next_read(box, monkeypatch):
+    from app.release_plan import dropbox
+
+    def broken(path, size):
+        raise dropbox.DropboxError("Dropbox answered 500 to a download")
+    monkeypatch.setattr(dropbox, "photo", broken)
+    out = sync.doubles("S27")
+    assert out == {"photos": 0, "copied": 0, "pending": 1, "failed": 1}
+    assert "could not be copied" in box["error"]
+
+
+def test_only_so_many_are_copied_at_once(box, monkeypatch):
+    many = [entry(f"S27 X/S27-KATE STRIPED V COTTON/S27 KATE STRIPED V CT CAPRICE PINK D H{n:04}.jpg",
+                  f"h{n}") for n in range(5)]
+    monkeypatch.setattr(sync, "DOUBLES_PER_READ", 2)
+    from app.release_plan import dropbox
+    monkeypatch.setattr(dropbox, "list_folder", lambda folder: (many, "c1"))
+    assert sync.doubles("S27") == {"photos": 2, "copied": 2, "pending": 3, "failed": 0}
+    assert sync.doubles("S27") == {"photos": 4, "copied": 2, "pending": 1, "failed": 0}
+
+
+def test_dropbox_down_is_recorded_and_raised(box, monkeypatch):
+    from app.release_plan import dropbox
+
+    def down(folder):
+        raise dropbox.DropboxError("Dropbox refused the app's sign-in (400)")
+    monkeypatch.setattr(dropbox, "list_folder", down)
+    with pytest.raises(sync.SyncError) as e:
+        sync.doubles("S27")
+    assert e.value.status == 502 and "sign-in" in box["error"]
+
+
+def test_no_dropbox_or_a_read_under_way_does_nothing(box, monkeypatch):
+    from app.release_plan import dropbox
+    monkeypatch.setattr(store, "doubles_lock", lambda sid: contextlib.nullcontext(False))
+    assert sync.doubles("S27") is None and box["fetched"] == []
+    monkeypatch.setattr(dropbox, "configured", lambda: False)
+    assert sync.doubles("S27") is None

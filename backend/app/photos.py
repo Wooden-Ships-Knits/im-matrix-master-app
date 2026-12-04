@@ -67,9 +67,10 @@ def put(name: str, data: bytes, content_type: str = "image/jpeg") -> None:
         _bucket().blob(f"{PREFIX}/{name}").upload_from_string(
             data, content_type=content_type)
         return
-    folder = Path(settings.upload_dir)
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / name).write_bytes(data)
+    # A name can carry its folder (s27/release-plan/…), which may not be there yet.
+    path = Path(settings.upload_dir) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
 
 
 def names(folder: str) -> list[str]:
