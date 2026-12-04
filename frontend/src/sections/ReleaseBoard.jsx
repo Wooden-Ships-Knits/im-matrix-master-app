@@ -11,6 +11,11 @@ import DoublePhotos from './DoublePhotos.jsx';
  * style is dragged onto a release and a collection; dragged between them
  * to move it; dragged back onto the library, or ×, to take it off.
  *
+ * A release reads like the team's release-plan sheet: each style a column,
+ * its SY colours down it, each a photo over a box with the style and the
+ * colour — blue for a repeat colour, white for a new one, the sheet's own
+ * legend (REPEAT COLOR).
+ *
  * What is placed here IS the release plan — the release view, /api/v1 and
  * the Blast Planner all read it (release_plan/store.py, board()). Every
  * drop is saved at once; the board is redrawn from the server after it.
@@ -166,6 +171,11 @@ export default function ReleaseBoard({ season, onChanged }) {
 
       {/* ---- the releases ---- */}
       <div className="rpb-releases">
+        <p className="rpb-key">
+          <span className="rpb-key-box is-repeat">REPEAT COLOR</span>
+          <span className="rpb-key-box is-new">NEW COLOR</span>
+          Each style is a column with its SY colours down it. Drag a column to move the style; × takes it off.
+        </p>
         {releases.map((r) => {
           const zones = r.collections.length ? [...r.collections, ''] : [''];
           const count = zones.reduce((n, c) => n + (inZone[zoneId(r.key, c)]?.length || 0), 0);
@@ -187,19 +197,14 @@ export default function ReleaseBoard({ season, onChanged }) {
                       <div className="rpb-zone-name">
                         {c || (r.collections.length ? 'No collection' : 'Styles')}
                       </div>
-                      <ul className="rpb-placed">
+                      <ul className="rpb-sheet">
                         {items.map((p) => {
                           const s = byId[p.style_id];
                           if (!s) return null;
                           return (
-                            <li key={p.style_id} className={`rpb-chip${p.gone ? ' is-gone' : ''}`}
-                              draggable onDragStart={(e) => startDrag(e, p.style_id, p.release_key)}
-                              title={p.gone ? 'Its release is no longer in the calendar' : s.name}>
-                              <Thumb url={cardPhoto(s).url} />
-                              <span className="rpb-chip-name">{s.name}</span>
-                              <button type="button" aria-label={`Take ${s.name} off`}
-                                onClick={() => remove(p.style_id, p.release_key)}><X size={13} /></button>
-                            </li>
+                            <StyleColumn key={p.style_id} s={s} gone={p.gone}
+                              onDragStart={(e) => startDrag(e, p.style_id, p.release_key)}
+                              onRemove={() => remove(p.style_id, p.release_key)} />
                           );
                         })}
                       </ul>
@@ -213,6 +218,38 @@ export default function ReleaseBoard({ season, onChanged }) {
         })}
       </div>
     </div>
+  );
+}
+
+// A style on a release, as the sheet draws it: a column, one cell per SY
+// colour down it — the colour's photo, and under it a box with the style
+// and the colour, blue when the colour is a repeat. A style not on SY shows
+// its own photo once.
+function StyleColumn({ s, gone, onDragStart, onRemove }) {
+  const cells = s.colors.length
+    ? s.colors
+    : [{ name: 'Not on SY', photo_url: cardPhoto(s).url, new: true, off: true }];
+  return (
+    <li className={`rpb-col${gone ? ' is-gone' : ''}`} draggable onDragStart={onDragStart}
+      title={gone ? 'Its release is no longer in the calendar' : `Drag ${s.name} to move it`}>
+      <button type="button" className="rpb-col-x" aria-label={`Take ${s.name} off`}
+        onClick={onRemove}><X size={13} /></button>
+      {cells.map((c, i) => (
+        <div key={`${i}-${c.name}`} className="rpb-cell">
+          <div className="rpb-cell-photo">
+            {c.photo_url
+              ? <img src={c.photo_url} alt={`${s.name} in ${c.name}`} loading="lazy" draggable="false" />
+              : <span>No photo</span>}
+          </div>
+          <div className={`rpb-cell-label${c.off ? '' : c.new ? ' is-new' : ' is-repeat'}`}
+            title={c.off ? undefined : `${c.name} — ${c.new ? 'new colour' : 'repeat colour'}`}>
+            <b>{s.name}</b>
+            <span>{c.name}</span>
+          </div>
+        </div>
+      ))}
+      <DoublePhotos style={s} max={2} />
+    </li>
   );
 }
 
