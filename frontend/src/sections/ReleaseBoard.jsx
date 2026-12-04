@@ -38,6 +38,16 @@ const zoneId = (key, collection) => `${key}::${collection || ''}`;
 const OPEN_AFTER_MS = 450;
 // Today as the calendar writes it, in the reader's own day.
 const todayIso = () => new Date().toLocaleDateString('sv-SE');
+// The library's width, dragged by the bar beside it and kept in this browser.
+const LIB_KEY = 'im-master:release-plan-library-width';
+const LIB_DEFAULT = 440;
+const LIB_MIN = 300;
+const libMax = () => Math.max(LIB_MIN, Math.min(900, Math.round(window.innerWidth * 0.6)));
+const clampLib = (w) => Math.min(Math.max(Math.round(w), LIB_MIN), libMax());
+const readLib = () => {
+  try { return clampLib(Number(localStorage.getItem(LIB_KEY)) || LIB_DEFAULT); } catch { return LIB_DEFAULT; }
+};
+const keepLib = (w) => { try { localStorage.setItem(LIB_KEY, String(w)); } catch { /* fine */ } };
 
 export default function ReleaseBoard({ season, onChanged }) {
   const toast = useToast();
@@ -49,6 +59,31 @@ export default function ReleaseBoard({ season, onChanged }) {
   const [tab, setTab] = useState(null);         // the open release's key
   const [zoneTab, setZoneTab] = useState({});   // {release key: its open collection}
   const [menu, setMenu] = useState(null);       // the box whose legend is being chosen
+  const [libWidth, setLibWidth] = useState(readLib);
+  const resizing = useRef(null);
+  // Dragging the bar: the library follows the pointer; let go, and it is kept.
+  const startResize = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    resizing.current = { x: e.clientX, w: libWidth };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const moveResize = (e) => {
+    if (!resizing.current) return;
+    setLibWidth(clampLib(resizing.current.w + e.clientX - resizing.current.x));
+  };
+  const endResize = () => {
+    if (!resizing.current) return;
+    resizing.current = null;
+    setLibWidth((w) => { keepLib(w); return w; });
+  };
+  const keyResize = (e) => {
+    const step = { ArrowLeft: -20, ArrowRight: 20 }[e.key];
+    if (e.key === 'Home') { e.preventDefault(); setLibWidth(LIB_DEFAULT); keepLib(LIB_DEFAULT); return; }
+    if (step === undefined) return;
+    e.preventDefault();
+    setLibWidth((w) => { const n = clampLib(w + step); keepLib(n); return n; });
+  };
   const openZoneOf = (key, c) => setZoneTab((z) => ({ ...z, [key]: c }));
   const tabRefs = useRef({});
   const opening = useRef(null);                 // {key, timer} while a drag rests on a tab
@@ -250,7 +285,8 @@ export default function ReleaseBoard({ season, onChanged }) {
   };
 
   return (
-    <div className="rpb" onDragEnd={() => { stopOpening(); setOver(null); }}>
+    <div className="rpb" style={{ '--lib-w': `${libWidth}px` }}
+      onDragEnd={() => { stopOpening(); setOver(null); }}>
       {/* ---- the library ---- */}
       <aside className={`card rpb-lib${over === 'library' ? ' is-over' : ''}`}
         aria-label="Style library"
@@ -292,6 +328,17 @@ export default function ReleaseBoard({ season, onChanged }) {
           {shown.length === 0 && <li className="result-count">No style matches.</li>}
         </ul>
       </aside>
+
+      {/* The bar between the library and the releases: drag it to widen the
+          library, or use the arrow keys; double-click puts it back. */}
+      <div className="rpb-resize" role="separator" aria-orientation="vertical"
+        aria-label="Library width" aria-valuenow={libWidth} aria-valuemin={LIB_MIN} aria-valuemax={900}
+        tabIndex={0} title="Drag to widen the library · double-click to reset"
+        onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize}
+        onPointerCancel={endResize} onKeyDown={keyResize}
+        onDoubleClick={() => { setLibWidth(LIB_DEFAULT); keepLib(LIB_DEFAULT); }}>
+        <span aria-hidden="true" />
+      </div>
 
       {/* ---- the releases ---- */}
       <div className="rpb-releases">
