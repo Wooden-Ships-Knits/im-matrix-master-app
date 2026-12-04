@@ -73,6 +73,16 @@ class Settings(BaseSettings):
     shopify_client_id: str = ""
     shopify_client_secret: str = ""
 
+    # The Salesforce upload (spec docs/superpowers/specs/2026-12-02-sf-upload-in-pdm-design.md §4.4):
+    # the batch store, one folder per season (F27/, F27 SWATCH/), on the named
+    # volume im2sf-data. The engine's own settings — IM2SF_UPLOADS_ENABLED,
+    # IM2SF_TARGET, IM2SF_SF_*, IM2SF_SEASONS_DIR — are read by backend/im2sf
+    # from the environment on every call, not here: the upload hold has to
+    # follow the environment, never a copy made at startup.
+    im2sf_data_dir: str = "/app/data/im2sf"
+    # The biggest IM workbook the upload section takes (spec §9: 422 above it).
+    im2sf_max_im_mb: int = 32
+
     @property
     def read_token_entries(self) -> list[str]:
         """The read-only tokens, as the consumers send them."""
