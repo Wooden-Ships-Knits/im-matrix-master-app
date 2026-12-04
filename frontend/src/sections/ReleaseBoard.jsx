@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useToast } from '../components/ui.jsx';
 import { cardPhoto, fmtTab } from '../releasePlan.js';
+import DoublePhotos from './DoublePhotos.jsx';
 
 /**
  * The planning board: the season's SY-AV styles on the left, the Marketing
@@ -140,7 +141,8 @@ export default function ReleaseBoard({ season, onChanged }) {
               onChange={(e) => setQuery(e.target.value)} aria-label="Search styles" />
           </label>
           <p className="rpb-legend">
-            Colours: <b className="is-repeat">R</b> repeat colour · <b className="is-new">N</b> new colour.
+            Colours: <b className="is-repeat">R</b> repeat colour · <b className="is-new">N</b> new colour
+            · <b className="rp-d">D</b> double photo, from Dropbox.
             Drag a style onto a release; drag it back here, or ×, to take it off.
           </p>
           <label className="rpb-free">
@@ -219,8 +221,9 @@ function Thumb({ url }) {
     : <i className="rpb-thumb" aria-hidden="true" />;
 }
 
-// One style in the library: its photo, name, whether it is a repeat, and
-// each SY colour with its own photo and whether that colour is new.
+// One style in the library: its photo, name, whether it is a repeat, each
+// SY colour with its own photo and whether that colour is new, and the
+// double photos it is in.
 function LibraryItem({ s, times, onDragStart }) {
   return (
     <li className={`rpb-item${times ? ' is-placed' : ''}`} draggable onDragStart={onDragStart}
@@ -244,6 +247,7 @@ function LibraryItem({ s, times, onDragStart }) {
             </li>
           ))}
         </ul>
+        <DoublePhotos style={s} max={3} />
       </div>
     </li>
   );
