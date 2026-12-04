@@ -296,8 +296,9 @@ export default function ReleaseBoard({ season, onChanged }) {
 
 // A style on a release, as the sheet draws it: a column, one cell per SY
 // colour down it — the colour's photo, and under it a box with the style
-// and the colour, blue when the colour is a repeat. A style not on SY shows
-// its own photo once.
+// and the colour, blue when the colour is a repeat. Every cell is the same
+// height (styles.css, --cell-h), so the rows line up across the columns. A
+// style not on SY shows its own photo once.
 function StyleColumn({ s, gone, onDragStart, onRemove }) {
   const cells = s.colors.length
     ? s.colors
@@ -315,13 +316,15 @@ function StyleColumn({ s, gone, onDragStart, onRemove }) {
               : <span>No photo</span>}
           </div>
           <div className={`rpb-cell-label${c.off ? '' : c.new ? ' is-new' : ' is-repeat'}`}
-            title={c.off ? undefined : `${c.name} — ${c.new ? 'new colour' : 'repeat colour'}`}>
+            title={`${s.name} · ${c.name}${c.off ? '' : ` — ${c.new ? 'new colour' : 'repeat colour'}`}`}>
             <b>{s.name}</b>
             <span>{c.name}</span>
           </div>
         </div>
       ))}
-      <DoublePhotos style={s} max={2} />
+      {s.double_photos?.length > 0 && (
+        <div className="rpb-cell rpb-cell-doubles"><DoublePhotos style={s} max={2} /></div>
+      )}
     </li>
   );
 }
