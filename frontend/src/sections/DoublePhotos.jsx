@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PhotoViewer from '../components/PhotoViewer.jsx';
-import { doubleLabel, headerDoubles } from '../releasePlan.js';
+import { doubleLabel } from '../releasePlan.js';
 
 /**
  * A style's double photos: the shoot's pictures of two styles or more (or
@@ -49,18 +49,25 @@ export default function DoublePhotos({ style, max = 4 }) {
 const inColours = (p) => (p.colours?.length ? `${p.name} in ${p.colours.join(' and ')}` : p.name);
 
 /**
- * One double photo, as large as its tile: marked D; a burst of frames steps
- * through with ‹ ›; a click shows it full size. On paper, the first frame
- * and nothing to click.
+ * A double photo slot over a style's colours on the board: the photo picked
+ * for it, else the first offered (releasePlan.js, styleDoubles) from
+ * `start`. ‹ › go through the style's other double photos; "Use this" picks
+ * the one shown for the slot, "Picked" lets it go. A click on the photo
+ * shows it full size. On paper, just the photo.
  */
-export function DoubleHead({ group, printOnly = false }) {
-  const [at, setAt] = useState(0);
+export function DoubleHead({ photos, start = 0, picked = null, onPick, printOnly = false }) {
+  const first = () => {
+    const at = picked ? photos.findIndex((p) => p.photo_url === picked) : -1;
+    return at >= 0 ? at : Math.min(start, Math.max(photos.length - 1, 0));
+  };
+  const [at, setAt] = useState(first);
   const [open, setOpen] = useState(false);
-  if (!group) return <div className="rpb-dh is-empty" aria-hidden="true" />;
-  const frames = group.photos;
-  const cur = frames[at % frames.length];
-  const label = group.people.map(inColours).join(', with ');
-  const step = (n) => setAt((i) => (i + n + frames.length) % frames.length);
+  useEffect(() => { setAt(first()); }, [picked, photos.length]);
+  if (!photos.length) return <div className="rpb-dh is-empty" aria-hidden="true" />;
+  const cur = photos[at % photos.length];
+  const label = cur.people.map(inColours).join(', with ');
+  const step = (n) => setAt((i) => (i + n + photos.length) % photos.length);
+  const isPicked = picked === cur.photo_url;
   return (
     <div className="rpb-dh">
       <button type="button" className="rpb-dh-photo" disabled={printOnly} title={label}
@@ -69,55 +76,28 @@ export function DoubleHead({ group, printOnly = false }) {
           draggable="false" />
         <b className="rp-d" aria-hidden="true">D</b>
       </button>
-      {!printOnly && frames.length > 1 && (
-        <div className="rpb-dh-step">
-          <button type="button" aria-label="Previous frame" onClick={() => step(-1)}>‹</button>
-          <span>{(at % frames.length) + 1}/{frames.length}</span>
-          <button type="button" aria-label="Next frame" onClick={() => step(1)}>›</button>
+      {!printOnly && (
+        <div className="rpb-dh-bar">
+          {onPick && (
+            <button type="button" className={`rpb-dh-pick${isPicked ? ' on' : ''}`}
+              title={isPicked ? 'Picked for this release — click to let it choose again' : 'Show this photo here'}
+              onClick={() => onPick(isPicked ? null : cur.photo_url)}>
+              {isPicked ? '✓ Picked' : 'Use this'}
+            </button>
+          )}
+          {photos.length > 1 && (
+            <span className="rpb-dh-step">
+              <button type="button" aria-label="Previous double photo" onClick={() => step(-1)}>‹</button>
+              <span>{(at % photos.length) + 1}/{photos.length}</span>
+              <button type="button" aria-label="Next double photo" onClick={() => step(1)}>›</button>
+            </span>
+          )}
         </div>
       )}
       {open && (
         <PhotoViewer src={cur.photo_url}
           label={`Double photo${cur.shoot ? ` (${cur.shoot} shoot)` : ''} — ${label}`}
           onClose={() => setOpen(false)} />
-      )}
-    </div>
-  );
-}
-
-/**
- * The double photos over a collection, as the sheet has its pictures of
- * two models above the styles: one tile per pair of styles and colours
- * (releasePlan.js, headerDoubles), the pairs showing the most of the
- * release first, each as wide as the columns of the styles in it — two
- * styles, two columns. The first `max`, then the rest on asking.
- */
-export function DoubleStrip({ styles, release, max = 6, printOnly = false }) {
-  const [all, setAll] = useState(false);
-  const groups = headerDoubles(styles, release);
-  if (!groups.length) return null;
-  const shown = all && !printOnly ? groups : groups.slice(0, max);
-  const rest = groups.length - max;
-  return (
-    <div className="rpb-dstrip-wrap">
-      <ul className="rpb-dstrip" aria-label="Double photos">
-        {shown.map((g) => (
-          <li key={g.key} className="rpb-dtile"
-            style={{ gridColumn: `span ${Math.min(Math.max(g.people.length, 1), 4)}` }}>
-            <DoubleHead group={g} printOnly={printOnly} />
-            <span className="rpb-dhead-who">
-              {g.people.map((p) => (
-                <span key={p.style_id} className={p.here ? undefined : 'is-elsewhere'}>{inColours(p)}</span>
-              ))}
-              {g.photos[0]?.shoot && <em>{g.photos[0].shoot} shoot</em>}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {!printOnly && rest > 0 && (
-        <button type="button" className="rpb-dstrip-more" onClick={() => setAll((v) => !v)}>
-          {all ? 'Fewer double photos' : `+${rest} more double photo${rest === 1 ? '' : 's'}`}
-        </button>
       )}
     </div>
   );

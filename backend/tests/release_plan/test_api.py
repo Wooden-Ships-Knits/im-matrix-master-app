@@ -267,3 +267,18 @@ def test_printing_a_release_is_its_print_date(client, monkeypatch, board_store):
     assert r.status_code == 200 and r.json() == {"release": "cal-4685", "printed_at": "2026-12-04T06:00:00Z"}
     assert client.post("/api/release-plan/board/printed", json={"season": "S27", "release": "cal-1"},
                        headers=h).status_code == 404
+
+
+def test_a_double_photo_is_picked_over_a_style(client, monkeypatch, board_store):
+    saved = {}
+    monkeypatch.setattr(store, "is_double_of", lambda sid, style, url: url == "/uploads/s27/doubles/x.jpg")
+    monkeypatch.setattr(store, "set_double_pick", lambda *a: saved.update(args=a))
+    h = operator(monkeypatch)
+    ok = {"season": "S27", "release": "cal-4685", "style_id": 668, "slot": 1}
+    r = client.post("/api/release-plan/board/double", json={**ok, "photo_url": "/uploads/s27/doubles/x.jpg"}, headers=h)
+    assert r.status_code == 200 and saved["args"][2:] == (668, 1, "/uploads/s27/doubles/x.jpg")
+    assert client.post("/api/release-plan/board/double", json={**ok, "photo_url": None}, headers=h).status_code == 200
+    assert client.post("/api/release-plan/board/double", json={**ok, "photo_url": "/elsewhere.jpg"},
+                       headers=h).status_code == 400
+    assert client.post("/api/release-plan/board/double", json={**ok, "slot": 5, "photo_url": None},
+                       headers=h).status_code == 400

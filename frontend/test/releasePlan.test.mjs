@@ -6,8 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  boxLegend, doubleLabel, fmtDay, fmtRelease, fmtSheetDate, headerDoubles, LEGEND, problemText,
-  splitByDate,
+  boxLegend, doubleLabel, fmtDay, fmtRelease, fmtSheetDate, LEGEND, problemText,
+  splitByDate, styleDoubles,
 } from '../src/releasePlan.js';
 
 test('a day reads the same in every time zone', () => {
@@ -110,20 +110,11 @@ test('dates as the sheet writes them', () => {
   assert.equal(fmtSheetDate(null), '');
 });
 
-test('a collection is headed by the doubles that show most of the release', () => {
-  const tee = { style_id: 1, name: 'FLAG V TEE COTTON', double_photos: [
-    { photo_url: '/a1.jpg', shoot: 'S26', colours: ['FLAG'], with: [{ style_id: 2, name: 'LOBSTER ROLL', colours: [] }] },
-    { photo_url: '/a2.jpg', shoot: 'S26', colours: ['FLAG'], with: [{ style_id: 2, name: 'LOBSTER ROLL', colours: [] }] },
-    { photo_url: '/b.jpg', shoot: 'F26', colours: ['FLAG'], with: [] },
+test('a style offers its two-colour double photos first', () => {
+  const maui = { style_id: 4, name: 'MAUI V CHUNKY', double_photos: [
+    { photo_url: '/flat.jpg', shoot: 'S26', colours: ['KHAKI'], with: [] },
+    { photo_url: '/two.jpg', shoot: 'S25', colours: ['BREAKER WHITE', 'SUN GLOW'], with: [] },
+    { photo_url: '/pair.jpg', shoot: 'S26', colours: ['BLACK'], with: [{ style_id: 7, name: 'X', colours: [] }] },
   ] };
-  const lobster = { style_id: 2, name: 'LOBSTER ROLL', double_photos: [
-    { photo_url: '/a1.jpg', shoot: 'S26', colours: [], with: [{ style_id: 1, name: 'FLAG V TEE COTTON', colours: ['FLAG'] }] },
-    { photo_url: '/c.jpg', shoot: 'S25', colours: [], with: [{ style_id: 9, name: 'ELSEWHERE', colours: [] }] },
-  ] };
-  const got = headerDoubles([tee, lobster], new Set([1, 2]));
-  // The two frames of the pair are one group, first; then the others.
-  assert.deepEqual(got.map((g) => [g.photos.map((p) => p.photo_url), g.score]),
-    [[['/a1.jpg', '/a2.jpg'], 2], [['/b.jpg'], 1], [['/c.jpg'], 1]]);
-  assert.deepEqual(got[0].people.map((x) => x.name), ['FLAG V TEE COTTON', 'LOBSTER ROLL']);
-  assert.equal(got[2].people.find((x) => x.style_id === 9).here, false);
+  assert.deepEqual(styleDoubles(maui, new Set([4, 7])).map((d) => d.photo_url), ['/two.jpg', '/pair.jpg', '/flat.jpg']);
 });

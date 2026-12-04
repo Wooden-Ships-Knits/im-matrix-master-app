@@ -264,6 +264,12 @@ export const api = {
     request('/api/release-plan/board/legend', {
       method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, colour, legend }),
     }),
+  // The double photo over a style's colours on a release, in slot 0 or 1;
+  // null lets the slot fill itself again.
+  pickDouble: (season, release, styleId, slot, photoUrl) =>
+    request('/api/release-plan/board/double', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, slot, photo_url: photoUrl }),
+    }),
   // A release printed from the board: its PRINT DATE.
   releasePrinted: (season, release) =>
     request('/api/release-plan/board/printed', { method: 'POST', body: JSON.stringify({ season, release }) }),

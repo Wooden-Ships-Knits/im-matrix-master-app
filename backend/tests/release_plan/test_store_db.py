@@ -187,3 +187,16 @@ def test_colour_marks_and_when_a_release_was_changed_and_printed(s99):
     printed = store.mark_printed(sid, "cal-78")
     r78 = next(r for r in store.board("S99")["releases"] if r["key"] == "cal-78")
     assert r78["updated_at"] and r78["printed_at"] == printed
+
+
+def test_a_picked_double_photo_is_kept_and_let_go(s99):
+    sid, ((a, _, _), _) = s99
+    store.save_plan(sid, build.build(None, "S99", [], calendar=[
+        {"id": "77", "type": "release", "date": "2099-01-02", "name": "R"}]))
+    store.set_double_pick(sid, "cal-77", a, 0, "/uploads/s99/doubles/x.jpg")
+    assert store.double_picks(sid) == [{"release_key": "cal-77", "style_id": a, "slot": 0,
+                                        "photo_url": "/uploads/s99/doubles/x.jpg"}]
+    assert store.board("S99")["picks"][0]["photo_url"] == "/uploads/s99/doubles/x.jpg"
+    store.set_double_pick(sid, "cal-77", a, 0, None)
+    assert store.double_picks(sid) == []
+    assert store.is_double_of(sid, a, "/uploads/s99/doubles/x.jpg") is False

@@ -4,9 +4,9 @@ import { Printer, Search, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useToast } from '../components/ui.jsx';
 import {
-  boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey,
+  boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey, styleDoubles,
 } from '../releasePlan.js';
-import DoublePhotos, { DoubleStrip } from './DoublePhotos.jsx';
+import DoublePhotos, { DoubleHead } from './DoublePhotos.jsx';
 
 /**
  * The planning board: the season's SY-AV styles on the left, the Marketing
@@ -105,6 +105,12 @@ export default function ReleaseBoard({ season, onChanged }) {
   const library = board?.library || [];
   const marks = useMemo(() => Object.fromEntries((board?.marks || []).map((m) => [
     `${m.release_key}|${m.style_id}|${m.colour}`, m])), [board]);
+  // {"release|style": [slot 0 url, slot 1 url]}: the double photos picked.
+  const picks = useMemo(() => {
+    const out = {};
+    (board?.picks || []).forEach((p) => { (out[`${p.release_key}|${p.style_id}`] ||= [])[p.slot] = p.photo_url; });
+    return out;
+  }, [board]);
 
   const byId = useMemo(() => Object.fromEntries(library.map((s) => [s.style_id, s])), [library]);
   const placed = board?.placed || [];
@@ -150,6 +156,14 @@ export default function ReleaseBoard({ season, onChanged }) {
     api.unplaceStyle(season, key, styleId).then(saved, failed);
   };
 
+  const pickDouble = (release, styleId, slot, url) => {
+    setBoard((b) => ({
+      ...b,
+      picks: [...(b.picks || []).filter((p) => !(p.release_key === release && p.style_id === styleId
+        && p.slot === slot)), ...(url ? [{ release_key: release, style_id: styleId, slot, photo_url: url }] : [])],
+    }));
+    api.pickDouble(season, release, styleId, slot, url).then(saved, failed);
+  };
   const setLegend = (release, styleId, colour, legend) => {
     setMenu(null);
     setBoard((b) => {
@@ -451,11 +465,13 @@ export default function ReleaseBoard({ season, onChanged }) {
                   return (
                     <div key={c || '-'} role={zones.length > 1 ? 'tabpanel' : undefined} {...zoneProps(r.key, c)}>
                       {zones.length === 1 && <div className="rpb-zone-name">{zoneName(c)}</div>}
-                      <ZoneSheet items={items} byId={byId} release={releaseIds}
-                        column={(p) => {
+                      <ZoneSheet items={items} byId={byId}
+                        block={(p, heads) => {
                           const s = byId[p.style_id];
                           return (
-                            <StyleColumn key={p.style_id} s={s} gone={p.gone}
+                            <StyleBlock key={p.style_id} s={s} gone={p.gone} heads={heads} release={releaseIds}
+                              picks={picks[`${p.release_key}|${p.style_id}`]}
+                              onPickDouble={(slot, url) => pickDouble(p.release_key, p.style_id, slot, url)}
                               releaseKey={p.release_key} marks={marks}
                               menu={menu?.release === p.release_key && menu?.styleId === p.style_id ? menu : null}
                               onMenu={(colour) => setMenu(colour
@@ -476,103 +492,119 @@ export default function ReleaseBoard({ season, onChanged }) {
       </div>
       {printing && createPortal(
         <ReleasePrint release={printing.release} at={printing.at} season={season}
-          inZone={inZone} byId={byId} marks={marks} />, document.body)}
+          inZone={inZone} byId={byId} marks={marks} picks={picks} />, document.body)}
     </div>
   );
 }
 
-// A style on a release, as the sheet draws it: a column, one cell per SY
-// colour down it — the colour's photo, and under it a box with the style
-// and the colour, blue when the colour is a repeat. Every cell is the same
-// height (styles.css, --cell-h), so the rows line up across the columns. A
-// style not on SY shows its own photo once.
-function StyleColumn({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDragStart, onRemove,
-  printOnly = false }) {
+// A style on a release, as the sheet draws it: a block of its own — its
+// double photos across the top (two people, two colours: two columns
+// each), its SY colours under them, left to right and down, each a photo
+// over a box with the style and the colour in its legend colour. Two
+// colours side by side for up to six, three for more; the photos fill the
+// width. Every cell is one height (styles.css, --cell-h), so blocks side by
+// side line up; a block with no double photo keeps the row, empty, when
+// others in the collection have one.
+const blockColumns = (n) => (n <= 2 ? Math.max(n, 1) : n <= 6 ? 2 : 3);
+
+function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDragStart, onRemove,
+  release, heads, picks, onPickDouble, printOnly = false }) {
   const cells = s.colors.length
     ? s.colors
     : [{ name: 'Not on SY', photo_url: cardPhoto(s).url, new: true, off: true }];
-  if (printOnly) {
-    // On paper: the photos and the boxes in their legend colours, nothing to click.
-    return (
-      <li className="rpb-col">
-        {cells.map((c, i) => {
-          const fill = c.off ? undefined
-            : (legendByKey[boxLegend(marks, releaseKey, s.style_id, c.name, c.new).key] || legendByKey.new).fill;
-          return (
-            <div key={`${i}-${c.name}`} className="rpb-cell">
-              <div className="rpb-cell-photo">
-                {c.photo_url ? <img src={c.photo_url} alt="" /> : <span>No photo</span>}
-              </div>
-              <div className="rpb-cell-label" style={fill ? { background: fill } : undefined}>
-                <b>{s.name}</b>
-                <span>{c.name}</span>
-              </div>
-            </div>
-          );
-        })}
-      </li>
-    );
+  const cols = blockColumns(cells.length);
+  // The double photo slots across the top, two columns each until the
+  // width is filled; each shows the photo picked for it, else the next one
+  // offered (releasePlan.js, styleDoubles).
+  const photos = heads ? styleDoubles(s, release) : [];
+  const slots = [];
+  let left = photos.length ? cols : 0;
+  while (left > 0 && slots.length < 2) {
+    const span = Math.min(2, left);
+    slots.push(span);
+    left -= span;
   }
+  const fill = (cols - (cells.length % cols)) % cols;
   const said = { sheet: 'copied from the sheet', manual: 'set on the board', sy: 'from SY-AV' };
+  const box = (c) => {
+    if (c.off) {
+      return (
+        <div className="rpb-cell-label" title={`${s.name} · ${c.name}`}>
+          <b>{s.name}</b>
+          <span>{c.name}</span>
+        </div>
+      );
+    }
+    const lg = boxLegend(marks, releaseKey, s.style_id, c.name, c.new);
+    const def = legendByKey[lg.key] || legendByKey.new;
+    if (printOnly) {
+      return (
+        <div className="rpb-cell-label" style={{ background: def.fill }}>
+          <b>{s.name}</b>
+          <span>{c.name}</span>
+        </div>
+      );
+    }
+    const open = menu?.colour === c.name;
+    return (
+      <div className="rpb-cell-legend">
+        <button type="button" className={`rpb-cell-label is-pick${lg.source === 'sy' ? '' : ' is-marked'}`}
+          style={{ background: def.fill }} aria-haspopup="menu" aria-expanded={open}
+          title={`${s.name} · ${c.name} — ${def.label} (${said[lg.source]}). Click to change.`}
+          onClick={() => onMenu(open ? null : c.name)}>
+          <b>{s.name}</b>
+          <span>{c.name}</span>
+        </button>
+        {open && <LegendMenu current={lg} onPick={(key) => onLegend(c.name, key)} onClose={() => onMenu(null)} />}
+      </div>
+    );
+  };
   return (
-    <li className={`rpb-col${gone ? ' is-gone' : ''}`} draggable onDragStart={onDragStart}
-      title={gone ? 'Its release is no longer in the calendar' : `Drag ${s.name} to move it`}>
-      <button type="button" className="rpb-col-x" aria-label={`Take ${s.name} off`}
-        onClick={onRemove}><X size={13} /></button>
+    <li className={`rpb-sblock${heads ? ' has-head' : ''}${gone ? ' is-gone' : ''}`}
+      style={{ '--n': cols }} draggable={!printOnly} onDragStart={printOnly ? undefined : onDragStart}
+      title={printOnly ? undefined : gone ? 'Its release is no longer in the calendar' : `Drag ${s.name} to move it`}>
+      {!printOnly && (
+        <button type="button" className="rpb-col-x" aria-label={`Take ${s.name} off`}
+          onClick={onRemove}><X size={13} /></button>
+      )}
+      {heads && slots.map((span, k) => (
+        <div key={`slot-${k}`} className="rpb-sblock-dh" style={{ gridColumn: `span ${span}` }}>
+          <DoubleHead photos={photos} start={k} picked={picks?.[k] || null} printOnly={printOnly}
+            onPick={onPickDouble ? (url) => onPickDouble(k, url) : undefined} />
+        </div>
+      ))}
+      {heads && (!slots.length || left > 0) && (
+        <div className="rpb-sblock-dh is-empty" aria-hidden="true"
+          style={{ gridColumn: slots.length ? `span ${left}` : '1 / -1' }} />
+      )}
       {cells.map((c, i) => (
         <div key={`${i}-${c.name}`} className="rpb-cell">
           <div className="rpb-cell-photo">
             {c.photo_url
-              ? <img src={c.photo_url} alt={`${s.name} in ${c.name}`} loading="lazy" draggable="false" />
+              ? <img src={c.photo_url} alt={`${s.name} in ${c.name}`} loading={printOnly ? 'eager' : 'lazy'}
+                draggable="false" />
               : <span>No photo</span>}
           </div>
-          {c.off ? (
-            <div className="rpb-cell-label" title={`${s.name} · ${c.name}`}>
-              <b>{s.name}</b>
-              <span>{c.name}</span>
-            </div>
-          ) : (() => {
-            const lg = boxLegend(marks, releaseKey, s.style_id, c.name, c.new);
-            const def = legendByKey[lg.key] || legendByKey.new;
-            const open = menu?.colour === c.name;
-            return (
-              <div className="rpb-cell-legend">
-                <button type="button" className={`rpb-cell-label is-pick${lg.source === 'sy' ? '' : ' is-marked'}`}
-                  style={{ background: def.fill }} aria-haspopup="menu" aria-expanded={open}
-                  title={`${s.name} · ${c.name} — ${def.label} (${said[lg.source]}). Click to change.`}
-                  onClick={() => onMenu(open ? null : c.name)}>
-                  <b>{s.name}</b>
-                  <span>{c.name}</span>
-                </button>
-                {open && (
-                  <LegendMenu current={lg} onPick={(key) => onLegend(c.name, key)} onClose={() => onMenu(null)} />
-                )}
-              </div>
-            );
-          })()}
+          {box(c)}
         </div>
       ))}
+      {Array.from({ length: fill }, (_, i) => <div key={`fill-${i}`} className="rpb-cell is-fill" aria-hidden="true" />)}
     </li>
   );
 }
 
-// A collection as the sheet lays it out: its double photos across the top,
-// each as wide as its styles' columns, then the style columns in the
-// board's order, on the same column width.
-function ZoneSheet({ items, byId, release, column, printOnly = false }) {
+// A collection as the sheet lays it out: a block per style, side by side
+// and wrapping, each under its own double photos. When no style in it has
+// one, no row for them at all.
+function ZoneSheet({ items, byId, block }) {
   const placed = items.filter((p) => byId[p.style_id]);
-  return (
-    <div className="rpb-zsheet">
-      <DoubleStrip styles={placed.map((p) => byId[p.style_id])} release={release}
-        max={printOnly ? 4 : 6} printOnly={printOnly} />
-      <ul className="rpb-sheet">{placed.map(column)}</ul>
-    </div>
-  );
+  const heads = placed.some((p) => byId[p.style_id].double_photos?.length);
+  return <ul className="rpb-sblocks">{placed.map((p) => block(p, heads))}</ul>;
 }
 
 // A release on paper, as the sheet's tab printed: its title, the legend,
 // LAST UPDATE and PRINT DATE, then every collection with its styles.
-function ReleasePrint({ release: r, at, season, inZone, byId, marks }) {
+function ReleasePrint({ release: r, at, season, inZone, byId, marks, picks }) {
   const zones = r.collections.length ? [...r.collections, ''] : [''];
   const releaseIds = new Set(zones.flatMap((c) => (inZone[zoneId(r.key, c)] || []).map((p) => p.style_id)));
   const when = r.unscheduled ? 'NO DATE' : fmtRelease(r.date, r.end_date).toUpperCase();
@@ -594,9 +626,10 @@ function ReleasePrint({ release: r, at, season, inZone, byId, marks }) {
         return (
           <section key={c || '-'} className="rp-print-zone">
             {r.collections.length > 0 && <h2>{c || 'No collection'}</h2>}
-            <ZoneSheet items={items} byId={byId} release={releaseIds} printOnly
-              column={(p) => (
-                <StyleColumn key={p.style_id} s={byId[p.style_id]} releaseKey={r.key} marks={marks} printOnly />
+            <ZoneSheet items={items} byId={byId}
+              block={(p, heads) => (
+                <StyleBlock key={p.style_id} s={byId[p.style_id]} releaseKey={r.key} marks={marks}
+                  heads={heads} release={releaseIds} picks={picks[`${r.key}|${p.style_id}`]} printOnly />
               )} />
           </section>
         );
