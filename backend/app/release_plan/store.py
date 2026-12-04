@@ -66,6 +66,15 @@ def set_source(season_id, spreadsheet_id) -> None:
                     (season_id, spreadsheet_id))
 
 
+def style_collections(season_id) -> dict:
+    """{style id: PDM collection name} for the season."""
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT s.id, c.name FROM styles s
+                       LEFT JOIN collections c ON c.id = s.collection_id
+                       WHERE s.season_id = %s""", (season_id,))
+        return dict(cur.fetchall())
+
+
 def season_styles(season_id) -> list[dict]:
     """[{id, name, colorways}] — what build.py matches INDEX names against."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
@@ -84,11 +93,11 @@ def save_plan(season_id, plan, colour_photos=()) -> None:
         for r in plan.releases:
             cur.execute("""INSERT INTO release_plans
                                (season_id, key, calendar_id, sheet_gid, name, tabs, date,
-                                end_date, tentative, cancelled, sort_order)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                end_date, tentative, cancelled, sort_order, collections)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                            RETURNING id""",
                         (season_id, r.key, r.calendar_id, r.gid, r.name, r.tabs, r.date,
-                         r.end_date, r.tentative, r.cancelled, r.sort_order))
+                         r.end_date, r.tentative, r.cancelled, r.sort_order, r.collections))
             ids[r.key] = cur.fetchone()[0]
         cur.executemany("""INSERT INTO release_plan_styles
                                (release_plan_id, style_id, slot, sheet_row, tab, sheet_note)
@@ -153,16 +162,59 @@ def save_error(season_id, message) -> None:
                        WHERE season_id = %s""", (message, season_id))
 
 
-def releases(season_id=None, start=None, end=None) -> list[dict]:
-    """Releases with their styles and their SY-AV colours.
+UNSCHEDULED = "unscheduled"     # the board's "No date yet": planned, not dated
 
-    By season (the page; undated last) or by a date range (/api/v1; a
-    release counts when its date…end_date overlaps the range, and undated
-    ones never do).
+# A style's SY-AV colours, each knowing whether it is first in the style's
+# own list. Used wherever a style is drawn with its colours.
+COLOURS_SQL = f"""
+    coalesce((SELECT jsonb_agg(jsonb_build_object(
+                         'name', cw.ws_tag_color, 'photo_url', cw.photo_url,
+                         'first', cw.place = 1)
+                     ORDER BY cw.place)
+              FROM (SELECT c2.*, row_number() OVER (
+                           ORDER BY c2.sort_order, c2.ws_tag_color) AS place
+                    FROM style_colorways c2 WHERE c2.style_id = s.id) cw
+              WHERE {SY_COLOURS}),
+             '[]'::jsonb)"""
 
-    The colours are the ones the SY-AV sheet shows: the release plan is
-    the SY store's. Each knows whether it is FIRST in the style's own list,
-    which is what decides whether the style's photo is its photo.
+
+def _photo_context(cur, season_ids, style_ids):
+    """What the photo rules need: the release-plan photos tagged with each
+    style ({style_id: {colour or None: path}}), and the bucket's colour files
+    per season ({season_id: {stem: name}})."""
+    cur.execute("""SELECT DISTINCT ON (t.style_id, coalesce(t.colour, ''))
+                          t.style_id, t.colour, p.path
+                   FROM release_plan_photo_styles t
+                   JOIN release_plan_photos p ON p.id = t.photo_id
+                   WHERE t.style_id = ANY(%s)
+                   ORDER BY t.style_id, coalesce(t.colour, ''), p.uploaded_at DESC, p.id DESC""",
+                (list(style_ids),))
+    tagged = {}
+    for t in cur.fetchall():
+        tagged.setdefault(t["style_id"], {})[t["colour"]] = t["path"]
+    cur.execute("""SELECT season_id, colour_photos FROM release_plan_sources
+                   WHERE season_id = ANY(%s)""", (list(season_ids),))
+    files = {f["season_id"]: view.colour_files(f["colour_photos"]) for f in cur.fetchall()}
+    return tagged, files
+
+
+def _with_photos(style, files, tagged) -> dict:
+    """A style's release photo and each colour's photo (view.colour_photos)."""
+    mine = tagged.get(style["style_id"], {})
+    style["release_photo"] = mine.get(None) or next(iter(mine.values()), None)
+    style["colors"] = view.colour_photos(style["photo_url"], style["colors"], files,
+                                         style["name"], style["style_id"],
+                                         {c: u for c, u in mine.items() if c})
+    return style
+
+
+def releases(season_id=None, start=None, end=None, unscheduled=False) -> list[dict]:
+    """Releases with the styles placed on them on the board, and those
+    styles' SY-AV colours.
+
+    By season (the page, with `unscheduled` for the board's "No date yet")
+    or by a date range (/api/v1; a release counts when its date…end_date
+    overlaps the range, and undated ones never do).
     """
     where, args = [], []
     if season_id is not None:
@@ -174,7 +226,7 @@ def releases(season_id=None, start=None, end=None) -> list[dict]:
         args += [end, start]
     sql = f"""
         SELECT rp.id, rp.key, rp.calendar_id, rp.sheet_gid, rp.name, rp.tabs,
-               rp.date, rp.end_date, rp.tentative, rp.cancelled,
+               rp.collections, rp.date, rp.end_date, rp.tentative, rp.cancelled,
                se.code AS season, rp.season_id
         FROM release_plans rp JOIN seasons se ON se.id = rp.season_id
         {('WHERE ' + ' AND '.join(where)) if where else ''}
@@ -182,61 +234,161 @@ def releases(season_id=None, start=None, end=None) -> list[dict]:
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(sql, args)
         rows = cur.fetchall()
+        if unscheduled and season_id is not None:
+            cur.execute("SELECT code FROM seasons WHERE id = %s", (season_id,))
+            rows.append({"id": None, "key": UNSCHEDULED, "calendar_id": None, "sheet_gid": None,
+                         "name": "No date yet", "tabs": [], "collections": [], "date": None,
+                         "end_date": None, "tentative": True, "cancelled": False,
+                         "season": cur.fetchone()["code"], "season_id": season_id})
         for r in rows:
             r["styles"] = []
         if not rows:
             return rows
-        # The style's own order is the Matrix's: sort_order, then name.
+        seasons = list({r["season_id"] for r in rows})
+        # slot: which of the style's releases this is, by date, across the season.
         cur.execute(f"""
-            SELECT rps.release_plan_id, rps.slot, rps.tab, rps.sheet_note, n.note,
-                   s.id AS style_id,
-                   s.style_name AS name, c.name AS collection, s.photo_url,
-                   coalesce((SELECT jsonb_agg(jsonb_build_object(
-                                        'name', cw.ws_tag_color, 'photo_url', cw.photo_url,
-                                        'first', cw.place = 1)
-                                    ORDER BY cw.place)
-                             FROM (SELECT c2.*, row_number() OVER (
-                                          ORDER BY c2.sort_order, c2.ws_tag_color) AS place
-                                   FROM style_colorways c2 WHERE c2.style_id = s.id) cw
-                             WHERE {SY_COLOURS}),
-                            '[]'::jsonb) AS colors
-            FROM release_plan_styles rps
-            JOIN release_plans rp ON rp.id = rps.release_plan_id
-            JOIN styles s ON s.id = rps.style_id
+            SELECT a.season_id, a.release_key, a.collection AS release_collection,
+                   n.note, s.id AS style_id, s.style_name AS name,
+                   c.name AS collection, s.photo_url, {COLOURS_SQL} AS colors,
+                   row_number() OVER (PARTITION BY a.season_id, a.style_id
+                                      ORDER BY rp.date NULLS LAST, a.release_key) AS slot
+            FROM release_plan_assignments a
+            JOIN styles s ON s.id = a.style_id
+            LEFT JOIN release_plans rp ON rp.season_id = a.season_id AND rp.key = a.release_key
             LEFT JOIN release_plan_notes n
-                   ON n.season_id = rp.season_id AND n.release_key = rp.key
+                   ON n.season_id = a.season_id AND n.release_key = a.release_key
                   AND n.style_id = s.id
             LEFT JOIN collections c ON c.id = s.collection_id
-            WHERE rps.release_plan_id = ANY(%s)
-            ORDER BY rps.sheet_row, s.id""", ([r["id"] for r in rows],))
+            WHERE a.season_id = ANY(%s)
+            ORDER BY a.collection, a.sort_order, s.style_name""", (seasons,))
         found = cur.fetchall()
-        # The newest release-plan photo tagged with each style (and colour).
-        cur.execute("""SELECT DISTINCT ON (t.style_id, coalesce(t.colour, ''))
-                              t.style_id, t.colour, p.path
-                       FROM release_plan_photo_styles t
-                       JOIN release_plan_photos p ON p.id = t.photo_id
-                       WHERE t.style_id = ANY(%s)
-                       ORDER BY t.style_id, coalesce(t.colour, ''), p.uploaded_at DESC, p.id DESC""",
-                    (list({s["style_id"] for s in found}),))
-        tagged = {}
-        for t in cur.fetchall():
-            tagged.setdefault(t["style_id"], {})[t["colour"]] = t["path"]
-        cur.execute("""SELECT season_id, colour_photos FROM release_plan_sources
-                       WHERE season_id = ANY(%s)""",
-                    (list({r["season_id"] for r in rows}),))
-        files = {f["season_id"]: view.colour_files(f["colour_photos"]) for f in cur.fetchall()}
-        by_id = {r["id"]: r for r in rows}
-        for s in found:
-            release = by_id[s.pop("release_plan_id")]
-            mine = tagged.get(s["style_id"], {})
-            # A photo of the style, or failing that the newest of it in any colour.
-            s["release_photo"] = mine.get(None) or next(iter(mine.values()), None)
-            s["colors"] = view.colour_photos(s["photo_url"], s["colors"],
-                                             files.get(release["season_id"]),
-                                             s["name"], s["style_id"],
-                                             {c: u for c, u in mine.items() if c})
-            release["styles"].append(s)
+        tagged, files = _photo_context(cur, seasons, {f["style_id"] for f in found})
+        by_key = {(r["season_id"], r["key"]): r for r in rows}
+        for f in found:
+            release = by_key.get((f.pop("season_id"), f.pop("release_key")))
+            if release is not None:
+                release["styles"].append(_with_photos(f, files.get(release["season_id"]), tagged))
     return rows
+
+
+# ------------------------------------------------------------------ the board
+def board(code) -> dict | None:
+    """Everything the planning board draws for a season: its releases with
+    their collections (the drop zones), what is placed where, and the
+    library — the season's SY-AV styles (repo.matrix_rows, channel "sy"),
+    each with its photos, repeat style and new/repeat colours."""
+    from .. import repo  # noqa: PLC0415 - repo is large; only the board needs it
+
+    se = season(code)
+    if not se:
+        return None
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT key, name, date, end_date, tentative, cancelled, collections
+                       FROM release_plans WHERE season_id = %s
+                       ORDER BY date NULLS LAST, sort_order""", (se["id"],))
+        rels = cur.fetchall()
+        cur.execute("""SELECT release_key, style_id, collection, sort_order
+                       FROM release_plan_assignments WHERE season_id = %s
+                       ORDER BY release_key, collection, sort_order""", (se["id"],))
+        placed = cur.fetchall()
+        # The SY-AV sheet's styles: those with at least one colour on SY.
+        sy = {r["id"]: r for r in repo.matrix_rows(season=se["code"], channel="sy")
+              if r.get("colorways")}
+        # A placed style that has no SY colour is still drawn, as itself.
+        extra = sorted({p["style_id"] for p in placed} - set(sy))
+        cur.execute(f"""SELECT s.id, s.style_name AS name, c.name AS collection,
+                               s.photo_url AS image_path
+                        FROM styles s LEFT JOIN collections c ON c.id = s.collection_id
+                        WHERE s.id = ANY(%s)""", (extra,))
+        others = cur.fetchall()
+        tagged, files = _photo_context(cur, [se["id"]], set(sy) | set(extra))
+    library = []
+    for r in list(sy.values()) + others:
+        new = set(r.get("new_colorways") or [])
+        own = r.get("colorway_photos") or {}
+        style = {"style_id": r["id"], "name": r["name"], "collection": r.get("collection"),
+                 "photo_url": r.get("image_path"), "is_repeat": bool(r.get("is_repeat")),
+                 "last_season": r.get("last_season"), "on_sy": r["id"] in sy,
+                 "colors": [{"name": c, "photo_url": own.get(c)} for c in r.get("colorways") or []]}
+        _with_photos(style, files.get(se["id"]), tagged)
+        for c in style["colors"]:
+            c["new"] = c["name"] in new
+        library.append(style)
+    library.sort(key=lambda s: s["name"])
+    keys = {r["key"] for r in rels} | {UNSCHEDULED}
+    return {
+        "season": se["code"],
+        "releases": [{"key": r["key"], "name": r["name"],
+                      "date": r["date"].isoformat() if r["date"] else None,
+                      "end_date": r["end_date"].isoformat() if r["end_date"] else None,
+                      "tentative": r["tentative"], "cancelled": r["cancelled"],
+                      "collections": list(r["collections"] or [])} for r in rels],
+        # A placement whose release left the calendar is shown, not lost.
+        "placed": [{**p, "gone": p["release_key"] not in keys} for p in placed],
+        "library": library,
+    }
+
+
+def placeable(season_id, key) -> list[str] | None:
+    """The collections of a release one can place on, or None if it is not
+    a release of the season. "No date yet" takes no collection."""
+    if key == UNSCHEDULED:
+        return []
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT collections FROM release_plans WHERE season_id = %s AND key = %s",
+                    (season_id, key))
+        row = cur.fetchone()
+        return None if row is None else list(row[0] or [])
+
+
+def place(season_id, key, collection, style_id, from_key=None) -> None:
+    """Put a style on a release, under a collection; moved, if it came from
+    another release. It goes to the end of the collection."""
+    with transaction() as conn, conn.cursor() as cur:
+        if from_key and from_key != key:
+            cur.execute("""DELETE FROM release_plan_assignments
+                           WHERE season_id = %s AND release_key = %s AND style_id = %s""",
+                        (season_id, from_key, style_id))
+        cur.execute("""SELECT coalesce(max(sort_order) + 1, 0) FROM release_plan_assignments
+                       WHERE season_id = %s AND release_key = %s AND collection = %s""",
+                    (season_id, key, collection))
+        last = cur.fetchone()[0]
+        cur.execute("""INSERT INTO release_plan_assignments
+                           (season_id, release_key, style_id, collection, sort_order)
+                       VALUES (%s, %s, %s, %s, %s)
+                       ON CONFLICT (season_id, release_key, style_id)
+                       DO UPDATE SET collection = EXCLUDED.collection,
+                                     sort_order = EXCLUDED.sort_order, placed_at = now()""",
+                    (season_id, key, style_id, collection, last))
+
+
+def unplace(season_id, key, style_id) -> None:
+    with transaction() as conn, conn.cursor() as cur:
+        cur.execute("""DELETE FROM release_plan_assignments
+                       WHERE season_id = %s AND release_key = %s AND style_id = %s""",
+                    (season_id, key, style_id))
+
+
+def placements_count(season_id) -> int:
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM release_plan_assignments WHERE season_id = %s",
+                    (season_id,))
+        return cur.fetchone()[0]
+
+
+def seed(season_id, placements) -> int:
+    """The board's first contents, [(key, collection, style_id)], in one go."""
+    with transaction() as conn, conn.cursor() as cur:
+        order: dict = {}
+        for key, collection, style_id in placements:
+            n = order.get((key, collection), 0)
+            order[(key, collection)] = n + 1
+            cur.execute("""INSERT INTO release_plan_assignments
+                               (season_id, release_key, style_id, collection, sort_order)
+                           VALUES (%s, %s, %s, %s, %s)
+                           ON CONFLICT DO NOTHING""",
+                        (season_id, key, style_id, collection, n))
+        return sum(order.values())
 
 
 def synced_at(season_codes):
@@ -269,8 +421,10 @@ def page(code) -> dict | None:
             "last_error_at": view.utc(src["last_error_at"]),
         },
         "problems": src["problems"] if src else [],
+        # "No date yet" only when something is planned there.
         "releases": [_with_notes(view.api_release(r, None), r)
-                     for r in releases(season_id=se["id"])],
+                     for r in releases(season_id=se["id"], unscheduled=True)
+                     if r["key"] != UNSCHEDULED or r["styles"]],
     }
 
 
@@ -280,5 +434,4 @@ def _with_notes(out, row) -> dict:
     out["key"] = row["key"]
     for style, src in zip(out["styles"], row["styles"]):
         style["note"] = src.get("note")
-        style["sheet_note"] = src.get("sheet_note")
     return out

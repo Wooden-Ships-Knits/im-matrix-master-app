@@ -163,3 +163,49 @@ def test_a_photo_needs_at_least_one_style_of_the_season(client, monkeypatch):
         r = client.post("/api/release-plan/photos", headers=h, data={"season": "S27", "tags": tags},
                         files={"image": ("g.jpg", JPG, "image/jpeg")})
         assert r.status_code == 400, (tags, r.text)
+
+
+# ------------------------------------------------------------------ the board
+@pytest.fixture
+def board_store(monkeypatch):
+    calls = {}
+    monkeypatch.setattr(store, "season", lambda code: {"id": 3, "code": "S27"} if code == "S27" else None)
+    monkeypatch.setattr(store, "season_style_names", lambda sid, ids: {i: "X" for i in ids if i in (668, 734)})
+    monkeypatch.setattr(store, "placeable", lambda sid, key: {
+        "cal-4685": ["LUCKY", "EASTER"], "unscheduled": []}.get(key))
+    monkeypatch.setattr(store, "place", lambda *a: calls.update(place=a))
+    monkeypatch.setattr(store, "unplace", lambda *a: calls.update(unplace=a))
+    return calls
+
+
+def test_a_style_is_placed_on_a_release_and_collection(client, monkeypatch, board_store):
+    h = operator(monkeypatch)
+    r = client.post("/api/release-plan/board/place", headers=h, json={
+        "season": "S27", "release": "cal-4685", "collection": "EASTER", "style_id": 668,
+        "from_release": "unscheduled"})
+    assert r.status_code == 200, r.text
+    assert board_store["place"] == (3, "cal-4685", "EASTER", 668, "unscheduled")
+
+
+def test_a_placement_must_name_a_real_release_collection_and_style(client, monkeypatch, board_store):
+    h = operator(monkeypatch)
+    bad = [({"release": "cal-1", "collection": "", "style_id": 668}, 404),
+           ({"release": "cal-4685", "collection": "VDAY", "style_id": 668}, 400),
+           ({"release": "cal-4685", "collection": "LUCKY", "style_id": 999}, 400),
+           ({"release": "unscheduled", "collection": "LUCKY", "style_id": 668}, 400)]
+    for body, status in bad:
+        r = client.post("/api/release-plan/board/place", headers=h, json={"season": "S27", **body})
+        assert r.status_code == status, (body, r.text)
+    assert "place" not in board_store
+
+
+def test_a_style_is_taken_off_a_release(client, monkeypatch, board_store):
+    r = client.post("/api/release-plan/board/remove", headers=operator(monkeypatch),
+                    json={"season": "S27", "release": "cal-4685", "style_id": 734})
+    assert r.status_code == 200 and board_store["unplace"] == (3, "cal-4685", 734)
+
+
+def test_a_read_token_cannot_change_the_board(client, board_store):
+    r = client.post("/api/release-plan/board/place", headers=AUTH,
+                    json={"season": "S27", "release": "cal-4685", "style_id": 668})
+    assert r.status_code == 403 and "place" not in board_store

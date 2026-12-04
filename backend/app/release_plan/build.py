@@ -107,6 +107,7 @@ class Release:
     calendar_id: str | None = None
     gid: int | None = None
     tabs: list = field(default_factory=list)
+    collections: list = field(default_factory=list)   # the calendar's: the board's zones
 
 
 def releases_from_tabs(tabs, season) -> list[Release]:
@@ -247,6 +248,7 @@ def _on_calendar(tabs, links, items, problems) -> Plan:
             key=f"cal-{i['id']}", calendar_id=str(i["id"]), name=i.get("name") or "",
             date=_day(i["date"]), end_date=_day(i.get("end_date")),
             tentative=bool(i.get("tentative")), cancelled=bool(i.get("cancelled")),
+            collections=[str(c) for c in i.get("collections") or [] if str(c).strip()],
             sort_order=0))
     sale_days = {_day(i.get("date")) for i in items if i.get("type") == "sale"}
     styled = {k.key for k in links}

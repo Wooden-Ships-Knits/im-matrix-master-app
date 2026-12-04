@@ -94,6 +94,63 @@ async def upload_release_photo(season: str = Form(...), tags: str = Form(...),
     return {"id": photo_id, "path": f"/uploads/{name}", "styles": len(wanted)}
 
 
+# ------------------------------------------------------------------ the board
+@router.get("/api/release-plan/board")
+def board(season: str = Query(...)):
+    """The planning board: releases and their collections, what is placed
+    where, and the library of the season's SY-AV styles."""
+    body = store.board(season)
+    if body is None:
+        raise HTTPException(404, f"No season {season}")
+    return body
+
+
+def _board_target(payload):
+    se = store.season(payload.get("season"))
+    if not se:
+        raise HTTPException(404, f"No season {payload.get('season')}")
+    try:
+        style_id = int(payload.get("style_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "style_id must be a number") from None
+    if not store.season_style_names(se["id"], [style_id]):
+        raise HTTPException(400, f"Style {style_id} is not a style of {se['code']}")
+    return se, str(payload.get("release") or ""), style_id
+
+
+@router.post("/api/release-plan/board/place")
+def board_place(payload: dict = Body(...)):
+    """{season, release, collection, style_id, from_release?}: put a style on
+    a release under one of its collections — or move it there."""
+    se, key, style_id = _board_target(payload)
+    collections = store.placeable(se["id"], key)
+    if collections is None:
+        raise HTTPException(404, "No such release in this season")
+    collection = str(payload.get("collection") or "")
+    if collection and collection not in collections:
+        raise HTTPException(400, f"{collection} is not a collection of this release")
+    store.place(se["id"], key, collection, style_id, payload.get("from_release") or None)
+    return {"release": key, "collection": collection, "style_id": style_id}
+
+
+@router.post("/api/release-plan/board/remove")
+def board_remove(payload: dict = Body(...)):
+    """{season, release, style_id}: take a style off a release."""
+    se, key, style_id = _board_target(payload)
+    store.unplace(se["id"], key, style_id)
+    return {"removed": True}
+
+
+@router.post("/api/release-plan/board/seed")
+def board_seed(payload: dict = Body(...)):
+    """{season, force?}: fill the board once from the sheet's INDEX."""
+    try:
+        sync.run(payload.get("season") or "")
+        return sync.seed(payload.get("season") or "", force=bool(payload.get("force")))
+    except sync.SyncError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
 @router.post("/api/release-plan/sync")
 def run_sync(payload: dict = Body(...)):
     """{season}: read the calendar, the sheet and the photo list now."""

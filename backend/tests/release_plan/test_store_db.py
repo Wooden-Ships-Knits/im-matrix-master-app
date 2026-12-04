@@ -47,53 +47,67 @@ SNAP = {"tabs": [{"gid": 1, "title": "INDEX"}, {"gid": 11, "title": "JAN 2-NH RE
 def test_round_trip(s99):
     sid, ((a, a_name, a_colour), (b, _, _)) = s99
     store.set_source(sid, "abc123")
-    cal = [{"id": "77", "type": "release", "date": "2099-01-02", "name": "NEW YEAR RELEASE"},
+    cal = [{"id": "77", "type": "release", "date": "2099-01-02", "name": "NEW YEAR RELEASE",
+            "collections": ["ESSENTIALS", "BEACH + LAKE"]},
            {"id": "78", "type": "release", "date": "2099-06-30", "name": "TBD", "tentative": True}]
-    plan = build.build(SNAP, "S99", [{"id": a, "name": "A", "colorways": 2},
-                                     {"id": b, "name": "B", "colorways": 2}], calendar=cal)
+    plan = build.build(None, "S99", [], calendar=cal)
     found = f"s99/colours/{view.slug(a_name)}_{view.slug(a_colour)}.jpg"
     store.save_plan(sid, plan, [found])
 
+    # The board: A under ESSENTIALS, B under BEACH + LAKE, then B moved to
+    # "No date yet"; A also on the second release.
+    assert store.placeable(sid, "cal-77") == ["ESSENTIALS", "BEACH + LAKE"]
+    assert store.placeable(sid, "cal-1") is None and store.placeable(sid, "unscheduled") == []
+    store.place(sid, "cal-77", "ESSENTIALS", a)
+    store.place(sid, "cal-77", "BEACH + LAKE", b)
+    store.place(sid, "unscheduled", "", b, from_key="cal-77")
+    store.place(sid, "cal-78", "", a)
+    assert store.placements_count(sid) == 3
+
     page = store.page("S99")
     assert page["source"]["spreadsheet_id"] == "abc123" and page["source"]["synced_at"]
-    assert [r["name"] for r in page["releases"]] == ["NEW YEAR RELEASE", "TBD", "TBD-ESS NEW"]
-    jan2 = page["releases"][0]
-    assert jan2["id"] == "S99:cal-77" and jan2["date"] == "2099-01-02"
-    assert jan2["calendar_id"] == "77" and jan2["tabs"] == ["JAN 2-NH REPEATS"]
-    assert {s["tab"] for s in jan2["styles"]} == {"JAN 2-NH REPEATS"}
-    assert page["releases"][1]["tentative"] and page["releases"][1]["styles"] == []
-    assert [s["style_id"] for s in jan2["styles"]] == [a, b]
+    names = [r["name"] for r in page["releases"]]
+    assert names == ["NEW YEAR RELEASE", "TBD", "No date yet"]
+    jan2, jun30, undated = page["releases"]
+    assert jan2["id"] == "S99:cal-77" and jan2["collections"] == ["ESSENTIALS", "BEACH + LAKE"]
+    assert [(s["style_id"], s["release_collection"], s["slot"]) for s in jan2["styles"]] == [
+        (a, "ESSENTIALS", 1)]
+    assert [(s["style_id"], s["slot"]) for s in jun30["styles"]] == [(a, 2)]
+    assert [s["style_id"] for s in undated["styles"]] == [b]
     # Only SY colours, and the one named in the bucket has that photo.
     colour = next(c for c in jan2["styles"][0]["colors"] if c["name"] == a_colour)
     assert colour["photo_url"] == f"/uploads/{found}"
-    assert page["problems"] == [{"kind": "style_not_found", "row": 4, "name": "NOPE"}]
 
     rows = store.releases(start=date(2099, 1, 1), end=date(2099, 1, 31))
     assert [r["name"] for r in rows] == ["NEW YEAR RELEASE"]
     assert store.synced_at(["S99"]) is not None
 
     # A note is kept by release key and style, so the next sync keeps it.
-    assert store.release_exists(sid, "cal-77") and not store.release_exists(sid, "cal-1")
     store.set_note(sid, "cal-77", a, "hero of the blast")
     store.save_plan(sid, plan, [found])
-    first = store.page("S99")["releases"][0]["styles"][0]
-    assert first["note"] == "hero of the blast" and first["sheet_note"] is None
-    store.set_note(sid, "cal-77", a, "")
-    assert store.page("S99")["releases"][0]["styles"][0]["note"] is None
+    assert store.page("S99")["releases"][0]["styles"][0]["note"] == "hero of the blast"
 
     # One photo of both styles; A's tag names its colour.
     store.add_release_photo(sid, "/uploads/s99/release-plan/a+b-t.jpg", [(a, a_colour), (b, None)])
-    styles = {s["style_id"]: s for s in store.page("S99")["releases"][0]["styles"]}
-    assert styles[a]["release_photo"] == styles[b]["release_photo"] == "/uploads/s99/release-plan/a+b-t.jpg"
-    assert next(c for c in styles[a]["colors"] if c["name"] == a_colour)["photo_url"] \
-        == "/uploads/s99/release-plan/a+b-t.jpg"
+    rel = store.page("S99")["releases"]
+    assert rel[0]["styles"][0]["release_photo"] == "/uploads/s99/release-plan/a+b-t.jpg"
+    assert rel[2]["styles"][0]["release_photo"] == "/uploads/s99/release-plan/a+b-t.jpg"
+
+    store.unplace(sid, "cal-78", a)
+    assert store.page("S99")["releases"][1]["styles"] == []
 
     store.save_error(sid, "boom")
     assert store.page("S99")["source"]["last_error"] == "boom"
-    # A second sync replaces the first; it does not add to it.
-    store.save_plan(sid, plan)
-    again = store.page("S99")
-    assert len(again["releases"]) == 3 and again["source"]["last_error"] is None
+    store.save_plan(sid, plan, [found])
+    assert store.page("S99")["source"]["last_error"] is None
+
+
+def test_seed_fills_in_order(s99):
+    sid, ((a, _, _), (b, _, _)) = s99
+    store.save_plan(sid, build.build(None, "S99", [], calendar=[
+        {"id": "77", "type": "release", "date": "2099-01-02", "name": "R"}]))
+    assert store.seed(sid, [("cal-77", "", a), ("cal-77", "", b), ("unscheduled", "", a)]) == 3
+    assert store.placements_count(sid) == 3
 
 
 def test_unknown_season_and_no_source(s99):

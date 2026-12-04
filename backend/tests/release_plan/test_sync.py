@@ -1,4 +1,5 @@
-"""One sync, with the sheet, the calendar, the photos and the database stubbed."""
+"""Sync and the board's first fill, with Google, the calendar, the photos
+and the database stubbed."""
 import contextlib
 
 import pytest
@@ -8,11 +9,15 @@ from app.release_plan import calendar, sheet, store, sync
 from app.settings import settings
 
 SE = {"id": 3, "code": "S27"}
-SNAP = {"tabs": [{"gid": 1, "title": "INDEX"}, {"gid": 2, "title": "JAN 2-NH REPEATS"}],
+SNAP = {"tabs": [{"gid": 1, "title": "INDEX"}, {"gid": 2, "title": "JAN 2-NH REPEATS"},
+                 {"gid": 3, "title": "TBD-ESS NEW"}],
         "index": [["STYLE", "RELEASE 1", "RELEASE 2"],
-                  ["ALI SLOUCHY TOP COTTON", "JAN 2-NH REPEATS"]]}
-CAL = [{"id": "4649", "type": "release", "date": "2027-01-02", "name": "REPEATS S27 RELEASE"},
-       {"id": "4979", "type": "release", "date": "2027-06-30", "name": "PRE-RELEASE GAME DAY"}]
+                  ["ALI SLOUCHY TOP COTTON", "JAN 2-NH REPEATS", "TBD-ESS NEW"],
+                  ["BEACH V COTTON", "JAN 2-NH REPEATS"]]}
+CAL = [{"id": "4649", "type": "release", "date": "2027-01-02", "name": "REPEATS S27 RELEASE",
+        "collections": ["ESSENTIALS", "BEACH + LAKE"]},
+       {"id": "4979", "type": "release", "date": "2027-06-30", "name": "PRE-RELEASE GAME DAY",
+        "collections": ["GAME DAY"]}]
 
 
 @pytest.fixture
@@ -23,12 +28,17 @@ def db(monkeypatch):
     monkeypatch.setattr(store, "season_lock", lambda sid: contextlib.nullcontext())
     monkeypatch.setattr(store, "set_source", lambda sid, sheet_id: saved.update(sheet=sheet_id))
     monkeypatch.setattr(store, "source", lambda sid: {"spreadsheet_id": "abc"})
-    monkeypatch.setattr(store, "season_styles",
-                        lambda sid: [{"id": 1, "name": "ALI SLOUCHY TOP COTTON", "colorways": 7}])
+    monkeypatch.setattr(store, "season_styles", lambda sid: [
+        {"id": 1, "name": "ALI SLOUCHY TOP COTTON", "colorways": 7},
+        {"id": 2, "name": "BEACH V COTTON", "colorways": 2}])
+    monkeypatch.setattr(store, "style_collections", lambda sid: {1: "ESSENTIALS", 2: "BEACH"})
     monkeypatch.setattr(store, "save_plan",
                         lambda sid, plan, found=(): saved.update(plan=plan, photos=found))
     monkeypatch.setattr(store, "save_error", lambda sid, msg: saved.update(error=msg))
     monkeypatch.setattr(store, "page", lambda code: {"season": code})
+    monkeypatch.setattr(store, "placements_count", lambda sid: saved.get("count", 0))
+    monkeypatch.setattr(store, "seed", lambda sid, placements: saved.update(
+        seeded=placements, count=len(placements)))
     monkeypatch.setattr(calendar, "configured", lambda: True)
     monkeypatch.setattr(calendar, "release_items", lambda start, end: CAL)
     monkeypatch.setattr(photos, "names", lambda folder: [f"{folder}beach-v-cotton_khaki.jpg"])
@@ -36,36 +46,20 @@ def db(monkeypatch):
     return saved
 
 
-def test_the_calendar_gives_the_releases_and_the_sheet_the_styles(db):
+# ------------------------------------------------------------------ sync
+def test_a_sync_takes_the_releases_from_the_calendar_and_leaves_the_sheet_alone(db, monkeypatch):
+    monkeypatch.setattr(sheet, "read", lambda sid: pytest.fail("a sync does not read the sheet"))
     assert sync.run("S27") == {"season": "S27"}
-    assert db["sheet"] == "abc"
-    assert [r.key for r in db["plan"].releases] == ["cal-4649", "cal-4979"]
-    assert [(k.key, k.style_id, k.tab) for k in db["plan"].links] == [
-        ("cal-4649", 1, "JAN 2-NH REPEATS")]
+    assert [(r.key, r.collections) for r in db["plan"].releases] == [
+        ("cal-4649", ["ESSENTIALS", "BEACH + LAKE"]), ("cal-4979", ["GAME DAY"])]
+    assert db["plan"].links == []
 
 
-def test_the_sheet_comes_from_settings_not_a_pasted_link(db, monkeypatch):
+def test_the_calendar_is_asked_for_the_whole_season(db, monkeypatch):
     asked = []
-    monkeypatch.setattr(sheet, "read", lambda sid: asked.append(sid) or SNAP)
+    monkeypatch.setattr(calendar, "release_items", lambda s, e: asked.append((s, e)) or CAL)
     sync.run("S27")
-    assert asked == ["abc"]
-
-
-def test_a_season_without_a_sheet_is_the_calendar_alone(db, monkeypatch):
-    monkeypatch.setattr(settings, "release_plan_sheets", "")
-    monkeypatch.setattr(sheet, "read", lambda sid: pytest.fail("there is no sheet to read"))
-    sync.run("S27")
-    assert db["sheet"] is None and len(db["plan"].releases) == 2 and db["plan"].links == []
-
-
-def test_a_sheet_failure_keeps_the_old_plan(db, monkeypatch):
-    def refuse(sid):
-        raise sheet.SheetError(502, "The sheet is not shared with x@y")
-    monkeypatch.setattr(sheet, "read", refuse)
-    with pytest.raises(sync.SyncError) as err:
-        sync.run("S27")
-    assert err.value.status == 502 and "plan" not in db
-    assert db["error"] == "The sheet is not shared with x@y"
+    assert [(s.isoformat(), e.isoformat()) for s, e in asked] == [("2027-01-01", "2027-06-30")]
 
 
 def test_a_calendar_failure_keeps_the_old_plan(db, monkeypatch):
@@ -78,17 +72,21 @@ def test_a_calendar_failure_keeps_the_old_plan(db, monkeypatch):
     assert db["error"] == "Marketing Calendar did not answer: timed out"
 
 
-def test_the_calendar_is_asked_for_the_whole_season(db, monkeypatch):
-    asked = []
-    monkeypatch.setattr(calendar, "release_items", lambda s, e: asked.append((s, e)) or CAL)
-    sync.run("S27")
-    assert [(s.isoformat(), e.isoformat()) for s, e in asked] == [("2027-01-01", "2027-06-30")]
-
-
-def test_without_a_calendar_the_tabs_are_the_releases(db, monkeypatch):
+def test_without_a_calendar_the_sheet_tabs_are_the_releases(db, monkeypatch):
     monkeypatch.setattr(calendar, "configured", lambda: False)
     sync.run("S27")
-    assert [r.key for r in db["plan"].releases] == ["tab-2"]
+    assert [r.key for r in db["plan"].releases] == ["tab-2", "tab-3"]
+
+
+def test_without_a_calendar_a_sheet_failure_keeps_the_old_plan(db, monkeypatch):
+    monkeypatch.setattr(calendar, "configured", lambda: False)
+
+    def refuse(sid):
+        raise sheet.SheetError(502, "The sheet is not shared with x@y")
+    monkeypatch.setattr(sheet, "read", refuse)
+    with pytest.raises(sync.SyncError) as err:
+        sync.run("S27")
+    assert err.value.status == 502 and db["error"] == "The sheet is not shared with x@y"
 
 
 def test_nothing_set_up_is_400_and_no_season_is_404(db, monkeypatch):
@@ -100,19 +98,6 @@ def test_nothing_set_up_is_400_and_no_season_is_404(db, monkeypatch):
     with pytest.raises(sync.SyncError) as err:
         sync.run("S27")
     assert err.value.status == 400
-
-
-def test_an_index_that_is_not_a_plan_is_422(db, monkeypatch):
-    monkeypatch.setattr(sheet, "read", lambda sid: {"tabs": [], "index": [["X"]]})
-    with pytest.raises(sync.SyncError) as err:
-        sync.run("S27")
-    assert err.value.status == 422 and "plan" not in db and "error" in db
-
-
-def test_a_saved_snapshot_skips_google(db, monkeypatch):
-    monkeypatch.setattr(sheet, "read", lambda sid: pytest.fail("must not read Google"))
-    sync.run("S27", snapshot=SNAP)
-    assert db["plan"].links
 
 
 def test_the_colour_photos_are_listed_for_the_season(db):
@@ -132,11 +117,28 @@ def test_an_unreadable_bucket_keeps_the_last_list(db, monkeypatch):
     assert {"kind": "photos_unreachable", "message": "bucket unreachable"} in db["plan"].problems
 
 
-def test_a_tab_dated_outside_the_season_widens_the_calendar_read(db, monkeypatch):
-    asked = []
-    monkeypatch.setattr(calendar, "release_items", lambda s, e: asked.append((s, e)) or CAL)
-    late = {**SNAP, "tabs": SNAP["tabs"] + [{"gid": 9, "title": "JUL 3"}]}
-    monkeypatch.setattr(sheet, "read", lambda sid: late)
-    sync.run("S27")
-    assert [(s.isoformat(), e.isoformat()) for s, e in asked] == [
-        ("2027-01-01", "2027-06-30"), ("2027-01-01", "2027-07-03")]
+# ------------------------------------------------------------------ the board's first fill
+def test_the_board_is_filled_once_from_index(db):
+    out = sync.seed("S27")
+    assert db["seeded"] == [
+        ("cal-4649", "ESSENTIALS", 1),        # ALI is ESSENTIALS in PDM
+        ("unscheduled", "", 1),               # its second release, TBD-ESS NEW, has no date
+        ("cal-4649", "BEACH + LAKE", 2),      # BEACH goes under BEACH + LAKE
+    ]
+    assert out["placed"] == 3 and out["unscheduled"] == 1
+
+
+def test_a_board_with_styles_is_not_refilled(db):
+    db["count"] = 5
+    with pytest.raises(sync.SyncError) as err:
+        sync.seed("S27")
+    assert err.value.status == 409 and "seeded" not in db
+    sync.seed("S27", force=True)
+    assert db["seeded"]
+
+
+def test_the_fill_needs_the_sheet(db, monkeypatch):
+    monkeypatch.setattr(settings, "release_plan_sheets", "")
+    with pytest.raises(sync.SyncError) as err:
+        sync.seed("S27")
+    assert err.value.status == 400

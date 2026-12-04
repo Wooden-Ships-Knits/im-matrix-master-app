@@ -15,11 +15,11 @@ DESCRIPTION = """\
 Which styles go out on which release date, with their SY colours and photos.
 
 **Releases come from the Marketing Calendar** (its `release` items: date, name,
-TBD, cancelled). **The styles in them come from the season's release-plan
-sheet**, whose INDEX puts each style in a tab; a tab joins the calendar release
-on its day. PDM copies all of it every few minutes by itself (and whenever
-someone presses Sync), so `synced_at` says how fresh the answer is — normally
-no older than `RELEASE_PLAN_SYNC_MINUTES` (5).
+collections, TBD, cancelled). **The styles in them are planned on PDM's board**,
+dragged from the season's SY-AV styles onto a release and one of its
+collections. PDM copies the calendar every few minutes by itself (and whenever
+someone presses Sync), so `synced_at` says how fresh the releases are — normally
+no older than `RELEASE_PLAN_SYNC_MINUTES` (5); the board's changes are live.
 
 **Auth:** `Authorization: Bearer blast-planner:<secret>` — a standing read-only
 token from PDM's `READ_TOKENS`. It never expires and is revoked on PDM's side.
@@ -49,9 +49,11 @@ class Style(BaseModel):
     style_id: int = Field(description="PDM's style id.", examples=[4812])
     name: str = Field(examples=["AMERICAN DREAM CREW CHUNKY COTTON"])
     collection: str | None = Field(description="PDM's collection.", examples=["AMERICANA"])
-    slot: Literal[1, 2] = Field(description="Whether this is the style's first release or its second.")
-    tab: str = Field(description="The sheet tab that put the style in this release.",
-                     examples=["JAN 9-VAL&AM REPEAT"])
+    slot: int = Field(description="Which of the style's releases this is, by date: 1 for its "
+                                  "first, 2 for its second, …", ge=1)
+    release_collection: str = Field(description="The release's collection the style is planned "
+                                                "under on PDM's board; empty when none.",
+                                    examples=["AMERICANA"])
     photo_url: str | None = Field(description="The style's photo.")
     release_photo: str | None = Field(
         description="The newest photo uploaded on PDM's release plan and tagged with this "
@@ -71,13 +73,14 @@ class Release(BaseModel):
     calendar_id: str | None = Field(description="The Marketing Calendar item's `id`: join on this. "
                                                 "Null for a tab the calendar does not have.",
                                     examples=["4675"])
-    tabs: list[str] = Field(description="The sheet tabs whose styles are in it. Empty when the "
-                                        "sheet has no tab for the date yet.")
+    collections: list[str] = Field(description="The calendar's collections for this release.",
+                                   examples=[["VDAY", "AMERICANA"]])
     date: dt.date = Field(description="First day, `YYYY-MM-DD`.")
     end_date: dt.date | None = Field(description="Last day, inclusive. Null for one day.")
     tentative: bool = Field(description="Not confirmed (TBD).")
     cancelled: bool
-    styles: list[Style] = Field(description="In the order of the sheet's INDEX.")
+    styles: list[Style] = Field(description="As planned on PDM's board: by collection, then in "
+                                            "the order placed.")
 
 
 class ReleasePlan(BaseModel):
@@ -108,7 +111,7 @@ EXAMPLE = {
         "season": "S27",
         "name": "V DAY RELEASE / REPEATS AMERICANA RELEASE",
         "calendar_id": "4675",
-        "tabs": ["JAN 9-VAL&AM REPEAT", "TBD JAN 9-VAL NEW", "JAN 9&10-TBD"],
+        "collections": ["VDAY", "AMERICANA"],
         "date": "2027-01-09",
         "end_date": None,
         "tentative": False,
@@ -118,7 +121,7 @@ EXAMPLE = {
             "name": "AMERICAN DREAM CREW CHUNKY COTTON",
             "collection": "AMERICANA",
             "slot": 1,
-            "tab": "JAN 9-VAL&AM REPEAT",
+            "release_collection": "AMERICANA",
             "photo_url": "https://dev-plm-master.pt-infashion.com/uploads/s27/american-dream-crew-chunky-cotton_darkest-indigo-real-red-white.jpg",
             "colors": [
                 {"name": "DARKEST INDIGO/REAL RED/WHITE",
