@@ -23,6 +23,25 @@ class Settings(BaseSettings):
     # How long a signed-in session lasts before it has to be entered again.
     session_hours: int = 12
 
+    # Standing tokens that may READ the API and nothing else.
+    #
+    # For another system rather than a person at a browser: a session token
+    # is signed with the password and dies in session_hours, which is right
+    # for somebody who can sign in again and useless for a nightly sync.
+    # These do not expire. They are revoked by taking one out and restarting
+    # — the app reads this at startup, so a removed token is dead the moment
+    # the container comes back.
+    #
+    # One entry per consumer, "<label>:<secret>", comma-separated, and the
+    # whole entry is what that consumer sends:
+    #
+    #     READ_TOKENS=blast-planner:<secret>,other-system:<secret>
+    #
+    # The label is there so one consumer can be cut off without changing
+    # anybody else's token, and so what gets written down in a ticket is the
+    # label and not the secret.
+    read_tokens: str = ""
+
     # True on a developer's machine, false on the VM. The two sites look
     # identical, and only one of them is the one people rely on — so the
     # difference has to be visible rather than remembered.
@@ -34,6 +53,15 @@ class Settings(BaseSettings):
     max_upload_mb: int = 8
     upload_dir: str = "/app/data/uploads"
 
+    # Photos in Cloud Storage instead of the uploads volume. Empty and
+    # nothing changes: the app keeps the files on disk and serves them
+    # itself, which is what a machine with no credentials should do.
+    # Set them and /uploads/<name> redirects to a signed link instead
+    # (app/photos.py). The key is a service account's own JSON, because
+    # signing a URL needs a private key and not merely permission.
+    gcs_bucket: str = ""
+    gcs_credentials: str = ""
+
     # Sales fetching. Empty by default so the app still starts without them —
     # only a sales fetch fails, and it says which one is missing.
     salesforce_username: str = ""
@@ -44,6 +72,11 @@ class Settings(BaseSettings):
     shopify_access_token: str = ""
     shopify_client_id: str = ""
     shopify_client_secret: str = ""
+
+    @property
+    def read_token_entries(self) -> list[str]:
+        """The read-only tokens, as the consumers send them."""
+        return [t.strip() for t in self.read_tokens.split(",") if t.strip()]
 
     @property
     def conninfo(self) -> dict:

@@ -1,6 +1,8 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
 import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote } from 'lucide-react';
+import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
+import { effectiveChannel } from '../channel.js';
 
 /**
  * One style, as the Matrix Master and Sales History sheets draw it.
@@ -338,29 +340,64 @@ export const COLORWAY_MARKS = ['red', 'purple', 'magenta', 'blue'];
 /**
  * Which pens a band offers, in the order a click walks through them.
  *
- * The two lower bands are the two channels, and each has its own pair — so a
- * pen means the same thing wherever you see it rather than depending on which
- * half of the card you are looking at. The sample band is not a channel and
- * keeps all four.
+ * These three are the pens that say one particular thing about one colour —
+ * hold for SY, year round, discontinued for SY — and nothing in the data
+ * answers any of them, so they are applied by hand. Red and blue are about
+ * SY, which is the band under the red rule; purple sits between the rules.
  *
- * The base underneath is not in here: it is black when the colour ran before
- * and green when it is new, which is read off the data, not chosen.
+ * MAGENTA CAME OUT OF THIS on 2 Dec 2026. It means "new colour, 000 only",
+ * which is two facts the data now holds — so it is read off the channel in
+ * penOf below rather than chosen. Offering it by hand as well would be a
+ * second source for one fact, and the two would disagree within a week. It
+ * stays in COLORWAY_MARKS because the server still accepts a row carrying
+ * it; no row does (every one of the 4,601 colourways has no hand pen).
+ *
+ * The base underneath is not in here either: green/black and the 000 pair
+ * are read off the data — see penOf.
  */
 export const ZONE_PENS = {
-  sample: COLORWAY_MARKS,
-  main: ['magenta', 'purple'],
+  sample: ['red', 'purple', 'blue'],
+  main: ['purple'],
   extra: ['red', 'blue'],
 };
 
 export const pensFor = (zone) => ZONE_PENS[zone] || COLORWAY_MARKS;
 
 /**
- * The pen a colourway's name is written in.
+ * The pen a colourway's name is written in — TWO FACTS CROSSED.
  *
- * A hand-applied pen wins, because someone meant it. Otherwise the name is
- * green when the colour is new to this garment and plain black when it ran
- * before — the two states that are read off the data rather than chosen.
+ * Straight off the workbook's own key, which every printed page carries in
+ * rows 2-6 and which nothing had ever read (read_matrix.py skips those rows
+ * and switches openpyxl's stylesheet off entirely). In its own colours:
+ *
+ *     NEW COLOR           green        00B050
+ *     REPEAT COLOR        black
+ *     000 ONLY COLOR      pink         FF00FF
+ *     000 REPEAT COLOR    light pink   FF99FF
+ *
+ * So green/black answers "is this colour new to this garment", and the pink
+ * pair answers the same question for a colour that goes to WHOLESALE ONLY.
+ * Both halves are read off the data and neither is chosen: new/repeat comes
+ * from new_colorways, which matrix_rows works out in SQL against earlier
+ * seasons of the same product, and the channel from the colourway's own
+ * whs_channel — or the style's, where the colour is silent and the garment
+ * sells one way only (effectiveChannel).
+ *
+ * THERE IS NO SY PEN, and that is not an omission: a colour sold on SY and
+ * nowhere else lives below the red rule, where the band it is written in
+ * already says so. Which is why the 000 pens cannot apply in that band —
+ * a pink name under the red rule would contradict the rule above it.
+ *
+ * A hand-applied pen still wins where one exists, because someone meant it.
  */
+export const NAME_PENS = {
+  '000 ONLY': { new: 'magenta', repeat: 'lightpink' },
+  // Both channels, SY only, and nobody-has-said all read the same way. The
+  // first two are the workbook's green/black; the third is not an answer,
+  // and drawing it as one would be the sheet inventing a channel.
+  other: { new: 'green', repeat: '' },
+};
+
 export const penOf = (style, colour, zone = null) => {
   const band = zone || zoneOf(style, colour);
   const hand = style?.colorway_marks?.[colour];
@@ -369,7 +406,10 @@ export const penOf = (style, colour, zone = null) => {
   // one red name in a band that cannot produce one. The mark is kept, not
   // cleared — drag it back and the red returns — but it is not drawn here.
   if (hand && pensFor(band).includes(hand)) return hand;
-  return (style?.new_colorways || []).includes(colour) ? 'green' : '';
+  const channel = effectiveChannel(
+    style?.colorway_channels?.[colour], style?.whs_channel);
+  const pens = (band === 'extra' ? null : NAME_PENS[channel]) || NAME_PENS.other;
+  return (style?.new_colorways || []).includes(colour) ? pens.new : pens.repeat;
 };
 
 export const nextColorwayMark = (current, zone = 'sample') => {
@@ -570,6 +610,14 @@ function SheetCard({
   // second click races a navigation. The photo is the one part with nothing
   // else to do, and it is the biggest thing to aim at.
   const open = onOpen ? () => onOpen(s) : undefined;
+
+  // And a single click opens the PHOTO. A card is 160px wide and the photos
+  // are not all the shape of its frame — the front-and-back pairs are twice
+  // as wide — so the sheet shows which garment it is and this shows the
+  // garment. It shares the frame with the double-click above, which is why
+  // the click waits a moment before acting (usePhotoPeek).
+  const peek = usePhotoPeek();
+  const shot = s.image_path ? { src: s.image_path, label: s.name } : null;
 
   // Whether this garment ran in the previous season at all — the circles say
   // where it came FROM, not where it is going. Two hollow circles would read
@@ -819,9 +867,11 @@ function SheetCard({
 
       <div
         className={`sheet-photo${frameMark ? ` mark-${frameMark}` : ''}${
-          open ? ' can-open' : ''}`}
-        onDoubleClick={open}
-        title={open ? `Double-click to open ${s.name}` : undefined}
+          shot || open ? ' can-open' : ''}`}
+        {...peek.frame(shot, open)}
+        title={[shot && 'Click to see the photo',
+                open && `double-click to open ${s.name}`]
+          .filter(Boolean).join(' · ') || undefined}
         // Dropping a file anywhere on the frame is the quickest way through a
         // collection: no dialog, no editor, one drag per style.
         onDragOver={onPhoto ? (e) => {
@@ -959,7 +1009,15 @@ function SheetCard({
         </div>
       )}
 
-      <div className={`sheet-name${nameMark ? ` mark-${nameMark}` : ''}`}>
+      {/* The name opens the style too, on the same double-click as the
+          photo above it. The two of them are the only parts of a card with
+          nothing else to do — everything between carries a control — and
+          the name is the thing somebody is reading when they decide to go
+          and look at the style. */}
+      <div className={`sheet-name${nameMark ? ` mark-${nameMark}` : ''}${
+          open ? ' can-open' : ''}`}
+        onDoubleClick={open}
+        title={open ? `Double-click to open ${s.name}` : undefined}>
         {s.name}
       </div>
 
@@ -1402,6 +1460,9 @@ function SheetCard({
           (Matrix.jsx renders them beside the grid): 313 cards each carrying
           a full copy of the yarn list was thousands of duplicate <option>
           nodes. */}
+
+      {/* Written here, drawn on the body: the card clips its contents. */}
+      {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}
     </div>
   );
 }

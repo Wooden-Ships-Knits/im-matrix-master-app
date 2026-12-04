@@ -17,7 +17,9 @@ import { ArrowDownAZ, ArrowUpZA, Check, Filter, Search, X } from 'lucide-react';
  * that quietly dropped the empties could not answer it.
  */
 export const BLANK = '';
-const BLANK_LABEL = '(Blank)';
+// Exported: the bar above the sheet offers the same choice, and two
+// spellings of the one word is how "(blank)" and "(Blank)" happen.
+export const BLANK_LABEL = '(Blank)';
 
 // Drawn in a fixed layer rather than inside the <th>. The grid scrolls
 // sideways inside .chk-scroll, and a panel positioned in the header is
@@ -43,6 +45,13 @@ export default function ColumnFilter({
   // 'asc' | 'desc' | null — this column's part of the table's single sort.
   sort = null,
   onSort,
+  // The fragment the bar above the sheet is matching this column on,
+  // if it is. Ticks cannot draw "every yarn with cotton in it" — it is
+  // a question, not a set — but the column IS narrowed, and a funnel
+  // that looked clean while the grid was short would be the filter
+  // nobody can find. So it is named here, with the way to take it off.
+  contains = null,
+  onContains,
 }) {
   const [open, setOpen] = useState(false);
   const [find, setFind] = useState('');
@@ -115,7 +124,7 @@ export default function ColumnFilter({
     onChange(next.length === values.length ? null : next);
   };
 
-  const filtered = selected !== null;
+  const filtered = selected !== null || contains !== null;
   const title = `${label} — ${filtered ? 'filtered' : 'sort and filter'}`;
 
   return (
@@ -138,6 +147,15 @@ export default function ColumnFilter({
       {open && (
         <div className="colf-panel" ref={panelRef} style={panelStyle(rect)}
           role="dialog" aria-label={`Sort and filter ${label}`}>
+          {contains !== null && (
+            <div className="colf-held">
+              <span>Cells containing &ldquo;{contains}&rdquo;</span>
+              <button type="button" className="colf-link" onClick={() => onContains(null)}>
+                Take it off
+              </button>
+            </div>
+          )}
+
           <div className="colf-sorts">
             <button type="button" className={`colf-sort${sort === 'asc' ? ' on' : ''}`}
               onClick={() => onSort(sort === 'asc' ? null : 'asc')}>

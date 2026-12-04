@@ -5,15 +5,17 @@ top of the v2 schema. The mapping between the client's field names and the
 tables lives in repo.py.
 """
 import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import photos
 from .db import ping, pool
 from .routers import auth as auth_routes
 from .routers import checklist, colors, matrix, meta, reports, sales, styles, uploads
@@ -72,30 +74,89 @@ app.include_router(colors.router)
 app.include_router(uploads.router)
 
 
+# Two ways in, and only two. Signing in cannot need a token, or there would
+# be no way to start; the health check is read by the dev banner before
+# anybody has signed in, and by whatever is watching the container.
+OPEN_PATHS = ("/api/auth/",)
+OPEN_EXACT = ("/api/health",)
+
+
 @app.middleware("http")
-async def guard_writes(request: Request, call_next):
-    """Anything that changes something needs an operator session.
+async def guard_api(request: Request, call_next):
+    """Nothing under /api/ answers without a token.
+
+    Writing needs an operator's session. READING needs a token too — a
+    person's, operator or guest, or one of the standing read-only tokens
+    another system syncs with (settings.read_tokens).
 
     Applied as middleware rather than per route: a dependency has to be
     remembered on every new endpoint, and the one that gets forgotten is the
-    one that matters. Signing in is exempt, or there would be no way to start.
-    """
-    from .auth import WRITE_METHODS, read, OPERATOR
+    one that matters.
 
-    if request.method in WRITE_METHODS and request.url.path.startswith("/api/"):
-        if not request.url.path.startswith("/api/auth/"):
-            token = request.headers.get("authorization", "")
-            role = read(token.removeprefix("Bearer ").strip() or None)
-            if role is None:
-                return JSONResponse({"error": "Sign in to make changes"}, status_code=401)
-            if role != OPERATOR:
+    UNTIL 2 DEC 2026 THIS GUARDED WRITES ONLY, which left every GET on the
+    internet-facing site answering in full to anyone who knew the hostname —
+    the whole range, its photos, its prices and its sales — because the login
+    screen protects the app and not the data behind it. The password was the
+    only thing anybody had been asked for, and nothing had ever asked for it
+    on a read.
+    """
+    from .auth import OPERATOR, WRITE_METHODS, read, reader
+
+    path = request.url.path
+    guarded = (path.startswith("/api/")
+               and not path.startswith(OPEN_PATHS)
+               and path not in OPEN_EXACT)
+    if guarded:
+        sent = request.headers.get("authorization", "")
+        token = sent.removeprefix("Bearer ").strip() or None
+        writing = request.method in WRITE_METHODS
+        role = read(token)
+        if role is None:
+            # A standing token reads, and does not write however it asks.
+            if reader(token) is None:
                 return JSONResponse(
-                    {"error": "Guests can look, but not change anything"},
-                    status_code=403)
+                    {"error": "Sign in to make changes" if writing
+                              else "Sign in to read this"},
+                    status_code=401)
+            if writing:
+                return JSONResponse(
+                    {"error": "This token may only read"}, status_code=403)
+        elif writing and role != OPERATOR:
+            return JSONResponse(
+                {"error": "Guests can look, but not change anything"},
+                status_code=403)
     return await call_next(request)
 
 # Photos. In production nginx proxies /uploads/ here (frontend/nginx.conf).
-app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+#
+# One address, two stores (app/photos.py): with a bucket configured the
+# bytes live in Cloud Storage and this hands the browser a signed link
+# to fetch them straight from Google; without one they are on the
+# uploads volume and served from here as they always were. The stored
+# path is `/uploads/<name>` either way, so nothing else in the app —
+# or in the database — knows which machine it is on.
+if photos.on_gcs():
+    @app.get("/uploads/{name:path}")
+    def _photo(name: str):
+        # A name carries folders — "f27/voyage-crew_red.jpg" for a
+        # garment, "s27/colours/maui-v_khaki.jpg" for one colour of one
+        # — since the imported photos are named for what they are and
+        # two seasons can hold the same garment in the same colour.
+        #
+        # ANY DEPTH of them. It allowed exactly one folder, which was
+        # every name there was until the SY-AV variant photos arrived a
+        # folder deeper and every one of them 404ed: the bytes were in
+        # the bucket, the row pointed at them, and this said no.
+        #
+        # Checked rather than trusted: no dot-dot, no leading slash,
+        # nothing but the characters a slug is made of.
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*",
+                            name) or ".." in name:
+            raise HTTPException(status_code=404, detail="No such photo")
+        return RedirectResponse(photos.link(name), status_code=307)
+else:
+    app.mount("/uploads", StaticFiles(directory=settings.upload_dir),
+              name="uploads")
 
 
 @app.middleware("http")

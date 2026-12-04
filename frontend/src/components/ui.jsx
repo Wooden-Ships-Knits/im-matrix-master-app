@@ -72,10 +72,22 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Yes, conti
 
 /* ---------------- Field wrappers ---------------- */
 
-export function Field({ label, hint, className = '', children }) {
+export function Field({ label, hint, aside, className = '', children }) {
   return (
     <div className={`field${className ? ` ${className}` : ''}`}>
-      {label && <label>{label}</label>}
+      {/* `aside` rides on the label's line — a switch that belongs to
+          this field and nothing else. Beside the <label>, never inside
+          it: a label nested in a label is a click target that fights
+          the one it is in. Wrapped only when there IS one, so every
+          other field keeps the markup `.field > label` is written for. */}
+      {aside
+        ? (
+          <div className="field-head">
+            {label && <label>{label}</label>}
+            {aside}
+          </div>
+        )
+        : label && <label>{label}</label>}
       {children}
       {hint && <span className="hint">{hint}</span>}
     </div>
@@ -150,10 +162,11 @@ export function PriceInput({ value, onChange, ...rest }) {
  * red from pink.
  */
 export function CheckBox({ label, checked, onChange, tone = null,
-  disabled = false, title = undefined }) {
+  disabled = false, title = undefined, small = false }) {
   return (
     <label
-      className={`check${tone ? ` check-${tone}` : ''}${disabled ? ' is-off' : ''}`}
+      className={`check${tone ? ` check-${tone}` : ''}`
+        + `${small ? ' check-sm' : ''}${disabled ? ' is-off' : ''}`}
       title={title}
     >
       <input type="checkbox" checked={!!checked} disabled={disabled}
@@ -170,7 +183,7 @@ export function CheckBox({ label, checked, onChange, tone = null,
  * added with one click and is saved for next time.
  */
 export function Combo({ value, onChange, options = [], placeholder,
-  allowNew = true, onSelect }) {
+  allowNew = true, onSelect, disabled = false, title }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(null); // null = show saved value
   const blurTimer = useRef(null);
@@ -196,8 +209,14 @@ export function Combo({ value, onChange, options = [], placeholder,
       <input
         className="input"
         value={shown}
-        placeholder={placeholder}
-        onFocus={() => setOpen(true)}
+        placeholder={disabled ? '' : placeholder}
+        // Locked, not hidden or cleared: the value is real and comes
+        // straight back if whatever shut it is turned on again. The
+        // placeholder goes with it, because an empty locked box
+        // suggesting what to type is an invitation it will refuse.
+        disabled={disabled}
+        title={title}
+        onFocus={() => { if (!disabled) setOpen(true); }}
         onChange={(e) => { setQuery(e.target.value); setOpen(true); if (allowNew) onChange(e.target.value); }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') { setOpen(false); setQuery(null); }
@@ -209,7 +228,7 @@ export function Combo({ value, onChange, options = [], placeholder,
           }
         }}
       />
-      {open && (
+      {open && !disabled && (
         <div className="combo-list" role="listbox">
           {filtered.slice(0, 80).map((o) => (
             <button type="button" key={o}

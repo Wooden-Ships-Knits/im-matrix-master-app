@@ -6,6 +6,11 @@ import {
   Field, TextInput, DateRange, ConfirmDialog, useToast,
 } from '../components/ui.jsx';
 import Wordmark from '../components/Wordmark.jsx';
+// The same bar as the other five sheets, over the same rules: these
+// are the season's styles too, and "every 1 Ply" is the same
+// sentence whether the card shows a photo or a figure.
+import AttrFilter from '../components/AttrFilter.jsx';
+import { passesFilters, valuesFor } from '../attrs.js';
 // The same card the Matrix draws and the printer prints, so the figures
 // are read in the shape they will be handed over in.
 import SheetCard, { sum, numberCards, repeatVerdict } from '../sections/SheetCard.jsx';
@@ -72,6 +77,13 @@ export default function Report() {
   const [toDelete, setToDelete] = useState(null);
   const [fetching, setFetching] = useState(false);
   const [preparedBy, setPreparedBy] = useState('');
+  // The attribute columns the bar can ask about, and what it is
+  // asking. Fetched rather than read off the rows: a column with no
+  // value filled in anywhere is still a column, and the list has to
+  // be the same one the Matrix offers or the two bars differ.
+  const [fields, setFields] = useState([]);
+  const [colFilters, setColFilters] = useState({});
+  const [query, setQuery] = useState('');
   // One period, not one per channel: the Sales Report service takes a
   // single start_date/end_date and returns both sides of it. Salesforce
   // becomes the WHS 000 column, Shopify the SY column. The keys match
@@ -132,6 +144,7 @@ export default function Report() {
 
   useEffect(() => { load(); /* eslint-disable-line */ }, []);
   useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
+  useEffect(() => { api.matrixFields().then(setFields).catch(() => setFields([])); }, []);
 
   // The figures, for whatever is in the form. Debounced because a date
   // input reports every half-typed year on its way to a real one, and
@@ -178,19 +191,47 @@ export default function Report() {
   const fetched = Boolean(from && to) && (periods || []).some(
     (p) => p.period_start === from && p.period_end === to);
 
+  // What the bar can ask about, in the Matrix's own order and wording.
+  const columns = useMemo(
+    () => [
+      { key: 'name', label: 'Style' },
+      { key: 'weight_sm', label: 'Weight S/M (kg)' },
+      ...fields.map((f) => ({ key: f.key, label: f.label })),
+    ],
+    [fields],
+  );
+
+  // The rows the bar and the find box are letting through, and what
+  // each attribute still has to offer over them. Searched by the same
+  // two things the Matrix searches by, so a style found there is found
+  // here.
+  const matches = (r, q) => (
+    `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));
+  const kept = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (sheetRows || []).filter(
+      (r) => passesFilters(r, colFilters) && (!q || matches(r, q)));
+  }, [sheetRows, colFilters, query]);
+  const filterCount = Object.values(colFilters).filter(Boolean).length;
+  const colOptions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const searched = (sheetRows || []).filter((r) => !q || matches(r, q));
+    return valuesFor(searched, columns, colFilters);
+  }, [sheetRows, columns, colFilters, query]);   // eslint-disable-line
+
   // One collection per block, in server order. No hand order here — that
   // is the printed sheet's, and this page is the question, not the
   // handout.
   const blocks = useMemo(() => {
     const out = [];
-    for (const r of (sheetRows || [])) {
+    for (const r of kept) {
       const name = r.collection || 'No collection';
       let group = out.find((g) => g.name === name);
       if (!group) { group = { name, items: [] }; out.push(group); }
       group.items.push(r);
     }
     return out.map((g) => ({ ...g, numbers: numberCards(g.items) }));
-  }, [sheetRows]);
+  }, [kept]);
 
   // Each channel judged on its own quantity against its own threshold,
   // and shown on its own surface: the frame around the photo is SY, the
@@ -298,11 +339,16 @@ export default function Report() {
 
   return (
     <>
-      {/* The same bar as the Matrix — the row of sheets, the season and
-          the collection — because this is one of those sheets and the
-          row is how you get between them. What stays on the page is the
-          part that is this screen's own question: over which weeks, and
-          above what.
+      {/* The same bar as the Matrix, in the same two lines: the name
+          and the row of sheets above, and everything that decides which
+          cards below — the filter at the left, the search and the
+          pickers at the right.
+
+          It had them on one line, with the season and the collection
+          riding up beside the tabs, which made this the one sheet whose
+          header was a different shape from the other five. What stays
+          on the page is the part that is this screen's own question:
+          over which weeks, and above what.
 
           The five band links are still hidden (30 Nov): the row of
           sheets is how you get from here to the other matrices. */}
@@ -317,8 +363,46 @@ export default function Report() {
             ))}
             <span className="card-title tab on">Sales Historical</span>
           </div>
+        </div>
 
+        {/* The second line. Narrowing the figures to the garments the
+            question is about: a season's sales run to three hundred
+            cards, and "how did the 1 Ply crews do" was a thing to read
+            by eye until now.
+
+            It narrows what is DRAWN, not what was pulled — the report
+            filed underneath still holds the period and the thresholds,
+            which is the question that was asked. */}
+        <div className="band-row mx-bar-line">
+          {sheetRows?.length > 0 && (
+            <AttrFilter
+              columns={columns}
+              filters={colFilters}
+              setFilters={setColFilters}
+              options={colOptions}
+              onClear={() => setColFilters({})}
+            />
+          )}
+
+          {/* Everything that steers the sheet, at the right, in the
+              Matrix's own order: find, season, collection, print. No
+              labels — a select showing F26 over the word "Season" is
+              the word spending a line to name what the value already
+              says. */}
           <div className="mx-bar-pick">
+            {sheetRows?.length > 0 && (
+              <span className="mx-bar-find">
+                <input className="input" type="search" value={query}
+                  placeholder="Find a style" aria-label="Find a style"
+                  onChange={(e) => setQuery(e.target.value)} />
+                <span className="result-count">
+                  {query.trim() || filterCount
+                    ? `${kept.length} of ${sheetRows.length}`
+                    : `${sheetRows.length} styles`}
+                </span>
+              </span>
+            )}
+
             {/* Picked here, as on the Matrix, and it moves the whole app
                 rather than this page alone. */}
             <select className="input mx-bar-season" value={season}
@@ -333,7 +417,10 @@ export default function Report() {
 
             {/* The filter the sheet is actually drawn through. It was a
                 secret for a day — seeded from the last run with no field
-                on the page — so wherever it goes it goes in sight. */}
+                on the page — so wherever it goes it goes in sight.
+
+                No + beside it, unlike the Matrix: a collection is made
+                where styles are put into it, and this page only reads. */}
             <select className="input mx-bar-coll" value={sales.collection}
               disabled={!season} aria-label="Collection"
               title={season ? `${collections.length} collections in ${season}` : ''}
@@ -344,6 +431,15 @@ export default function Report() {
               </option>
               {collections.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+
+            {/* Where it is on every other sheet. It was in the form's
+                submit row beside Run, which read as a second way to run
+                the report rather than as the printer. */}
+            {season && (
+              <Link className="btn-chip" to={previewHref}>
+                <Printer size={15} /> Print
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -373,12 +469,6 @@ export default function Report() {
                 <button type="submit" className="btn btn-save" disabled={fetching}>
                   {fetching ? 'Fetching sales…' : 'Run'}
                 </button>
-                {/* The sheet is on the page now, so this is the printer,
-                    not a preview: the print layout is A4 pages, page
-                    numbers and a key, which the screen does not need. */}
-                <Link className="btn-chip" to={previewHref}>
-                  <Printer size={15} /> Print
-                </Link>
               </div>
           </form>
         </section>
@@ -397,6 +487,17 @@ export default function Report() {
             {from && to
               ? 'These dates have not been pulled yet — press Run.'
               : 'Set a period and press Run for the figures.'}
+          </p>
+        )}
+
+        {/* A sheet narrowed down to nothing has to say so. Without this
+            the cards simply vanish, which reads as a season with no
+            sales in it rather than as a search with no hits. */}
+        {sheetRows?.length > 0 && kept.length === 0 && (
+          <p className="result-count">
+            {query.trim()
+              ? `No style matches \u201c${query.trim()}\u201d.`
+              : 'No style answers the filter.'}
           </p>
         )}
 

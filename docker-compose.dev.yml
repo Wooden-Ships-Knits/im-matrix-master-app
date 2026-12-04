@@ -34,6 +34,10 @@ services:
       # backend/import (gitignored), where they can be read without docker.
       # This replaces the base file's named volume, same container path.
       - ./backend/import:/app/import
+      # Said again here, not inherited: a service's `volumes` list in an
+      # override file REPLACES the base file's rather than adding to it,
+      # so the base's credentials mount never reaches this container.
+      - ./credentials:/app/credentials:ro
     command: >
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload"

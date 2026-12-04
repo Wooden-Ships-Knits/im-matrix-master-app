@@ -15,12 +15,11 @@ already small enough: re-saving a JPEG costs quality for nothing.
 """
 import io
 import secrets
-from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .. import repo
+from .. import photos, repo
 from ..settings import settings
 
 router = APIRouter(prefix="/api/styles", tags=["styles"])
@@ -101,10 +100,12 @@ async def _store(style_id: int, image: UploadFile) -> str:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    directory = Path(settings.upload_dir)
-    directory.mkdir(parents=True, exist_ok=True)
+    # Wherever this machine keeps photos — the uploads volume, or the
+    # bucket when one is configured (app/photos.py). The path handed
+    # back is the same either way.
     name = f"{style_id}-{secrets.token_hex(6)}{ext}"
-    (directory / name).write_bytes(stored)
+    photos.put(name, stored,
+               "image/jpeg" if ext == ".jpg" else "application/octet-stream")
     return f"/uploads/{name}"
 
 
