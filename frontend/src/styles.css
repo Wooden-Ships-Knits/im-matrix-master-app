@@ -4507,9 +4507,25 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-key-boxes { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid #1B1B1B; width: fit-content; max-width: 100%; }
 .rpb-key-box { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.03em; padding: 5px 9px; color: #111; border-right: 1px solid #1B1B1B; max-width: 220px; line-height: 1.25; }
 .rpb-key-box:last-child { border-right: 0; }
-.rpb-key-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.rpb-key-state { font-size: 0.74rem; color: var(--muted); }
-.rpb-key-state.is-error { color: var(--danger); }
+/* LAST UPDATE and PRINT DATE under a release's name, as on the sheet's tab. */
+.rpb-release-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: -4px 0 12px; font-size: 0.78rem; color: var(--muted); }
+.rpb-release-meta b { font-size: 0.7rem; letter-spacing: 0.04em; color: var(--text); margin-right: 4px; }
+.rpb-stale { font-size: 0.7rem; font-weight: 600; color: #8A5A00; background: #F6EBD3; border-radius: 999px; padding: 1px 8px; }
+.rpb-print { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+
+/* A release printed from the board: only it, every collection, legend colours kept. */
+.rp-print-root { display: none; }
+@media print {
+  body.rp-printing > *:not(.rp-print-root) { display: none !important; }
+  body.rp-printing .rp-print-root { display: block; padding: 8mm; background: #FFFFFF; color: #111; }
+  body.rp-printing .rp-print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rp-print-head { display: grid; gap: 4px; margin-bottom: 6mm; }
+  .rp-print-head h1 { margin: 0 0 4px; font-size: 15pt; font-weight: 800; letter-spacing: 0.01em; }
+  .rp-print-head p { margin: 0; font-size: 9pt; }
+  .rp-print-zone h2 { margin: 4mm 0 2mm; font-size: 10pt; letter-spacing: 0.06em; }
+  .rp-print-root .rpb-sheet { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .rp-print-root .rpb-col { break-inside: avoid; background-color: transparent !important; }
+}
 /* The release as a grid, gridlines and all: a style per column, the columns
    all one width, and every cell one height, so the second colour of each
    style sits on one line across, as on the sheet. Empty cells under a short

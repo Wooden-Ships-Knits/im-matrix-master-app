@@ -122,6 +122,7 @@ def release_exists(season_id, key) -> bool:
 def set_note(season_id, key, style_id, note) -> None:
     """The team's note on a style in a release. An empty note removes it."""
     with transaction() as conn, conn.cursor() as cur:
+        _touch(cur, season_id, key)
         if not note:
             cur.execute("""DELETE FROM release_plan_notes
                            WHERE season_id = %s AND release_key = %s AND style_id = %s""",
@@ -407,6 +408,25 @@ def dropbox_error(season_id, message) -> None:
 
 UNSCHEDULED = "unscheduled"     # the board's "No date yet": planned, not dated
 
+
+def _touch(cur, season_id, *keys) -> None:
+    """These releases changed now: their LAST UPDATE."""
+    for key in dict.fromkeys(k for k in keys if k):
+        cur.execute("""INSERT INTO release_plan_release_log (season_id, release_key, updated_at)
+                       VALUES (%s, %s, now())
+                       ON CONFLICT (season_id, release_key) DO UPDATE SET updated_at = now()""",
+                    (season_id, key))
+
+
+def mark_printed(season_id, key):
+    """A release printed from the board now: its PRINT DATE. Returns it."""
+    with transaction() as conn, conn.cursor() as cur:
+        cur.execute("""INSERT INTO release_plan_release_log (season_id, release_key, printed_at)
+                       VALUES (%s, %s, now())
+                       ON CONFLICT (season_id, release_key) DO UPDATE SET printed_at = now()
+                       RETURNING printed_at""", (season_id, key))
+        return view.utc(cur.fetchone()[0])
+
 # A style's SY-AV colours, each knowing whether it is first in the style's
 # own list. Used wherever a style is drawn with its colours.
 COLOURS_SQL = f"""
@@ -558,6 +578,23 @@ def board(code) -> dict | None:
                        FROM release_plans WHERE season_id = %s
                        ORDER BY date NULLS LAST, sort_order""", (se["id"],))
         rels = cur.fetchall()
+        # LAST UPDATE and PRINT DATE, as the sheet's tabs had them. Before
+        # anything was logged, the latest of what the release already holds.
+        cur.execute("""
+            SELECT k.key,
+                   greatest(l.updated_at,
+                            (SELECT max(a.placed_at) FROM release_plan_assignments a
+                             WHERE a.season_id = %(s)s AND a.release_key = k.key),
+                            (SELECT max(m.updated_at) FROM release_plan_colour_marks m
+                             WHERE m.season_id = %(s)s AND m.release_key = k.key),
+                            (SELECT max(n.updated_at) FROM release_plan_notes n
+                             WHERE n.season_id = %(s)s AND n.release_key = k.key)) AS updated_at,
+                   l.printed_at
+            FROM (SELECT key FROM release_plans WHERE season_id = %(s)s
+                  UNION SELECT %(u)s) k
+            LEFT JOIN release_plan_release_log l ON l.season_id = %(s)s AND l.release_key = k.key""",
+                    {"s": se["id"], "u": UNSCHEDULED})
+        log = {r["key"]: r for r in cur.fetchall()}
         cur.execute("""SELECT release_key, style_id, collection, sort_order
                        FROM release_plan_assignments WHERE season_id = %s
                        ORDER BY release_key, collection, sort_order""", (se["id"],))
@@ -593,13 +630,17 @@ def board(code) -> dict | None:
                       "date": r["date"].isoformat() if r["date"] else None,
                       "end_date": r["end_date"].isoformat() if r["end_date"] else None,
                       "tentative": r["tentative"], "cancelled": r["cancelled"],
-                      "collections": list(r["collections"] or [])} for r in rels],
+                      "collections": list(r["collections"] or []),
+                      "updated_at": view.utc((log.get(r["key"]) or {}).get("updated_at")),
+                      "printed_at": view.utc((log.get(r["key"]) or {}).get("printed_at"))}
+                     for r in rels],
+        "unscheduled": {"updated_at": view.utc((log.get(UNSCHEDULED) or {}).get("updated_at")),
+                        "printed_at": view.utc((log.get(UNSCHEDULED) or {}).get("printed_at"))},
         # A placement whose release left the calendar is shown, not lost.
         "placed": [{**p, "gone": p["release_key"] not in keys} for p in placed],
         "library": library,
-        # The legend of each colour box (legend.py): set by hand or from the sheet.
+        # The legend of each colour box (legend.py).
         "marks": colour_marks(se["id"]),
-        "legend_copy": legend_state(se["id"]),
     }
 
 
@@ -619,6 +660,7 @@ def place(season_id, key, collection, style_id, from_key=None) -> None:
     """Put a style on a release, under a collection; moved, if it came from
     another release. It goes to the end of the collection."""
     with transaction() as conn, conn.cursor() as cur:
+        _touch(cur, season_id, key, from_key)
         if from_key and from_key != key:
             cur.execute("""DELETE FROM release_plan_assignments
                            WHERE season_id = %s AND release_key = %s AND style_id = %s""",
@@ -638,6 +680,7 @@ def place(season_id, key, collection, style_id, from_key=None) -> None:
 
 def unplace(season_id, key, style_id) -> None:
     with transaction() as conn, conn.cursor() as cur:
+        _touch(cur, season_id, key)
         cur.execute("""DELETE FROM release_plan_assignments
                        WHERE season_id = %s AND release_key = %s AND style_id = %s""",
                     (season_id, key, style_id))
@@ -646,7 +689,8 @@ def unplace(season_id, key, style_id) -> None:
 # ------------------------------------------------------------ the legend
 def colour_marks(season_id) -> list[dict]:
     """[{release_key, style_id, colour, legend, source}]: the boxes' legend
-    as set in PDM, by hand or from the sheet (release_plan/legend.py)."""
+    as set in PDM (release_plan/legend.py): on the board ('manual'), or the
+    S27 sheet's own, copied once on 4 Dec 2026 ('sheet')."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute("""SELECT release_key, style_id, colour, legend, source
                        FROM release_plan_colour_marks WHERE season_id = %s
@@ -658,6 +702,7 @@ def set_colour_mark(season_id, key, style_id, colour, legend) -> None:
     """A box's legend set on the board; None takes the mark off (SY-AV's word
     again)."""
     with transaction() as conn, conn.cursor() as cur:
+        _touch(cur, season_id, key)
         if legend is None:
             cur.execute("""DELETE FROM release_plan_colour_marks
                            WHERE season_id = %s AND release_key = %s AND style_id = %s
@@ -670,36 +715,6 @@ def set_colour_mark(season_id, key, style_id, colour, legend) -> None:
                        DO UPDATE SET legend = EXCLUDED.legend, source = 'manual',
                                      updated_at = now()""",
                     (season_id, key, style_id, colour, legend))
-
-
-def replace_sheet_marks(season_id, marks) -> int:
-    """The marks copied from the sheet, [(key, style id, colour, legend)],
-    in place of the last copy's; a box set by hand on the board stays."""
-    with transaction() as conn, conn.cursor() as cur:
-        cur.execute("DELETE FROM release_plan_colour_marks WHERE season_id = %s AND source = 'sheet'",
-                    (season_id,))
-        cur.executemany("""INSERT INTO release_plan_colour_marks
-                               (season_id, release_key, style_id, colour, legend, source)
-                           VALUES (%s, %s, %s, %s, %s, 'sheet')
-                           ON CONFLICT (season_id, release_key, style_id, colour) DO NOTHING""",
-                        [(season_id, *m) for m in marks])
-        cur.execute("SELECT count(*) FROM release_plan_colour_marks WHERE season_id = %s AND source = 'sheet'",
-                    (season_id,))
-        return cur.fetchone()[0]
-
-
-def set_legend_state(season_id, state) -> None:
-    with transaction() as conn, conn.cursor() as cur:
-        cur.execute("""INSERT INTO release_plan_sources (season_id, legend_state) VALUES (%s, %s)
-                       ON CONFLICT (season_id) DO UPDATE SET legend_state = EXCLUDED.legend_state""",
-                    (season_id, Jsonb(state)))
-
-
-def legend_state(season_id) -> dict | None:
-    with pool.connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT legend_state FROM release_plan_sources WHERE season_id = %s", (season_id,))
-        row = cur.fetchone()
-        return row[0] if row else None
 
 
 def placed_style_ids(season_id) -> set:
@@ -719,6 +734,7 @@ def placements_count(season_id) -> int:
 def seed(season_id, placements) -> int:
     """The board's first contents, [(key, collection, style_id)], in one go."""
     with transaction() as conn, conn.cursor() as cur:
+        _touch(cur, season_id, *(k for k, _, _ in placements))
         order: dict = {}
         for key, collection, style_id in placements:
             n = order.get((key, collection), 0)

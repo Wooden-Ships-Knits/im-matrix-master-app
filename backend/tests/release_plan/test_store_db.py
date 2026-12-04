@@ -169,17 +169,21 @@ def test_double_photos_round_trip(s99, monkeypatch):
     assert store.page("S99")["doubles"]["last_error"] == "Dropbox answered 401"
 
 
-def test_colour_marks_by_hand_outlive_a_copy_from_the_sheet(s99):
+def test_colour_marks_and_when_a_release_was_changed_and_printed(s99):
     sid, ((a, _, a_colour), (b, _, _)) = s99
     store.save_plan(sid, build.build(None, "S99", [], calendar=[
-        {"id": "77", "type": "release", "date": "2099-01-02", "name": "R"}]))
+        {"id": "77", "type": "release", "date": "2099-01-02", "name": "R"},
+        {"id": "78", "type": "release", "date": "2099-02-02", "name": "S"}]))
     store.set_colour_mark(sid, "cal-77", a, a_colour, "future_release")
-    assert store.replace_sheet_marks(sid, [("cal-77", a, a_colour, "repeat"), ("cal-77", b, "X", "new")]) == 1
-    got = {(m["style_id"], m["colour"]): (m["legend"], m["source"]) for m in store.colour_marks(sid)}
-    assert got == {(a, a_colour): ("future_release", "manual"), (b, "X"): ("new", "sheet")}
-    store.set_colour_mark(sid, "cal-77", a, a_colour, None)
-    assert [(m["style_id"], m["source"]) for m in store.colour_marks(sid)] == [(b, "sheet")]
-    store.set_legend_state(sid, {"status": "done", "kept": 1})
-    assert store.legend_state(sid) == {"status": "done", "kept": 1}
+    assert [(m["style_id"], m["legend"], m["source"]) for m in store.colour_marks(sid)] == \
+        [(a, "future_release", "manual")]
     board = store.board("S99")
-    assert board["marks"][0]["legend"] == "new" and board["legend_copy"]["kept"] == 1
+    r77 = next(r for r in board["releases"] if r["key"] == "cal-77")
+    r78 = next(r for r in board["releases"] if r["key"] == "cal-78")
+    assert r77["updated_at"] and r77["printed_at"] is None and r78["updated_at"] is None
+    store.set_colour_mark(sid, "cal-77", a, a_colour, None)
+    assert store.colour_marks(sid) == []
+    store.place(sid, "cal-78", "", b)
+    printed = store.mark_printed(sid, "cal-78")
+    r78 = next(r for r in store.board("S99")["releases"] if r["key"] == "cal-78")
+    assert r78["updated_at"] and r78["printed_at"] == printed

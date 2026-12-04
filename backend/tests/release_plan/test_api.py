@@ -258,3 +258,12 @@ def test_a_photo_of_several_styles_is_served(client, monkeypatch):
     # Anything but a slug's characters and "+" is still no photo.
     assert client.get("/uploads/s27/x%20y.jpg", follow_redirects=False).status_code == 404
     assert client.get("/uploads/s27/X.jpg", follow_redirects=False).status_code == 404
+
+
+def test_printing_a_release_is_its_print_date(client, monkeypatch, board_store):
+    monkeypatch.setattr(store, "mark_printed", lambda sid, key: "2026-12-04T06:00:00Z")
+    h = operator(monkeypatch)
+    r = client.post("/api/release-plan/board/printed", json={"season": "S27", "release": "cal-4685"}, headers=h)
+    assert r.status_code == 200 and r.json() == {"release": "cal-4685", "printed_at": "2026-12-04T06:00:00Z"}
+    assert client.post("/api/release-plan/board/printed", json={"season": "S27", "release": "cal-1"},
+                       headers=h).status_code == 404
