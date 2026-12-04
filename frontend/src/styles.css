@@ -4744,28 +4744,106 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   border-radius: 4px; padding: 0 4px;
 }
 
-/* the Margins page */
-.mg-head { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: center; }
-.mg-targets { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.9rem; }
-.mg-find { max-width: 260px; }
-.mg-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
-.mg-table { min-width: 1100px; }
-.mg-table td { white-space: nowrap; }
+/* ---- the Margins page ----
+   One channel at a time: a Wholesale | Retail switch, that channel's
+   target beside it, a row of quiet filter pills, then five figures a line.
+   Colour is kept for what needs a look — a margin out of its band — and
+   a margin in its band reads as plain text with a green dot on its meter. */
+.mg-toolbar { display: flex; align-items: center; gap: 12px 22px; flex-wrap: wrap; }
+/* Above the band gets its own colour here: the season's --tan is the
+   accent itself in fall and a green in spring, so it read as "in band"
+   in one season and nearly as "below" in the other. */
+.mg-toolbar, .mg-pills, .mg-scroll { --mg-above: #4A6F8A; }
+.mg-channel .seg-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 16px; font-size: 0.92rem;
+}
+.mg-channel-code {
+  font-size: 0.68rem; font-weight: 700; letter-spacing: .06em; opacity: 0.7;
+}
+.mg-channel-n {
+  min-width: 26px; padding: 1px 7px; border-radius: 999px; font-size: 0.74rem;
+  font-variant-numeric: tabular-nums; text-align: center;
+  background: var(--inset); color: var(--muted);
+}
+.mg-channel .seg-btn.on .mg-channel-n { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.mg-target {
+  display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap;
+  font-size: 0.88rem; color: var(--muted); flex: 1; min-width: 220px;
+}
+.mg-target b { color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.mg-target-band { font-variant-numeric: tabular-nums; }
+.mg-find { max-width: 240px; margin-left: auto; }
+
+.mg-pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 12px; }
+.mg-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 0.84rem; font-weight: 500;
+  background: transparent; color: var(--muted); border: 1px solid var(--border);
+  transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
+}
+.mg-pill:hover { color: var(--text); border-color: var(--border-strong); }
+.mg-pill:focus-visible { outline: 0; box-shadow: var(--focus); }
+.mg-pill.on { background: var(--inset); color: var(--text); border-color: var(--border-strong); font-weight: 600; }
+.mg-pill-n { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.mg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.mg-dot.low { background: var(--danger); }
+.mg-dot.ok { background: var(--success); }
+.mg-dot.high { background: var(--mg-above); }
+.mg-dot.miss { background: var(--danger); }
+
+/* Its own scroll, so the column heads stay in view down 300 styles. */
+.mg-scroll {
+  overflow: auto; max-height: calc(100vh - 290px); min-height: 280px;
+  border-top: 1px solid var(--border);
+}
+.mg-table { min-width: 760px; font-size: 0.9rem; }
+.mg-table th {
+  position: sticky; top: 0; z-index: 1; background: var(--card);
+  padding-top: 10px; border-bottom: 0; box-shadow: inset 0 -1px 0 var(--border);
+}
+.mg-table th, .mg-table td { white-space: nowrap; }
+.mg-table td { padding-top: 8px; padding-bottom: 8px; }
+.mg-table th:first-child, .mg-table td:first-child { padding-left: 4px; }
+.mg-table tbody tr { transition: background .12s var(--ease); }
+.mg-table tbody tr:hover td { background: var(--inset); }
+.mg-table .n { width: 1%; padding-left: 18px; }
 .mg-style { color: var(--text); font-weight: 600; text-decoration: none; }
 .mg-style:hover { text-decoration: underline; }
-.mg-spread { font-size: 0.74rem; font-weight: 400; color: var(--muted); }
-.mg-notes { white-space: normal !important; }
+.mg-empty { text-align: center; color: var(--muted); padding: 28px 0 !important; }
+
+.mg-fin-col { width: 1%; padding-left: 18px !important; }
+.mg-fin {
+  display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: .05em;
+  padding: 1px 6px; border-radius: 5px; color: var(--muted);
+  border: 1px solid var(--border); background: var(--card);
+}
+.mg-fin.undecided { color: var(--tan); border-style: dashed; border-color: var(--tan); cursor: help; }
+
+.mg-table .mg-margin-col { padding-left: 28px; text-align: left; }
+.mg-table th.mg-margin-col .th-sort { padding-left: 6px; }
+.mg-margin { display: inline-flex; cursor: default; }
+.mg-m {
+  min-width: 58px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 1px 6px; border-radius: 6px;
+}
+.mg-m.low { color: var(--danger); background: var(--danger-soft); font-weight: 700; }
+.mg-m.high { color: var(--mg-above); background: rgba(74, 111, 138, 0.1); }
+.mg-at { color: var(--muted); }
+
 .mg-flag {
   display: inline-block; margin: 1px 4px 1px 0; font-size: 0.72rem; padding: 1px 6px;
   border-radius: 5px; background: var(--inset); border: 1px solid var(--border); color: var(--muted);
 }
-.mg-flag.est { color: var(--tan); }
+.mg-style + .mg-flag { margin-left: 8px; }
 .mg-flag.miss { color: var(--danger); background: var(--danger-soft); border-color: #EAD4D1; }
 .th-sort {
   background: none; border: 0; padding: 0; font: inherit; color: inherit;
   text-transform: inherit; letter-spacing: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
 }
-.th-sort:hover { color: var(--text); }
+.th-sort:hover, .th-sort.on { color: var(--text); }
 .mg-score { font-size: 1rem; margin: 0 0 12px; }
 .mg-score b { font-size: 1.4rem; color: var(--green-deep); }
 .calc-table tr.mg-unexplained td { color: var(--danger); }
