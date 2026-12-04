@@ -567,3 +567,75 @@ def jobs(season: str):
     season_of(season)
     running = sf_jobs.active(season)
     return {"jobs": [job_out(j) for j in sf_jobs.for_season(season)], "active": job_out(running) if running else None}
+
+
+# ---- the upload -------------------------------------------------------------------------------------------------
+
+class KeysIn(BaseModel):
+    keys: list[str]
+
+
+class UploadIn(BaseModel):
+    part: str = "main"              # "main": every main product; "selected": the products in keys
+    keys: list[str] | None = None
+    confirm: bool = False
+
+
+def dry_run_actions(d):
+    """Product key -> the dry-run's Step 1 action ("akan insert", "akan update", …)."""
+    path = d / "dryrun_upload_log.xlsx"
+
+    def compute():
+        if not path.exists():
+            return {}
+        log = pd.read_excel(path, sheet_name="Log")
+        step1 = log[log["STEP"] == B.STEP1_LABEL]
+        return {B.product_key(k): a for k, a in zip(step1["KUNCI"], step1["AKSI"])}
+    return cached(d, "dry-run-actions", [path], compute)
+
+
+@router.post("/{season}/batches/{batch_id}/selected-preview")
+def selected_preview(season: str, batch_id: str, body: KeysIn):
+    """What "Upload selected" would send for these keys: counts for the confirmation."""
+    d = batch_dir(season, batch_id)
+    chosen = list(dict.fromkeys(body.keys))
+    templates, _, _ = view(d)
+    index = index_products(templates)
+    known = [k for k in chosen if k in index]
+    held, statuses, actions = held_of(d), upload_statuses(d), dry_run_actions(d)
+    edited = {e["key"] for e in B.load_edits(d)}
+    return {"total": len(known), "unknown": len(chosen) - len(known),
+            "held": sum(held is None or k in held for k in known),
+            "insert": sum(actions.get(k) == "akan insert" for k in known),
+            "update": sum(actions.get(k) == "akan update" for k in known),
+            "uploaded": sum((statuses.get(k) or {}).get("status") == "diupload" for k in known),
+            "edits": sum(k in edited for k in known)}
+
+
+@router.post("/{season}/batches/{batch_id}/upload", status_code=202)
+def upload(season: str, batch_id: str, body: UploadIn | None = None):
+    """Upload all (part main) or the selected products (part selected, keys) to Salesforce, as a job."""
+    if not hold.uploads_enabled():   # the hold, layer 1: before anything else
+        raise HTTPException(403, UPLOADS_OFF)
+    body = body or UploadIn()
+    s = season_of(season)
+    d = batch_dir(season, batch_id)
+    if body.part not in sf_jobs.PARTS:
+        raise HTTPException(422, "part must be main or selected")
+    if body.keys is not None and body.part != "selected":
+        raise HTTPException(422, "keys go with part selected only")
+    if not body.confirm:
+        raise HTTPException(422, "Confirm that this batch was reviewed first")
+    if s.wip:
+        raise HTTPException(409, f"{s.season} is work in progress: uploads to Salesforce are not open yet")
+    meta = B.read_meta(d)
+    try:
+        if body.part == "selected":
+            chosen = B.check_pilihan_uploadable(d, meta, body.keys)
+        else:
+            B.check_uploadable(d, meta, wip=s.wip)
+            chosen = None
+    except B.BatchError as exc:
+        raise HTTPException(409, str(exc)) from None
+    return {"job": enqueue(season, "upload", batch_id=batch_id, part=body.part,
+                           params={"keys": chosen} if chosen else {})}
