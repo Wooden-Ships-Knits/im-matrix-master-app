@@ -248,6 +248,10 @@ def load_style(style_id: int) -> dict | None:
                        -- colour that only goes to wholesale.
                        cw.whs_channel,
                        cw.photo_url,
+                       -- This colour has to be shot. The first colourway's
+                       -- picture is the garment's, so ITS flag is
+                       -- styles.needs_photo and this one is false on it.
+                       cw.needs_photo,
                        t.ws_tag_color AS sub_to
                 FROM style_colorways cw
                 LEFT JOIN style_colorways t ON t.id = cw.subbed_to_colorway_id
@@ -1001,6 +1005,7 @@ def save_style(payload: dict, style_id: int | None = None) -> int:
             cur.execute("""
                 SELECT ws_tag_color, mark, highlight, zone,
                        product_colorway_id, whs_channel, photo_url,
+                       needs_photo,
                        reps_color, color_sequence, sell_restriction,
                        subbed_on, sub_reason
                   FROM style_colorways WHERE style_id = %s
@@ -1052,16 +1057,23 @@ def save_style(payload: dict, style_id: int | None = None) -> int:
                     # is set by the upload route, the editor has no field for
                     # it, and a save that read it from the form would blank
                     # every colourway photo the moment an older client saved.
+                    #
+                    # needs_photo is carried for the same reason: the editor
+                    # raises it with its own request, the way the Matrix
+                    # raises the style's, and it is not in the form. Without
+                    # this line, saving a style would clear every colour's
+                    # flag — the one bug this whole `kept` map exists for.
                     cur.execute("""
                         UPDATE style_colorways
                            SET mark = %s, product_colorway_id = %s,
                                whs_channel = %s, photo_url = %s,
-                               reps_color = %s,
+                               needs_photo = %s, reps_color = %s,
                                color_sequence = %s, sell_restriction = %s,
                                subbed_on = %s, sub_reason = %s
                          WHERE id = %s
                     """, (prior["mark"], prior["product_colorway_id"],
-                          channel, prior["photo_url"], prior["reps_color"],
+                          channel, prior["photo_url"], prior["needs_photo"],
+                          prior["reps_color"],
                           prior["color_sequence"], prior["sell_restriction"],
                           prior["subbed_on"], prior["sub_reason"], cw_id))
                 elif channel:
@@ -3572,6 +3584,38 @@ def set_colorway_mark(style_id: int, colour: str, mark: str) -> dict:
     """
     return _set_colorway(style_id, colour, "mark", mark,
                          COLORWAY_MARKS, "colourway mark")
+
+
+def set_colorway_needs_photo(style_id: int, colour: str, value) -> dict:
+    """Raise or clear NEED NEW PHOTO on one colour.
+
+    A boolean, so it does not go through _set_colorway: that one stores a
+    word from a fixed list, or NULL to clear, and this column is NOT NULL.
+
+    The style's own flag (`styles.needs_photo`, migration 0019) is the one
+    for the FIRST colourway, whose picture is the garment's. The editor
+    sends this request for every other colour and the style one for the
+    first — see StyleEditor's flagPhoto.
+    """
+    name = (colour or "").strip()
+    if not name:
+        raise ValueError("colour is required")
+    # It arrives over JSON as a string as often as a boolean, and "false" is
+    # a true string — the same reading update_style_field does for the
+    # style's flag, so the two cannot disagree about what "off" means.
+    want = (value if isinstance(value, bool)
+            else str(value or "").strip().lower() in ("1", "true", "yes", "on"))
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""
+                UPDATE style_colorways SET needs_photo = %s
+                 WHERE style_id = %s AND ws_tag_color = %s
+             RETURNING ws_tag_color AS color, needs_photo
+            """, (want, style_id, name))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError(f"{name!r} is not a colourway of style {style_id}")
+            return dict(row)
 
 
 def _set_colorway(style_id: int, colour: str, column: str, value: str,

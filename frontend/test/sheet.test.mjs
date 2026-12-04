@@ -927,11 +927,70 @@ is(/setNeedsPhoto\(!!saved\.needs_photo\)/.test(npEd), true,
 // prompt, and a readout must not make a page look edited.
 is(/needs_photo/.test(cut(npEd, 'function toForm(', 'export default function')),
    false, 'it is not part of the form, so it cannot look like unsaved work');
-is(/className="ed-needs-photo"/.test(npEd), true, 'the banner is drawn');
-is(npEd.indexOf('ed-needs-photo') < npEd.indexOf('<div className="style-photo">'),
+is(/className=\{`ed-shot\$\{wantsShot \? ' on' : ''\}`\}/.test(npEd), true,
+   'the row is drawn, and it says which state it is in');
+is(npEd.indexOf('ed-shot') < npEd.indexOf('<div className="style-photo">'),
    true, 'above the photo it is about');
-is(/\.ed-needs-photo \{[^}]*background: var\(--chan-sy\)/.test(css), true,
+is(/\.ed-shot\.on \{\n\s*background: var\(--chan-sy\)/.test(css), true,
    'in the same red the Matrix uses for it');
+
+// ---- and raised per COLOUR, from the editor ----
+// The flag follows the photo. The first colourway's picture IS the garment's
+// (styles.photo_url), so its flag is styles.needs_photo; every other colour
+// has its own. One flag per picture — two would be two answers to one
+// question, and nobody could tell which the photographer read.
+console.log('\n-- need new photo, per colour --');
+const npRoute = fs.readFileSync('backend/app/routers/matrix.py', 'utf8');
+const npApi = fs.readFileSync('frontend/src/api.js', 'utf8');
+const npSave = cut(npRepo, 'def save_style(', 'def delete_style(');
+const npFlag = cut(npEd, 'async function flagPhoto(', 'const [askedSyName');
+
+is(/cw\.needs_photo,/.test(npLoad), true,
+   'the style endpoint returns each colour\u2019s flag');
+// THE bug this guards. save_style deletes and re-inserts every colourway
+// row, so anything the editor does not send back is gone unless `kept`
+// puts it there — a flag raised for the photographer would vanish the next
+// time anyone corrected a typo on the style.
+is(/SELECT ws_tag_color, mark, highlight, zone,[\s\S]{0,240}?needs_photo,/
+   .test(npSave), true, 'a save reads the stored flag before the rewrite');
+is(/SET mark = %s[\s\S]{0,200}?needs_photo = %s/.test(npSave), true,
+   'and writes it back, so saving a style cannot clear it');
+is(/"needs_photo"/.test(cut(npRepo, 'FLAT = [', '# client name -> column name')),
+   false, 'still not in FLAT either, for the same reason');
+
+// Tested for the KEY, not its truth: `false` is how the flag is cleared, and
+// a check on the value would fall through and wipe the pen mark instead.
+is(/if "needs_photo" in payload:/.test(npRoute), true,
+   'clearing the flag is a request about the flag, not about the pen');
+is(npRoute.indexOf('if "needs_photo" in payload:')
+   < npRoute.indexOf('return repo.set_colorway_mark('), true,
+   'and it is answered before the mark is');
+is(/colorwayNeedsPhoto: \(styleId, color, needs_photo\)/.test(npApi), true,
+   'the client has a call for it');
+
+// The split, in the one place it is decided. `mainShot` is the same test the
+// upload button makes about where a new picture goes, so the flag always
+// lands on the row the photo would.
+is(/const mainShot = !activeColor \|\| isMainColor;/.test(npEd), true,
+   'the garment\u2019s own photo is the first colour, or no colour at all');
+is(/api\.updateMatrix\(id, \{ needs_photo: on \? 'true' : 'false' \}\)/
+   .test(npFlag), true, 'the first colour writes the style\u2019s flag');
+is(/api\.colorwayNeedsPhoto\(id, colour, on\)/.test(npFlag), true,
+   'and every other colour writes its own');
+// A colour typed in this sitting has no row on the server yet, so there is
+// nowhere to write to until the save creates it.
+is(/Object\.prototype\.hasOwnProperty\.call\(shotWanted, activeColor\)/
+   .test(npEd), true, 'a colour the server has never seen cannot be flagged');
+is(/disabled=\{!canFlag \|\| flagging\}/.test(npEd), true,
+   'and the button says so rather than failing when pressed');
+// Written straight away, not on Save: it is a flag for somebody else, and
+// one waiting on a Save is one nobody else can see.
+is(/needs_photo/.test(cut(npEd, 'function toForm(', 'export default function')),
+   false, 'it is not part of the form, so it cannot look like unsaved work');
+// Moved before the request and put back if it fails — the button is the
+// readout, and a press that looks like nothing happened gets pressed again.
+is(/if \(mainShot\) setNeedsPhoto\(was\);/.test(npFlag), true,
+   'a failed write puts the button back where it was');
 
 // ---- the SKU tail on a linked season ----
 console.log('\n-- linked seasons show the style number --');
@@ -4388,6 +4447,48 @@ is(/@media print \{\n\s*\.sy-badge \{ -webkit-print-color-adjust: exact;/
    + 'backgrounds by default and would leave two identical grey words');
 is(/\.mx-bar \.btn-chip\.on \{\n\s*background: #fff;/.test(yarnCss), true,
    'a lit chip is filled, so a glance says the sheet is not showing everything');
+
+console.log('\n-- a colour nobody has settled on --');
+const { isTbd } = await import('../src/tbd.js');
+
+// THE THREE SHAPES IN THE BOOK. The workbook writes "not decided" into the
+// colour's name, not into a column, and not the same way twice.
+is(isTbd('TBD'), true, 'the whole name — no colour chosen at all');
+is(isTbd('DARKEST INDIGO TBD'), true, 'chosen but not confirmed');
+is(isTbd('TBD YELLOW/BREAKER WHITE'), true,
+   'one half of a two-colour name still open');
+is(isTbd('BREAKER WHITE'), false, 'a settled colour is left alone');
+is(isTbd('tbd'), true, 'however it is typed');
+is(isTbd(''), false, 'a blank name is not a TBD, it is a blank');
+is(isTbd(undefined), false, 'and neither is one that has not arrived');
+// A word, not a substring: the three shapes above rule out an exact match,
+// and a bare `includes` would light up a real colour that merely contains
+// the letters.
+is(isTbd('TBDURRA'), false, 'TBD has to be a word of its own');
+is(isTbd('MATBD'), false, 'not three letters inside another');
+is(isTbd('TBD/GOLD'), true, 'a slash ends a word, so a compound still counts');
+
+// ---- and on the sheet ----
+const tbdMx = lnMx;
+const tbdCss = cssSrcEarly;
+is(/isTbd\(c\) \? ' tbd' : ''/.test(tbdMx.replace(/\s+/g, ' ')), true,
+   'the colour name carries the mark when it is one');
+is(/import \{ isTbd \} from '\.\.\/tbd\.js';/.test(tbdMx), true,
+   'read from the one place that decides it');
+// The same yellow as a hand-marked colourway row on a Matrix card. Both say
+// "not final"; two yellows would be two meanings to learn.
+is(/\.sy-color\.tbd \{\n\s*background: var\(--lit-yellow\);/.test(tbdCss), true,
+   'drawn in the palette yellow the cards already use, not a new one');
+is(/\.sy-color\.tbd \{[^}]*color: #111;/.test(tbdCss), true,
+   'with black on it — --muted on yellow is the one pairing here that fails');
+// `align-self`, not `display` — the caption is a flex column and a flex
+// item is blockified whatever its display says, so `display: inline` was
+// quietly doing nothing and the yellow ran the full width of the cell.
+is(/\.sy-color\.tbd \{[^}]*align-self: center;/.test(tbdCss), true,
+   'the yellow hugs the words, rather than filling the column');
+is(/@media print \{\n\s*\.sy-color\.tbd \{ -webkit-print-color-adjust: exact;/
+   .test(tbdCss), true, 'and it survives the printer, which would otherwise '
+   + 'drop the background and leave the name in plain black');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

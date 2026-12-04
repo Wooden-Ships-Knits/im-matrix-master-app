@@ -156,10 +156,23 @@ export default function StyleEditor() {
   const [costing, setCosting] = useState([]);
   const [preview, setPreview] = useState('');
 
-  // Raised on the Matrix layout, shown here. Kept out of `form` on purpose:
-  // the editor never writes it, and anything in `form` counts towards the
-  // unsaved-changes prompt, which this must not.
+  // NEED NEW PHOTO on the garment's own picture — raised here and on the
+  // Matrix layout. Kept out of `form` on purpose: it is written with its own
+  // request the moment it is pressed, and anything in `form` counts towards
+  // the unsaved-changes prompt, which a flag that is already stored must not.
   const [needsPhoto, setNeedsPhoto] = useState(false);
+  // The same flag for every OTHER colour, keyed by colour name — the first
+  // colourway's picture is the garment's, so its flag is the one above.
+  // Out of `form` for the same reason, and keyed by name for the reason
+  // pendingShots is: a save deletes and re-inserts the colourway rows, so
+  // an id held here would be stale by the time it was used.
+  //
+  // A colour is in this map only if the server has a row for it. That is
+  // what says whether it can be flagged yet: one typed in this sitting has
+  // nowhere to write to until the save creates it.
+  const [shotWanted, setShotWanted] = useState({});
+  const readShotWanted = (st) => setShotWanted(Object.fromEntries(
+    (st.colorways || []).map((cw) => [cw.name, !!cw.needs_photo])));
 
   const [serverImage, setServerImage] = useState(null);
   const [pendingImage, setPendingImage] = useState(null);
@@ -235,6 +248,7 @@ export default function StyleEditor() {
         if (!live) return;
         hydrate(toForm(s), s.image_path);
         setNeedsPhoto(!!s.needs_photo);
+        readShotWanted(s);
         setLoading(false);
         api.costing(id).then((c) => { if (live) setCosting(c); })
           .catch(() => { if (live) setCosting([]); });
@@ -280,6 +294,54 @@ export default function StyleEditor() {
   const activeCw = form.colorways.find((cw) => cw.name === activeColor);
   // Whether the colour on screen is the one the main photo is of.
   const isMainColor = !!activeColor && activeColor === colorNames[0];
+
+  /* ---- NEED NEW PHOTO, for the picture on screen ----
+   *
+   * The flag follows the photo. The upload button one pane down decides
+   * where a new picture goes with exactly this test — the garment's own
+   * photo_url when the first colour is showing or there are no colours
+   * yet, that colour's own otherwise — and the flag has to land on the
+   * same row, or a style would carry two flags about one picture and they
+   * would disagree.
+   */
+  const mainShot = !activeColor || isMainColor;
+  const wantsShot = mainShot ? needsPhoto : !!shotWanted[activeColor];
+  // Only once there is a row to write to. The style exists from the first
+  // save; a colour typed in this sitting does not until the save creates
+  // it, and asking the server to flag it would be a 404 the person cannot
+  // act on.
+  const canFlag = !!id && (mainShot
+    || Object.prototype.hasOwnProperty.call(shotWanted, activeColor));
+  const [flagging, setFlagging] = useState(false);
+
+  /** Raise or clear NEED NEW PHOTO on whichever picture is showing. */
+  async function flagPhoto(on) {
+    if (!canFlag || flagging) return;
+    setFlagging(true);
+    // Moved before the request, and put back if it fails: the button is
+    // the readout, so a press that looks like nothing happened reads as a
+    // broken button and gets pressed again.
+    const was = wantsShot;
+    const colour = activeColor;
+    if (mainShot) setNeedsPhoto(on);
+    else setShotWanted((m) => ({ ...m, [colour]: on }));
+    try {
+      if (mainShot) {
+        // The style's own flag, the one the Matrix card draws — written
+        // the same way the Matrix writes it, as the words rather than a
+        // boolean, because that is what update_style_field reads.
+        await api.updateMatrix(id, { needs_photo: on ? 'true' : 'false' });
+      } else {
+        await api.colorwayNeedsPhoto(id, colour, on);
+      }
+    } catch (e) {
+      if (mainShot) setNeedsPhoto(was);
+      else setShotWanted((m) => ({ ...m, [colour]: was }));
+      showToast(e.message, 'error');
+    } finally {
+      setFlagging(false);
+    }
+  }
 
   // Is the Style-SY box open?
   //
@@ -360,6 +422,9 @@ export default function StyleEditor() {
       // The save answers with the stored row, so a flag raised on the Matrix
       // while this was open shows up rather than staying as it was on load.
       setNeedsPhoto(!!saved.needs_photo);
+      // And a colour added in this sitting now has a row, so it becomes
+      // flaggable without a reload.
+      readShotWanted(saved);
       loadNames(saved.id);
       api.costing(saved.id).then(setCosting).catch(() => setCosting([]));
       showToast(asDraft ? 'Draft saved' : 'Style saved');
@@ -558,16 +623,35 @@ export default function StyleEditor() {
                       </ul>
                     )}
                   </div>
-                  {/* Set on the Matrix layout, where the sheet being handed
-                      to the photographer is read. Shown here so somebody who
-                      opens the style knows a new picture is wanted before
-                      they look at the old one. Read-only: the Matrix raises
-                      and clears it, and the link below goes straight there. */}
-                  {needsPhoto && (
-                    <p className="ed-needs-photo" role="status">
-                      <Camera size={15} aria-hidden="true" /> NEED NEW PHOTO
-                    </p>
-                  )}
+                  {/* Above the picture it is about, and about THAT
+                      picture: the garment's own when the first colour is
+                      showing, that colour's otherwise — the same split the
+                      upload button below makes.
+
+                      Written the moment it is pressed, not on Save. It is
+                      one flag for the photographer, the Matrix raises and
+                      clears the garment's the same way, and a flag waiting
+                      on a Save is a flag nobody else can see yet. */}
+                  <div className={`ed-shot${wantsShot ? ' on' : ''}`}>
+                    <span className="ed-shot-text">
+                      {wantsShot
+                        ? <><Camera size={14} aria-hidden="true" /> NEED NEW PHOTO</>
+                        : 'Needs a new photo?'}
+                    </span>
+                    <button type="button" className="ed-shot-btn"
+                      disabled={!canFlag || flagging}
+                      title={!canFlag
+                        ? 'Save the style first — this colour has no row yet'
+                        : (wantsShot
+                          ? `Clear NEED NEW PHOTO on ${mainShot
+                            ? 'the garment\u2019s photo' : activeColor}`
+                          : `Flag ${mainShot
+                            ? 'the garment\u2019s photo' : activeColor}`
+                            + ' for the photographer')}
+                      onClick={() => flagPhoto(!wantsShot)}>
+                      {wantsShot ? 'Clear' : 'Mark'}
+                    </button>
+                  </div>
                   <div className="style-photo">
                     {imgSrc ? (
                       <img src={imgSrc}

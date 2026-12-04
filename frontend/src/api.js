@@ -115,6 +115,13 @@ export const api = {
     request(`/api/matrix/${styleId}/colorway`, {
       method: 'PATCH', body: JSON.stringify({ color, highlight }),
     }),
+  // NEED NEW PHOTO on one COLOUR. The first colourway's picture is the
+  // garment's own, so that one is the style's flag — updateMatrix with
+  // needs_photo — and this is every other colour's.
+  colorwayNeedsPhoto: (styleId, color, needs_photo) =>
+    request(`/api/matrix/${styleId}/colorway`, {
+      method: 'PATCH', body: JSON.stringify({ color, needs_photo }),
+    }),
   updateMatrix: (styleId, fields) =>
     request(`/api/matrix/${styleId}`, {
       method: 'PATCH', body: JSON.stringify(fields),

@@ -254,6 +254,12 @@ columns, because S27 has two called `FINAL RETAIL PRICE` that disagree on
 
 `docs/` carries the reasoning rather than the code:
 
+- `usage.md` — **how to use the app**, screen by screen. The one to hand to
+  somebody who is not going to read any of the others
+- `mockups/` — the pictures that decided how a sheet looks, each with the
+  rules read off it and where those rules live, plus a four-minute
+  walkthrough of the whole app. **Not in git** (`.gitignore`): it is
+  megabytes of binaries. Open the repo in the Drive share to see it
 - `schema.md` — the tables, and why each one exists
 - `identity.md` — why a stable key is the point of the project
 - `season-drift.md` — what changes between seasons, measured

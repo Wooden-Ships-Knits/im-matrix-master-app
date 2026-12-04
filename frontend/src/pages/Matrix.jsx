@@ -19,6 +19,9 @@ import { AV_ORDER_KEY, avOrdered, avPlaced, moved } from '../avorder.js';
 // Mercer, cotton or grassy, and chunky or 1 ply — all four read off
 // the style's name, which is the only place any of them is written.
 import { YARN_KINDS, YARN_LABEL, yarnBadge, yarnKept, plyBadge } from '../yarn.js';
+// A colour the team has not settled on. Written into the colour's own
+// name, in three different shapes — see tbd.js.
+import { isTbd } from '../tbd.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
 import SheetCard, { numberCards, rowMainRows } from '../sections/SheetCard.jsx';
@@ -1945,7 +1948,12 @@ export default function Matrix() {
                                       onDoubleClick={() => proxies.onOpen(r)}>
                                       {r.name}
                                     </span>
-                                    <span className="sy-color">{c}</span>
+                                    {/* Marked where it is read. A colour
+                                        called TBD is a decision somebody
+                                        still owes, and on a sheet of forty
+                                        names in grey it is invisible. */}
+                                    <span className={`sy-color${
+                                      isTbd(c) ? ' tbd' : ''}`}>{c}</span>
                                     {/* Said so, or merely not ruled out. The
                                         sheet never passes the second off as the
                                         first. */}

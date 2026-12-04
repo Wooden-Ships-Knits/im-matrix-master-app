@@ -2608,7 +2608,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   padding: 0.5rem 1rem;
   font-size: 0.8rem; letter-spacing: 0.06em; text-align: center;
 }
-.dev-banner strong { letter-spacing: 0.14em; margin-right: 0.6rem; }
+/* The gap is to the text that used to follow it. With the band down
+   to one phrase there is nothing to its right, and a trailing margin
+   on an only child shifts the centred line off centre. */
+.dev-banner strong { letter-spacing: 0.14em; }
+.dev-banner strong:not(:only-child) { margin-right: 0.6rem; }
 /* It says which site this is, not what is on the page. */
 @media print { .dev-banner { display: none !important; } }
 
@@ -3544,13 +3548,49 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 
 /* ---- NEED NEW PHOTO, on the style editor ----
    The same flag the Matrix layout raises, in the same red, above the picture
-   it is about. A readout here: the Matrix sets and clears it, and Show in
-   Matrix sits directly below. */
-.ed-needs-photo {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
-  margin: 0 0 8px; padding: 7px 10px; border-radius: 6px;
-  background: var(--chan-sy); color: #fff;
-  font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em;
+   it is about — and here it is also where it is set, per colour.
+
+   One row in both states, same height and same place, so switching colours
+   does not shuffle the photo up and down the panel. Off it is a question in
+   grey; on it is the Matrix's red band, which is what the printed sheet
+   shows, so the two screens say it the same way. */
+.ed-shot {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 8px; padding: 5px 6px 5px 10px; border-radius: 6px;
+  background: var(--inset); border: 1px solid var(--border, #ddd);
+  min-height: 34px;
+}
+.ed-shot-text {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 0.78rem; font-weight: 700; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ed-shot.on {
+  background: var(--chan-sy); border-color: #9c1f14;
+}
+.ed-shot.on .ed-shot-text {
+  color: #fff; font-weight: 800; letter-spacing: 0.05em;
+}
+/* Pushed to the right edge, which is where every other action on this panel
+   ends up, and kept off the text when the colour name is long. */
+.ed-shot-btn {
+  margin-left: auto; flex: 0 0 auto; cursor: pointer;
+  padding: 4px 12px; border-radius: 5px;
+  border: 1px solid var(--border, #ddd); background: #fff; color: var(--text);
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em;
+}
+.ed-shot-btn:hover:not(:disabled) { border-color: #9c1f14; color: #9c1f14; }
+.ed-shot.on .ed-shot-btn { border-color: #fff; }
+.ed-shot.on .ed-shot-btn:hover:not(:disabled) { background: #fff; color: #9c1f14; }
+.ed-shot-btn:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
+/* Nothing to write to yet — the colour was typed in this sitting and the
+   save has not created its row. Dimmed rather than removed, so the control
+   does not appear and vanish as colours are picked. */
+.ed-shot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* It is handed to a photographer on paper as often as read on screen. */
+@media print {
+  .ed-shot.on { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* The last three of the style code, at the right of a linked-season row.
@@ -4314,6 +4354,30 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 .sy-style { font-weight: 800; text-transform: uppercase; }
 .sy-color { color: var(--muted); text-transform: uppercase; }
+/* A colour nobody has settled on. The SAME yellow as a colourway row
+   marked by hand on a Matrix card (--lit-yellow), because it is the
+   same thing being said — not final — and a second yellow would be a
+   second meaning to learn. Tunable with the rest of the palette.
+
+   Full black on it, not --muted: --muted on yellow is the one pairing
+   here that fails to carry, and the point of the mark is to be seen.
+   Drawn tight to the text rather than across the cell, so it reads as
+   a highlighter over the name and not as a filled row. */
+.sy-color.tbd {
+  background: var(--lit-yellow); color: #111; font-weight: 700;
+  padding: 0 4px; border-radius: 2px;
+  /* Hug the words. The caption is a flex column, so every child is
+     stretched to the full 132px of the cell unless told otherwise —
+     and `display: inline` cannot say it, because a flex item is
+     blockified whatever its display says. `align-self` is what a flex
+     item has instead, and it shrinks the box to its own content. */
+  align-self: center;
+}
+/* It is the sheet, so it prints — and a printer drops backgrounds
+   unless told not to, which would leave the name in plain black. */
+@media print {
+  .sy-color.tbd { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 /* Shown only when the colour's channel is blank, and never styled to look
    like the channel badges — this is the absence of an answer, not one. */
 .sy-unsaid {

@@ -137,10 +137,11 @@ def colorway_zones():
 
 @router.patch("/{style_id}/colorway")
 def colorway(style_id: int, payload: dict = Body(...)):
-    """Set or clear one of a colourway's two colours.
+    """Set or clear one thing about a colourway.
 
-    The pen on the name and the background behind it are separate marks, so
-    a request carries whichever it is changing.
+    The pen on the name, the background behind it, the name itself and
+    NEED NEW PHOTO are separate, so a request carries whichever it is
+    changing and the key present says which.
     """
     try:
         if "name" in payload:
@@ -149,6 +150,12 @@ def colorway(style_id: int, payload: dict = Body(...)):
         if "highlight" in payload:
             return repo.set_colorway_highlight(
                 style_id, payload.get("color"), payload.get("highlight"))
+        # Tested for the KEY, not for its truth: `false` is how the flag is
+        # cleared, and a check on the value would make clearing it fall
+        # through and silently wipe the pen mark instead.
+        if "needs_photo" in payload:
+            return repo.set_colorway_needs_photo(
+                style_id, payload.get("color"), payload.get("needs_photo"))
         return repo.set_colorway_mark(
             style_id, payload.get("color"), payload.get("mark"))
     except ValueError as exc:
