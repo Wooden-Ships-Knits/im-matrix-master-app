@@ -4782,3 +4782,15 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    each line is a span that behaves as a block. */
 .sfu-line { display: block; }
 .sfu-undo { margin-top: 10px; color: var(--danger); font-weight: 600; }
+
+/* ================= Browse: Styles · Salesforce upload =================
+   The two views of Browse, in the band. The band is dark, so the tabs wear
+   the Matrix bar's light-on-dark (.mx-bar .card-title.tab) rather than the
+   page's dark-on-light. */
+.browse-views { display: flex; gap: 15px; align-items: center; }
+.browse-views .card-title.tab {
+  font-size: 0.92rem; padding-bottom: 3px;
+  color: rgba(240, 243, 238, 0.58);
+}
+.browse-views .card-title.tab:hover { color: #fff; }
+.browse-views .card-title.tab.on { color: #fff; border-bottom-color: var(--green-deep); }

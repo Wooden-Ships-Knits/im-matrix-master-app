@@ -458,6 +458,25 @@ is([...used].filter((c) => !new RegExp(`\\.${c}\\b`).test(css)), [], 'every sfu-
 is(/\.sfu-line \{ display: block; \}/.test(sfuCss), true, 'the confirm dialog’s lines stay lines inside its <p>');
 is(['.sfu-pill.ready', '.sfu-pill.done', '.sfu-pill.busy', '.sfu-pill.bad', '.sfu-pill.old']
   .every((p) => sfuCss.includes(p)), true, 'a pill colour for every status tone');
+console.log('\n-- Browse: Styles · Salesforce upload --');
+const browse = read('frontend/src/pages/Browse.jsx');
+is(/import SfUpload from '\.\.\/sections\/SfUpload\.jsx';/.test(browse), true,
+  'the section is part of Browse, not a page of its own');
+is(/const view = !readOnly && params\.get\('view'\) === 'salesforce' \? 'salesforce' : 'styles';/.test(browse),
+  true, '/#/browse?view=salesforce opens it — for an operator only');
+const band = browse.slice(browse.indexOf('<div className="band-row">'), browse.indexOf('</header>'));
+is(/\{!readOnly && \(\s*<div className="browse-views" role="tablist"/.test(band), true,
+  'the tabs are in Browse’s header, and a guest has none');
+is(['>Styles</button>', '>Salesforce upload</button>'].every((t) => band.includes(t)), true,
+  'Styles and Salesforce upload');
+is(/view === 'salesforce' \? <SfUpload seasons=\{meta\?\.seasons \|\| \[\]\} \/> : \(/.test(browse), true,
+  'the Salesforce view replaces the style list, under the same header');
+const app = read('frontend/src/App.jsx');
+is([(app.match(/lazyPage\(\(\) => import\(/g) || []).length, (app.match(/<ChunkBoundary>/g) || []).length],
+  [9, 2], 'still nine lazy pages and two chunk boundaries');
+
+is(/\.browse-views \.card-title\.tab\.on \{ color: #fff; border-bottom-color: var\(--green-deep\); \}/
+  .test(read('frontend/src/styles.css')), true, 'drawn light on the dark band, like the Matrix bar\u2019s tabs');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

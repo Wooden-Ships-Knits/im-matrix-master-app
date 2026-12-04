@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CirclePlus, Play, Pencil, Trash2, Download, ClipboardList, Ruler, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { Field, Combo, ConfirmDialog, useToast } from '../components/ui.jsx';
 import { useSeason, writeSeason, readSeason, applySeasonTheme } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SignOut from '../components/SignOut.jsx';
+import SfUpload from '../sections/SfUpload.jsx';
 
 const fmt$ = (v) => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
 const fmtKg = (v) => (v == null ? '—' : Number(v).toFixed(3));
@@ -20,6 +21,15 @@ const fmtKg = (v) => (v == null ? '—' : Number(v).toFixed(3));
 export default function Browse({ readOnly = false }) {
   const navigate = useNavigate();
   const showToast = useToast();
+
+  // Two views under one header: the style list, and the Salesforce upload
+  // (spec docs/superpowers/specs/2026-12-02-sf-upload-in-pdm-design.md §7).
+  // In the address (/#/browse?view=salesforce) so a reload stays put. A
+  // guest never gets the second one: no tab, and the address alone does
+  // not open it — the API would refuse every call anyway.
+  const [params, setParams] = useSearchParams();
+  const view = !readOnly && params.get('view') === 'salesforce' ? 'salesforce' : 'styles';
+  const showView = (next) => setParams(next === 'salesforce' ? { view: 'salesforce' } : {}, { replace: true });
 
   // Where the season filter starts: the one chosen on the front door.
   // Browse used to open on every season at once, which is right for
@@ -110,6 +120,16 @@ export default function Browse({ readOnly = false }) {
             <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
             <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
           </>)} */}
+          {!readOnly && (
+            <div className="browse-views" role="tablist" aria-label="What to browse">
+              <button type="button" role="tab" aria-selected={view === 'styles'}
+                className={`card-title tab${view === 'styles' ? ' on' : ''}`}
+                onClick={() => showView('styles')}>Styles</button>
+              <button type="button" role="tab" aria-selected={view === 'salesforce'}
+                className={`card-title tab${view === 'salesforce' ? ' on' : ''}`}
+                onClick={() => showView('salesforce')}>Salesforce upload</button>
+            </div>
+          )}
           {readOnly && <span className="band-guest">Viewing as guest</span>}
           {/* Here as well as on the front door, because a guest never
               sees the front door: this is the whole app for them, and
@@ -118,6 +138,7 @@ export default function Browse({ readOnly = false }) {
         </div>
       </header>
 
+      {view === 'salesforce' ? <SfUpload seasons={meta?.seasons || []} /> : (
       <main className="page">
         {/* -------- Query panel -------- */}
         <section className="card query-card">
@@ -258,6 +279,7 @@ export default function Browse({ readOnly = false }) {
           </section>
         ))}
       </main>
+      )}
 
       <ConfirmDialog
         open={!!toDelete}
