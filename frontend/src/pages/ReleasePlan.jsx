@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, ExternalLink, TriangleAlert, ChevronDown, ImagePlus } from 'lucide-react';
+import { RefreshCw, TriangleAlert, ChevronDown, ImagePlus } from 'lucide-react';
 import { api } from '../api.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import { useToast } from '../components/ui.jsx';
 import { useSeason } from '../season.js';
 import ReleasePhotoUpload from '../sections/ReleasePhotoUpload.jsx';
+import ReleaseBoard from '../sections/ReleaseBoard.jsx';
+
+// Plan or Releases, remembered in this browser.
+const MODE_KEY = 'im-master:release-plan-mode';
+const readMode = () => { try { return localStorage.getItem(MODE_KEY) || 'plan'; } catch { return 'plan'; } };
 import { cardPhoto, firstTab, fmtRelease, fmtSynced, fmtTab, problemText } from '../releasePlan.js';
 
 // Today as the calendar writes it, in the reader's own day.
@@ -17,10 +22,10 @@ const todayIso = () => new Date().toLocaleDateString('sv-SE');
  * own photos.
  *
  * The releases are the Marketing Calendar's — its dates, names, TBD and
- * cancelled. The styles in them come from the season's Google Sheet, whose
- * INDEX puts each style in a tab; a tab joins the calendar release on its
- * day. The sheet is set on the server (RELEASE_PLAN_SHEETS), not pasted
- * here. Sync pulls all of it into PDM.
+ * cancelled, and its collections. The styles in them are planned on the
+ * board (Plan, sections/ReleaseBoard.jsx): dragged from the season's SY-AV
+ * styles onto a release and a collection. Releases shows the result, one
+ * tab per release, the way the Blast Planner will read it.
  * A style shows its SY-AV colours, each with the photo the bucket has under
  * its name: the sheet names styles, not colours
  * (docs/superpowers/specs/2026-12-03-release-plan-design.md, D1 and D6).
@@ -32,6 +37,8 @@ export default function ReleasePlan() {
   const [busy, setBusy] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [mode, setModeState] = useState(readMode);
+  const setMode = (m) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* fine */ } };
   // The release whose tab is open. Kept across a Sync while it still
   // exists; otherwise the next release to come.
   const [tab, setTab] = useState(null);
@@ -88,7 +95,6 @@ export default function ReleasePlan() {
     setTab(next.id);
     tabRefs.current[next.id]?.focus();
   };
-  const linked = src?.sheet_url || '';
 
   return (
     <>
@@ -104,7 +110,17 @@ export default function ReleasePlan() {
 
       <main className="page">
         <section className="card card-pad">
-          <h2 className="card-title">Release Plan</h2>
+          <div className="rp-titlebar">
+            <h2 className="card-title">Release Plan</h2>
+            {season && (
+              <div className="rp-modes" role="tablist" aria-label="View">
+                {[['plan', 'Plan'], ['releases', 'Releases']].map(([k, label]) => (
+                  <button key={k} type="button" role="tab" aria-selected={mode === k}
+                    className={mode === k ? 'on' : undefined} onClick={() => setMode(k)}>{label}</button>
+                ))}
+              </div>
+            )}
+          </div>
           {!season && <p className="result-count">Choose a season on the main menu.</p>}
           {season && (
             <div className="rp-source">
@@ -114,12 +130,7 @@ export default function ReleasePlan() {
                   {!plan?.calendar && <em> · not set up</em>}
                 </li>
                 <li>
-                  <b>Styles</b>{' '}
-                  {linked ? (
-                    <a href={linked} target="_blank" rel="noreferrer">
-                      {season} release-plan sheet <ExternalLink size={13} />
-                    </a>
-                  ) : <em>no sheet for {season} (RELEASE_PLAN_SHEETS)</em>}
+                  <b>Styles</b> SY-AV, planned on the board
                 </li>
               </ul>
               <button type="button" className={`btn btn-ghost${uploading ? ' on' : ''}`}
@@ -152,19 +163,11 @@ export default function ReleasePlan() {
 
         {season && plan === null && <p className="result-count">Loading…</p>}
 
-        {/* A season without a sheet still has its releases, from the
-            calendar, but nothing can say which styles are in them. Said
-            once, here, rather than "no tab" under every release. */}
-        {season && plan && !linked && (
-          <section className="card card-pad rp-nosheet">
-            <b>No release-plan sheet is set for {season}, so no styles can be shown.</b>
-            {' '}The releases below come from the Marketing Calendar alone. To fill them, add
-            this season&rsquo;s sheet on the server: <code>RELEASE_PLAN_SHEETS={season}:&lt;sheet id&gt;</code>,
-            then Sync. Spring 27 has one.
-          </section>
+        {season && plan && mode === 'plan' && (
+          <ReleaseBoard season={season} onChanged={() => load(season).catch(() => {})} />
         )}
 
-        {releases.length > 0 && (
+        {mode === 'releases' && releases.length > 0 && (
           <nav className="rp-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
             {releases.map((r) => (
               <button key={r.id} type="button" role="tab" id={`rp-tab-${r.id}`}
@@ -182,9 +185,9 @@ export default function ReleasePlan() {
           </nav>
         )}
 
-        {open && (
+        {mode === 'releases' && open && (
           <div id="rp-panel" role="tabpanel" aria-labelledby={`rp-tab-${open.id}`}>
-            <ReleaseBlock release={open} sheetless={!linked} season={season}
+            <ReleaseBlock release={open} season={season}
               onChanged={() => load(season).catch(() => {})} />
           </div>
         )}
@@ -208,7 +211,12 @@ export default function ReleasePlan() {
   );
 }
 
-function ReleaseBlock({ release: r, sheetless, season, onChanged }) {
+function ReleaseBlock({ release: r, season, onChanged }) {
+  // The release's styles under its collections, in the board's order; the
+  // ones placed under no collection last.
+  const groups = [...(r.collections || []), ''].map((c) => ({
+    name: c, styles: r.styles.filter((s) => (s.release_collection || '') === c),
+  })).filter((g) => g.styles.length);
   return (
     <section className={`card card-pad rp-release${r.cancelled ? ' is-cancelled' : ''}`}>
       <header className="rp-head">
@@ -216,27 +224,26 @@ function ReleaseBlock({ release: r, sheetless, season, onChanged }) {
         <span className="rp-name-rel">{r.name}</span>
         {r.tentative && <span className="rp-badge">TBD</span>}
         {r.cancelled && <span className="rp-badge rp-badge-cancel">Cancelled</span>}
-        {!r.calendar_id && <span className="rp-badge">Not in calendar</span>}
-        {r.calendar_id && r.tabs.length > 0 && (
-          <span className="rp-tab">Sheet: {r.tabs.join(' · ')}</span>
-        )}
+
         <span className="rp-count">
           {r.styles.length} style{r.styles.length === 1 ? '' : 's'}
         </span>
       </header>
       {r.styles.length === 0 ? (
-        <p className="result-count">
-          {r.tabs.length ? 'INDEX puts no style in this release.'
-            : sheetless ? 'No sheet for this season.' : 'No tab in the sheet for this date yet.'}
-        </p>
-      ) : (
-        <div className="rp-grid">
-          {r.styles.map((s) => (
-            <StyleCard key={`${r.key}-${s.style_id}`} s={s} releaseKey={r.key}
-              season={season} onNoteSaved={onChanged} />
-          ))}
+        <p className="result-count">Nothing planned yet — drag styles onto this release in Plan.</p>
+      ) : groups.map((g) => (
+        <div key={g.name || '-'} className="rp-group-block">
+          {(r.collections || []).length > 0 && (
+            <h4 className="rp-collection">{g.name || 'No collection'} <small>{g.styles.length}</small></h4>
+          )}
+          <div className="rp-grid">
+            {g.styles.map((s) => (
+              <StyleCard key={`${r.key}-${s.style_id}`} s={s} releaseKey={r.key}
+                season={season} onNoteSaved={onChanged} />
+            ))}
+          </div>
         </div>
-      )}
+      ))}
     </section>
   );
 }

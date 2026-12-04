@@ -242,6 +242,22 @@ export const api = {
     form.append('image', file);
     return request('/api/release-plan/photos', { method: 'POST', body: form });
   },
+  // The planning board (routers/release_plan.py): releases × collections,
+  // what is placed where, and the SY-AV library. Placing and removing are
+  // operator-only.
+  releaseBoard: (season) =>
+    request(`/api/release-plan/board?season=${encodeURIComponent(season)}`),
+  placeStyle: (season, release, collection, styleId, fromRelease = null) =>
+    request('/api/release-plan/board/place', {
+      method: 'POST',
+      body: JSON.stringify({ season, release, collection, style_id: styleId, from_release: fromRelease }),
+    }),
+  unplaceStyle: (season, release, styleId) =>
+    request('/api/release-plan/board/remove', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId }),
+    }),
+  seedBoard: (season) =>
+    request('/api/release-plan/board/seed', { method: 'POST', body: JSON.stringify({ season }) }),
   // The team's note on a style in a release; an empty note removes it.
   setReleaseNote: (season, release, styleId, note) =>
     request('/api/release-plan/note', {
