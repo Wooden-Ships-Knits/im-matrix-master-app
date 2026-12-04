@@ -183,24 +183,40 @@ def doubles_lock(season_id):
 
 
 def dropbox_state(season_id) -> dict | None:
+    """How the season's last Dropbox read went, its folders, and how many
+    double photos it has."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("""SELECT b.folder, b.cursor, b.listed_at, b.pending, b.unknown,
-                              b.last_error, b.last_error_at,
+        cur.execute("""SELECT b.listed_at, b.pending, b.unknown, b.last_error, b.last_error_at,
                               (SELECT count(*) FROM release_plan_doubles d
                                WHERE d.season_id = b.season_id) AS photos
                        FROM release_plan_dropbox b WHERE b.season_id = %s""", (season_id,))
-        return cur.fetchone()
+        row = cur.fetchone()
+        if row is None:
+            return None
+        cur.execute("""SELECT folder, listed_at FROM release_plan_dropbox_folders
+                       WHERE season_id = %s ORDER BY folder DESC""", (season_id,))
+        row["folders"] = cur.fetchall()
+        return row
+
+
+def dropbox_cursors(season_id) -> dict:
+    """{folder: cursor} for the folders read before."""
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT folder, cursor FROM release_plan_dropbox_folders WHERE season_id = %s",
+                    (season_id,))
+        return dict(cur.fetchall())
 
 
 def dropbox_listed(season_id, folder, entries, cursor, full) -> None:
-    """What Dropbox listed, kept: the whole folder (`full`, which replaces
-    what was there) or what changed since the cursor, in Dropbox's order —
-    a deletion takes a file, or every file in a deleted folder. Only double
-    photos' files are kept (the caller passes those and the deletions)."""
+    """What Dropbox listed in one folder, kept: all of it (`full`, which
+    replaces that folder's files) or what changed since its cursor, in
+    Dropbox's order — a deletion takes a file, or every file in a deleted
+    folder. Only double photos' files are kept (the caller passes those and
+    the deletions)."""
     with transaction() as conn, conn.cursor() as cur:
         if full:
-            cur.execute("DELETE FROM release_plan_dropbox_files WHERE season_id = %s",
-                        (season_id,))
+            cur.execute("DELETE FROM release_plan_dropbox_files WHERE season_id = %s AND folder = %s",
+                        (season_id, folder))
         for e in entries:
             if e["tag"] == "deleted":
                 cur.execute("""DELETE FROM release_plan_dropbox_files
@@ -209,30 +225,33 @@ def dropbox_listed(season_id, folder, entries, cursor, full) -> None:
                             (season_id, e["path_lower"], e["path_lower"] + "/"))
             else:
                 cur.execute("""INSERT INTO release_plan_dropbox_files
-                                   (season_id, path_lower, path_display, name, content_hash, size)
-                               VALUES (%s, %s, %s, %s, %s, %s)
+                                   (season_id, folder, path_lower, path_display, name, content_hash, size)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s)
                                ON CONFLICT (season_id, path_lower) DO UPDATE
-                               SET path_display = EXCLUDED.path_display, name = EXCLUDED.name,
-                                   content_hash = EXCLUDED.content_hash, size = EXCLUDED.size""",
-                            (season_id, e["path_lower"], e["path_display"], e["name"],
+                               SET folder = EXCLUDED.folder, path_display = EXCLUDED.path_display,
+                                   name = EXCLUDED.name, content_hash = EXCLUDED.content_hash,
+                                   size = EXCLUDED.size""",
+                            (season_id, folder, e["path_lower"], e["path_display"], e["name"],
                              e["content_hash"], e["size"]))
-        cur.execute("""INSERT INTO release_plan_dropbox (season_id, folder, cursor, listed_at)
+        cur.execute("""INSERT INTO release_plan_dropbox_folders (season_id, folder, cursor, listed_at)
                        VALUES (%s, %s, %s, now())
-                       ON CONFLICT (season_id) DO UPDATE
-                       SET folder = EXCLUDED.folder, cursor = EXCLUDED.cursor, listed_at = now()""",
+                       ON CONFLICT (season_id, folder) DO UPDATE
+                       SET cursor = EXCLUDED.cursor, listed_at = now()""",
                     (season_id, folder, cursor))
 
 
-def dropbox_files(season_id) -> list[dict]:
+def dropbox_files(season_id, folders) -> list[dict]:
+    """The double photos' files in these folders (a folder no longer read
+    is left out)."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute("""SELECT path_lower, path_display, name, content_hash, size
-                       FROM release_plan_dropbox_files WHERE season_id = %s""", (season_id,))
+                       FROM release_plan_dropbox_files
+                       WHERE season_id = %s AND folder = ANY(%s)""", (season_id, list(folders)))
         return cur.fetchall()
 
 
 def season_style_colours(season_id) -> list[dict]:
-    """[{id, name, colours}]: every style of the season with all its colours,
-    which is what a double's folder and file name are matched against."""
+    """[{id, name, colours}]: every style of the season with all its colours."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute("""SELECT s.id, s.style_name AS name,
                               coalesce(array_agg(cw.ws_tag_color ORDER BY cw.sort_order)
@@ -240,6 +259,34 @@ def season_style_colours(season_id) -> list[dict]:
                        FROM styles s LEFT JOIN style_colorways cw ON cw.style_id = s.id
                        WHERE s.season_id = %s GROUP BY s.id, s.style_name""", (season_id,))
         return cur.fetchall()
+
+
+def double_styles(season_id) -> tuple[list[dict], list[str]]:
+    """What double photos are matched against: the season's styles, and each
+    repeat style once more under the name it had the season it last ran
+    (the same product, an earlier season — repo.matrix_rows' last_season),
+    with that season's colours too. And those earlier seasons' codes, whose
+    shoot folders are read as well: a repeat's doubles were taken then."""
+    styles = season_style_colours(season_id)
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""
+            SELECT DISTINCT ON (s.id) s.id, o.style_name AS name, se2.code AS season,
+                   coalesce((SELECT array_agg(cw.ws_tag_color ORDER BY cw.sort_order)
+                             FROM style_colorways cw
+                             WHERE cw.style_id IN (s.id, o.id) AND cw.ws_tag_color IS NOT NULL),
+                            '{}') AS colours
+            FROM styles s
+            JOIN seasons se ON se.id = s.season_id
+            JOIN styles o ON o.product_id = s.product_id AND o.id <> s.id
+            JOIN seasons se2 ON se2.id = o.season_id AND se2.season_number < se.season_number
+            WHERE s.season_id = %s
+            ORDER BY s.id, se2.season_number DESC""", (season_id,))
+        earlier = cur.fetchall()
+    own = {s["id"]: s for s in styles}
+    for e in earlier:
+        own[e["id"]]["colours"] = list(dict.fromkeys(own[e["id"]]["colours"] + e["colours"]))
+    aliases = [{"id": e["id"], "name": e["name"], "colours": own[e["id"]]["colours"]} for e in earlier]
+    return styles + aliases, sorted({e["season"] for e in earlier}, reverse=True)
 
 
 def double_paths(season_id) -> dict:
@@ -256,11 +303,12 @@ def save_doubles(season_id, found, copied, pending, unknown, error=None) -> None
     go: the new ones added, the ones no longer in Dropbox dropped, and every
     double's styles written again."""
     with transaction() as conn, conn.cursor() as cur:
-        cur.executemany("""INSERT INTO release_plan_doubles (season_id, content_hash, shot, path)
-                           VALUES (%s, %s, %s, %s)
+        cur.executemany("""INSERT INTO release_plan_doubles (season_id, content_hash, shoot, shot, path)
+                           VALUES (%s, %s, %s, %s, %s)
                            ON CONFLICT (season_id, content_hash)
-                           DO UPDATE SET path = EXCLUDED.path, shot = EXCLUDED.shot""",
-                        [(season_id, d.content_hash, d.shot, copied[d.content_hash])
+                           DO UPDATE SET path = EXCLUDED.path, shot = EXCLUDED.shot,
+                                         shoot = EXCLUDED.shoot""",
+                        [(season_id, d.content_hash, d.shoot, d.shot, copied[d.content_hash])
                          for d in found if d.content_hash in copied])
         cur.execute("""DELETE FROM release_plan_doubles
                        WHERE season_id = %s AND NOT (content_hash = ANY(%s))""",
@@ -275,21 +323,23 @@ def save_doubles(season_id, found, copied, pending, unknown, error=None) -> None
                         [(ids[d.content_hash], sid, colours)
                          for d in found if d.content_hash in ids
                          for sid, colours in d.styles.items()])
-        cur.execute("""UPDATE release_plan_dropbox
-                       SET pending = %s, unknown = %s, last_error = %s,
-                           last_error_at = CASE WHEN %s::text IS NULL THEN NULL ELSE now() END
-                       WHERE season_id = %s""",
-                    (pending, Jsonb(list(unknown)), error, error, season_id))
+        cur.execute("""INSERT INTO release_plan_dropbox
+                           (season_id, listed_at, pending, unknown, last_error, last_error_at)
+                       VALUES (%s, now(), %s, %s, %s, CASE WHEN %s::text IS NULL THEN NULL ELSE now() END)
+                       ON CONFLICT (season_id) DO UPDATE
+                       SET listed_at = now(), pending = EXCLUDED.pending, unknown = EXCLUDED.unknown,
+                           last_error = EXCLUDED.last_error, last_error_at = EXCLUDED.last_error_at""",
+                    (season_id, pending, Jsonb(list(unknown)), error, error))
 
 
-def dropbox_error(season_id, folder, message) -> None:
+def dropbox_error(season_id, message) -> None:
     """A Dropbox read that failed: say so; the doubles already copied stay."""
     with transaction() as conn, conn.cursor() as cur:
-        cur.execute("""INSERT INTO release_plan_dropbox (season_id, folder, last_error, last_error_at)
-                       VALUES (%s, %s, %s, now())
+        cur.execute("""INSERT INTO release_plan_dropbox (season_id, last_error, last_error_at)
+                       VALUES (%s, %s, now())
                        ON CONFLICT (season_id) DO UPDATE
                        SET last_error = EXCLUDED.last_error, last_error_at = now()""",
-                    (season_id, folder, message))
+                    (season_id, message))
 
 
 UNSCHEDULED = "unscheduled"     # the board's "No date yet": planned, not dated
@@ -328,7 +378,7 @@ def _photo_context(cur, season_ids, style_ids):
                    WHERE season_id = ANY(%s)""", (list(season_ids),))
     files = {f["season_id"]: view.colour_files(f["colour_photos"]) for f in cur.fetchall()}
     cur.execute("""
-        SELECT ds.style_id, d.path, ds.colours,
+        SELECT ds.style_id, d.path, d.shoot, ds.colours,
                coalesce((SELECT jsonb_agg(jsonb_build_object(
                                     'style_id', o.style_id, 'name', s2.style_name,
                                     'colours', o.colours) ORDER BY s2.style_name)
@@ -341,7 +391,8 @@ def _photo_context(cur, season_ids, style_ids):
     doubles = {}
     for r in cur.fetchall():
         doubles.setdefault(r["style_id"], []).append(
-            {"photo_url": r["path"], "colours": list(r["colours"] or []), "with": r["others"]})
+            {"photo_url": r["path"], "shoot": r["shoot"], "colours": list(r["colours"] or []),
+             "with": r["others"]})
     return tagged, files, doubles
 
 
@@ -519,6 +570,13 @@ def unplace(season_id, key, style_id) -> None:
                     (season_id, key, style_id))
 
 
+def placed_style_ids(season_id) -> set:
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT DISTINCT style_id FROM release_plan_assignments WHERE season_id = %s",
+                    (season_id,))
+        return {r[0] for r in cur.fetchall()}
+
+
 def placements_count(season_id) -> int:
     with pool.connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT count(*) FROM release_plan_assignments WHERE season_id = %s",
@@ -573,7 +631,7 @@ def page(code) -> dict | None:
         },
         # The double photos: Dropbox's shoot folder, read every sync.
         "doubles": None if not dropbox.configured() else {
-            "folder": box["folder"] if box else dropbox.season_folder(se["code"]),
+            "folders": [f["folder"].rsplit("/", 1)[-1] for f in box["folders"]] if box else [],
             "listed_at": view.utc(box["listed_at"]) if box else None,
             "photos": box["photos"] if box else 0,
             "pending": box["pending"] if box else 0,

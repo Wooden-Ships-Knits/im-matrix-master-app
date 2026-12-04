@@ -62,6 +62,9 @@ class DoublePhoto(BaseModel):
     the shoot's Dropbox, where the file name has a "D" before the frame number."""
     photo_url: str = Field(examples=["https://dev-plm-master.pt-infashion.com/uploads/s27/doubles/"
                                      "kate-striped-v-cotton+mini-daisy-v-cotton-m0117-0123456789.jpg"])
+    shoot: str | None = Field(description="The season it was taken. A repeat style's double photos "
+                                          "are often from the season it was new.",
+                              examples=["S26"])
     colours: list[str] = Field(description="This style's colours on the photo; empty when the file "
                                            "name does not say.",
                                examples=[["CAPRICE PINK"]])
@@ -159,6 +162,7 @@ EXAMPLE = {
             ],
             "double_photos": [{
                 "photo_url": "https://dev-plm-master.pt-infashion.com/uploads/s27/doubles/american-dream-crew-chunky-cotton+flag-crew-cotton-h0117-0123456789.jpg",
+                "shoot": "S26",
                 "colours": ["DARKEST INDIGO/REAL RED/WHITE"],
                 "with": [{"style_id": 4790, "name": "FLAG CREW COTTON",
                           "colours": ["BREAKER WHITE"]}],

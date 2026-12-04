@@ -23,13 +23,6 @@ from . import doubles as rules
 
 log = logging.getLogger("im_master.release_plan")
 
-# How many new double photos one read copies into PDM's photos; the rest
-# wait for the next (pending). A season's shoot comes in over weeks, a few
-# dozen photos at a time, so this keeps up — and a first read of a whole
-# season catches up over an afternoon instead of holding one sync for hours.
-DOUBLES_PER_READ = 60
-
-
 class SyncError(Exception):
     """A sync that did not happen, with the HTTP status to answer with."""
 
@@ -144,47 +137,68 @@ def seed(code: str, snapshot: dict | None = None, force: bool = False) -> dict:
 
 
 def doubles(code: str) -> dict | None:
-    """Bring a season's double photos up to date from Dropbox: list what
-    changed in the shoot's folder since last time (all of it, the first
-    time), work out the doubles and their styles (doubles.plan), and copy
-    the new ones — Dropbox's large thumbnail, shrunk like every PDM upload —
-    into <season>/doubles/ in PDM's photos.
+    """Bring a season's double photos up to date from Dropbox.
 
-    Returns {photos, copied, pending, failed}; None when Dropbox is not set
-    up, there is no such season, or another read of it is under way. A
-    failure is recorded on the season and the photos already copied stay.
+    The folders read: the season's own shoot (27SPRING), and the shoots of
+    the seasons its repeat styles last ran in (26FALL, 26SPRING) — a repeat's
+    doubles were taken the season it was new. Each folder is asked what
+    changed since its cursor (all of it, the first time). Then the doubles
+    and their styles are worked out (doubles.plan) and the new ones copied —
+    Dropbox's large thumbnail, shrunk like every PDM upload — into
+    <season>/doubles/ in PDM's photos, RELEASE_PLAN_DOUBLES_PER_SYNC at a time.
+
+    Returns {photos, copied, pending, failed, folders}; None when Dropbox is
+    not set up, there is no such season, the season is not being planned (no
+    sheet, nothing on its board), or another read of it is under way.
+    A folder that cannot be read is recorded and the others still count;
+    the photos already copied stay.
     """
     from ..routers.uploads import shrink  # noqa: PLC0415 - the one resize every upload gets
 
     se = store.season(code)
     if not se or not dropbox.configured():
         return None
+    # Only a season being planned: one with a sheet, or styles on its board.
+    # Last season's plan does not need its shoot read every five minutes.
+    if se["code"] not in settings.release_plan_sheet_map and not store.placements_count(se["id"]):
+        return None
     with store.doubles_lock(se["id"]) as mine:
         if not mine:
             return None
-        folder = dropbox.season_folder(se["code"])
-        state = store.dropbox_state(se["id"]) or {}
-        try:
-            full = not (state.get("cursor") and state.get("folder") == folder)
-            if not full:
-                try:
-                    entries, cursor = dropbox.changes(state["cursor"])
-                except dropbox.CursorReset:
-                    full = True
-            if full:
-                entries, cursor = dropbox.list_folder(folder)
-        except dropbox.DropboxError as exc:
-            store.dropbox_error(se["id"], folder, str(exc))
-            raise SyncError(502, str(exc)) from exc
-        store.dropbox_listed(se["id"], folder,
-                             [e for e in entries if e["tag"] == "deleted" or rules.parse(e["name"])],
-                             cursor, full)
+        styles, earlier = store.double_styles(se["id"])
+        folders = [dropbox.season_folder(c) for c in [se["code"], *earlier]]
+        cursors = store.dropbox_cursors(se["id"])
+        problems = []
+        for folder in folders:
+            try:
+                full = not cursors.get(folder)
+                if not full:
+                    try:
+                        entries, cursor = dropbox.changes(cursors[folder])
+                    except dropbox.CursorReset:
+                        full = True
+                if full:
+                    entries, cursor = dropbox.list_folder(folder)
+            except dropbox.DropboxError as exc:
+                problems.append(f"{folder.rsplit('/', 1)[-1]}: {exc}")
+                continue
+            store.dropbox_listed(se["id"], folder,
+                                 [e for e in entries if e["tag"] == "deleted" or rules.parse(e["name"])],
+                                 cursor, full)
+        if len(problems) == len(folders):
+            store.dropbox_error(se["id"], "; ".join(problems))
+            raise SyncError(502, "; ".join(problems))
 
-        styles = store.season_style_colours(se["id"])
-        names = {s["id"]: s["name"] for s in styles}
-        found, unknown = rules.plan(store.dropbox_files(se["id"]), se["code"], styles)
+        names = {}
+        for s in styles:                   # the season's own name first
+            names.setdefault(s["id"], s["name"])
+        found, unknown = rules.plan(store.dropbox_files(se["id"], folders), se["code"], styles)
         have = store.double_paths(se["id"])
-        todo = [d for d in found if d.content_hash not in have]
+        # The styles on the board first: a backlog of thousands (a repeat's
+        # whole earlier shoot) copies what is planned before the rest.
+        planned = store.placed_style_ids(se["id"])
+        todo = sorted((d for d in found if d.content_hash not in have),
+                      key=lambda d: not (set(d.styles) & planned))
 
         def copy(d):
             stored, ext = shrink(dropbox.photo(d.path, d.size))
@@ -195,21 +209,22 @@ def doubles(code: str) -> dict | None:
             return f"/uploads/{name}"
 
         copied, failed = {}, []
+        batch = todo[:max(0, settings.release_plan_doubles_per_sync)]
         with ThreadPoolExecutor(4) as pool:
-            batch = todo[:DOUBLES_PER_READ]
             for d, done in zip(batch, pool.map(lambda d: _attempt(copy, d), batch)):
                 if isinstance(done, Exception):
                     failed.append(f"{d.path}: {done}")
                 else:
                     copied[d.content_hash] = done
-        store.save_doubles(se["id"], found, copied, len(todo) - len(copied), unknown,
-                           f"{len(failed)} double photo(s) could not be copied; first: {failed[0]}"
-                           if failed else None)
         if failed:
+            problems.append(f"{len(failed)} double photo(s) could not be copied; first: {failed[0]}")
             log.warning("release plan %s: %d double photos not copied, e.g. %s",
                         se["code"], len(failed), failed[0])
+        store.save_doubles(se["id"], found, copied, len(todo) - len(copied), unknown,
+                           "; ".join(problems) or None)
         return {"photos": sum(1 for d in found if d.content_hash in have or d.content_hash in copied),
-                "copied": len(copied), "pending": len(todo) - len(copied), "failed": len(failed)}
+                "copied": len(copied), "pending": len(todo) - len(copied), "failed": len(failed),
+                "folders": [f.rsplit("/", 1)[-1] for f in folders]}
 
 
 def _attempt(fn, arg):

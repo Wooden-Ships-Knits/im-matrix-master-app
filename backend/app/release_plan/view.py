@@ -163,6 +163,7 @@ def api_release(r, base) -> dict:
             "colors": [{"name": c["name"], "photo_url": absolute(c["photo_url"], base)}
                        for c in s["colors"]],
             "double_photos": [{"photo_url": absolute(d["photo_url"], base),
+                               "shoot": d.get("shoot") or None,
                                "colours": d["colours"],
                                "with": [{"style_id": o["style_id"], "name": o["name"],
                                          "colours": o["colours"]} for o in d["with"]]}
