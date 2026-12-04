@@ -227,3 +227,34 @@ def test_sync_answers_then_reads_the_double_photos(client, monkeypatch):
     monkeypatch.setattr(auto, "read_doubles_soon", later.append)
     r = client.post("/api/release-plan/sync", json={"season": "s27"}, headers=operator(monkeypatch))
     assert r.status_code == 200 and later == ["S27"]
+
+
+def test_a_colour_box_legend_is_set_and_checked(client, monkeypatch, board_store):
+    saved = {}
+    monkeypatch.setattr(store, "set_colour_mark", lambda sid, key, style, colour, legend: saved.update(
+        args=(sid, key, style, colour, legend)))
+    h = operator(monkeypatch)
+    ok = {"season": "S27", "release": "cal-4685", "style_id": 668, "colour": "NAVY"}
+    r = client.post("/api/release-plan/board/legend", json={**ok, "legend": "future_release"}, headers=h)
+    assert r.status_code == 200 and saved["args"][2:] == (668, "NAVY", "future_release")
+    assert client.post("/api/release-plan/board/legend", json={**ok, "legend": None}, headers=h).status_code == 200
+    assert saved["args"][4] is None
+    assert client.post("/api/release-plan/board/legend", json={**ok, "legend": "pink"}, headers=h).status_code == 400
+    assert client.post("/api/release-plan/board/legend", json={**ok, "colour": ""}, headers=h).status_code == 400
+    assert client.post("/api/release-plan/board/legend", json={**ok, "release": "cal-1", "legend": "new"},
+                       headers=h).status_code == 404
+    # A read token cannot.
+    assert client.post("/api/release-plan/board/legend", json={**ok, "legend": "new"}, headers=AUTH).status_code == 403
+
+
+def test_a_photo_of_several_styles_is_served(client, monkeypatch):
+    from app import photos
+    if not photos.on_gcs():
+        pytest.skip("the bucket route is only there with a bucket")
+    monkeypatch.setattr(photos, "link", lambda name: f"https://storage.example.com/{name}")
+    r = client.get("/uploads/s27/doubles/kate-striped-v-cotton+mini-daisy-v-cotton-m0117-0123456789.jpg",
+                   follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"].endswith("+mini-daisy-v-cotton-m0117-0123456789.jpg")
+    # Anything but a slug's characters and "+" is still no photo.
+    assert client.get("/uploads/s27/x%20y.jpg", follow_redirects=False).status_code == 404
+    assert client.get("/uploads/s27/X.jpg", follow_redirects=False).status_code == 404

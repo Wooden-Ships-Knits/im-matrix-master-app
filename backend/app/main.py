@@ -170,8 +170,10 @@ if photos.on_gcs():
         # the bucket, the row pointed at them, and this said no.
         #
         # Checked rather than trusted: no dot-dot, no leading slash,
-        # nothing but the characters a slug is made of.
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*",
+        # nothing but the characters a slug is made of — and "+", which
+        # joins the styles of a photo of several
+        # (s27/doubles/kate-…+mini-daisy-…-m0117-….jpg).
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*(/[a-z0-9][a-z0-9._+-]*)*",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")
         return RedirectResponse(photos.link(name), status_code=307)

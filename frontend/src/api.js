@@ -258,6 +258,14 @@ export const api = {
     }),
   seedBoard: (season) =>
     request('/api/release-plan/board/seed', { method: 'POST', body: JSON.stringify({ season }) }),
+  // What a colour box on a release means (release_plan/legend.py); null goes
+  // back to SY-AV's repeat / new. And the copy of every box's from the sheet.
+  setColourLegend: (season, release, styleId, colour, legend) =>
+    request('/api/release-plan/board/legend', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, colour, legend }),
+    }),
+  copyLegendFromSheet: (season) =>
+    request('/api/release-plan/board/legend/copy', { method: 'POST', body: JSON.stringify({ season }) }),
   // The team's note on a style in a release; an empty note removes it.
   setReleaseNote: (season, release, styleId, note) =>
     request('/api/release-plan/note', {

@@ -167,3 +167,19 @@ def test_double_photos_round_trip(s99, monkeypatch):
     assert store.double_paths(sid) == {}
     store.dropbox_error(sid, "Dropbox answered 401")
     assert store.page("S99")["doubles"]["last_error"] == "Dropbox answered 401"
+
+
+def test_colour_marks_by_hand_outlive_a_copy_from_the_sheet(s99):
+    sid, ((a, _, a_colour), (b, _, _)) = s99
+    store.save_plan(sid, build.build(None, "S99", [], calendar=[
+        {"id": "77", "type": "release", "date": "2099-01-02", "name": "R"}]))
+    store.set_colour_mark(sid, "cal-77", a, a_colour, "future_release")
+    assert store.replace_sheet_marks(sid, [("cal-77", a, a_colour, "repeat"), ("cal-77", b, "X", "new")]) == 1
+    got = {(m["style_id"], m["colour"]): (m["legend"], m["source"]) for m in store.colour_marks(sid)}
+    assert got == {(a, a_colour): ("future_release", "manual"), (b, "X"): ("new", "sheet")}
+    store.set_colour_mark(sid, "cal-77", a, a_colour, None)
+    assert [(m["style_id"], m["source"]) for m in store.colour_marks(sid)] == [(b, "sheet")]
+    store.set_legend_state(sid, {"status": "done", "kept": 1})
+    assert store.legend_state(sid) == {"status": "done", "kept": 1}
+    board = store.board("S99")
+    assert board["marks"][0]["legend"] == "new" and board["legend_copy"]["kept"] == 1
