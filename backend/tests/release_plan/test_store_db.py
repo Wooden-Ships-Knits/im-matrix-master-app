@@ -138,7 +138,7 @@ def test_double_photos_round_trip(s99, monkeypatch):
          "path_lower": "/p/99spring/s99-a/extra", "content_hash": None, "size": None}],
         "c2", full=False)
     assert {r["content_hash"] for r in store.dropbox_files(sid, ["ns:1/99SPRING"])} == {"h1"}
-    assert store.dropbox_cursors(sid) == {"ns:1/99SPRING": "c2"}
+    assert store.dropbox_cursors(sid)["ns:1/99SPRING"]["cursor"] == "c2"
     assert store.dropbox_files(sid, ["ns:1/98SPRING"]) == []
 
     pic = "/uploads/s99/doubles/a+b-m0001-h1.jpg"
@@ -152,6 +152,15 @@ def test_double_photos_round_trip(s99, monkeypatch):
     assert page["releases"][0]["styles"][0]["double_photos"] == [{
         "photo_url": pic, "shoot": "S98", "colours": [a_colour],
         "with": [{"style_id": b, "name": b_name, "colours": []}]}]
+
+    # A repeat colour's photo from an earlier shoot: kept, then dropped when not found.
+    rp = doubles.RepeatPhoto(a, a_colour, "r1", "/p/r.jpg", 1, "S98")
+    store.save_repeat_photos(sid, [rp], {(a, a_colour): "/uploads/s99/repeats/a_x-r1.jpg"})
+    assert store.repeat_hashes(sid) == {(a, a_colour): "r1"}
+    assert store.page("S99")["doubles"]["repeat_photos"] == 1
+    store.save_repeat_photos(sid, [], {})
+    assert store.repeat_hashes(sid) == {}
+    assert isinstance(store.photo_gaps(sid), set)
 
     # Gone from Dropbox: gone from the plan. A failed read is said, and keeps them.
     store.save_doubles(sid, [], {}, pending=0, unknown=[])

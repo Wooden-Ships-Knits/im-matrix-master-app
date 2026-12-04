@@ -87,11 +87,13 @@ def named_for(style_names) -> str:
 
 
 def colour_photos(style_photo, colors, files=None, style_name="", style_id=None,
-                  tagged=None) -> list[dict]:
+                  tagged=None, repeats=None) -> list[dict]:
     """Each colour's picture: a release-plan photo tagged with this style and
     colour (`tagged`, colour -> url) first, then its own (uploaded on the SY-AV sheet), else the
-    one in the bucket named for the style and colour, else the style's main
-    photo if — and only if — the main photo's name says it is this colour.
+    one in the bucket named for the style and colour, else — for a repeat —
+    its photo from an earlier shoot (`repeats`, colour -> url), else the
+    style's main photo if — and only if — the main photo's name says it is
+    this colour.
 
     Not "the first colour gets the main photo" (frontend/src/photo.js): the
     main photo is of the sample colour, which is often not the first.
@@ -99,12 +101,13 @@ def colour_photos(style_photo, colors, files=None, style_name="", style_id=None,
     CORNISH BLUE — which showed a pink sweater until 3 Dec 2026.
     Never another colour's picture.
     """
-    files, tagged = files or {}, tagged or {}
+    files, tagged, repeats = files or {}, tagged or {}, repeats or {}
     main = main_photo_colour(style_photo, style_name)
     out = []
     for c in colors:
         own = (tagged.get(c["name"]) or c.get("photo_url")
-               or bucket_photo(files, style_name, c["name"], style_id))
+               or bucket_photo(files, style_name, c["name"], style_id)
+               or repeats.get(c["name"]))
         if not own and main and slug(c["name"]) == main:
             own = style_photo
         out.append({"name": c["name"], "photo_url": own or None})

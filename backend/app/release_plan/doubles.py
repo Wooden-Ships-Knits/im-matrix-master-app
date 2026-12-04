@@ -13,6 +13,10 @@ from that season's folder too (S26-FLAG V TEE COTTON/ for S27's FLAG V TEE
 COTTON): a style folder of any season counts, and the styles handed in carry
 their earlier names (store.double_styles).
 
+The same earlier shoots hold a repeat's single photos, one colour each
+(`S26 FLAG V TEE CT FLAG M0042.jpg`): a repeat colour that has no photo in
+PDM takes one from there (repeat_photos).
+
 Pure, like build.py: what a double is, whose it is, and which copy of a
 frame a style keeps. Dropbox is read in sync.py, the result kept in store.py.
 """
@@ -159,6 +163,65 @@ def plan(files, season, styles) -> tuple[list[Double], list[str]]:
         d.styles = {sid: c for sid, c in d.styles.items() if best[(sid, d.shoot, d.shot)][1] is d}
     kept = sorted((d for _, d in found if d.styles), key=lambda d: (d.shoot, d.shot, d.content_hash))
     return kept, sorted(unknown)
+
+
+@dataclass
+class RepeatPhoto:
+    style_id: int
+    colour: str
+    content_hash: str
+    path: str
+    size: int | None
+    shoot: str
+
+
+def is_single(name) -> bool:
+    """A photo of one style — a picture file that is not a double."""
+    name = str(name or "")
+    return (not name.startswith("._") and name.lower().endswith(IMAGES) and parse(name) is None)
+
+
+def shoot_order(code) -> tuple:
+    """S26 < F26 < S27: the year, then spring before fall."""
+    code = str(code or "").upper()
+    return (int(code[1:]) if code[1:].isdigit() else 0, 1 if code.startswith("F") else 0)
+
+
+def repeat_photos(files, season, styles, wanted) -> list[RepeatPhoto]:
+    """For each repeat colour in `wanted` ({(style id, colour)}: the ones with
+    no photo in PDM), one single photo of it from an earlier shoot: a file in
+    the style's folder there whose name spells that colour. The latest shoot
+    first, then the best copy (_rank) — a style that ran S26 and F26 without
+    a new shoot in F26 is found in 26SPRING all the same. Never the season's
+    own shoot (its photos are the team's to upload), never a working folder
+    of other pictures (NOT_THIS_SHOOT)."""
+    by_slug: dict = {}
+    for s in styles:
+        by_slug.setdefault(slug(s["name"]), []).append(s)
+    best: dict = {}
+    for f in files:
+        if not is_single(f["name"]) or NOT_THIS_SHOOT.search(str(f["path_display"]).upper()):
+            continue
+        found_in = style_folder(f["path_display"])
+        if not found_in or found_in[0] == str(season).upper():
+            continue
+        shoot, folder = found_in
+        stem = f["name"].rsplit(".", 1)[0]
+        for s in by_slug.get(slug(folder), []):
+            colour = colour_in(stem, s["colours"])
+            if not colour or (s["id"], colour) not in wanted:
+                continue
+            key = (shoot_order(shoot), _rank(f["path_display"]), f["path_lower"])
+            if (s["id"], colour) not in best or key > best[(s["id"], colour)][0]:
+                best[(s["id"], colour)] = (key, RepeatPhoto(s["id"], colour, f["content_hash"],
+                                                             f["path_lower"], f.get("size"), shoot))
+    return sorted((p for _, p in best.values()), key=lambda p: (p.style_id, p.colour))
+
+
+def repeat_photo_name(season, style_name, colour, content_hash, ext=".jpg") -> str:
+    """s27/repeats/flag-v-tee-cotton_flag-0123456789.jpg: a repeat colour's
+    photo from an earlier shoot, apart from the team's own colour photos."""
+    return f"{str(season).lower()}/repeats/{slug(style_name)}_{slug(colour)}-{content_hash[:10]}{ext}"
 
 
 def photo_name(season, style_names, shot, content_hash, ext=".jpg") -> str:

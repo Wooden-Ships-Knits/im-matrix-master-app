@@ -42,8 +42,9 @@ class Colour(BaseModel):
     photo_url: str | None = Field(
         description="This colour's photo: a release-plan photo tagged with this colour, "
                     "or PDM's own, or the one in PDM's photo store "
-                    "named for the style and colour, or the style's main photo when that "
-                    "photo's file name says it is this colour. Null when there is none — "
+                    "named for the style and colour, or — for a repeat style — its photo from "
+                    "the shoot of an earlier season it ran in, or the style's main photo when "
+                    "that photo's file name says it is this colour. Null when there is none — "
                     "never another colour's picture.",
         examples=["https://dev-plm-master.pt-infashion.com/uploads/s27/colours/beach-v-cotton_mykonos-breaker-white.jpg"])
 

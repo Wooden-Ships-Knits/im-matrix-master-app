@@ -136,9 +136,9 @@ export default function ReleasePlan() {
                 </li>
                 {plan?.doubles && (
                   <li>
-                    <b>Double photos</b> Dropbox
+                    <b>Shoot photos</b> Dropbox
                     {plan.doubles.folders?.length > 0 && ` ${plan.doubles.folders.join(', ')}`}
-                    {` · ${plan.doubles.photos}`}
+                    {` · ${plan.doubles.photos} double · ${plan.doubles.repeat_photos || 0} repeat colour`}
                     {plan.doubles.pending > 0 && <em> · {plan.doubles.pending} waiting to be copied</em>}
                   </li>
                 )}

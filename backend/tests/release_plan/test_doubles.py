@@ -182,3 +182,27 @@ def test_a_repeats_doubles_come_from_the_season_it_was_new():
         ("F26", "M0117", "f26"): {31: ["FLAG"]},
         ("S26", "M0117", "s26"): {32: ["DARKEST INDIGO/REAL RED"]}}
     assert unknown == []
+
+
+def test_a_repeat_colour_takes_the_latest_shoots_best_single_photo():
+    kate = [{"id": 11, "name": "KATE STRIPED V COTTON", "colours": ["CAPRICE PINK", "BREAKER WHITE"]}]
+    files = [
+        f("S26 X/S26-KATE STRIPED V COTTON/S26 KATE STRIPED V CT CAPRICE PINK M0042.jpg", "s26raw"),
+        f("S26 X/S26-KATE STRIPED V COTTON/WOODEN SHIPS CC/S26 KATE STRIPED V CT CAPRICE PINK M0042.jpg",
+          "s26cc"),
+        {**f("x/F25-KATE STRIPED V COTTON/F25 KATE STRIPED V CT CAPRICE PINK M0001.jpg", "f25"),
+         "path_display": "/Photos/25FALL/F25 X/F25-KATE STRIPED V COTTON/F25 KATE STRIPED V CT CAPRICE PINK M0001.jpg"},
+        # A double, the season's own shoot and a colour nobody asked for are not taken.
+        f("S26 X/S26-KATE STRIPED V COTTON/S26 KATE STRIPED V CT CAPRICE PINK D M0050.jpg", "double"),
+        {**f("x", "own"), "name": "S27 KATE STRIPED V CT CAPRICE PINK H0001.jpg",
+         "path_display": "/Photos/27SPRING/S27 X/S27-KATE STRIPED V COTTON/S27 KATE STRIPED V CT CAPRICE PINK H0001.jpg"},
+        f("S26 X/S26-KATE STRIPED V COTTON/S26 KATE STRIPED V CT BREAKER WHITE M0044.jpg", "white"),
+    ]
+    got = doubles.repeat_photos(files, "S27", kate, {(11, "CAPRICE PINK")})
+    assert [(p.style_id, p.colour, p.content_hash, p.shoot) for p in got] == \
+        [(11, "CAPRICE PINK", "s26cc", "S26")]
+    assert doubles.is_single("S26 KATE STRIPED V CT CAPRICE PINK M0042.jpg")
+    assert not doubles.is_single("S26 KATE STRIPED V CT CAPRICE PINK D M0050.jpg")
+    assert doubles.shoot_order("S26") < doubles.shoot_order("F26") < doubles.shoot_order("S27")
+    assert doubles.repeat_photo_name("S27", "BALLET 3/4 SLEEVE TOP COTTON", "ALMOND BUTTER", "0123456789ab") \
+        == "s27/repeats/ballet-3-4-sleeve-top-cotton_almond-butter-0123456789.jpg"

@@ -171,10 +171,10 @@ def box(db, monkeypatch):
     monkeypatch.setattr(dropbox, "photo", lambda path, size: kept["fetched"].append(path) or b"jpeg")
     monkeypatch.setattr(store, "doubles_lock", lambda sid: contextlib.nullcontext(True))
     monkeypatch.setattr(store, "dropbox_cursors",
-                        lambda sid: {kept["state"]["folder"]: kept["state"]["cursor"]} if kept["state"] else {})
+                        lambda sid: {kept["state"]["folder"]: kept["state"]} if kept["state"] else {})
     monkeypatch.setattr(settings, "release_plan_doubles_per_sync", 60)
 
-    def listed(sid, folder, entries, cursor, full):
+    def listed(sid, folder, entries, cursor, full, wanted=None):
         if full:
             kept["files"].clear()
         for e in entries:
@@ -184,12 +184,24 @@ def box(db, monkeypatch):
                     del kept["files"][p]
             else:
                 kept["files"][e["path_lower"]] = e
-        kept["state"] = {"folder": folder, "cursor": cursor}
+        kept["state"] = {"folder": folder, "cursor": cursor, "wanted": wanted}
     monkeypatch.setattr(store, "dropbox_listed", listed)
-    monkeypatch.setattr(store, "dropbox_files", lambda sid, folders: list(kept["files"].values()))
-    monkeypatch.setattr(store, "double_styles", lambda sid: ([
-        {"id": 11, "name": "KATE STRIPED V COTTON", "colours": ["CAPRICE PINK"]},
-        {"id": 12, "name": "MINI DAISY V COTTON", "colours": ["CHERRY PASTILLE"]}], []))
+    monkeypatch.setattr(store, "dropbox_files", lambda sid, folders, kind="double": [
+        f for f in kept["files"].values() if f.get("kind", "double") == kind])
+    own = [{"id": 11, "name": "KATE STRIPED V COTTON", "colours": ["CAPRICE PINK"]},
+           {"id": 12, "name": "MINI DAISY V COTTON", "colours": ["CHERRY PASTILLE"]}]
+    monkeypatch.setattr(store, "double_styles", lambda sid: (own, []))
+    monkeypatch.setattr(store, "season_style_colours", lambda sid: own)
+    monkeypatch.setattr(store, "photo_gaps", lambda sid: kept.get("gaps", set()))
+    monkeypatch.setattr(store, "repeat_hashes", lambda sid: dict(kept.get("repeats", {})))
+
+    def save_repeats(sid, found, copied):
+        kept["repeats"] = {**{k: v for k, v in kept.get("repeats", {}).items()
+                              if k in {(p.style_id, p.colour) for p in found}},
+                           **{k: next(p.content_hash for p in found if (p.style_id, p.colour) == k)
+                              for k in copied}}
+        kept["repeat_found"] = found
+    monkeypatch.setattr(store, "save_repeat_photos", save_repeats)
     monkeypatch.setattr(store, "double_paths", lambda sid: dict(kept["doubles"]))
     monkeypatch.setattr(store, "placed_style_ids", lambda sid: kept.get("planned", set()))
 
@@ -207,7 +219,8 @@ def box(db, monkeypatch):
 
 def test_a_double_in_two_folders_is_copied_once_and_tagged_with_both(box):
     out = sync.doubles("S27")
-    assert out == {"photos": 1, "copied": 1, "pending": 0, "failed": 0, "folders": ["27SPRING"]}
+    assert out == {"photos": 1, "copied": 1, "repeat_photos": 0, "repeat_copied": 0, "pending": 0,
+                   "failed": 0, "folders": ["27SPRING"]}
     # Only the D photo's files are kept, and the picture is fetched once.
     assert len(box["files"]) == 2 and len(box["fetched"]) == 1
     assert box["put"] == [("s27/doubles/kate-striped-v-cotton+mini-daisy-v-cotton-h0117-h1.jpg",
@@ -333,3 +346,29 @@ def test_the_styles_on_the_board_are_copied_first(box, monkeypatch):
     box["planned"] = {12}                                # MINI DAISY is on the board
     sync.doubles("S27")
     assert list(box["doubles"]) == ["h1"]                # DAISY's double went first
+
+
+def test_a_repeat_colour_without_a_photo_takes_one_from_its_earlier_shoot(box, monkeypatch):
+    from app.release_plan import dropbox
+    # KATE ran in S26 (its alias); S26's shoot has a single photo of CAPRICE PINK.
+    monkeypatch.setattr(store, "double_styles", lambda sid: ([
+        {"id": 11, "name": "KATE STRIPED V COTTON", "colours": ["CAPRICE PINK", "BREAKER WHITE"]},
+        {"id": 11, "name": "KATE STRIPED V COTTON", "colours": ["CAPRICE PINK", "BREAKER WHITE"]}],
+        ["S26"]))
+    monkeypatch.setattr(store, "season_style_colours", lambda sid: [
+        {"id": 11, "name": "KATE STRIPED V COTTON", "colours": ["CAPRICE PINK", "BREAKER WHITE"]}])
+    single = {"tag": "file", "name": "S26 KATE STRIPED V CT CAPRICE PINK M0042.jpg",
+              "path_display": "/PHOTOS/26SPRING/S26 X/S26-KATE STRIPED V COTTON/S26 KATE STRIPED V CT CAPRICE PINK M0042.jpg",
+              "path_lower": "/photos/26spring/x/kate m0042.jpg", "content_hash": "single1", "size": 1}
+    other = {**single, "name": "S26 KATE STRIPED V CT CAPRICE PINK M0043.jpg",
+             "path_lower": "/photos/26spring/x/kate m0043.jpg", "content_hash": "single2"}
+    listings = {"ns:1/27SPRING": [], "ns:1/26SPRING": [single, other]}
+    monkeypatch.setattr(dropbox, "list_folder", lambda folder: (listings[folder], "c"))
+    box["gaps"] = {(11, "CAPRICE PINK")}            # BREAKER WHITE has a photo already
+    out = sync.doubles("S27")
+    assert out["repeat_copied"] == 1 and out["repeat_photos"] == 1
+    assert [p.colour for p in box["repeat_found"]] == ["CAPRICE PINK"]
+    assert box["put"][0][0].startswith("s27/repeats/kate-striped-v-cotton_caprice-pink-")
+    # Kept as singles; a second read copies nothing more.
+    assert {f["kind"] for f in box["files"].values()} == {"single"}
+    assert sync.doubles("S27")["repeat_copied"] == 0
