@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import PhotoViewer from '../components/PhotoViewer.jsx';
-import { doubleLabel } from '../releasePlan.js';
+import { doubleLabel, headerDoubles } from '../releasePlan.js';
 
 /**
  * A style's double photos: the shoot's pictures of two styles or more (or
@@ -49,11 +49,9 @@ export default function DoublePhotos({ style, max = 4 }) {
 const inColours = (p) => (p.colours?.length ? `${p.name} in ${p.colours.join(' and ')}` : p.name);
 
 /**
- * The double photo heading a block of styles (releasePlan.js, zoneBlocks),
- * as the sheet's picture of two models heads their columns: marked D; a
- * burst of frames steps through with ‹ ›; a click shows it full size. No
- * double: an empty cell, so the colours below still line up. On paper, the
- * first frame and nothing to click.
+ * One double photo, as large as its tile: marked D; a burst of frames steps
+ * through with ‹ ›; a click shows it full size. On paper, the first frame
+ * and nothing to click.
  */
 export function DoubleHead({ group, printOnly = false }) {
   const [at, setAt] = useState(0);
@@ -82,6 +80,44 @@ export function DoubleHead({ group, printOnly = false }) {
         <PhotoViewer src={cur.photo_url}
           label={`Double photo${cur.shoot ? ` (${cur.shoot} shoot)` : ''} — ${label}`}
           onClose={() => setOpen(false)} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The double photos over a collection, as the sheet has its pictures of
+ * two models above the styles: one tile per pair of styles and colours
+ * (releasePlan.js, headerDoubles), the pairs showing the most of the
+ * release first, each as wide as the columns of the styles in it — two
+ * styles, two columns. The first `max`, then the rest on asking.
+ */
+export function DoubleStrip({ styles, release, max = 6, printOnly = false }) {
+  const [all, setAll] = useState(false);
+  const groups = headerDoubles(styles, release);
+  if (!groups.length) return null;
+  const shown = all && !printOnly ? groups : groups.slice(0, max);
+  const rest = groups.length - max;
+  return (
+    <div className="rpb-dstrip-wrap">
+      <ul className="rpb-dstrip" aria-label="Double photos">
+        {shown.map((g) => (
+          <li key={g.key} className="rpb-dtile"
+            style={{ gridColumn: `span ${Math.min(Math.max(g.people.length, 1), 4)}` }}>
+            <DoubleHead group={g} printOnly={printOnly} />
+            <span className="rpb-dhead-who">
+              {g.people.map((p) => (
+                <span key={p.style_id} className={p.here ? undefined : 'is-elsewhere'}>{inColours(p)}</span>
+              ))}
+              {g.photos[0]?.shoot && <em>{g.photos[0].shoot} shoot</em>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!printOnly && rest > 0 && (
+        <button type="button" className="rpb-dstrip-more" onClick={() => setAll((v) => !v)}>
+          {all ? 'Fewer double photos' : `+${rest} more double photo${rest === 1 ? '' : 's'}`}
+        </button>
       )}
     </div>
   );

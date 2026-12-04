@@ -4619,15 +4619,20 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-key-boxes { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid #1B1B1B; width: fit-content; max-width: 100%; }
 .rpb-key-box { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.03em; padding: 5px 9px; color: #111; border-right: 1px solid #1B1B1B; max-width: 220px; line-height: 1.25; }
 .rpb-key-box:last-child { border-right: 0; }
-/* A collection as the sheet lays it out: blocks of style columns, each
-   block under its double photo (one cell spanning its columns), side by
-   side and wrapping. Every block in a row has the photo row, so the colours
-   below still line up; a block without a double has an empty cell there. */
-.rpb-blocks { --cell-h: 206px; --grid: #C9CED6; --col-w: 152px; --head-h: 230px; display: flex; flex-wrap: wrap; align-items: stretch; border-top: 1px solid var(--grid); border-left: 1px solid var(--grid); background: #FFFFFF; }
-.rpb-block { display: grid; grid-template-columns: repeat(var(--n), var(--col-w)); grid-template-rows: var(--head-h) 1fr; }
-.rpb-block.no-head { grid-template-rows: 1fr; }
-.rpb-block-cols { display: contents; list-style: none; margin: 0; padding: 0; }
-.rpb-dh { grid-column: 1 / -1; position: relative; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); background: #FFFFFF; overflow: hidden; }
+/* A collection as the sheet lays it out: the double photos across the top,
+   each tile as wide as its styles' columns (two styles, two columns), then
+   the style columns, all on one column width. */
+.rpb-zsheet { --cell-h: 206px; --grid: #C9CED6; --col-w: 152px; --head-h: 230px; display: grid; gap: 10px; }
+.rpb-dstrip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, var(--col-w)); row-gap: 12px; }
+.rpb-dtile { min-width: 0; padding: 0 4px; display: grid; gap: 6px; align-content: start; }
+.rpb-dtile .rpb-dh { height: var(--head-h); border: 1px solid var(--grid); }
+.rpb-dhead-who { display: grid; gap: 1px; font-size: 0.66rem; font-weight: 600; text-transform: uppercase; line-height: 1.25; }
+.rpb-dhead-who .is-elsewhere { color: var(--muted); font-weight: 500; }
+.rpb-dhead-who em { font-style: normal; font-weight: 500; color: var(--muted); text-transform: none; }
+.rpb-dstrip-wrap { display: grid; gap: 6px; justify-items: start; }
+.rpb-dstrip-more { border: 0; background: none; padding: 2px 4px; color: var(--green-deep); font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.rpb-sheet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, var(--col-w)); border-top: 1px solid var(--grid); border-left: 1px solid var(--grid); background: #FFFFFF; width: fit-content; max-width: 100%; }
+.rpb-dh { position: relative; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); background: #FFFFFF; overflow: hidden; }
 .rpb-dh-photo { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .rpb-dh-photo:disabled { cursor: default; }
 .rpb-dh-photo:focus-visible { outline: 2px solid #3D2E6B; outline-offset: -2px; }
@@ -4655,11 +4660,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   .rp-print-head p { margin: 0; font-size: 9pt; }
   .rp-print-zone h2 { margin: 4mm 0 2mm; font-size: 10pt; letter-spacing: 0.06em; }
   .rp-print-root .rpb-col { break-inside: avoid; background-color: transparent !important; }
-  .rp-print-root .rpb-blocks { --col-w: 36mm; --head-h: 42mm; --cell-h: 42mm; }
+  .rp-print-root .rpb-zsheet { --col-w: 36mm; --head-h: 42mm; --cell-h: 42mm; }
   .rp-print-root .rpb-cell { grid-template-rows: minmax(0, 1fr) 15mm; padding: 1.5mm; }
   .rp-print-root .rpb-cell-label { height: 15mm; }
   .rp-print-zone h2 { break-after: avoid; }
-  .rp-print-root .rpb-block { break-inside: avoid; }
+  .rp-print-root .rpb-dstrip { break-inside: avoid; }
 }
 /* The release as a grid, gridlines and all: a style per column, the columns
    all one width, and every cell one height, so the second colour of each
