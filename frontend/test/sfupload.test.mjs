@@ -360,6 +360,20 @@ is(/<td className="sfu-wrap">\{englishMessage\(i\.PESAN\)\}<\/td>/.test(findings
   'the list shows each finding’s detail, in English where the page knows it');
 is(/<td className="sfu-wrap">\{skipReason\(r\.AKSI\)\}<\/td>/.test(findings), true,
   'and the dry-run’s skipped rows say why');
+console.log('\n-- History and Edit log --');
+const history = read('frontend/src/sections/SfHistory.jsx');
+is(/onClick=\{\(\) => onDownload\(b\.id, \{ name: `\$\{a\.files\}\/upload_log\.xlsx` \}\)\}>Log<\/button>/.test(history),
+  true, 'every upload attempt with its log');
+is(/<Pill tone=\{batchTone\(b\.status\)\}>\{batchStatus\(b\.status\)\}<\/Pill>/.test(history), true,
+  'each batch’s status in English');
+is(/onClick=\{\(\) => onOpen\(b\.id\)\}>Open<\/button>/.test(history), true, 'and a way to open it');
+is(/export function SfEditLog\(/.test(history), true, 'the edit log');
+is(/api\.sfEditLog\(season, \{ batch, sku: skuQuery, field, page, size: LOG_SIZE \}\)/.test(history), true,
+  'filtered by batch, product and field');
+is(/disabled=\{!batch\}/.test(history) && /onDownload\(batch, \{ name: 'edits\.xlsx', edits: true \}\)/.test(history),
+  true, 'and downloaded as xlsx, per batch');
+is(/<td>\{editAction\(e\.action\)\}<\/td>/.test(history) && /fieldLabel\(e\.field\)/.test(history), true,
+  'in English');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
