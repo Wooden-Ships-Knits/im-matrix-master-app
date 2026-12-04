@@ -163,3 +163,12 @@ def test_a_style_goes_under_the_collection_that_contains_its_own():
     # Several, none matching: none ("Other").
     assert view.pick_collection("SPRING ONE", ["LUCKY", "EASTER"]) == ""
     assert view.pick_collection(None, []) == ""
+
+
+def test_a_repeat_colour_photo_comes_after_the_teams_own():
+    colours = [{"name": "FLAG", "photo_url": None}, {"name": "NAVY", "photo_url": None}]
+    files = view.colour_files(["s27/colours/flag-v-tee-cotton_flag.jpg"])
+    out = view.colour_photos(None, colours, files, "FLAG V TEE COTTON", 1, None,
+                             {"FLAG": "/uploads/s27/repeats/x.jpg", "NAVY": "/uploads/s27/repeats/y.jpg"})
+    assert out == [{"name": "FLAG", "photo_url": "/uploads/s27/colours/flag-v-tee-cotton_flag.jpg"},
+                   {"name": "NAVY", "photo_url": "/uploads/s27/repeats/y.jpg"}]
