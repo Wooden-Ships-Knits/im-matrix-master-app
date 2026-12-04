@@ -643,6 +643,11 @@ def board(code) -> dict | None:
         "marks": colour_marks(se["id"]),
         # The double photos picked over a style's colours on a release.
         "picks": double_picks(se["id"]),
+        # The order its colour cells were dragged into, its note, and the
+        # notes on its double photos.
+        "orders": colour_orders(se["id"]),
+        "notes": style_notes(se["id"]),
+        "head_notes": head_notes(se["id"]),
     }
 
 
@@ -743,6 +748,66 @@ def set_double_pick(season_id, key, style_id, slot, photo_url) -> None:
                        ON CONFLICT (season_id, release_key, style_id, slot)
                        DO UPDATE SET photo_url = EXCLUDED.photo_url, picked_at = now()""",
                     (season_id, key, style_id, slot, photo_url))
+
+
+def style_notes(season_id) -> list[dict]:
+    """[{release_key, style_id, note}]: the team's note on each style on a
+    release (set_note), for the board."""
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT release_key, style_id, note FROM release_plan_notes
+                       WHERE season_id = %s ORDER BY release_key, style_id""", (season_id,))
+        return cur.fetchall()
+
+
+def head_notes(season_id) -> list[dict]:
+    """[{release_key, style_id, slot, note}]: the note on each double photo
+    slot over a style on a release."""
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT release_key, style_id, slot, note FROM release_plan_head_notes
+                       WHERE season_id = %s ORDER BY release_key, style_id, slot""", (season_id,))
+        return cur.fetchall()
+
+
+def set_head_note(season_id, key, style_id, slot, note) -> None:
+    """The note on a double photo slot over a style; empty removes it."""
+    with transaction() as conn, conn.cursor() as cur:
+        _touch(cur, season_id, key)
+        if not note:
+            cur.execute("""DELETE FROM release_plan_head_notes
+                           WHERE season_id = %s AND release_key = %s AND style_id = %s AND slot = %s""",
+                        (season_id, key, style_id, slot))
+            return
+        cur.execute("""INSERT INTO release_plan_head_notes (season_id, release_key, style_id, slot, note)
+                       VALUES (%s, %s, %s, %s, %s)
+                       ON CONFLICT (season_id, release_key, style_id, slot)
+                       DO UPDATE SET note = EXCLUDED.note, updated_at = now()""",
+                    (season_id, key, style_id, slot, note))
+
+
+def colour_orders(season_id) -> list[dict]:
+    """[{release_key, style_id, colours}]: the order a style's colour cells
+    were dragged into on a release."""
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT release_key, style_id, colours FROM release_plan_colour_orders
+                       WHERE season_id = %s ORDER BY release_key, style_id""", (season_id,))
+        return [{**r, "colours": list(r["colours"])} for r in cur.fetchall()]
+
+
+def set_colour_order(season_id, key, style_id, colours) -> None:
+    """A style's colour cells on a release, in this order; empty goes back
+    to SY-AV's."""
+    with transaction() as conn, conn.cursor() as cur:
+        _touch(cur, season_id, key)
+        if not colours:
+            cur.execute("""DELETE FROM release_plan_colour_orders
+                           WHERE season_id = %s AND release_key = %s AND style_id = %s""",
+                        (season_id, key, style_id))
+            return
+        cur.execute("""INSERT INTO release_plan_colour_orders (season_id, release_key, style_id, colours)
+                       VALUES (%s, %s, %s, %s)
+                       ON CONFLICT (season_id, release_key, style_id)
+                       DO UPDATE SET colours = EXCLUDED.colours, updated_at = now()""",
+                    (season_id, key, style_id, list(colours)))
 
 
 def is_double_of(season_id, style_id, photo_url) -> bool:

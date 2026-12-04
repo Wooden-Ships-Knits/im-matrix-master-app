@@ -4511,17 +4511,39 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    A block is its double photos across the top (two columns each), then its
    colours left to right and down; gridlines on every cell. All cells one
    height and the photo row one height, so blocks side by side line up. */
-.rpb-sblocks { --cell-h: 206px; --grid: #C9CED6; --col-w: 152px; --head-h: 230px; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
-.rpb-sblock { position: relative; display: grid; grid-template-columns: repeat(var(--n), var(--col-w)); grid-auto-rows: var(--cell-h); border-top: 1px solid var(--grid); border-left: 1px solid var(--grid); background: #FFFFFF; cursor: grab; }
-.rpb-sblock.has-head { grid-template-rows: var(--head-h); }
-.rpb-sblock:active { cursor: grabbing; }
+.rpb-sblocks { --cell-h: 206px; --grid: #C9CED6; --col-w: 152px; --head-h: 230px; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 30px 26px; }
+/* A style: its grid — double photos over its colour cells — and its note under it. */
+.rpb-sblock { position: relative; display: flex; flex-direction: column; width: min-content; background: #FFFFFF; }
+.rpb-sblock-grid { display: grid; grid-template-columns: repeat(var(--n), var(--col-w)); grid-auto-rows: var(--cell-h); border-top: 1px solid var(--grid); border-left: 1px solid var(--grid); }
+.rpb-sblock-grid.has-head { grid-template-rows: var(--head-h); }
+.rpb-sblock-bar:active { cursor: grabbing; }
 .rpb-sblock:hover { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.25); }
 .rpb-sblock.is-gone { box-shadow: 0 0 0 2px var(--danger); }
-.rpb-sblock > .rpb-sblock-dh, .rpb-sblock > .rpb-cell { border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
-.rpb-sblock-dh { min-width: 0; overflow: hidden; }
-.rpb-sblock-dh .rpb-dh { height: 100%; border: 0; }
-.rpb-sblock .rpb-col-x { z-index: 2; }
-.rpb-sblock:hover .rpb-col-x, .rpb-sblock .rpb-col-x:focus-visible { opacity: 1; }
+.rpb-sblock-grid > .rpb-sblock-dh, .rpb-sblock-grid > .rpb-cell { border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
+.rpb-sblock-dh { position: relative; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.rpb-sblock-dh .rpb-dh { flex: 1 1 auto; min-height: 0; height: auto; border: 0; }
+.rpb-sblock-bar { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 3px 0 4px; border: 1px solid var(--grid); border-bottom: 0; background: var(--inset); color: var(--muted); cursor: grab; }
+.rpb-sblock-bar > span { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text); }
+.rpb-sblock:hover .rpb-sblock-bar { background: rgba(var(--accent-rgb), 0.12); color: rgb(var(--accent-rgb)); }
+.rpb-sblock-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+.rpb-sblock-x:hover, .rpb-sblock-x:focus-visible { color: var(--danger); background: var(--danger-soft); outline: 0; }
+/* A colour cell is dragged to another place in its style: faint while it
+   moves, and a bar on the side it will land. */
+.rpb-cell[draggable="true"] { cursor: grab; }
+.rpb-cell.is-moving { opacity: 0.35; }
+.rpb-cell.is-drop-before { box-shadow: inset 4px 0 0 rgb(var(--accent-rgb)); }
+.rpb-cell.is-drop-after { box-shadow: inset -4px 0 0 rgb(var(--accent-rgb)); }
+/* Notes: a style's under its block, a double photo's under the photo. */
+.rpb-note { box-sizing: border-box; display: block; width: 100%; margin: 0; padding: 5px 8px; border: 0; background: #FFF8DC; color: #3A3320; font: inherit; font-size: 0.74rem; line-height: 1.35; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outline: 0; }
+.rpb-note.is-empty { background: transparent; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.rpb-note.is-empty:hover, .rpb-note.is-empty:focus-visible { background: var(--inset); color: var(--text); }
+.rpb-note.is-style { border: 1px solid var(--grid); border-top: 0; }
+.rpb-note.is-head { flex: none; height: 26px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--grid); }
+.rpb-note.is-head.is-empty { display: flex; }
+.rpb-note-edit { box-sizing: border-box; display: block; width: 100%; min-height: 54px; margin: 0; padding: 5px 8px; border: 2px solid rgb(var(--accent-rgb)); border-radius: 0; background: #FFFDF2; color: var(--text); font: inherit; font-size: 0.76rem; line-height: 1.35; resize: vertical; cursor: text; }
+.rpb-note-edit:focus { outline: 0; }
+.rpb-note-edit.is-head { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; }
 .rpb-dh { position: relative; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); background: #FFFFFF; overflow: hidden; }
 .rpb-dh-photo { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .rpb-dh-photo:disabled { cursor: default; }
@@ -4555,7 +4577,9 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   .rp-print-head p { margin: 0; font-size: 9pt; }
   .rp-print-zone h2 { margin: 4mm 0 2mm; font-size: 10pt; letter-spacing: 0.06em; }
   .rp-print-root .rpb-col { break-inside: avoid; background-color: transparent !important; }
-  .rp-print-root .rpb-sblocks { --col-w: 34mm; --head-h: 40mm; --cell-h: 42mm; gap: 4mm; }
+  .rp-print-root .rpb-sblocks { --col-w: 34mm; --head-h: 40mm; --cell-h: 42mm; gap: 6mm 5mm; }
+  .rp-print-root .rpb-note { font-size: 7pt; padding: 1mm 1.5mm; }
+  .rp-print-root .rpb-note.is-head { height: 5mm; }
   .rp-print-root .rpb-sblock { break-inside: avoid; box-shadow: none !important; }
   .rp-print-root .rpb-cell { grid-template-rows: minmax(0, 1fr) 15mm; padding: 1.5mm; }
   .rp-print-root .rpb-cell-label { height: 15mm; }

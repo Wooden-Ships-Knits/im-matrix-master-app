@@ -282,3 +282,49 @@ def test_a_double_photo_is_picked_over_a_style(client, monkeypatch, board_store)
                        headers=h).status_code == 400
     assert client.post("/api/release-plan/board/double", json={**ok, "slot": 5, "photo_url": None},
                        headers=h).status_code == 400
+
+
+def test_a_note_on_a_style_with_no_date_yet(client, monkeypatch):
+    saved = {}
+    monkeypatch.setattr(store, "season", lambda code: {"id": 3, "code": "S27"})
+    monkeypatch.setattr(store, "release_exists", lambda sid, key: False)
+    monkeypatch.setattr(store, "set_note", lambda *a: saved.update(args=a))
+    r = client.put("/api/release-plan/note", headers=operator(monkeypatch),
+                   json={"season": "S27", "release": "unscheduled", "style_id": 668, "note": "wait"})
+    assert r.status_code == 200 and saved["args"] == (3, "unscheduled", 668, "wait")
+
+
+def test_a_note_on_a_double_photo_slot(client, monkeypatch, board_store):
+    saved = {}
+    monkeypatch.setattr(store, "set_head_note", lambda *a: saved.update(args=a))
+    h = operator(monkeypatch)
+    ok = {"season": "S27", "release": "cal-4685", "style_id": 668, "slot": 1}
+    r = client.post("/api/release-plan/board/head-note", json={**ok, "note": "  for the  email "}, headers=h)
+    assert r.status_code == 200 and saved["args"] == (3, "cal-4685", 668, 1, "for the email")
+    assert client.post("/api/release-plan/board/head-note", json={**ok, "note": ""}, headers=h).status_code == 200
+    assert saved["args"][4] == ""
+    bad = [({**ok, "slot": 2, "note": "x"}, 400), ({**ok, "note": "x" * 501}, 400),
+           ({**ok, "release": "cal-1", "note": "x"}, 404), ({**ok, "style_id": 999, "note": "x"}, 400)]
+    for body, status in bad:
+        assert client.post("/api/release-plan/board/head-note", json=body, headers=h).status_code == status, body
+    assert client.post("/api/release-plan/board/head-note", json={**ok, "note": "x"},
+                       headers=AUTH).status_code == 403
+
+
+def test_a_style_colour_cells_are_put_in_order(client, monkeypatch, board_store):
+    saved = {}
+    monkeypatch.setattr(store, "set_colour_order", lambda *a: saved.update(args=a))
+    h = operator(monkeypatch)
+    ok = {"season": "S27", "release": "cal-4685", "style_id": 668}
+    r = client.post("/api/release-plan/board/order", json={**ok, "colours": ["NAVY", " RED "]}, headers=h)
+    assert r.status_code == 200 and saved["args"] == (3, "cal-4685", 668, ["NAVY", "RED"])
+    assert client.post("/api/release-plan/board/order", json={**ok, "colours": []}, headers=h).status_code == 200
+    assert saved["args"][3] == []
+    bad = [({**ok, "colours": "NAVY"}, 400), ({**ok, "colours": ["NAVY", "NAVY"]}, 400),
+           ({**ok, "colours": [""]}, 400), ({**ok, "colours": [1]}, 400),
+           ({**ok, "colours": [f"C{i}" for i in range(61)]}, 400),
+           ({**ok, "release": "cal-1", "colours": []}, 404)]
+    for body, status in bad:
+        assert client.post("/api/release-plan/board/order", json=body, headers=h).status_code == status, body
+    assert client.post("/api/release-plan/board/order", json={**ok, "colours": []},
+                       headers=AUTH).status_code == 403
