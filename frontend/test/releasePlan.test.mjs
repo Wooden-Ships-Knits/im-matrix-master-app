@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fmtDay, fmtRelease, problemText, splitByDate } from '../src/releasePlan.js';
+import { doubleLabel, fmtDay, fmtRelease, problemText, splitByDate } from '../src/releasePlan.js';
 
 test('a day reads the same in every time zone', () => {
   assert.equal(fmtDay('2027-01-09'), 'Sat 9 Jan 2027');
@@ -77,4 +77,17 @@ test('a photo uploaded on the release plan is the card photo', async () => {
     cardPhoto({ release_photo: '/uploads/s27/release-plan/a+b-t.jpg', photo_url: '/m.jpg',
       colors: [{ name: 'NAVY', photo_url: '/n.jpg' }] }),
     { url: '/uploads/s27/release-plan/a+b-t.jpg', colour: null });
+});
+
+test('a double photo says who is in it, and in which colours', () => {
+  assert.equal(doubleLabel('KATE STRIPED V COTTON', {
+    colours: ['CAPRICE PINK'],
+    with: [{ style_id: 12, name: 'MINI DAISY V COTTON', colours: ['CHERRY PASTILLE'] }],
+  }), 'KATE STRIPED V COTTON in CAPRICE PINK, with MINI DAISY V COTTON in CHERRY PASTILLE');
+  assert.equal(doubleLabel('JULIA CREW LIGHTWEIGHT', { colours: ['HALF MOON', 'PURE SNOW'], with: [] }),
+    'JULIA CREW LIGHTWEIGHT in HALF MOON and PURE SNOW');
+  assert.equal(doubleLabel('X', { colours: [], with: [{ name: 'Y', colours: [] }] }), 'X, with Y');
+  assert.equal(
+    problemText({ kind: 'double_folder_unknown', folder: 'OLD NAME CREW COTTON' }),
+    'Dropbox has double photos in “OLD NAME CREW COTTON”, and no style of this season is called that');
 });

@@ -54,6 +54,8 @@ export const problemText = (p) => {
       return `${p.release}: the Marketing Calendar has ${p.calendar_ids.length} releases on ${fmtDay(p.date)}; its styles went to the first`;
     case 'photos_unreachable':
       return `The colour photos could not be listed, so the last list was kept: ${p.message}`;
+    case 'double_folder_unknown':
+      return `Dropbox has double photos in “${p.folder}”, and no style of this season is called that`;
     default:
       return JSON.stringify(p);
   }
@@ -97,4 +99,16 @@ export const cardPhoto = (style) => {
   return shown
     ? { url: shown.photo_url, colour: shown.name }
     : { url: style?.photo_url || '', colour: null };
+};
+
+// A double photo, in words: "KATE STRIPED V COTTON in CAPRICE PINK, with
+// MINI DAISY V COTTON in CHERRY PASTILLE". A colour only where the file
+// name said one.
+const inColours = (name, colours = []) => (colours.length
+  ? `${name} in ${colours.join(' and ')}` : name);
+
+export const doubleLabel = (styleName, photo) => {
+  const others = (photo?.with || []).map((o) => inColours(o.name, o.colours));
+  const me = inColours(styleName, photo?.colours);
+  return others.length ? `${me}, with ${others.join(', ')}` : me;
 };

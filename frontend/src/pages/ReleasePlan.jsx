@@ -8,6 +8,7 @@ import { useToast } from '../components/ui.jsx';
 import { useSeason } from '../season.js';
 import ReleasePhotoUpload from '../sections/ReleasePhotoUpload.jsx';
 import ReleaseBoard from '../sections/ReleaseBoard.jsx';
+import DoublePhotos from '../sections/DoublePhotos.jsx';
 
 // Plan or Releases, remembered in this browser.
 const MODE_KEY = 'im-master:release-plan-mode';
@@ -132,6 +133,12 @@ export default function ReleasePlan() {
                 <li>
                   <b>Styles</b> SY-AV, planned on the board
                 </li>
+                {plan?.doubles && (
+                  <li>
+                    <b>Double photos</b> Dropbox · {plan.doubles.photos}
+                    {plan.doubles.pending > 0 && <em> · {plan.doubles.pending} still copying</em>}
+                  </li>
+                )}
               </ul>
               <button type="button" className={`btn btn-ghost${uploading ? ' on' : ''}`}
                 aria-expanded={uploading} onClick={() => setUploading((v) => !v)}>
@@ -151,6 +158,9 @@ export default function ReleasePlan() {
               {problems.length > 0 && ` · ${problems.length} need${problems.length === 1 ? 's' : ''} checking`}
               {src.last_error && (
                 <span className="rp-error"> · Last sync failed: {src.last_error}</span>
+              )}
+              {plan?.doubles?.last_error && (
+                <span className="rp-error"> · Dropbox: {plan.doubles.last_error}</span>
               )}
             </p>
           )}
@@ -301,6 +311,7 @@ function StyleCard({ s, releaseKey, season, onNoteSaved }) {
           ))}
         </ul>
       )}
+      <DoublePhotos style={s} />
       <div className="rp-notes">
         {s.sheet_note && <span className="rp-sheetnote" title="From the sheet's INDEX">{s.sheet_note}</span>}
         {editing ? (
