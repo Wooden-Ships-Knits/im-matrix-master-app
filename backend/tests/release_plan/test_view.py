@@ -10,10 +10,10 @@ SID = "19p31inHf4FXH5ycHN_OhxXFVd2MJ7a3x2dijmeU9bjQ"
 ROW = {  # one release as store.releases() returns it
     "id": 7, "key": "cal-4675", "calendar_id": "4675", "sheet_gid": None,
     "name": "V DAY RELEASE / REPEATS AMERICANA RELEASE",
-    "tabs": ["JAN 9-VAL&AM REPEAT", "TBD JAN 9-VAL NEW"],
+    "collections": ["VDAY", "AMERICANA"],
     "date": date(2027, 1, 9), "end_date": None, "tentative": False, "cancelled": False,
     "season": "S27", "season_id": 3,
-    "styles": [{"slot": 1, "tab": "JAN 9-VAL&AM REPEAT", "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
+    "styles": [{"slot": 1, "release_collection": "AMERICANA", "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
                 "collection": "AMERICANA", "photo_url": "/uploads/s27/a.jpg",
                 "colors": [{"name": "NAVY", "photo_url": "/uploads/s27/a.jpg"},
                            {"name": "BREAKER WHITE", "photo_url": None}]}],
@@ -119,11 +119,11 @@ def test_api_body():
         "releases": [{
             "id": "S27:cal-4675", "season": "S27",
             "name": "V DAY RELEASE / REPEATS AMERICANA RELEASE",
-            "calendar_id": "4675", "tabs": ["JAN 9-VAL&AM REPEAT", "TBD JAN 9-VAL NEW"],
+            "calendar_id": "4675", "collections": ["VDAY", "AMERICANA"],
             "date": "2027-01-09", "end_date": None, "tentative": False, "cancelled": False,
             "styles": [{
                 "style_id": 4812, "name": "AMERICAN DREAM CREW CHUNKY COTTON",
-                "collection": "AMERICANA", "slot": 1, "tab": "JAN 9-VAL&AM REPEAT",
+                "collection": "AMERICANA", "slot": 1, "release_collection": "AMERICANA",
                 "photo_url": "https://pdm.example.com/uploads/s27/a.jpg",
                 "release_photo": None,
                 "colors": [
@@ -152,3 +152,13 @@ def test_release_photo_names_are_readable_and_unique():
 
 def test_a_release_photo_keeps_the_type_it_was_stored_as():
     assert view.release_photo_name("S27", ["X"], "t", ".png") == "s27/release-plan/x-t.png"
+
+
+def test_a_style_goes_under_the_collection_that_contains_its_own():
+    assert view.pick_collection("BEACH", ["ESSENTIALS", "BEACH + LAKE"]) == "BEACH + LAKE"
+    assert view.pick_collection("AMERICANA", ["VDAY", "AMERICANA"]) == "AMERICANA"
+    # The only collection, when nothing matches.
+    assert view.pick_collection("SPRING ONE", ["BLOSSOM"]) == "BLOSSOM"
+    # Several, none matching: none ("Other").
+    assert view.pick_collection("SPRING ONE", ["LUCKY", "EASTER"]) == ""
+    assert view.pick_collection(None, []) == ""

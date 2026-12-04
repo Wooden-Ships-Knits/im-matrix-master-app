@@ -6,11 +6,11 @@ info:
     Which styles go out on which release date, with their SY colours and photos.
 
     **Releases come from the Marketing Calendar** (its `release` items: date, name,
-    TBD, cancelled). **The styles in them come from the season's release-plan
-    sheet**, whose INDEX puts each style in a tab; a tab joins the calendar release
-    on its day. PDM copies all of it every few minutes by itself (and whenever
-    someone presses Sync), so `synced_at` says how fresh the answer is — normally
-    no older than `RELEASE_PLAN_SYNC_MINUTES` (5).
+    collections, TBD, cancelled). **The styles in them are planned on PDM's board**,
+    dragged from the season's SY-AV styles onto a release and one of its
+    collections. PDM copies the calendar every few minutes by itself (and whenever
+    someone presses Sync), so `synced_at` says how fresh the releases are — normally
+    no older than `RELEASE_PLAN_SYNC_MINUTES` (5); the board's changes are live.
 
     **Auth:** `Authorization: Bearer blast-planner:<secret>` — a standing read-only
     token from PDM's `READ_TOKENS`. It never expires and is revoked on PDM's side.
@@ -74,10 +74,9 @@ paths:
                   season: S27
                   name: V DAY RELEASE / REPEATS AMERICANA RELEASE
                   calendar_id: '4675'
-                  tabs:
-                  - JAN 9-VAL&AM REPEAT
-                  - TBD JAN 9-VAL NEW
-                  - JAN 9&10-TBD
+                  collections:
+                  - VDAY
+                  - AMERICANA
                   date: '2027-01-09'
                   tentative: false
                   cancelled: false
@@ -86,7 +85,7 @@ paths:
                     name: AMERICAN DREAM CREW CHUNKY COTTON
                     collection: AMERICANA
                     slot: 1
-                    tab: JAN 9-VAL&AM REPEAT
+                    release_collection: AMERICANA
                     photo_url: https://dev-plm-master.pt-infashion.com/uploads/s27/american-dream-crew-chunky-cotton_darkest-indigo-real-red-white.jpg
                     colors:
                     - name: DARKEST INDIGO/REAL RED/WHITE
@@ -204,13 +203,15 @@ components:
             does not have.'
           examples:
           - '4675'
-        tabs:
+        collections:
           items:
             type: string
           type: array
-          title: Tabs
-          description: The sheet tabs whose styles are in it. Empty when the sheet has no tab for the
-            date yet.
+          title: Collections
+          description: The calendar's collections for this release.
+          examples:
+          - - VDAY
+            - AMERICANA
         date:
           type: string
           format: date
@@ -235,14 +236,14 @@ components:
             $ref: '#/components/schemas/Style'
           type: array
           title: Styles
-          description: In the order of the sheet's INDEX.
+          description: 'As planned on PDM''s board: by collection, then in the order placed.'
       type: object
       required:
       - id
       - season
       - name
       - calendar_id
-      - tabs
+      - collections
       - date
       - end_date
       - tentative
@@ -304,17 +305,17 @@ components:
           - AMERICANA
         slot:
           type: integer
-          enum:
-          - 1
-          - 2
+          minimum: 1.0
           title: Slot
-          description: Whether this is the style's first release or its second.
-        tab:
+          description: 'Which of the style''s releases this is, by date: 1 for its first, 2 for its second,
+            …'
+        release_collection:
           type: string
-          title: Tab
-          description: The sheet tab that put the style in this release.
+          title: Release Collection
+          description: The release's collection the style is planned under on PDM's board; empty when
+            none.
           examples:
-          - JAN 9-VAL&AM REPEAT
+          - AMERICANA
         photo_url:
           anyOf:
           - type: string
@@ -340,7 +341,7 @@ components:
       - name
       - collection
       - slot
-      - tab
+      - release_collection
       - photo_url
       - release_photo
       - colors

@@ -142,7 +142,7 @@ def api_release(r, base) -> dict:
         "season": r["season"],
         "name": r["name"],
         "calendar_id": r["calendar_id"],
-        "tabs": list(r["tabs"] or []),
+        "collections": list(r.get("collections") or []),
         "date": r["date"].isoformat() if r["date"] else None,
         "end_date": r["end_date"].isoformat() if r["end_date"] else None,
         "tentative": r["tentative"],
@@ -152,7 +152,7 @@ def api_release(r, base) -> dict:
             "name": s["name"],
             "collection": s["collection"],
             "slot": s["slot"],
-            "tab": s["tab"],
+            "release_collection": s.get("release_collection") or "",
             "photo_url": absolute(s["photo_url"], base),
             "release_photo": absolute(s.get("release_photo"), base),
             "colors": [{"name": c["name"], "photo_url": absolute(c["photo_url"], base)}
@@ -166,3 +166,16 @@ def api_body(releases, synced_at, base, now) -> dict:
             "synced_at": utc(synced_at),
             "date_time_zone": "America/New_York",
             "releases": [api_release(r, base) for r in releases]}
+
+
+def pick_collection(style_collection, release_collections) -> str:
+    """Which of a release's collections a style belongs under, for the
+    board's first fill from the sheet: the one whose name contains the
+    style's (PDM's BEACH under the calendar's BEACH + LAKE); the only one,
+    when the release has one; otherwise none ('')."""
+    words = set(re.findall(r"[A-Z0-9]+", str(style_collection or "").upper()))
+    if words:
+        for c in release_collections:
+            if words <= set(re.findall(r"[A-Z0-9]+", c.upper())):
+                return c
+    return release_collections[0] if len(release_collections) == 1 else ""

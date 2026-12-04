@@ -219,3 +219,9 @@ def test_the_sheet_note_travels_with_the_style():
     assert notes[IDS["ANCHOR BACK V COTTON"]] == "TBD STYLE & COLOR"
     assert notes[IDS["FLAG CREW COTTON"]] == "TBD SY"
     assert IDS["AMERICANA V COTTON"] not in notes
+
+
+def test_a_calendar_release_keeps_its_collections():
+    rel = by_name(build.build(None, "S27", ALL, calendar=CAL).releases)
+    assert rel["EARLY BIRD RELEASE (LUCKY & EASTER)"].collections == ["LUCKY", "EASTER"]
+    assert rel["RELEASE - TBD"].collections == []

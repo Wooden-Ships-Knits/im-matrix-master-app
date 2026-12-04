@@ -18,6 +18,7 @@ def test_the_endpoint_is_documented_with_its_parameters_and_answers():
     ok = o["responses"]["200"]["content"]["application/json"]
     assert ok["schema"]["$ref"].endswith("/ReleasePlan")
     assert ok["example"]["releases"][0]["calendar_id"] == "4675"
+    assert ok["example"]["releases"][0]["styles"][0]["release_collection"] == "AMERICANA"
 
 
 def test_the_bearer_token_is_asked_for():
@@ -29,10 +30,11 @@ def test_every_field_the_contract_promises_is_in_the_schema():
     assert set(schema("ReleasePlan")["properties"]) == {
         "generated_at", "synced_at", "date_time_zone", "releases"}
     assert set(schema("Release")["properties"]) == {
-        "id", "season", "name", "calendar_id", "tabs", "date", "end_date",
+        "id", "season", "name", "calendar_id", "collections", "date", "end_date",
         "tentative", "cancelled", "styles"}
     assert set(schema("Style")["properties"]) == {
-        "style_id", "name", "collection", "slot", "tab", "photo_url", "release_photo", "colors"}
+        "style_id", "name", "collection", "slot", "release_collection", "photo_url",
+        "release_photo", "colors"}
     assert set(schema("Colour")["properties"]) == {"name", "photo_url"}
     assert set(schema("Error")["properties"]["error"]["$ref"].split("/")[-1:]) == {"ErrorDetail"}
 
