@@ -121,6 +121,103 @@ is([none.status, none.code], [404, null], 'an error without a code has none');
 is([...apiSrc.matchAll(/^.*\bfetch\(/gm)].map((m) => m[0].trim()), ['const res = await fetch('],
   'api.js still calls fetch in one place only');
 
+// ------------------------------------------------------------ sfupload.js --
+console.log('\n-- the words --');
+const sf = await import('data:text/javascript,' + encodeURIComponent(read('frontend/src/sfupload.js')));
+
+is(['ditahan', 'siap_review', 'sedang_upload', 'diupload', 'sebagian_gagal', 'usang'].map(sf.batchStatus),
+  ['Held', 'Ready for review', 'Uploading', 'Uploaded', 'Partly failed', 'Outdated'],
+  'the batch status words of spec §7');
+is(['belum', 'sudah', 'gagal', 'dilewati', 'terputus'].map(sf.productUpload),
+  ['Not yet', 'Uploaded', 'Failed', 'Skipped', 'Interrupted'], 'and the UPLOAD column’s');
+is(sf.batchStatus('something_new'), 'something_new', 'a word it does not know is shown as it is');
+is(sf.STEPS.map((s) => s.label),
+  ['Step 1 products', 'Step 2 standard prices', 'Step 3 pricebook prices', 'Step 4 product details'],
+  'the four steps, named as the spec names them');
+is(sf.batchTitle('2026-12-04_101502'), '4 Dec 2026, 10:15', 'a batch is named by when it was made');
+is(sf.when('2026-12-04T09:05:59+08:00'), '4 Dec 2026, 09:05', 'and so is every engine time');
+is([sf.fieldLabel('price'), sf.fieldLabel('status'), sf.fieldLabel('name'), sf.fieldLabel('step4.BOMLM__C')],
+  ['Price', 'Status', 'Name', 'Step 4 BOMLM__C'], 'the edited fields');
+is(['simpan', 'kembali ke IM', 'batal'].map(sf.editAction),
+  ['Saved', 'Back to the IM value', 'Reverted to IM'], 'and what happened to them');
+
+console.log('\n-- the batch card --');
+const dry = sf.dryRunTable([
+  { STEP: '1 Product2', AKSI: 'akan insert', JUMLAH: 120 },
+  { STEP: '1 Product2', AKSI: 'akan update', JUMLAH: 30 },
+  { STEP: '1 Product2', AKSI: 'sama', JUMLAH: 2700 },
+  { STEP: '1 Product2', AKSI: 'dilewati', JUMLAH: 3 },
+  { STEP: '3 Harga collection + Wholesale', AKSI: 'akan insert', JUMLAH: 90 },
+]);
+is(dry.map((r) => [r.object, r.insert, r.update, r.same, r.skipped]),
+  [['Products', 120, 30, 2700, 3], ['Standard prices', 0, 0, 0, 0],
+   ['Pricebook prices', 90, 0, 0, 0], ['Product details', 0, 0, 0, 0]],
+  'the dry-run summary: new, changed, same and skipped per object');
+is(sf.batchFiles({ collections: ['FALL'], dry_run_steps: [{}],
+  attempts: [{ part: 'main', attempt: 1, files: 'upload_1' }, { part: 'selected', attempt: 2, files: null }] })
+  .map((f) => f.name),
+  ['laporan_validasi.xlsx', 'dryrun_upload_log.xlsx', 'edits.xlsx', 'Step_1/Upload Product FALL.xlsx',
+   'Step_2/Upload Standard Pricebook FALL.xlsx', 'Step_3/Upload Pricebook FALL.xlsx',
+   'Step_4/Upload Additional Product Info FALL.xlsx', 'upload_1/upload_log.xlsx'],
+  'downloads: the validation report, the dry-run log, the edits, Step 1–4 and each upload log');
+is(sf.batchFiles({ collections: [] }).some((f) => f.name.startsWith('input - ')), false,
+  'never the stored IM');
+is(sf.savedName('B1', 'Step_1/Upload Product FALL.xlsx'), 'B1 Upload Product FALL.xlsx',
+  'saved under the batch’s name, as the server names it');
+
+console.log('\n-- jobs --');
+is([sf.jobActive({ status: 'queued' }), sf.jobActive({ status: 'running' }), sf.jobActive({ status: 'done' }),
+  sf.jobActive(null)], [true, true, false, false], 'queued and running are the active ones');
+is([sf.jobLabel({ kind: 'create' }), sf.jobLabel({ kind: 'rebuild' }), sf.jobLabel({ kind: 'retry_dry_run' }),
+  sf.jobLabel({ kind: 'upload', part: 'main' }), sf.jobLabel({ kind: 'upload', part: 'selected' })],
+  ['Upload IM', 'Process again', 'Retry dry-run', 'Upload all', 'Upload selected'], 'each job by its button');
+is(sf.jobProgress({ kind: 'create', status: 'queued', progress: {} }),
+  { text: 'Waiting for the worker', value: null }, 'a queued job waits for the worker');
+is(sf.jobProgress({ kind: 'rebuild', status: 'running', progress: { phase: 'building' } }),
+  { text: 'Building the batch from the IM', value: null }, 'a build has no measure');
+is(sf.jobProgress({ kind: 'upload', status: 'running', progress: { phase: 'uploading' }, step: '2 Harga standard' }),
+  { text: 'Uploading to Salesforce: Step 2 standard prices', value: 0.4 }, 'an upload counts its steps');
+
+console.log('\n-- the upload buttons --');
+const ready = { uploads_enabled: true, is_latest: true, wip: false, status: 'siap_review',
+  can_upload: true, can_upload_selected: true, error: null };
+for (const part of ['main', 'selected']) {
+  is(sf.uploadBlocked({ batch: ready, uploadsEnabled: false, busy: false, part, selected: 3 }),
+    'Uploads to Salesforce are switched off', `${part}: off while uploads are switched off`);
+  is(sf.uploadBlocked({ batch: { ...ready, uploads_enabled: false }, uploadsEnabled: true, busy: false, part, selected: 3 }),
+    'Uploads to Salesforce are switched off', `${part}: off when the batch says so, whatever /me said`);
+  is(sf.uploadBlocked({ batch: ready, uploadsEnabled: true, busy: true, part, selected: 3 }),
+    'Another job is running', `${part}: off while a job runs`);
+}
+is(sf.uploadBlocked({ batch: ready, uploadsEnabled: true, busy: false, part: 'main' }), '',
+  'Upload all goes when the batch is ready and uploads are on');
+is(sf.uploadBlocked({ batch: { ...ready, status: 'ditahan', can_upload: false }, uploadsEnabled: true, busy: false, part: 'main' }),
+  'Held: fix the blocking findings in the IM, then Process again', 'and not while blocking findings hold it');
+is(sf.uploadBlocked({ batch: ready, uploadsEnabled: true, busy: false, part: 'selected', selected: 0 }),
+  'Tick the products to upload first', 'Upload selected needs a selection');
+is(sf.uploadBlocked({ batch: ready, uploadsEnabled: true, busy: false, part: 'selected', selected: 2 }), '',
+  'and goes with one');
+is(sf.uploadBlocked({ batch: { ...ready, is_latest: false }, uploadsEnabled: true, busy: false, part: 'main' }),
+  'Only the newest batch can be uploaded', 'an outdated batch never');
+is(sf.editBlocked({ can_edit: false, is_latest: true, status: 'diupload' }),
+  'The batch is uploaded: it cannot be edited', 'edits: why not');
+is(sf.editBlocked({ can_edit: true }), '', 'and nothing when they may');
+
+console.log('\n-- the table’s filters --');
+is(sf.filterParam({}, null, ''), '', 'no filter is no parameter');
+is(JSON.parse(sf.filterParam({ NAME: ['A', ''], UPLOAD: ['gagal'] }, { label: 'SKU_GANDA', keys: ['K | F'] })),
+  { NAME: { rules: [], join: 'and', included: ['A', ''] },
+    UPLOAD: { rules: [], join: 'and', included: ['gagal'] },
+    _key: { rules: [], join: 'and', included: ['K | F'] } },
+  'ticked values and a finding’s products, in the server’s shape');
+is(['Failed', 'Not yet', 'Interrupted'].map(sf.uploadWord), ['gagal', 'belum', 'terputus'],
+  'the UPLOAD column is ticked in English and filtered in the engine’s words');
+is(JSON.parse(sf.productFilter('K | F')), { _key: { rules: [], join: 'and', included: ['K | F'] } },
+  'one product’s rows');
+is([sf.sortParam({ column: 'NAME', dir: 'desc' }), sf.sortParam(null)], ['NAME:desc', ''], 'the sort');
+is(sf.bomLines({ BOM1__C: 'Y1 RED', BOM1QTY__C: 0.25, BOM2__C: '', BOM3__C: 'XBP4', BOM3QTY__C: 6 }),
+  [{ slot: 1, item: 'Y1 RED', qty: '0.25' }, { slot: 3, item: 'XBP4', qty: '6' }], 'BOM 1–40: the filled slots');
+is([sf.isBomColumn('BOM12QTY__C'), sf.isBomColumn('BOMLM__C')], [true, false], 'BOM n, not the label BOMs');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
