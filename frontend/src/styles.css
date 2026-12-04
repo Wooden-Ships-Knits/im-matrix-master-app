@@ -4598,6 +4598,15 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 /* A release as the sheet draws it: style columns side by side, colours down
    each. The label boxes take the sheet's legend: REPEAT COLOR is its blue. */
 .rpb-tabs { margin-top: 0; }
+/* A release's collections: a second, lighter row of tabs inside it. */
+.rpb-ctabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--border); }
+.rpb-ctab { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px 8px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: none; color: var(--muted); font: inherit; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+.rpb-ctab:hover { color: var(--text); }
+.rpb-ctab:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rpb-ctab.on { color: var(--green-deep); background: var(--card); border-color: var(--border); box-shadow: inset 0 2px 0 var(--green-deep); }
+.rpb-ctab.is-none { font-style: italic; }
+.rpb-ctab.is-over { color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); border-color: var(--green-deep); }
+.rpb-ctab-count { font-size: 0.7rem; font-weight: 600; letter-spacing: 0; color: var(--muted); background: var(--inset); border-radius: 999px; padding: 0 7px; }
 .rp-tabbtn.is-over { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); }
 .rpb-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 0.74rem; color: var(--muted); }
 .rpb-key-box { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.03em; padding: 3px 8px; border: 1px solid #1B1B1B; color: #111; }

@@ -12,8 +12,11 @@ import DoublePhotos from './DoublePhotos.jsx';
  * to move it; dragged back onto the library, or ×, to take it off.
  *
  * One release at a time, chosen by its tab, the way the sheet has a tab per
- * release date. A style dragged over a tab opens it, to be dropped in one of
- * its collections; dropped on the tab itself it goes in without one.
+ * release date; inside it, one collection at a time, by a tab of its own
+ * (ESSENTIALS, BEACH + LAKE, No collection) — the sheet's ESS REPEATS and
+ * BEACH REPEATS. A style dragged over either kind of tab opens it; dropped
+ * on a collection tab it goes under that collection, on a release tab under
+ * the release's only collection or none.
  *
  * A release reads like the team's release-plan sheet: each style a column,
  * its SY colours down it, each a photo over a box with the style and the
@@ -40,6 +43,8 @@ export default function ReleaseBoard({ season, onChanged }) {
   const [over, setOver] = useState(null);       // the zone under a drag
   const [seeding, setSeeding] = useState(false);
   const [tab, setTab] = useState(null);         // the open release's key
+  const [zoneTab, setZoneTab] = useState({});   // {release key: its open collection}
+  const openZoneOf = (key, c) => setZoneTab((z) => ({ ...z, [key]: c }));
   const tabRefs = useRef({});
   const opening = useRef(null);                 // {key, timer} while a drag rests on a tab
   const stopOpening = () => { clearTimeout(opening.current?.timer); opening.current = null; };
@@ -181,6 +186,36 @@ export default function ReleaseBoard({ season, onChanged }) {
     },
   });
 
+  // A collection tab under a drag, the same way: rest on it and it opens;
+  // drop on it and the style goes under that collection.
+  const zoneTabDrag = (r, c) => {
+    const id = `ctab:${zoneId(r.key, c)}`;
+    return {
+      onDragOver: (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (over !== id) setOver(id);
+        if (opening.current?.key !== id) {
+          stopOpening();
+          opening.current = { key: id, timer: setTimeout(() => openZoneOf(r.key, c), OPEN_AFTER_MS) };
+        }
+      },
+      onDragLeave: () => {
+        if (over === id) setOver(null);
+        if (opening.current?.key === id) stopOpening();
+      },
+      onDrop: (e) => {
+        e.preventDefault();
+        stopOpening();
+        setOver(null);
+        const d = dragged(e);
+        if (!d) return;
+        place(d.styleId, d.from, r.key, c);
+        openZoneOf(r.key, c);
+      },
+    };
+  };
+
   return (
     <div className="rpb" onDragEnd={() => { stopOpening(); setOver(null); }}>
       {/* ---- the library ---- */}
@@ -250,6 +285,20 @@ export default function ReleaseBoard({ season, onChanged }) {
         </nav>
         {[open].filter(Boolean).map((r) => {
           const zones = r.collections.length ? [...r.collections, ''] : [''];
+          const sizes = Object.fromEntries(zones.map((c) => [c, inZone[zoneId(r.key, c)]?.length || 0]));
+          // The collection last opened here; else the first with styles in it.
+          const openZone = zones.includes(zoneTab[r.key]) ? zoneTab[r.key]
+            : (zones.find((c) => sizes[c]) ?? zones[0]);
+          const zoneName = (c) => c || (r.collections.length ? 'No collection' : 'Styles');
+          const onZoneKey = (e) => {
+            const at = zones.indexOf(openZone);
+            const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+            if (step === undefined) return;
+            e.preventDefault();
+            const next = zones[Math.min(Math.max(at + step, 0), zones.length - 1)];
+            openZoneOf(r.key, next);
+            e.currentTarget.querySelectorAll('[role="tab"]')[zones.indexOf(next)]?.focus();
+          };
           const count = countOf(r);
           return (
             <section key={r.key} id="rpb-panel" role="tabpanel" aria-labelledby={`rpb-tab-${r.key}`}
@@ -262,14 +311,26 @@ export default function ReleaseBoard({ season, onChanged }) {
                 {r.cancelled && <span className="rp-badge rp-badge-cancel">Cancelled</span>}
                 <span className="rpb-count">{count}</span>
               </header>
+              {zones.length > 1 && (
+                <nav className="rpb-ctabs" role="tablist" aria-label={`Collections of ${r.name}`}
+                  onKeyDown={onZoneKey}>
+                  {zones.map((c) => (
+                    <button key={c || '-'} type="button" role="tab" aria-selected={c === openZone}
+                      tabIndex={c === openZone ? 0 : -1}
+                      className={`rpb-ctab${c === openZone ? ' on' : ''}${c ? '' : ' is-none'}`
+                        + `${over === `ctab:${zoneId(r.key, c)}` ? ' is-over' : ''}`}
+                      onClick={() => openZoneOf(r.key, c)} {...zoneTabDrag(r, c)}>
+                      {zoneName(c)} <span className="rpb-ctab-count">{sizes[c]}</span>
+                    </button>
+                  ))}
+                </nav>
+              )}
               <div className="rpb-zones">
-                {zones.map((c) => {
+                {[openZone].map((c) => {
                   const items = inZone[zoneId(r.key, c)] || [];
                   return (
-                    <div key={c || '-'} {...zoneProps(r.key, c)}>
-                      <div className="rpb-zone-name">
-                        {c || (r.collections.length ? 'No collection' : 'Styles')}
-                      </div>
+                    <div key={c || '-'} role={zones.length > 1 ? 'tabpanel' : undefined} {...zoneProps(r.key, c)}>
+                      {zones.length === 1 && <div className="rpb-zone-name">{zoneName(c)}</div>}
                       <ul className="rpb-sheet">
                         {items.map((p) => {
                           const s = byId[p.style_id];
