@@ -168,6 +168,27 @@ def board_legend(payload: dict = Body(...)):
     return {"release": key, "style_id": style_id, "colour": colour, "legend": mark}
 
 
+@router.post("/api/release-plan/board/double")
+def board_double(payload: dict = Body(...)):
+    """{season, release, style_id, slot, photo_url}: the double photo over a
+    style's colours on a release, in one of its slots (0, 1); a null
+    photo_url lets the slot fill itself again."""
+    se, key, style_id = _board_target(payload)
+    if store.placeable(se["id"], key) is None:
+        raise HTTPException(404, "No such release in this season")
+    try:
+        slot = int(payload.get("slot") or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "slot must be a number") from None
+    if slot not in (0, 1):
+        raise HTTPException(400, "slot is 0 or 1")
+    photo = payload.get("photo_url")
+    if photo is not None and not store.is_double_of(se["id"], style_id, str(photo)):
+        raise HTTPException(400, "That is not one of the style's double photos")
+    store.set_double_pick(se["id"], key, style_id, slot, photo)
+    return {"release": key, "style_id": style_id, "slot": slot, "photo_url": photo}
+
+
 @router.post("/api/release-plan/board/printed")
 def board_printed(payload: dict = Body(...)):
     """{season, release}: the release was printed from the board — its PRINT DATE."""

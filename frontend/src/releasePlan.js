@@ -143,38 +143,17 @@ export const fmtSheetDate = (iso, withTime = false) => {
   return `${day} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-// The double photos to head a collection with, as the sheet puts its
-// pictures of two models above the styles. Every double of the styles in
-// it, once; frames of the same pair in the same colours (a burst of one
-// pose) make one group, shown by its first. Groups showing the most of the
-// release's own styles first (the FLAG V TEE + LOBSTER ROLL picture heads
-// AM REPEAT), then the latest shoot. `styles` are the library's styles in
-// the collection; `release` the ids of every style on the release.
-export const headerDoubles = (styles = [], release = new Set()) => {
-  const seen = new Map();
-  styles.forEach((s) => (s?.double_photos || []).forEach((d) => {
-    const entry = seen.get(d.photo_url) || { photo_url: d.photo_url, shoot: d.shoot || '', people: new Map() };
-    entry.people.set(s.style_id, { style_id: s.style_id, name: s.name, colours: d.colours || [], here: true });
-    (d.with || []).forEach((w) => {
-      if (!entry.people.has(w.style_id)) {
-        entry.people.set(w.style_id, { ...w, colours: w.colours || [], here: release.has(w.style_id) });
-      }
-    });
-    seen.set(d.photo_url, entry);
-  }));
+// One style's double photos, one by one, in the order they are offered over
+// its colours: two people in two of its colours first (the sheet's MAUI V
+// CHUNKY in BREAKER WHITE and SUN GLOW), then those with more of the
+// release in them, then the latest shoot. [{photo_url, shoot, people}]
+export const styleDoubles = (style, release = new Set()) => {
   const shootOrder = (code) => (code ? Number(code.slice(1)) * 2 + (code[0] === 'F' ? 1 : 0) : 0);
-  const groups = new Map();
-  [...seen.values()].forEach((e) => {
-    const people = [...e.people.values()].sort((a, b) => a.style_id - b.style_id);
-    const key = people.map((x) => `${x.style_id}:${[...x.colours].sort().join('/')}`).join('|');
-    const g = groups.get(key) || { key, people, score: people.filter((x) => x.here).length, photos: [] };
-    g.photos.push({ photo_url: e.photo_url, shoot: e.shoot });
-    groups.set(key, g);
-  });
-  const latest = (g) => Math.max(...g.photos.map((p) => shootOrder(p.shoot)));
-  return [...groups.values()]
-    .map((g) => ({ ...g, photos: g.photos.sort((a, b) => shootOrder(b.shoot) - shootOrder(a.shoot)
-      || a.photo_url.localeCompare(b.photo_url)) }))
-    .sort((a, b) => b.score - a.score || latest(b) - latest(a) || b.photos.length - a.photos.length
-      || a.key.localeCompare(b.key));
+  return (style?.double_photos || []).map((d) => {
+    const people = [{ style_id: style.style_id, name: style.name, colours: d.colours || [], here: true },
+      ...(d.with || []).map((w) => ({ ...w, colours: w.colours || [], here: release.has(w.style_id) }))];
+    return { photo_url: d.photo_url, shoot: d.shoot || '', people,
+      own: Math.min((d.colours || []).length, 2), score: people.filter((x) => x.here).length };
+  }).sort((a, b) => b.own - a.own || b.score - a.score || shootOrder(b.shoot) - shootOrder(a.shoot)
+    || a.photo_url.localeCompare(b.photo_url));
 };

@@ -4619,26 +4619,33 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-key-boxes { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid #1B1B1B; width: fit-content; max-width: 100%; }
 .rpb-key-box { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.03em; padding: 5px 9px; color: #111; border-right: 1px solid #1B1B1B; max-width: 220px; line-height: 1.25; }
 .rpb-key-box:last-child { border-right: 0; }
-/* A collection as the sheet lays it out: the double photos across the top,
-   each tile as wide as its styles' columns (two styles, two columns), then
-   the style columns, all on one column width. */
-.rpb-zsheet { --cell-h: 206px; --grid: #C9CED6; --col-w: 152px; --head-h: 230px; display: grid; gap: 10px; }
-.rpb-dstrip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, var(--col-w)); row-gap: 12px; }
-.rpb-dtile { min-width: 0; padding: 0 4px; display: grid; gap: 6px; align-content: start; }
-.rpb-dtile .rpb-dh { height: var(--head-h); border: 1px solid var(--grid); }
-.rpb-dhead-who { display: grid; gap: 1px; font-size: 0.66rem; font-weight: 600; text-transform: uppercase; line-height: 1.25; }
-.rpb-dhead-who .is-elsewhere { color: var(--muted); font-weight: 500; }
-.rpb-dhead-who em { font-style: normal; font-weight: 500; color: var(--muted); text-transform: none; }
-.rpb-dstrip-wrap { display: grid; gap: 6px; justify-items: start; }
-.rpb-dstrip-more { border: 0; background: none; padding: 2px 4px; color: var(--green-deep); font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.rpb-sheet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, var(--col-w)); border-top: 1px solid var(--grid); border-left: 1px solid var(--grid); background: #FFFFFF; width: fit-content; max-width: 100%; }
+/* A collection as the sheet lays it out: a block per style, side by side.
+   A block is its double photos across the top (two columns each), then its
+   colours left to right and down; gridlines on every cell. All cells one
+   height and the photo row one height, so blocks side by side line up. */
+.rpb-sblocks { --cell-h: 206px; --grid: #C9CED6; --col-w: 152px; --head-h: 230px; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.rpb-sblock { position: relative; display: grid; grid-template-columns: repeat(var(--n), var(--col-w)); grid-auto-rows: var(--cell-h); border-top: 1px solid var(--grid); border-left: 1px solid var(--grid); background: #FFFFFF; cursor: grab; }
+.rpb-sblock.has-head { grid-template-rows: var(--head-h); }
+.rpb-sblock:active { cursor: grabbing; }
+.rpb-sblock:hover { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.25); }
+.rpb-sblock.is-gone { box-shadow: 0 0 0 2px var(--danger); }
+.rpb-sblock > .rpb-sblock-dh, .rpb-sblock > .rpb-cell { border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
+.rpb-sblock-dh { min-width: 0; overflow: hidden; }
+.rpb-sblock-dh .rpb-dh { height: 100%; border: 0; }
+.rpb-sblock .rpb-col-x { z-index: 2; }
+.rpb-sblock:hover .rpb-col-x, .rpb-sblock .rpb-col-x:focus-visible { opacity: 1; }
 .rpb-dh { position: relative; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); background: #FFFFFF; overflow: hidden; }
 .rpb-dh-photo { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .rpb-dh-photo:disabled { cursor: default; }
 .rpb-dh-photo:focus-visible { outline: 2px solid #3D2E6B; outline-offset: -2px; }
 .rpb-dh-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rpb-dh-photo .rp-d { position: absolute; left: 6px; top: 6px; }
-.rpb-dh-step { position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 2px; padding: 1px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 0.68rem; font-weight: 600; }
+.rpb-dh-bar { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none; }
+.rpb-dh-bar > * { pointer-events: auto; }
+.rpb-dh-pick { border: 0; border-radius: 999px; padding: 3px 9px; background: rgba(0, 0, 0, 0.6); color: #fff; font: inherit; font-size: 0.66rem; font-weight: 600; cursor: pointer; }
+.rpb-dh-pick:hover, .rpb-dh-pick:focus-visible { background: rgba(0, 0, 0, 0.8); outline: 0; }
+.rpb-dh-pick.on { background: var(--green-deep); }
+.rpb-dh-step { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 1px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 0.68rem; font-weight: 600; }
 .rpb-dh-step button { width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: #fff; font: inherit; font-size: 0.95rem; line-height: 1; cursor: pointer; }
 .rpb-dh-step button:hover, .rpb-dh-step button:focus-visible { background: rgba(255, 255, 255, 0.25); outline: 0; }
 .rpb-dh-step span { padding: 0 2px; font-variant-numeric: tabular-nums; }
@@ -4660,20 +4667,16 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   .rp-print-head p { margin: 0; font-size: 9pt; }
   .rp-print-zone h2 { margin: 4mm 0 2mm; font-size: 10pt; letter-spacing: 0.06em; }
   .rp-print-root .rpb-col { break-inside: avoid; background-color: transparent !important; }
-  .rp-print-root .rpb-zsheet { --col-w: 36mm; --head-h: 42mm; --cell-h: 42mm; }
+  .rp-print-root .rpb-sblocks { --col-w: 34mm; --head-h: 40mm; --cell-h: 42mm; gap: 4mm; }
+  .rp-print-root .rpb-sblock { break-inside: avoid; box-shadow: none !important; }
   .rp-print-root .rpb-cell { grid-template-rows: minmax(0, 1fr) 15mm; padding: 1.5mm; }
   .rp-print-root .rpb-cell-label { height: 15mm; }
   .rp-print-zone h2 { break-after: avoid; }
-  .rp-print-root .rpb-dstrip { break-inside: avoid; }
 }
 /* The release as a grid, gridlines and all: a style per column, the columns
    all one width, and every cell one height, so the second colour of each
    style sits on one line across, as on the sheet. Empty cells under a short
    column keep their lines (the repeating background, one line per cell). */
-.rpb-col { position: relative; min-width: 0; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--cell-h) - 1px), var(--grid) calc(var(--cell-h) - 1px), var(--grid) var(--cell-h)); cursor: grab; }
-.rpb-col:hover { background-color: #F4F7F5; }
-.rpb-col:active { cursor: grabbing; }
-.rpb-col.is-gone { box-shadow: inset 0 0 0 2px var(--danger); }
 .rpb-col-x { position: absolute; top: 4px; right: 4px; z-index: 1; border: 0; background: rgba(255, 255, 255, 0.92); color: var(--muted); cursor: pointer; padding: 3px; border-radius: 4px; opacity: 0; transition: opacity 0.12s var(--ease); }
 .rpb-col:hover .rpb-col-x, .rpb-col-x:focus-visible { opacity: 1; }
 .rpb-col-x:hover { color: var(--danger); background: var(--danger-soft); }

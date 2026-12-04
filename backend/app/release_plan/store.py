@@ -641,6 +641,8 @@ def board(code) -> dict | None:
         "library": library,
         # The legend of each colour box (legend.py).
         "marks": colour_marks(se["id"]),
+        # The double photos picked over a style's colours on a release.
+        "picks": double_picks(se["id"]),
     }
 
 
@@ -715,6 +717,42 @@ def set_colour_mark(season_id, key, style_id, colour, legend) -> None:
                        DO UPDATE SET legend = EXCLUDED.legend, source = 'manual',
                                      updated_at = now()""",
                     (season_id, key, style_id, colour, legend))
+
+
+def double_picks(season_id) -> list[dict]:
+    """[{release_key, style_id, slot, photo_url}]: the double photo picked
+    for each slot over a style's colours on a release."""
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT release_key, style_id, slot, photo_url FROM release_plan_double_picks
+                       WHERE season_id = %s ORDER BY release_key, style_id, slot""", (season_id,))
+        return cur.fetchall()
+
+
+def set_double_pick(season_id, key, style_id, slot, photo_url) -> None:
+    """Pick a double photo for one slot over a style; None lets it fill itself again."""
+    with transaction() as conn, conn.cursor() as cur:
+        _touch(cur, season_id, key)
+        if photo_url is None:
+            cur.execute("""DELETE FROM release_plan_double_picks
+                           WHERE season_id = %s AND release_key = %s AND style_id = %s AND slot = %s""",
+                        (season_id, key, style_id, slot))
+            return
+        cur.execute("""INSERT INTO release_plan_double_picks
+                           (season_id, release_key, style_id, slot, photo_url)
+                       VALUES (%s, %s, %s, %s, %s)
+                       ON CONFLICT (season_id, release_key, style_id, slot)
+                       DO UPDATE SET photo_url = EXCLUDED.photo_url, picked_at = now()""",
+                    (season_id, key, style_id, slot, photo_url))
+
+
+def is_double_of(season_id, style_id, photo_url) -> bool:
+    """Is this one of the style's double photos?"""
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT 1 FROM release_plan_doubles d
+                       JOIN release_plan_double_styles ds ON ds.double_id = d.id
+                       WHERE d.season_id = %s AND ds.style_id = %s AND d.path = %s""",
+                    (season_id, style_id, photo_url))
+        return cur.fetchone() is not None
 
 
 def placed_style_ids(season_id) -> set:
