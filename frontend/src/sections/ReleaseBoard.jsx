@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, Search, X } from 'lucide-react';
 import { api } from '../api.js';
@@ -561,6 +561,7 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
   };
   return (
     <li className={`rpb-sblock${heads ? ' has-head' : ''}${gone ? ' is-gone' : ''}`}
+      data-style={s.style_id} data-double={s.double_photos?.length ? '1' : '0'}
       style={{ '--n': cols }} draggable={!printOnly} onDragStart={printOnly ? undefined : onDragStart}
       title={printOnly ? undefined : gone ? 'Its release is no longer in the calendar' : `Drag ${s.name} to move it`}>
       {!printOnly && (
@@ -594,12 +595,43 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
 }
 
 // A collection as the sheet lays it out: a block per style, side by side
-// and wrapping, each under its own double photos. When no style in it has
-// one, no row for them at all.
+// and wrapping — the styles with a double photo first, then the rest, each
+// in the board's order, left to right and down. The photo row is kept on a
+// line of blocks where one of them has a photo (so the colours line up
+// across it) and left off a line where none has.
 function ZoneSheet({ items, byId, block }) {
+  const has = (p) => (byId[p.style_id].double_photos?.length ? 1 : 0);
   const placed = items.filter((p) => byId[p.style_id]);
-  const heads = placed.some((p) => byId[p.style_id].double_photos?.length);
-  return <ul className="rpb-sblocks">{placed.map((p) => block(p, heads))}</ul>;
+  const ordered = [...placed.filter(has), ...placed.filter((p) => !has(p))];
+  const heads = ordered.some(has);
+  const ref = useRef(null);
+  const [bare, setBare] = useState(() => new Set());     // styles on a line with no photo
+  const order = ordered.map((p) => p.style_id).join(',');
+  useLayoutEffect(() => {
+    const ul = ref.current;
+    if (!ul || !heads) return undefined;
+    const measure = () => {
+      const lines = new Map();
+      [...ul.children].forEach((li) => {
+        if (!lines.has(li.offsetTop)) lines.set(li.offsetTop, []);
+        lines.get(li.offsetTop).push(li);
+      });
+      const next = new Set();
+      lines.forEach((lis) => {
+        if (!lis.some((li) => li.dataset.double === '1')) lis.forEach((li) => next.add(li.dataset.style));
+      });
+      setBare((prev) => (prev.size === next.size && [...next].every((x) => prev.has(x)) ? prev : next));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(ul);
+    return () => watch.disconnect();
+  }, [order, heads]);
+  return (
+    <ul className="rpb-sblocks" ref={ref}>
+      {ordered.map((p) => block(p, heads && !bare.has(String(p.style_id))))}
+    </ul>
+  );
 }
 
 // A release on paper, as the sheet's tab printed: its title, the legend,
