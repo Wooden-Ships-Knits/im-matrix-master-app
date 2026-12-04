@@ -22,6 +22,13 @@ from .db import pool, transaction
 # Columns on `styles` that the client sends and reads back unchanged.
 FLAT = [
     "style_name", "status", "style_number", "sku_code", "sub_group", "sell_sy", "sell_000",
+    # Where the garment sits on the web store, when that is not where it
+    # sits in the season (migration 0034). The season collection is
+    # collection_id and is handled apart from these, being a link.
+    "collection_sy",
+    # The name it is sold under on the web store, when that is not the
+    # one everything else matches on (migration 0035).
+    "style_name_sy",
     "construction", "composition_care", "color_sequence", "gauge_detail", "gauge",
     "tension",
     "total_ends", "logo_label", "details", "bagging_method", "polybag_sticker",
@@ -258,6 +265,10 @@ def load_style(style_id: int) -> dict | None:
                        -- colour that only goes to wholesale.
                        cw.whs_channel,
                        cw.photo_url,
+                       -- This colour has to be shot. The first colourway's
+                       -- picture is the garment's, so ITS flag is
+                       -- styles.needs_photo and this one is false on it.
+                       cw.needs_photo,
                        t.ws_tag_color AS sub_to
                 FROM style_colorways cw
                 LEFT JOIN style_colorways t ON t.id = cw.subbed_to_colorway_id
@@ -517,6 +528,10 @@ _IMPORT_SKIP = {
     # Where it sits on the sheet, and how it has been marked up. A copy is
     # placed by the slot that created it and has been marked up by nobody.
     "matrix_order", "matrix_parked", "matrix_highlight", "matrix_band",
+    # Where it sits on the two availability sheets, when it has been placed
+    # there at all. Null is the usual state and means "follow matrix_order",
+    # which is exactly what a fresh copy should do.
+    "syav_order", "av000_order",
     "past_sy_mark", "past_000_mark", "needs_photo",
     # Said about the garment this season, by somebody, about this season.
     "notes", "status",
@@ -1060,6 +1075,7 @@ def save_style(payload: dict, style_id: int | None = None) -> int:
             cur.execute("""
                 SELECT ws_tag_color, mark, highlight, zone,
                        product_colorway_id, whs_channel, photo_url,
+                       needs_photo,
                        reps_color, color_sequence, sell_restriction,
                        subbed_on, sub_reason
                   FROM style_colorways WHERE style_id = %s
@@ -1111,16 +1127,23 @@ def save_style(payload: dict, style_id: int | None = None) -> int:
                     # is set by the upload route, the editor has no field for
                     # it, and a save that read it from the form would blank
                     # every colourway photo the moment an older client saved.
+                    #
+                    # needs_photo is carried for the same reason: the editor
+                    # raises it with its own request, the way the Matrix
+                    # raises the style's, and it is not in the form. Without
+                    # this line, saving a style would clear every colour's
+                    # flag — the one bug this whole `kept` map exists for.
                     cur.execute("""
                         UPDATE style_colorways
                            SET mark = %s, product_colorway_id = %s,
                                whs_channel = %s, photo_url = %s,
-                               reps_color = %s,
+                               needs_photo = %s, reps_color = %s,
                                color_sequence = %s, sell_restriction = %s,
                                subbed_on = %s, sub_reason = %s
                          WHERE id = %s
                     """, (prior["mark"], prior["product_colorway_id"],
-                          channel, prior["photo_url"], prior["reps_color"],
+                          channel, prior["photo_url"], prior["needs_photo"],
+                          prior["reps_color"],
                           prior["color_sequence"], prior["sell_restriction"],
                           prior["subbed_on"], prior["sub_reason"], cw_id))
                 elif channel:
@@ -1301,10 +1324,53 @@ def lookup_products(q=None, limit: int = 40) -> list[dict]:
             return [dict(r) for r in cur.fetchall()]
 
 
+# Which colours an availability sheet asks for, as SQL.
+#
+# The rule itself is the one in frontend/src/channel.js and it has to
+# stay the same sentence in both: a colour is on a channel when its OWN
+# channel says so, and a colour that says nothing inherits the style's
+# when the style sells one way only — there is nowhere else for it to
+# go. A colour that says nothing on a style that says nothing is left
+# out unless `with_unset` asks for it, because "nobody has said" is not
+# "yes".
+#
+# `all` is the shoot sheet: a garment is photographed in a colour
+# whoever it is going to be sold to, so no channel comes into it.
+AV_CHANNEL_SQL = {
+    "sy": "('SY ONLY', 'BOTH')",
+    "000": "('000 ONLY', 'BOTH')",
+}
+
+
+def _colour_filter(channel: str | None, with_unset: bool) -> str:
+    """The WHERE clause that puts a colourway on one AV sheet."""
+    if channel not in AV_CHANNEL_SQL:
+        return "TRUE"
+    wanted = AV_CHANNEL_SQL[channel]
+    style_says = "s.whs_channel" if not with_unset else "NULL"
+    return f"""(
+        CASE
+          WHEN cw.whs_channel IS NOT NULL THEN cw.whs_channel IN {wanted}
+          -- The colour is silent: the style answers for it, but only
+          -- when the style sells one way. BOTH and blank leave the
+          -- question genuinely open.
+          WHEN s.whs_channel IN ('SY ONLY', '000 ONLY')
+               THEN s.whs_channel IN {wanted}
+          ELSE {'TRUE' if with_unset else 'FALSE'}
+        END)"""
+
+
 def matrix_rows(season=None, collection=None, q=None,
                 start_date=None, end_date=None,
-                include_parked=False) -> list[dict]:
+                include_parked=False,
+                channel=None, with_unset=False) -> list[dict]:
     """One row per style, with what a printed review sheet shows.
+
+    `channel` is which availability sheet is asking — "sy" for SY-AV,
+    "000" for 000-AV, nothing for the sheets that show every colour.
+    The colourway arrays come back already narrowed, so the browser
+    draws what it is given rather than deciding again (and differently)
+    which colours belong.
 
     Grouped by collection because that is how the sheet is worked through, one
     worksheet per collection.
@@ -1334,6 +1400,13 @@ def matrix_rows(season=None, collection=None, q=None,
                AND upper(btrim(h.new_value)) = c.was_name
         )
         SELECT s.id, s.style_name AS name, s.ply, s.photo_url AS image_path,
+               -- The garment behind the style, and where the style stands.
+               -- The sheet reads neither: it has is_repeat for the first and
+               -- shows nothing but active styles anyway (WHERE below). They
+               -- are here for a system syncing this endpoint, which needs
+               -- the product to know that F27's BEACH V COTTON and S26's are
+               -- one garment, and the status to know what it is looking at.
+               s.product_id, s.status,
                se.code AS season, col.name AS collection,
                s.gauge_detail, s.whs_channel,
                concat(se.cat_code, se.season_number, cc.code, s.gauge,
@@ -1346,8 +1419,11 @@ def matrix_rows(season=None, collection=None, q=None,
                  WHERE o.product_id = s.product_id AND o.id <> s.id
                    AND se2.season_number < se.season_number
                  ORDER BY se2.season_number DESC LIMIT 1) AS last_season,
+               -- The filter below is TRUE for the sheets that show
+               -- every colour, and the channel test for SY-AV and
+               -- 000-AV (see _colour_filter).
                ARRAY(SELECT cw.ws_tag_color FROM style_colorways cw
-                      WHERE cw.style_id = s.id
+                      WHERE cw.style_id = s.id AND {COLOUR_FILTER}
                       ORDER BY cw.sort_order, cw.ws_tag_color) AS colorways,
                -- Which of those colours are NEW — written in green on the
                -- card, where a carried-over colour is plain black.
@@ -1408,6 +1484,13 @@ def matrix_rows(season=None, collection=None, q=None,
                s.bottom_type, s.bottom_rib, s.distressed,
                s.sleeve_category, s.sleeve_length, s.length_category,
                s.similar_style_past, s.yarn_type, s.matrix_parked,
+               -- Where the card sits on SY-AV and on 000-AV, or null for
+               -- "follow the Matrix Master". The sheets sort on these
+               -- themselves rather than asking the server for a third
+               -- ORDER BY: both availability sheets are built out of the
+               -- SAME fetch as the Matrix, and one query cannot come back
+               -- in two orders at once.
+               s.syav_order, s.av000_order,
                -- The pricing block. Read by the Pricing Matrix view, which
                -- draws the same styles in the same order as the layout sheet
                -- but shows what each one costs instead of what it is made of.
@@ -1540,9 +1623,11 @@ def matrix_rows(season=None, collection=None, q=None,
                    -- said", which is not the same as any of the three words.
                    coalesce(jsonb_object_agg(cw.ws_tag_color, cw.whs_channel)
                         FILTER (WHERE cw.whs_channel IS NOT NULL), '{}'::jsonb) AS chans
-              FROM style_colorways cw WHERE cw.style_id = s.id) cwagg ON true
+              FROM style_colorways cw
+             WHERE cw.style_id = s.id AND {COLOUR_FILTER}) cwagg ON true
         WHERE s.status <> 'draft'
-    """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE)
+    """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE) \
+        .replace("{COLOUR_FILTER}", _colour_filter(channel, with_unset))
     # Placeholders bind in the order they appear, and all five are in the
     # SELECT: the checklist's AUTO_STEPS, then the four sales dates.
     args: list = [AUTO_STEPS, start_date, start_date, end_date, end_date]
@@ -2577,6 +2662,66 @@ def clear_matrix_order(style_ids: list[int]) -> int:
             return cur.rowcount
 
 
+# Which column holds each availability sheet's own running order. A dict,
+# not a format string built from whatever arrived: the sheet name comes off
+# the wire, and the only names that can reach a SQL statement are these two.
+#
+# 'shoot' is deliberately absent. It keeps the Matrix Master numbering —
+# those numbers are what the photographer calls out, and a sheet that
+# renumbered them would be giving two names to one garment.
+AV_ORDER_COLUMN = {"syav": "syav_order", "000av": "av000_order"}
+
+
+def _av_column(sheet: str) -> str:
+    """The order column for a sheet name, or a ValueError naming the two."""
+    try:
+        return AV_ORDER_COLUMN[sheet]
+    except KeyError:
+        raise ValueError(
+            f"{sheet!r} has no running order of its own"
+            f" — expected one of {', '.join(sorted(AV_ORDER_COLUMN))}") from None
+
+
+def set_av_order(sheet: str, style_ids: list[int]) -> int:
+    """Place these styles on one availability sheet, first to last.
+
+    The whole block is sent, as with set_matrix_order, so the server never
+    has to work out what the screen meant by "third" — and so a block is
+    either wholly placed or wholly inherited. A half-numbered block would
+    sort its placed cards first and its unplaced ones after, which is not
+    what anybody dragging one card meant to say.
+
+    matrix_order is untouched. Arranging SY-AV is a statement about SY-AV;
+    the Matrix Master is the agreed running order and a photo session does
+    not get to rewrite it.
+    """
+    col = _av_column(sheet)
+    ids = [int(i) for i in style_ids]
+    if not ids:
+        return 0
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"""
+                UPDATE styles s SET {col} = pos.ord
+                  FROM unnest(%s::bigint[]) WITH ORDINALITY AS pos(id, ord)
+                 WHERE s.id = pos.id
+            """, (ids,))
+            return cur.rowcount
+
+
+def clear_av_order(sheet: str, style_ids: list[int]) -> int:
+    """Back to the Matrix Master order for these styles on this sheet."""
+    col = _av_column(sheet)
+    ids = [int(i) for i in style_ids]
+    if not ids:
+        return 0
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"UPDATE styles SET {col} = NULL WHERE id = ANY(%s)", (ids,))
+            return cur.rowcount
+
+
 def yarn_codes(min_colours: int = 5) -> list[str]:
     """The yarn codes worth offering in a list, commonest first.
 
@@ -3499,6 +3644,38 @@ def set_colorway_mark(style_id: int, colour: str, mark: str) -> dict:
     """
     return _set_colorway(style_id, colour, "mark", mark,
                          COLORWAY_MARKS, "colourway mark")
+
+
+def set_colorway_needs_photo(style_id: int, colour: str, value) -> dict:
+    """Raise or clear NEED NEW PHOTO on one colour.
+
+    A boolean, so it does not go through _set_colorway: that one stores a
+    word from a fixed list, or NULL to clear, and this column is NOT NULL.
+
+    The style's own flag (`styles.needs_photo`, migration 0019) is the one
+    for the FIRST colourway, whose picture is the garment's. The editor
+    sends this request for every other colour and the style one for the
+    first — see StyleEditor's flagPhoto.
+    """
+    name = (colour or "").strip()
+    if not name:
+        raise ValueError("colour is required")
+    # It arrives over JSON as a string as often as a boolean, and "false" is
+    # a true string — the same reading update_style_field does for the
+    # style's flag, so the two cannot disagree about what "off" means.
+    want = (value if isinstance(value, bool)
+            else str(value or "").strip().lower() in ("1", "true", "yes", "on"))
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""
+                UPDATE style_colorways SET needs_photo = %s
+                 WHERE style_id = %s AND ws_tag_color = %s
+             RETURNING ws_tag_color AS color, needs_photo
+            """, (want, style_id, name))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError(f"{name!r} is not a colourway of style {style_id}")
+            return dict(row)
 
 
 def _set_colorway(style_id: int, colour: str, column: str, value: str,

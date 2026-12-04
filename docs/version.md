@@ -13,6 +13,409 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
+## v1.3 — the store's own names, and a sheet that fits the screen
+
+**2026-12-03** · base `0a3d469` (v1.2c) · `c6d808b`, `f6d89b8`, `05d886c`
+
+Three threads, and they are not related except by the week they
+happened in. **The API stopped answering strangers** — it had been
+serving every GET in full, prices and sales included, to anyone who
+asked. **The sheets got a filter and a shape of their own** — one
+attribute filter over all six instead of one, and the two availability
+sheets stopped borrowing Matrix Master's numbering, its ordering and
+its scrollbar. And **a garment got the names it is sold under on the
+web store**, which the line sheet has never had a place for.
+
+Alongside them, S27's **variant photographs** came out of a second
+workbook — the SY-AV MATRIX, which nobody had read before — and into
+the bucket.
+
+### Added
+
+**A read-only API token, and every GET behind one.** `guard_api`
+replaces `guard_writes` in `main.py`: a request to `/api/*` without a
+bearer token is 401, with two exceptions and only two — `/api/auth/*`,
+or there would be no way to sign in, and `GET /api/health`, which the
+dev banner reads before anybody has. Three kinds of token now, all sent
+the same way:
+
+| | |
+|---|---|
+| operator | `POST /api/auth/login`, the team password. Reads and writes. |
+| guest | `POST /api/auth/guest`, no password. Reads; every write 403. |
+| read-only | an entry in `READ_TOKENS`, for another system that syncs. Reads; every write 403. Never expires. |
+
+A read token is a `<label>:<secret>` line in `.env`, revoked by deleting
+the line. **Deleting it is not enough on its own:** compose does not
+recreate a container when the *contents* of an `env_file` change, so it
+is `up -d --force-recreate backend`, never `restart`. `docs/api.md` is
+generated from the running schema — 72 endpoints — and says all of this
+at the top.
+
+**A photo viewer, in two stages.** A click on a garment opens the photo
+over the sheet; a click on *that* fills the screen and the wheel zooms,
+holding whatever is under the pointer. Escape steps back one stage
+rather than closing the lot. The wheel listener is attached by hand,
+because React registers `wheel` passively and a passive listener cannot
+call `preventDefault` — so the page scrolled behind the zoom.
+
+**Double-clicking a style's name opens its editor**, which the photo
+beside it already did. A single click on the name still does nothing,
+so selecting text to copy it is unchanged.
+
+**The colourway pens, read off the workbook's own legend.** Rows 2–6 of
+every printed page carry it, and it settles a question that had been
+answered from memory: **pink is `000 ONLY COLOR`, not SY-only.** There
+is no SY pen at all — SY-only colours sit below the red rule and are
+marked by *where they are*, not by their ink. Green is `NEW COLOR`,
+black `REPEAT`, light pink `000 REPEAT`; red, purple and blue stay hand
+pens. The light pink is `#E27FD5`: the workbook's own `FF99FF` reads at
+1.5:1 against white and a first try at `#F6B3F0` at 1.66:1, neither of
+which is a name you read so much as one you infer.
+
+**A colour settings panel in the legend** — 19 adjustable colours in six
+groups, kept per browser. Every hex that used to live in three files now
+lives in `palette.js`, which is what the darkening above proved was
+needed: the three copies had already drifted.
+
+**An attribute filter on every sheet.** It was Matrix Master's alone,
+so SY-AV, 000-AV, Shoot and Sales Historical had the whole season or
+nothing. The rules moved to `attrs.js`, the bar to `AttrFilter.jsx`, and
+Sales Historical — which is its own page — got the same bar and a find
+box to go with it.
+
+**Typed at, not scrolled through.** `Suggest.jsx` is a closed-list
+typeahead: you type, and what you are typing towards is listed under
+your hand. Arrows walk it, Enter takes it, Escape puts the chosen label
+back. Typing alone never commits, so `ragln` narrows to nothing visible
+rather than quietly emptying the sheet. It is the deliberate opposite of
+`Combo` beside it, which invents values for the editor's free-text
+fields.
+
+**Equal to, or Contains.** Two different questions, and `attrs.js`
+stores them as two different shapes: `['1 PLY']` is a set, `{has:
+'cotton'}` is a question. Contains is kept as a predicate rather than
+expanded to today's matching values, because "every yarn with cotton in
+it" has to keep meaning that when a style arrives next month in a cotton
+nobody has used yet. Ticks cannot draw that, so a column held by a
+fragment is named in the grid's own funnel with a way to take it off.
+
+**Collection-SY** (migration `0034`) and **Style-SY** (`0035`). The
+store writes for a shopper and the line sheet for a buyer, so the same
+garment can sit in a different collection and be listed under a
+different name. Both are free text, not a second link into
+`collections`: that table is the season's own pages, and a store name
+typed into it would appear in the Matrix and in every collection picker
+as a page nobody made. **Nothing matches on either** — `style_name` and
+`collection_id` stay the keys for sales, for linking a garment across
+seasons, and for the SKU.
+
+Both lock shut on a style that is not sold on SY, the way the SY prices
+already do: there is no store listing for a garment nobody can buy
+there. Locked, never hidden — a name typed before the channel was ticked
+comes straight back when it is. Style-SY sits behind a small tick box on
+the Style label's own line, because on nearly every style the two names
+are the same and an open box inviting a second one is an invitation to
+create something that then has to be kept in step.
+
+**S27's variant photographs — 179 of them.** The Matrix Master draws one
+picture per garment; the **SY-AV MATRIX** draws one per *colour*, and
+nobody had read it. Its pictures are not anchored to cells at all —
+they are stacked inside nested groups, positioned in the group's own
+coordinate space — so the geometry is ignored and the **label** is read
+instead: every picture is grouped with a text box saying
+`MAUI V CHUNKY COTTON BLEACH DENIM`. Style and colour run together with
+no separator, so the split is done with the season's own style names,
+longest first, and the remainder has to be a colour that style actually
+runs in.
+
+Three scripts, in the pattern `read_matrix.py` already set: `read_sy_av.py`
+on the host (where the Drive is), `load_sy_photos.py` in the container
+(where the database and the bucket credentials are), and
+`link_colour_photos.py` for every *other* machine — one bucket serves
+them all, so a second machine is only missing the column saying where
+the bytes are. It works that out from the names rather than from a file
+copied across.
+
+Four judgements in the matching, each worth re-reading when a count
+looks wrong:
+
+- **Reversed pairs match.** S27's BEACH V COTTON is `BREAKER WHITE/KHAKI`
+  in the database and `KHAKI/BREAKER WHITE` in the workbook. Only when
+  exactly one stored colour reverses to it.
+- **The CXL page's photographs still land**, on 21 colourways. It is
+  self-validating: a photo only attaches when the colourway exists, and
+  colourways come from Salesforce.
+- **Thumbnails are refused** under 200px. Thirteen were uploaded before
+  this rule existed — one of them 39px — and taken back out of the
+  bucket and the database. Blown up to fill a cell they are worse than
+  the empty shirt, which at least reads as "none yet".
+- **276 pictures carry no label** and are left alone; 126 of those are
+  GAME DAY's personalised jerseys, where one label covers nine
+  front-and-back pictures.
+
+### Changed
+
+**The two availability sheets stopped borrowing Matrix Master.** They
+showed its numbers, which meant a sheet drawing 23 of a collection's 68
+styles numbered them `1, 2, 4, 10, 11, 16` — its sequence with holes
+where a style does not sell on this channel. They count what they draw
+now, as plain integers; the Master's second `S1, S2` sequence for
+web-only styles marks nothing out on a sheet where every style is on SY.
+Shoot keeps the Master's, because it is a list of work carried back to
+the Master card.
+
+**Their colours read alphabetically.** The stored order is the card's
+bands — sample colour, then sold, then SY-only below the red rule — and
+those bands are drawn on the card, not here. All it did on these sheets
+was put the sample colour on top and leave the rest looking unsorted.
+
+**And they wrap instead of scrolling sideways.** A collection of 43
+styles ran off the right of the screen and had to be dragged, which is a
+scrollbar inside a card on a page that already scrolls. A style of more
+than four colours now runs on into the next column under one number,
+shared out **evenly** — five colours go `3 + 2`, not `4 + 1`, and ten go
+`4 + 3 + 3`, not `4 + 4 + 2` (`lanes.js`).
+
+The grid is a real CSS grid rather than wrapping flex, which is what
+lets each row carry a thin rule: wrapped flex rows exist only as a
+result, nothing can be said about one, and since every style in a row is
+a different height a border on each would have come out as ticks at nine
+different heights.
+
+**Sales Historical's header matches the other five.** It had the season
+and the collection on the first line beside the tabs, making it the only
+sheet whose bar was a different shape. Two lines now, in the same order
+— find, season, collection, print — and Print moved up out of the form,
+where sitting beside Run it read as a second way to run the report.
+
+**The availability switch moved into the bar**, out of a full-width card
+below it that held a single tick box. Same 70px of page the search cost
+before it moved up on 1 Dec.
+
+**`notebooks/` is tracked.** `.gitignore` had the whole folder, so none
+of those scripts reached the VM by `git pull` — they went over by `scp`,
+which is item 5 of v1.2c's *Still open*. The rule is now
+`notebooks/out/`, which is the gigabyte of extracted workbook media it
+was really there for. Twelve files, 112 KB, no secrets.
+
+### Fixed
+
+**`/uploads/` served only one folder deep.** The guard on that route
+allowed `s27/foo.jpg` and refused `s27/colours/foo.jpg`, so all 179
+variant photographs came back 404 while the bytes sat in the bucket and
+the rows pointed straight at them. One character — `?` to `*`. The guard
+still refuses `..`, a leading slash, a double slash and anything outside
+the characters a slug is made of; it is now tested by *running* the
+regex, because reading one tells you very little about what it allows.
+
+**A nested name had nowhere to land without a bucket.** `photos.put`
+made the uploads folder but not the parents of the file inside it, so
+the same path that worked in Cloud Storage would have failed on a
+machine keeping photos on a volume.
+
+**Magenta stopped being a hand pen.** It was offered in the sample and
+main bands (`ZONE_PENS`), and it is now *derived* — a new colour on a
+000-only style is magenta because of what the colour is, not because
+somebody clicked until it went pink. The bands offer red, purple and
+blue; the click no longer walks through a mark the rule sets itself.
+
+### Tests
+
+**1,041 assertions**, from a file that went 3,105 lines to 3,986. Every
+new pin was mutation-verified: the rule it guards was broken on purpose,
+the suite run, and the change reverted — and each one was expected to
+fail, so a pin that passed anyway was a pin that said nothing.
+
+The groups worth naming:
+
+- **the closed API** — a guarded path is the whole three-line condition,
+  not just `startswith("/api/")`, which passed with an inline exemption
+  smuggled in;
+- **the pen rule**, behavioural rather than textual, over a module built
+  from `channel.js` and two slices of `SheetCard.jsx`;
+- **the palette**, with `window` and `document` stubbed before importing
+  it;
+- **`attrs.js` and `lanes.js` imported outright** rather than read out of
+  a page — they are plain JS, so the rules are run instead of matched.
+  `spread` is checked for every count from 1 to 40: never over the cap,
+  never an empty column, nothing lost, order never disturbed;
+- **the `/uploads/` guard**, executed against nine paths.
+
+Four traps in the test file itself, all of which cost time and all of
+which will happen again:
+
+1. **A crashed run looks exactly like a clean one under `grep`.** Three
+   times a renamed const or a moved `cut()` marker threw before the
+   first assertion; `grep -c '^ok'` reported a healthy number and the
+   exit code was the only thing that said otherwise. Check the tail.
+2. **`cut(text, from, to)` searches `to` from index 0**, not from
+   `from`. `cut(editor, '<Field label="Collection-SY">', '</Field>')`
+   throws, because the first `</Field>` is dozens of fields earlier.
+3. **A pin that counts characters between two bits of markup fails on a
+   reindent.** One did, when cells moved a level deeper into a column.
+   Rewritten to read with the whitespace collapsed.
+4. **A mutation can silently edit the wrong line.** `border-bottom: 1px
+   solid var(--border);` appears twice in `styles.css`; the mutation
+   meant for `.sy-group` hit the other one and reported a false gap.
+
+One mutation was *correctly* not caught: an early return in `spread` is
+a shortcut the loop below reproduces, identical for every count from 1
+to 60. Noted in the code rather than pinned.
+
+### Still open
+
+1. **The VM has none of this.** It is running v1.2c's code, which is why
+   its `/uploads/s27/colours/` 404s. `git pull`, restart the backend —
+   which applies migrations `0034` and `0035` on start — then
+   `link_colour_photos.py S27 --go` to set its 179 rows. The bytes are
+   already there; one bucket serves both machines.
+2. **512 of S27's 691 colourways still have no photograph.** The
+   workbook does not have one for them. The other five seasons have no
+   variant photographs at all — their SY-AV workbooks have not been
+   read.
+3. **A photo added by hand is invisible to the other machine.** The
+   bytes go to the shared bucket, but `photo_url` is written only on the
+   machine that received the upload. There is no sync.
+4. **The exposed read token needs rotating.** One was pasted into a chat
+   window on 2 Dec and must be treated as burned —
+   `openssl rand -hex 24`, `READ_TOKENS=blast-planner:<new>`, then
+   `up -d --force-recreate backend`.
+5. **F27 comes out 98% pink** on the pen rule, because Salesforce has not
+   flagged the season for Shopify yet, so every colour reads as 000-only.
+   Either restrict the pink to two-channel styles or re-run
+   `salesforce_colorways.py` once F27 is on the store.
+6. Carried from v1.2c and unchanged: **no sales and no BOM data**, **S25
+   and F25 have no attributes**, **68 styles have no colourways**, **the
+   colour-encoded workbook data is still only on paper**, and **there is
+   no production site** — only `dev-plm-master`.
+
+---
+
+## v1.2c — real data, and the photos leave the building
+
+**2026-12-02** · base `661a6b0` · commit hash to be filled in
+
+The app stopped being a shape with sample rows in it. Six seasons of
+real garments came in from the Matrix Master workbooks, their colours
+and channels from Salesforce, and their photos moved out of the
+container they were sitting in and into Cloud Storage. The database
+and the pictures are on the VM; the dev site shows them.
+
+> The version file's numbering ran behind its tags: the section below
+> this one is headed v1.1e and was cut as v1.2 and v1.2a. Left as it
+> is rather than renamed, because that is what those commits say.
+
+### Added
+
+**Six seasons of styles, from the workbooks.** S25, F25, S26, F26,
+S27 and F27 — **1,672 styles, 1,666 photos**. The 26 and 27 seasons
+came in whole (attributes, tag, colourways); S25 and F25 came in as
+names, photos and sheet order alone (`--names`), because they are
+here for the garment history rather than to be worked on. It shows:
+126 of S26's styles and 118 of F26's now have an earlier run behind
+them, which is what makes EXACT REPEAT true and gives a sale a style
+to land on.
+
+Four shapes in those sheets each cost a rewrite of the parser, and
+each is worth knowing because the next workbook will do them again:
+
+- a card too wide for its column is **split in two**, `15A` / `15B`,
+  and merged back into one style here;
+- a page can run **two numbering schemes at once** — S26's ESSENTIALS
+  goes `27 28 … 36 S1 S2 … S6`, the S-run being the web-store-only
+  cards — and S27's GAME DAY numbers its nine `S1 - A`, `S1 -B`;
+- **a page is a title plus a number row**, never a number row alone:
+  a line of colour codes like `BJ 035` matches "numbers" on its own
+  and cuts a real page in half;
+- under the colour list some pages carry a **row of counts** (3 5 3 1
+  3) labelled out in column 22, which read as colourways from every
+  anchor the parser had — 2,300 false colours, until a colour had to
+  contain a letter.
+
+**Colourways and channels, from Salesforce** — **4,601 across the six
+seasons**, each with a channel and a band, and every style's own
+channel rolled up from its colours. The colour is the second-from-last
+segment of `SKU__c`; SY is `Shopify__c = 'Y'`; 000 is a price-book
+entry in `<SEASON> Wholesale`; the sample colour is the SKU ending
+`-S`. Two judgements worth re-reading when the numbers look odd: a
+**sample counts for no channel** (F27's samples carry `Shopify__c =
+'Y'` while the garments beside them carry nothing — counting them
+would put the range on the store a season early), and a **swatch does
+count for wholesale**, since it is how a colour enters the book before
+there is a garment to ship.
+
+**Photos in Cloud Storage, served by signed link.** `GCS_BUCKET` set,
+and `/uploads/<name>` answers 307 to a one-hour signed URL from
+`gs://ptif-pdm-photos`; unset, the app keeps serving the volume as
+before (`app/photos.py`). The stored path never changes, so there was
+no column to rewrite and a machine without credentials still works.
+Signed rather than public because the app is behind a password and a
+public bucket is not: next season's range would be one guessed URL
+away. The signing identity is its own service account with
+objectAdmin on that bucket alone.
+
+**The photos have names now.** `f27/voyage-vintage-crew-chunky_red-
+paprika-kale-green-marled.jpg` — season folder, style, and the colour
+the **sample** was knitted in. The season is a folder because 277 of
+the 1,666 would otherwise have overwritten each other
+(`crop-boyfriend-crew-cotton` has run in nine seasons); 663 styles
+have no `-S` SKU and are named for the style alone; the 48 pairs that
+share a name inside one season carry the style id. The workbook
+originals stay under `originals/` as the archive, 1.19GB of them.
+
+**The VM has all of it** — 1,672 styles, 4,601 colourways, 1,666
+photos, every `photo_url` resolving, served at
+`dev-plm-master.pt-infashion.com`. Restoring a dump over an existing
+schema failed 226 times before the obvious fix: `DROP SCHEMA public
+CASCADE` first, then restore whole. Only the seasons had survived the
+first attempt.
+
+### Changed
+
+**The AV sheets are filtered in SQL, not in the browser.** `SY-AV` and
+`000-AV` ask `/api/styles/matrix?channel=sy|000`; the colourway arrays
+come back narrowed and the card draws what it is handed. The rule — a
+colour is on a channel when its OWN channel says so, and a silent
+colour inherits the style's only where the style sells one way — is
+the same sentence in `_colour_filter` (repo.py) as in `avColorways`
+(channel.js), and the two were run against each other over **6,688
+style/sheet pairs across six seasons: 0 disagreements**, before the
+client-side filter was removed.
+
+The costs are the ones that were predicted out loud: the sheet is part
+of the question now, so changing tab is a fetch rather than a filter,
+and a channel edited on an AV sheet re-asks quietly, because the
+colour just changed may no longer belong on the sheet it was changed
+on. What is bought is a rule that something other than a browser can
+use.
+
+### Still open
+
+1. **No sales and no BOM.** `style_sales` is empty, so Sales
+   Historical has nothing to show; `colorway_yarns` is empty, so the
+   Design page's Color Sequence & Diagram draws blank slots.
+2. **S25 and F25 have no attributes.** Parsed and waiting in
+   `notebooks/out/*.json`.
+3. **68 styles have no colourways** — mostly workbook names carrying a
+   second name inside them, `HIP HARE CREW COTTON (NAME FOR SY: …)`,
+   which cannot match a Salesforce `Style__c`.
+4. **The colour-encoded workbook data is still only on paper**: the
+   workflow chips, the colourway pens, band membership beyond the
+   sample band. All of it is fill and font colour, and S25's and S26's
+   stylesheets will not even parse (`apply_stylesheet` is stubbed out
+   in the reader).
+5. **The VM runs hand-copied files.** `photos.py`, `main.py`,
+   `settings.py`, `routers/uploads.py`, `routers/styles.py`,
+   `repo.py`, `requirements.txt`, both compose files,
+   `frontend/src/pages/Matrix.jsx` and `notebooks/rename_photos.py`
+   went over by scp. A commit and a pull there settles it.
+6. **There is no production site** — only `dev-plm-master`. A live one
+   is nginx pointing a second hostname at the profile-gated `nginx`
+   service.
+
+---
+
 ## v1.1e — the sheet gets the screen
 
 **2026-12-01** · base `98f9d13` · commit hash to be filled in

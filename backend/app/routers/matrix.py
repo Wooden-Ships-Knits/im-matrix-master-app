@@ -137,10 +137,11 @@ def colorway_zones():
 
 @router.patch("/{style_id}/colorway")
 def colorway(style_id: int, payload: dict = Body(...)):
-    """Set or clear one of a colourway's two colours.
+    """Set or clear one thing about a colourway.
 
-    The pen on the name and the background behind it are separate marks, so
-    a request carries whichever it is changing.
+    The pen on the name, the background behind it, the name itself and
+    NEED NEW PHOTO are separate, so a request carries whichever it is
+    changing and the key present says which.
     """
     try:
         if "name" in payload:
@@ -149,6 +150,12 @@ def colorway(style_id: int, payload: dict = Body(...)):
         if "highlight" in payload:
             return repo.set_colorway_highlight(
                 style_id, payload.get("color"), payload.get("highlight"))
+        # Tested for the KEY, not for its truth: `false` is how the flag is
+        # cleared, and a check on the value would make clearing it fall
+        # through and silently wipe the pen mark instead.
+        if "needs_photo" in payload:
+            return repo.set_colorway_needs_photo(
+                style_id, payload.get("color"), payload.get("needs_photo"))
         return repo.set_colorway_mark(
             style_id, payload.get("color"), payload.get("mark"))
     except ValueError as exc:
@@ -182,5 +189,29 @@ def order(payload: dict = Body(...)):
         if payload.get("clear"):
             return {"cleared": repo.clear_matrix_order(ids)}
         return {"placed": repo.set_matrix_order(ids)}
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/av-order")
+def av_order(payload: dict = Body(...)):
+    """Place one availability sheet's styles, first to last.
+
+    Its own endpoint rather than a `sheet` argument on /order, because the
+    two write different things: /order sets the agreed running order and
+    unparks what it numbers, this sets where a card sits on SY-AV or on
+    000-AV and touches nothing else. Clearing puts the sheet back to
+    following the Matrix Master, which is where every block starts.
+    """
+    ids = payload.get("style_ids")
+    sheet = payload.get("sheet")
+    if not isinstance(ids, list):
+        raise HTTPException(400, "style_ids must be a list")
+    if not isinstance(sheet, str):
+        raise HTTPException(400, "sheet must be a string")
+    try:
+        if payload.get("clear"):
+            return {"cleared": repo.clear_av_order(sheet, ids)}
+        return {"placed": repo.set_av_order(sheet, ids)}
     except (ValueError, TypeError) as exc:
         raise HTTPException(400, str(exc)) from exc

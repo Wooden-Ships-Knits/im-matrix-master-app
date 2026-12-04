@@ -342,10 +342,12 @@ input, select, textarea { font-family: inherit; color: var(--text); }
    caption. Same size family as .group-label so the editor reads as one
    labelling system instead of two. */
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field > label {
+.field > label, .field-head > label {
   font-weight: 600; font-size: 0.82rem; color: #55564F;
   letter-spacing: 0.01em;
 }
+/* A field's label with a switch of its own beside it. */
+.field-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .field .hint { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
 
 .input, select.input, textarea.input {
@@ -390,6 +392,13 @@ select.input {
   display: inline-flex; align-items: center; justify-content: center;
   color: transparent; transition: all 0.12s var(--ease);
 }
+/* Beside a field's label rather than standing on its own, so it is
+   sized against the label (0.82rem) and not against a form row. */
+.check.check-sm { gap: 6px; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+.check.check-sm .box { width: 15px; height: 15px; border-radius: 4px; }
+.check.check-sm .box svg { width: 11px; height: 11px; }
+.check.check-sm:hover { color: var(--text); }
+
 .check:hover .box { border-color: var(--green-deep); }
 .check input:checked + .box { background: var(--green-deep); border-color: var(--green-deep); color: #fff; }
 .check input:focus-visible + .box { box-shadow: var(--focus); }
@@ -409,6 +418,47 @@ select.input {
 .combo-option:hover, .combo-option.hl { background: var(--inset); }
 .combo-option.add { color: var(--green-deep); font-weight: 700; }
 .combo-empty { padding: 10px 12px; color: var(--muted); font-size: 0.92rem; }
+
+/* ================= Suggest =================
+   The other half of the pair: Combo above INVENTS a value, this one
+   chooses between the ones that exist. Same shape, so the two do not
+   read as two different controls — a box you type in, with what you
+   are typing towards listed under your hand. */
+.sug { position: relative; display: inline-flex; align-items: center; }
+/* Room at the right for the caret, or for the X that replaces it. */
+.sug .sug-input { width: 100%; padding-right: 26px; text-overflow: ellipsis; }
+.sug-caret, .sug-clear {
+  position: absolute; right: 7px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sug-caret { color: var(--muted); pointer-events: none; }
+.sug-clear {
+  width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 50%; background: none;
+  color: var(--muted); cursor: pointer;
+}
+.sug-clear:hover { background: var(--inset); color: var(--text); }
+/* Over the band, which is z-index 45 and a stacking context of its own,
+   so this only has to clear its own siblings. */
+.sug-list {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 46;
+  min-width: 100%; max-width: 340px; max-height: 300px; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--border, #ddd); border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+}
+.sug-opt {
+  display: block; width: 100%; padding: 6px 9px;
+  border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 0.84rem; text-align: left; color: #1b1b1b;
+  cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* The pointer and the keyboard mark the same row the same way: two
+   different highlights at once is two cursors to follow. */
+.sug-opt:hover, .sug-opt.hl { background: #eef1ec; }
+.sug-opt.on { font-weight: 700; }
+.sug-none { padding: 7px 9px; font-size: 0.82rem; color: #888; }
 
 /* ================= Cards & layout ================= */
 .page { flex: 1; padding: 26px 32px 60px; max-width: 1440px; margin: 0 auto; width: 100%; }
@@ -647,7 +697,9 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 .style-photo:hover { border-color: rgba(var(--accent-rgb), 0.5); background: #F4F3EC; }
 /* Once a photo is in, the dashed "drop here" edge has nothing to say. */
 .style-photo:has(img) { border: 1px solid var(--border); }
-.style-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Contained, for the reason the sheet card is — see .sheet-photo img. */
+.style-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.style-photo:has(img) { background: #fff; }
 .style-photo .placeholder { color: #B9B5AD; display: flex; flex-direction: column; align-items: center; gap: 10px; font-weight: 600; }
 /* Under the photo: where this style sits on the Matrix layout. */
 .photo-matrix-link { margin-top: 10px; width: 100%; justify-content: center; }
@@ -1143,7 +1195,16 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
      across a row even if one style has a dozen colourways. */
   flex-shrink: 0;
 }
-.sheet-photo img { width: 100%; height: 100%; object-fit: cover; }
+/* CONTAIN, not cover. A photo carrying the front and the back of a sweater
+   is twice as wide as this frame, and cropped to fill it the card showed the
+   middle of the pair — half of each garment, and neither of them whole. The
+   bars a contained photo leaves are the shape of the file, which is a fact
+   about the photo and not a fault in the card. Click it to see it bigger
+   (PhotoViewer). */
+.sheet-photo img { width: 100%; height: 100%; object-fit: contain; }
+/* White behind a contained photo: the shots are cut out on white, so the
+   bars disappear into them. The empty frame keeps its grey. */
+.sheet-photo:has(img) { background: #fff; }
 .sheet-ply, .sheet-rep {
   font-size: 6.5pt; font-weight: 800; letter-spacing: 0.05em;
   padding: 1.5px 4px; border-radius: 3px; border: 1px solid #1b1b1b;
@@ -1689,6 +1750,15 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   margin-bottom: 12px;
 }
 .mx-layout-head .card-title { margin: 0; margin-right: auto; }
+/* The two controls that live in a block head — the way back to the Matrix
+   Master order and the undo beside it. A full 38px pill next to a count
+   reads as the point of the block rather than as a way out of a mistake,
+   so they are sized to the count they sit against. */
+.mx-layout-head .btn-chip {
+  min-height: 0; padding: 3px 10px;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+}
+@media print { .mx-layout-head .btn-chip { display: none; } }
 
 .mx-tiles {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
@@ -2023,6 +2093,17 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
   --pen-red:     #EA3323;
   --pen-purple:  #8C1AF5;
   --pen-magenta: #EA35F7;
+  /* The 000 pair. The workbook writes them FF00FF and FF99FF.
+     Magenta is the screen's slightly softer FF00FF; light pink is NOT the
+     workbook's FF99FF, deliberately. Against white at 8pt, FF99FF comes to
+     1.5:1 and the first try at it (#F6B3F0) to 1.66:1 — a name you have to
+     hunt for rather than read. This is 2.6:1, which leaves a clear step
+     down from magenta's 3.3:1 so the two pens still read as a pair with a
+     light one and a full one.
+     Never applied by hand: it is "repeat colour, 000 only", which penOf
+     reads off the channel. Change it here and in LegendKey.jsx — the test
+     compares the two. */
+  --pen-lightpink: #E27FD5;
   --pen-blue:    #2A64F6;
 }
 /* Named pen-, not mark-: mark-good / mark-add / mark-drop already mean the
@@ -2037,6 +2118,7 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
 .pen-red     { color: var(--pen-red); }
 .pen-purple  { color: var(--pen-purple); }
 .pen-magenta { color: var(--pen-magenta); }
+.pen-lightpink { color: var(--pen-lightpink); }
 .pen-blue    { color: var(--pen-blue); }
 [class*="pen-"] { font-weight: 700; }
 
@@ -2058,6 +2140,11 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
 
 /* The photo is what opens the style, so it says so. Only where it can. */
 .sheet-photo.can-open { cursor: zoom-in; }
+/* So does the name under it. A pointer rather than zoom-in: there is no
+   bigger version of a name, only the style behind it. */
+.sheet-name.can-open, .pmx-name.can-open, .sy-style.can-open {
+  cursor: pointer;
+}
 .mx-sheet .sheet-photo.can-open:hover { outline: 2px solid #1b1b1b; outline-offset: -2px; }
 
 /* ---- Where the garment is going ----
@@ -2521,7 +2608,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   padding: 0.5rem 1rem;
   font-size: 0.8rem; letter-spacing: 0.06em; text-align: center;
 }
-.dev-banner strong { letter-spacing: 0.14em; margin-right: 0.6rem; }
+/* The gap is to the text that used to follow it. With the band down
+   to one phrase there is nothing to its right, and a trailing margin
+   on an only child shifts the centred line off centre. */
+.dev-banner strong { letter-spacing: 0.14em; }
+.dev-banner strong:not(:only-child) { margin-right: 0.6rem; }
 /* It says which site this is, not what is on the page. */
 @media print { .dev-banner { display: none !important; } }
 
@@ -2623,12 +2714,31 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.18);
 }
 .mx-bar-filter { flex-wrap: wrap; }
+/* Nothing to its left on the sheets with no switches — SY-AV, 000-AV,
+   Shoot, Sales Historical — and a divider with nothing on the other
+   side of it is a line to nowhere. */
+.mx-bar-filter:first-child { padding-left: 0; border-left: 0; }
 /* One attribute and its answer, kept together when the row wraps. */
 .mx-bar-pair { display: inline-flex; align-items: center; gap: 6px; }
-.mx-bar-filter .input { min-width: 120px; }
+.mx-bar-filter .sug { width: 148px; }
+/* Two words, so it is sized for the longer of them and no more. A
+   select, not a box to type at: the typeahead is for the lists long
+   enough to lose your place in. */
+.mx-bar-op { width: 102px; min-width: 0; }
 /* The values are the season's own words — "Jersey + Intarsia 1x1" —
    and they are longer than the attribute names. */
-.mx-bar-value { max-width: 240px; }
+.mx-bar-filter .sug.mx-bar-value { width: 210px; }
+/* The box is drawn for the dark band; the list is not, because the
+   values are read and white on white is not reading. */
+/* .mx-bar .input is written later in this file and at the same weight,
+   so the box's own width and the room it keeps for the caret have to be
+   said again here or the caret sits on top of the text. */
+.mx-bar .sug .sug-input, .home-bar .sug .sug-input {
+  width: 100%; padding-right: 24px;
+}
+.mx-bar .sug-caret { color: rgba(240, 243, 238, 0.45); }
+.mx-bar .sug-clear { color: rgba(240, 243, 238, 0.6); }
+.mx-bar .sug-clear:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 /* Everything else goes right, and wraps as one block rather than
    scattering the season to one line and the collection to the next. */
@@ -2637,7 +2747,9 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
 }
 .mx-bar-find { display: inline-flex; gap: 8px; align-items: center; }
-.mx-bar-find .result-count { margin: 0; white-space: nowrap; color: rgba(240, 243, 238, 0.6); }
+.mx-bar-find .result-count, .mx-bar-pick > .result-count {
+  margin: 0; white-space: nowrap; color: rgba(240, 243, 238, 0.6);
+}
 
 /* The fields are on a dark band now, so they are drawn for one: a filled
    white box here is a hole punched in the bar. min-height comes down
@@ -2668,6 +2780,22 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   color: #fff; min-height: 34px; padding: 4px 12px;
 }
 .mx-bar .btn-chip:hover, .home-bar .btn-chip:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* ---- Which yarn, on the bar ----
+   Three short words that are either on or off, sized down from the
+   bar's other chips: they are a way of reading the sheet, a step below
+   the season and the search beside them. */
+.mx-bar-yarns { display: inline-flex; align-items: center; gap: 6px; }
+.mx-bar-yarns .btn-chip {
+  min-height: 26px; padding: 3px 10px;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+}
+/* Lit, not merely hovered: filled rather than outlined, so a glance at
+   the bar says whether the sheet is showing everything. */
+.mx-bar .btn-chip.on {
+  background: #fff; border-color: #fff; color: var(--ink, #1b1b1b);
+}
+.mx-bar .btn-chip.on:hover { background: #fff; }
 
 /* And the page under it runs the full width of the glass. The 1440px cap
    is right for a form or a report — a line of text past about 90
@@ -3200,7 +3328,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   background: #fafafa; color: #c4c4c4; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
 }
-.pmx-photo img { width: 100%; height: 100%; object-fit: cover; }
+.pmx-photo img { width: 100%; height: 100%; object-fit: contain; }
+.pmx-photo:has(img) { background: #fff; }
 /* Two lines of name, always — the workbook gives the row 57.75pt whatever
    the name is, so the rows below it start at one height across a block. */
 .pmx-name {
@@ -3444,13 +3573,49 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 
 /* ---- NEED NEW PHOTO, on the style editor ----
    The same flag the Matrix layout raises, in the same red, above the picture
-   it is about. A readout here: the Matrix sets and clears it, and Show in
-   Matrix sits directly below. */
-.ed-needs-photo {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
-  margin: 0 0 8px; padding: 7px 10px; border-radius: 6px;
-  background: var(--chan-sy); color: #fff;
-  font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em;
+   it is about — and here it is also where it is set, per colour.
+
+   One row in both states, same height and same place, so switching colours
+   does not shuffle the photo up and down the panel. Off it is a question in
+   grey; on it is the Matrix's red band, which is what the printed sheet
+   shows, so the two screens say it the same way. */
+.ed-shot {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 8px; padding: 5px 6px 5px 10px; border-radius: 6px;
+  background: var(--inset); border: 1px solid var(--border, #ddd);
+  min-height: 34px;
+}
+.ed-shot-text {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 0.78rem; font-weight: 700; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ed-shot.on {
+  background: var(--chan-sy); border-color: #9c1f14;
+}
+.ed-shot.on .ed-shot-text {
+  color: #fff; font-weight: 800; letter-spacing: 0.05em;
+}
+/* Pushed to the right edge, which is where every other action on this panel
+   ends up, and kept off the text when the colour name is long. */
+.ed-shot-btn {
+  margin-left: auto; flex: 0 0 auto; cursor: pointer;
+  padding: 4px 12px; border-radius: 5px;
+  border: 1px solid var(--border, #ddd); background: #fff; color: var(--text);
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em;
+}
+.ed-shot-btn:hover:not(:disabled) { border-color: #9c1f14; color: #9c1f14; }
+.ed-shot.on .ed-shot-btn { border-color: #fff; }
+.ed-shot.on .ed-shot-btn:hover:not(:disabled) { background: #fff; color: #9c1f14; }
+.ed-shot-btn:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
+/* Nothing to write to yet — the colour was typed in this sitting and the
+   save has not created its row. Dimmed rather than removed, so the control
+   does not appear and vanish as colours are picked. */
+.ed-shot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* It is handed to a photographer on paper as often as read on screen. */
+@media print {
+  .ed-shot.on { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* The last three of the style code, at the right of a linked-season row.
@@ -3931,6 +4096,18 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   text-align: left; text-transform: none; font-size: 0.82rem;
 }
 
+/* What the bar is matching this column on, when ticks cannot draw it:
+   "every yarn with cotton in it" is a question, not a set. Named at
+   the top of the panel, because a funnel that looked clean while the
+   grid was short would be the filter nobody can find. */
+.colf-held {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 7px 9px; margin-bottom: 6px;
+  border-radius: 7px; background: var(--inset);
+  font-size: 0.78rem; color: var(--text);
+}
+.colf-held span { overflow: hidden; text-overflow: ellipsis; }
+.colf-held .colf-link { margin-left: auto; white-space: nowrap; }
 .colf-sorts { display: flex; gap: 5px; }
 .colf-sort {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
@@ -4099,21 +4276,79 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
    height, so the rows line up across the sheet without a single row having
    to know about its neighbours. It scrolls sideways — a season runs to
    sixty styles and no screen is sixty columns wide. */
-.sy-head { margin-bottom: 14px; }
+/* WRAPS, never scrolls sideways. It used to be one flex row with
+   overflow-x: auto, so a collection of 43 styles ran off the right of
+   the screen and had to be dragged — and a scrollbar inside a card is
+   a second thing to scroll on a page that already scrolls. Styles that
+   do not fit go on to the next row instead.
+
+   A GRID, not wrapping flex, because the rows have to be REAL. Wrapped
+   flex rows exist only as a result — nothing can be said about one, and
+   every style in it is a different height, so a rule under each would
+   come out as a row of ticks at nine different heights. Grid rows
+   stretch their items to a common height, so a line under each group
+   lands at the same place and reads as one line across the row. */
 .sy-grid {
-  display: flex; align-items: flex-start; gap: 10px;
-  overflow-x: auto; padding-bottom: 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 132px);
+  gap: 18px 10px;
 }
+/* One style: its number, and the column or columns its colours need.
+   It spans as many tracks as it has columns, which is what keeps a
+   two-column style sitting on the grid rather than beside it. */
+.sy-group {
+  grid-column: span var(--lanes, 1);
+  display: flex; flex-direction: column; gap: 8px;
+  /* The row's rule. Drawn per group, read as one line. */
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+/* Every row is ruled, the last one included. Taking the rule off the
+   LAST GROUP is not the same as taking it off the last ROW — how many
+   groups share that row depends on the window width — and it came out
+   as a line under all of the last row but its final column, which
+   reads as a bug rather than as a finished block. */
+.sy-lanes { display: flex; align-items: flex-start; gap: 10px; }
 .sy-col {
   flex: 0 0 132px; display: flex; flex-direction: column; gap: 8px;
   min-width: 0;
 }
-/* The sheet's own number for the style, so a column can be matched to the
-   Matrix card without reading the name twice. */
+/* The sheet's own number for the style. Over the WHOLE group, so a
+   style whose colours run into a second column is read as one style
+   and not as two that happen to share a number. */
 .sy-num {
   text-align: center; font-weight: 800; font-size: 0.9rem;
   padding-bottom: 4px; border-bottom: 1px solid var(--border);
 }
+/* ---- Arranging the availability sheets ----
+   The number strip is the drag handle, and the only one. Everything under
+   it is a photograph that opens on a click and a style that opens on a
+   double-click; making the frame draggable would start a drag out of both
+   and hand the browser the picture as the thing being dragged.
+
+   Shoot gets none of this: it shows the Matrix Master's numbers, and a
+   card dragged into a place its number denies is a sheet arguing with
+   itself. No handle is rendered there, so there is nothing to style off. */
+.sy-num[draggable="true"] {
+  position: relative; cursor: grab; user-select: none;
+}
+.sy-grip {
+  position: absolute; top: 50%; right: 2px; transform: translateY(-60%);
+  color: #999;
+  opacity: 0; transition: opacity 120ms ease;
+  pointer-events: none;
+}
+.sy-num[draggable="true"]:hover .sy-grip { opacity: 1; }
+.sy-group.dragging { opacity: 0.4; }
+.sy-group.dragging .sy-num { cursor: grabbing; }
+/* The style the drop would land on. An outline, like the Home boards:
+   nothing in the row shifts a pixel as the pointer crosses it, which on a
+   grid of 132px columns would otherwise look like the sheet reflowing. */
+.sy-group.is-over {
+  outline: 2.5px dashed rgba(var(--accent-rgb), 0.6);
+  outline-offset: 3px;
+}
+@media print { .sy-grip { display: none; } }
 .sy-cell { margin: 0; display: flex; flex-direction: column; gap: 3px; }
 /* A button, not a figure with a button in it: the whole frame is the hit
    target, because an empty one is mostly empty space and a 20px camera in
@@ -4129,7 +4364,10 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   background: #fafafa; overflow: hidden;
 }
 .sy-shot.can-open { cursor: pointer; }
-.sy-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A frame with a photo in it opens the photo, and says so. */
+.sy-shot.can-open:has(img), .pmx-photo.can-open:has(img) { cursor: zoom-in; }
+.sy-shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sy-shot:has(img) { background: #fff; }
 .sy-empty {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center; gap: 4px;
@@ -4141,10 +4379,85 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 }
 .sy-style { font-weight: 800; text-transform: uppercase; }
 .sy-color { color: var(--muted); text-transform: uppercase; }
+/* A colour nobody has settled on. The SAME yellow as a colourway row
+   marked by hand on a Matrix card (--lit-yellow), because it is the
+   same thing being said — not final — and a second yellow would be a
+   second meaning to learn. Tunable with the rest of the palette.
+
+   Full black on it, not --muted: --muted on yellow is the one pairing
+   here that fails to carry, and the point of the mark is to be seen.
+   Drawn tight to the text rather than across the cell, so it reads as
+   a highlighter over the name and not as a filled row. */
+.sy-color.tbd {
+  background: var(--lit-yellow); color: #111; font-weight: 700;
+  padding: 0 4px; border-radius: 2px;
+  /* Hug the words. The caption is a flex column, so every child is
+     stretched to the full 132px of the cell unless told otherwise —
+     and `display: inline` cannot say it, because a flex item is
+     blockified whatever its display says. `align-self` is what a flex
+     item has instead, and it shrinks the box to its own content. */
+  align-self: center;
+}
+/* It is the sheet, so it prints — and a printer drops backgrounds
+   unless told not to, which would leave the name in plain black. */
+@media print {
+  .sy-color.tbd { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 /* Shown only when the colour's channel is blank, and never styled to look
    like the channel badges — this is the absence of an answer, not one. */
 .sy-unsaid {
   font-size: 0.58rem; font-style: italic; color: #a08a4a;
+}
+
+/* ---- What it is knitted in, over the foot of the photograph ----
+   The workbook has always written these across the bottom of the
+   picture, and they are read by scanning a row rather than by reading a
+   card, so they stay there instead of joining the caption underneath.
+
+   Inside the frame, not straddling its edge: the frame clips its
+   contents so the rounded corner holds, and a badge hanging out of it
+   would also hang over the caption of the colour below.
+
+   Stacked, yarn above weight, which is the order the sheet is read in —
+   what it is, then how heavy. */
+.sy-badges {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  max-width: calc(100% - 8px);
+  /* A label, not a control. The frame underneath opens the photo on a
+     click and the style on a double-click, and a badge that swallowed
+     either would be a dead spot in the middle of the target. */
+  pointer-events: none;
+}
+.sy-badge {
+  padding: 1px 6px; border-radius: 2px;
+  font-size: 0.55rem; font-weight: 800; letter-spacing: 0.04em;
+  line-height: 1.5; white-space: nowrap; text-transform: uppercase;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+/* MERCER and GRASSY. A white box over the picture, as the workbook
+   draws it — and COTTON is not drawn at all: it is a thousand of the
+   sixteen hundred styles, and a badge on nearly every photograph saying
+   what nearly every photograph already says would stop the other two
+   standing out, which is the only reason any of them is there. */
+.sy-badge.yarn { background: #fff; color: #111; border: 1px solid #111; }
+/* The two weights, in the workbook's own colours, because these are
+   compared down a column rather than read one at a time and the colour
+   is what carries that. */
+.sy-badge.chunky {
+  background: #29c5f6; color: #111; border: 1px solid rgba(0, 0, 0, 0.22);
+}
+.sy-badge.ply {
+  background: #c9a6e0; color: #111; border: 1px solid rgba(0, 0, 0, 0.22);
+}
+/* These ARE the sheet, so they go on paper with it — and a printer
+   drops background colour unless it is told not to, which would leave
+   CHUNKY and 1 PLY as two identical grey words. Fixed colours, not
+   theme ones, because the printed sheet is read beside the workbook it
+   replaces. */
+@media print {
+  .sy-badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* ---- "Add photo", on hover ----
@@ -4170,6 +4483,11 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   font: inherit; font-size: 0.62rem; font-weight: 700;
   opacity: 0; transition: opacity 120ms ease;
 }
+/* Up at the top on the availability sheets, where the Pricing Matrix
+   keeps it at the foot: the foot of these frames carries the yarn and
+   weight badges, and the two drawn over each other would make the badge
+   unreadable exactly when the pointer is on the cell. */
+.sy-shot .sy-add { top: 6px; bottom: auto; }
 .pmx-photo:hover .pmx-photo-add, .pmx-photo-add:focus-visible,
 .sy-shot:hover .sy-add, .sy-add:focus-visible { opacity: 1; }
 .pmx-photo-add:hover, .sy-add:hover { background: #1b1b1b; }
@@ -4181,4 +4499,137 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 /* Nothing here belongs on paper. */
 @media print {
   .pmx-photo-add, .sy-add { display: none !important; }
+}
+
+/* ================= The photo, opened =================
+   Two stages, from PhotoViewer.jsx: the whole photo over the sheet, and then
+   the photo over everything. Above the toasts (z 100) on purpose — while
+   somebody is looking at a garment, nothing else on the glass matters. */
+.pv-back {
+  position: fixed; inset: 0; z-index: 110;
+  background: rgba(24, 22, 18, 0.62);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center; padding: 36px;
+}
+.pv-box {
+  margin: 0; position: relative;
+  display: flex; flex-direction: column; gap: 12px; align-items: center;
+  max-width: min(960px, 88vw);
+}
+/* max-height, not a shape: whatever the file is — a tall single shot or a
+   front-and-back pair twice as wide as it is high — all of it is on screen
+   and none of it is stretched. */
+.pv-shot {
+  display: block; max-width: 100%; max-height: 78vh;
+  width: auto; height: auto; object-fit: contain;
+  background: #fff; border-radius: 12px;
+  box-shadow: 0 30px 80px rgba(16, 14, 10, 0.45);
+  cursor: zoom-in;
+}
+.pv-box figcaption {
+  color: #fff; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.04em;
+  text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.pv-close {
+  position: absolute; top: -14px; right: -14px;
+  width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(24, 22, 18, 0.92); color: #fff;
+}
+.pv-close:hover { background: #1b1b1b; }
+
+/* ---- Filling the screen ----
+   Black rather than the backdrop's wash: at this size the screen is the
+   lightbox, and a garment is judged against nothing. */
+.pv-full { position: fixed; inset: 0; z-index: 120; background: #0d0c0b; }
+.pv-stage { position: absolute; inset: 0; overflow: auto; touch-action: none; }
+.pv-stage.is-zoomed { cursor: grab; }
+.pv-stage.is-dragging { cursor: grabbing; }
+/* Sized from the zoom in JS as a multiple of the stage, with the photo
+   contained inside it. At 100% that is the whole photo on the glass. */
+.pv-canvas { display: flex; align-items: center; justify-content: center; }
+.pv-canvas img {
+  width: 100%; height: 100%; object-fit: contain; user-select: none;
+}
+.pv-bar {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 6px;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 22, 18, 0.86);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.pv-btn, .pv-at {
+  display: flex; align-items: center; justify-content: center;
+  height: 30px; min-width: 30px; padding: 0 9px; border-radius: 999px;
+  border: 0; background: transparent; color: #fff; cursor: pointer;
+  font: inherit; font-size: 0.78rem; font-weight: 700;
+}
+.pv-btn:hover:not(:disabled), .pv-at:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.pv-btn:disabled, .pv-at:disabled { opacity: 0.4; cursor: default; }
+.pv-label {
+  max-width: 42vw; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; padding: 0 10px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em;
+}
+
+/* Nothing here belongs on paper. */
+@media print {
+  .pv-back, .pv-full { display: none !important; }
+}
+
+/* ---- Adjusting the key's colours ----
+   The gear turns the key into the list of colours it is a key TO: same
+   rows, same words, a picker where the chip was. The team tunes what the
+   workbook handed us — its light pink is 1.87:1 on white — without
+   waiting for a release (palette.js). */
+.legend-bar { display: flex; align-items: center; background: var(--band, #ece7e1); }
+.legend-bar .legend-head { flex: 1; }
+.legend-gear, .legend-shut {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; margin-right: 4px; border-radius: 8px;
+  border: 0; background: transparent; color: var(--text); cursor: pointer;
+}
+.legend-gear:hover, .legend-shut:hover { background: rgba(63, 67, 69, 0.14); }
+.legend-gear.on { background: var(--text); color: #fff; }
+/* Something has been moved off its default — said on the closed panel too,
+   because a tuning nobody can see is a tuning nobody can put back. */
+.legend-gear-dot {
+  position: absolute; top: 4px; right: 4px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--chan-sy, #EA3323);
+}
+.legend-gear.on .legend-gear-dot { box-shadow: 0 0 0 1.5px var(--text); }
+
+.legend-tune .legend-block { padding: 5px 0; }
+.legend-tune-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 2px 0 2px 9px; cursor: pointer;
+}
+/* The native picker, chip-shaped: the swatch it replaces is 12px, and a
+   control that looks like the thing it edits needs no label of its own. */
+.legend-tune-dab {
+  width: 26px; height: 18px; padding: 0; flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px;
+  background: none; cursor: pointer;
+}
+.legend-tune-dab::-webkit-color-swatch-wrapper { padding: 1px; }
+.legend-tune-dab::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.legend-tune-dab::-moz-color-swatch { border: 0; border-radius: 3px; }
+.legend-tune-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%; flex: none;
+  border: 1px solid var(--border); background: #fff; color: #6b6b6b;
+  cursor: pointer;
+}
+.legend-tune-back:hover { border-color: #6b6b6b; color: #1b1b1b; }
+.legend-tune-all { margin: 8px 0 2px 9px; }
+
+/* A key is read on paper; a picker is not. */
+@media print {
+  .legend-gear, .legend-shut, .legend-tune { display: none !important; }
 }

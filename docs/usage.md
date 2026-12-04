@@ -1,0 +1,322 @@
+# PDM — how to use it
+
+**For the team at PT In Fashion.** Written 2026-12-03, against the app as it
+stands that day.
+
+PDM is the IM MASTER and Matrix Master workbooks, rebuilt as a website. One
+row per style per season, with its colourways, yarn, weights and prices. The
+same cards, the same blocks, the same printed sheet — but one copy of the
+data, which everyone is looking at at the same time.
+
+**There is a recorded walk through all of it** —
+[`mockups/2026-12-03-pdm-walkthrough.mp4`](mockups/2026-12-03-pdm-walkthrough.mp4),
+four minutes, no sound. Watch that once; read this when you want to find
+something again.
+
+> If something here does not match what is on your screen, the screen is
+> right and this is out of date. Say so.
+
+---
+
+## 1. Getting in
+
+One team password, typed on the login page. Ask whoever set the machine up.
+
+**Continue as guest** gives a read-only Browse and nothing else, and lasts
+twelve hours. It is for showing somebody the range without giving them the
+password. The check is on the server, so a guest cannot change anything by
+finding a hidden button.
+
+Two sites look identical:
+
+- the one with a **red DEVELOPMENT band** across every page is for testing.
+  Nothing in it is real.
+- the one with **no band** is the real one.
+
+If you are typing real work into a page with a red band, stop and move.
+
+---
+
+## 2. The front door
+
+Pick a **season** first. Everything else is built one season at a time, and
+nothing opens until a season is chosen. The season you pick follows you
+from screen to screen, so the next sheet opens where you left this one.
+
+Then the boards:
+
+| | |
+|---|---|
+| **Matrices** | Master · SY-AV · Pricing · 000-AV · Shoot · Sales Historical |
+| **Colour** | Color Board — a **separate app**, at color-board.pt-infashion.com |
+| **Indexes** | Browse |
+
+Two things worth knowing about this screen:
+
+- **The search box finds boards by what they are for, not by their name.**
+  Type `photos` and you get Shoot. Type `price` and you get Pricing. Type
+  `av` and you get both availability sheets. You do not have to remember
+  what a board is called.
+- **Drag the cards into your own order.** It is remembered on your machine,
+  for you only. A small reset appears on a section you have rearranged.
+
+Some screens have no card on the front door — Add, Design, Checklist and
+Report are hidden while the rebuild is being shown one screen at a time.
+They all still work if you type the address, and the top band of every
+other page still links to them.
+
+---
+
+## 3. The Matrix screen
+
+Five sheets of the same season, as tabs: **Matrix Master**, **Pricing
+Matrix**, **SY-AV Matrix**, **000-AV Matrix**, **Shoot**. Sales Historical
+is in the row with them but is its own screen, because it asks for a period
+as well as a season.
+
+### The bar across the top
+
+The same bar on every sheet. Left to right along the second line:
+
+- **what the cards carry** — on Matrix Master only: *Checklist*,
+  *Attributes*, *Editing*. Turn **Editing** off and the sheet is a sheet:
+  no pens, no remove buttons, nothing to knock. That is how to show it to
+  somebody who should not be changing it.
+- **the availability switch** — *Only the ones still to shoot* on Shoot,
+  *Show colours with no channel recorded* on SY-AV and 000-AV.
+- **the yarn chips** — `COTTON` `MERCER` `GRASSY`. None lit means all of
+  them. They can be combined: light MERCER and GRASSY to see everything
+  that is not the house cotton. Read off the style's **name** — see §7.
+- **Filter…** — narrow by any attribute: every 1 Ply, every Raglan, both at
+  once. Type at it rather than scrolling ninety yarn types. It is the same
+  filter the Attributes grid uses, so the two views of Matrix Master never
+  disagree about which styles are being looked at.
+- **Find a style**, with a count beside it. While anything is narrowing the
+  sheet the count reads "23 of 223" instead of "223 styles".
+- **the season and the collection**, then **+** to add a season, then
+  **Print**.
+
+### Matrix Master
+
+Two views: **Layout** (the cards, as they print) and **Attributes** (the
+same styles as a table).
+
+The cards are in **collections**, in blocks, numbered down the block. Above
+the first block is the **key** — what the colours and marks on a card mean.
+
+**To rearrange a block, drag a card onto the card you want it to sit
+before.** Only within its own collection: which collection a style belongs
+to is data, not layout.
+
+On each card, from the top:
+
+| | |
+|---|---|
+| the number | the style's place in the block |
+| **band**, with a star | click the bar to band the style, click again for the next colour, again to clear |
+| **highlight** | click the bar under it to highlight, again for the next colour |
+| **NEED NEW PHOTO** | a flag you set, for a garment that has to be reshot. This one is the garment's own photograph — to flag one COLOUR, open the style and use the button above the picture |
+| **two circles** | whether this garment sold on **SY** and on **WHS 000** — see §8 |
+| the photograph | click to see it large, double-click to open the style, hover for **Add / Replace photo** |
+| **EXACT REPEAT** or **NEW** | whether this product ran in an earlier season |
+| **TAG: C1** | how this style's colourways are named — `C1`, `C1/C2`, `C1 STRIPE` |
+| the colourways | each in the pen its own history gives it — see below |
+| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … |
+| the checklist chips | IM, IM-P, Y%, P, S … — hover one for what it is |
+
+**The pens on a colourway name are not chosen, they are worked out.** Two
+facts crossed, straight off the workbook's own key:
+
+| | |
+|---|---|
+| **green** | a colour new to this garment |
+| **black** | a colour it ran before |
+| **bright pink** | new, and wholesale-only |
+| **light pink** | a repeat, and wholesale-only |
+
+A colour sold on SY and nowhere else lives **below the red rule**, where the
+band it sits in already says so — which is why there is no SY pen. A pen you
+apply by hand still wins, because you meant it.
+
+**To add a style**, use the empty slot at the end of a block. It belongs to
+that collection and that season by virtue of where it was added, so neither
+is asked for. Or **Import an existing style** — use this for a repeat.
+Typing a repeat's name out again makes a *new* garment that happens to share
+a name, and loses the link the sales report reads.
+
+### Pricing Matrix
+
+The same styles, the same blocks, the same numbers as the layout sheet,
+showing prices instead of attributes. Numbered the same on purpose: a price
+is looked up by where the garment sits on the sheet, and two sheets numbered
+differently would mean counting columns twice.
+
+### SY-AV and 000-AV
+
+**One picture per colour, not per garment.** Matrix Master shows a garment;
+these show what is actually available to sell on a channel, which is a
+colour. Columns are styles, rows are that style's colours on this channel,
+alphabetical down the column.
+
+The same colour can be on **both** sheets. They are not two halves of one
+list — they ask the same question of two channels.
+
+**The numbers are these sheets' own**: 1, 2, 3 down what is actually drawn.
+Not the Matrix Master's, which on a sheet showing 23 of a collection's 68
+styles would number them 1, 2, 4, 10, 16 — the Master's numbers with holes
+in, which nobody can read a column by.
+
+**They can be rearranged, and by default they follow Matrix Master.**
+
+- **Drag a card by its number strip** — the grip appears when you hover it.
+  Not by the picture: the picture opens on a click and the style on a
+  double-click, and a draggable frame would start a drag out of both.
+- Dragging renumbers **every style in that collection**, not just the ones
+  currently on screen. Styles hidden by a filter keep their place.
+- The block head then says **· arranged**, and offers **Matrix Master
+  order** to put the whole block back. Back to *following* it, not to a copy
+  of today's numbers — so a block you have reset keeps following the Master
+  as the Master changes.
+- **Undo**: ⌘Z (Ctrl+Z on Windows), or the Undo button on the block the last
+  move happened in. Twenty deep. It is an "oops", not a history — it is
+  forgotten when you change sheet, season or collection, and when you close
+  the page.
+
+**Photos.** Hover a frame for **Add photo**, or **Replace** where that
+colour already has one of its own. The first colour of a style shows the
+style's photograph until it is given one.
+
+**Asking for a photograph.** Open the style and use the **Mark** button
+above the picture. It is about the picture on screen, so pick the colour
+in the dropdown first — the first colour is the garment's own photograph,
+and marking that one is the same **NEED NEW PHOTO** flag the Matrix Master
+card shows. It is written the moment you press it; there is no Save.
+
+**Show colours with no channel recorded** lets in the colours nobody has
+said sell here. Every imported colourway is in that state until the
+channels are filled in, so a sheet that looks empty is usually unfilled
+rather than broken.
+
+### Shoot
+
+The same layout, listing the colours with **no photograph of their own**.
+It keeps the **Matrix Master's** numbers, because it is a list of work and
+the photographer carries the number back to the Master card to find the
+garment. For the same reason it cannot be rearranged — a card dragged into
+a place its number denies would be the sheet arguing with itself.
+
+Untick *Only the ones still to shoot* to see all of them.
+
+### Sales Historical
+
+Its own screen. Give it a **sales period**, an **SY threshold**, a **000
+wholesale threshold** and your name, and press **Run**. Past runs are filed
+below, each with print, export and delete.
+
+---
+
+## 4. Browse
+
+The list of every style in the season, to look one up. Search by style name
+or by colourway, open it, or delete it.
+
+**Delete removes the style and all of its colourways, BOM lines and
+measurements, and cannot be undone.** It asks first, and it is the one
+thing in PDM that no undo reaches.
+
+---
+
+## 5. Printing
+
+**Print** is in the bar on every sheet. It opens the sheet laid out for
+paper, with the same cards in the same arrangement — which is the point of
+arranging them on screen.
+
+Things that are on the screen but never on the paper: the drag grips, the
+hover buttons, the Undo and Matrix Master order buttons. Things that are on
+both: the bands, the highlights, the pens, the yarn and weight badges.
+
+---
+
+## 6. What lives somewhere else
+
+- **Colour work** — the Color Board, its own app at
+  color-board.pt-infashion.com. PDM has an older colour screen of its own
+  at `/colors` which still works, but the card on the front door goes to
+  the new app.
+- **The workbooks** are still in the project folder. They are what PDM was
+  loaded from, not what it writes back to. **Editing a workbook does not
+  change PDM**, and nothing PDM does changes a workbook.
+
+---
+
+## 7. The yarn and the weight
+
+On the availability sheets each photograph carries up to two badges:
+
+| the style's name holds | yarn | weight |
+|---|---|---|
+| `MERCER` | **MERCER** | *(nothing)* |
+| `COTTON` | *(nothing)* | CHUNKY or 1 PLY |
+| neither | **GRASSY** | CHUNKY or 1 PLY |
+
+**CHUNKY** where the name says so, **1 PLY** where it does not.
+
+All four are read off the **style name**. There is no field for any of them
+anywhere in PDM, and nothing to fill in — which also means **the way to
+change a badge is to change the name**. If a style is wrongly badged, its
+name is wrong.
+
+Cotton is not written on the card because it is about two thirds of every
+style there is, and a badge on nearly every photograph would stop the other
+two standing out. A mercer carries no weight because mercer comes one way.
+
+The chips on the bar filter by exactly the same rule.
+
+---
+
+## 8. Two marks that are allowed to disagree
+
+A card can say **EXACT REPEAT** and show **no circles**, and that is not a
+fault in the drawing. They answer different questions:
+
+- **EXACT REPEAT** — this product ran in **any** earlier season.
+- **the circles** — it sold on SY / on WHS 000 in **the same half of the
+  year, one year back**. S27's predecessor by that rule is S26, not F26.
+
+So a style that ran in F26 but not S26 is a repeat with nothing to draw.
+Across S27 that is 23 styles of 223.
+
+**This is under review** — see `mockups/README.md`. Nothing has been changed
+pending a decision on which rule the circles should follow.
+
+---
+
+## 9. Known gaps
+
+Things that are empty rather than broken, as of 3 December 2026:
+
+- **Yarn prices per style.** One style is linked to a material, so anything
+  downstream of raw material cost comes back blank. Weights, labour, admin,
+  duty and freight all calculate.
+- **Season rates for S25, F25, S26 and F26.** None are seeded, so costing
+  returns nothing for those four seasons however complete the style is.
+  S27 onward is fine.
+- **Most of the Matrix attribute columns.** They are editable but were never
+  imported, so many cards print with mostly blank rows.
+- **Measurements and trims.** Both tables exist and both are empty.
+- **Photographs.** Being filled in. A frame with a shirt outline in it has
+  no photograph yet; a frame with alt text in it means the photos are not
+  reaching your machine, which is a different problem — report that one.
+
+---
+
+## Where to read further
+
+| | |
+|---|---|
+| `mockups/README.md` | where the sheets get their look from, picture by picture |
+| `../README.md` | running it, rebuilding it, the ports |
+| `matrix-master.md` | what the Matrix Master workbook is, and what it holds |
+| `caveats.md` | what will bite |
+| `version.md` | what changed, and when |

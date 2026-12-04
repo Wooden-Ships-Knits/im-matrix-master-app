@@ -115,6 +115,13 @@ export const api = {
     request(`/api/matrix/${styleId}/colorway`, {
       method: 'PATCH', body: JSON.stringify({ color, highlight }),
     }),
+  // NEED NEW PHOTO on one COLOUR. The first colourway's picture is the
+  // garment's own, so that one is the style's flag — updateMatrix with
+  // needs_photo — and this is every other colour's.
+  colorwayNeedsPhoto: (styleId, color, needs_photo) =>
+    request(`/api/matrix/${styleId}/colorway`, {
+      method: 'PATCH', body: JSON.stringify({ color, needs_photo }),
+    }),
   updateMatrix: (styleId, fields) =>
     request(`/api/matrix/${styleId}`, {
       method: 'PATCH', body: JSON.stringify(fields),
@@ -124,6 +131,15 @@ export const api = {
   setMatrixOrder: (styleIds, clear = false) =>
     request('/api/matrix/order', {
       method: 'POST', body: JSON.stringify({ style_ids: styleIds, clear }),
+    }),
+
+  // The same, for one availability sheet's own running order. `sheet` is
+  // 'syav' or '000av'; clearing puts that sheet back to following the
+  // Matrix Master, which is where every block starts.
+  setAvOrder: (sheet, styleIds, clear = false) =>
+    request('/api/matrix/av-order', {
+      method: 'POST',
+      body: JSON.stringify({ sheet, style_ids: styleIds, clear }),
     }),
 
   // The Color Table: the yarn colours as a swatch board, grouped by palette.
