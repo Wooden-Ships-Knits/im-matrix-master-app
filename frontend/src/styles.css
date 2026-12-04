@@ -4928,3 +4928,27 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   .ci-line { grid-template-columns: 1fr; }
   .ci-note { grid-column: 1; }
 }
+
+/* ===================== Spec & Pola (pages/Spec.jsx) =====================
+   The list of the season's sheets. The editor's own styles are in
+   spec/builder.css, every class there prefixed sb-. */
+.sp-head { display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.sp-head .card-sub { max-width: 640px; }
+.sp-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.sp-filters { display: flex; gap: 10px; margin: 16px 0 12px; flex-wrap: wrap; }
+.sp-find { max-width: 340px; }
+.sp-show { width: auto; }
+.sp-table td { vertical-align: middle; }
+.sp-table .sp-group td { background: var(--inset) !important; font-weight: 600; font-size: 0.85rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sp-name { font-weight: 600; color: var(--text); text-decoration: none; }
+.sp-name:hover { text-decoration: underline; }
+.sp-code { font-variant-numeric: tabular-nums; color: var(--muted); }
+.sp-go { text-align: right; white-space: nowrap; }
+.sp-open { display: inline-block; padding: 4px 12px; font-size: 0.9rem; text-decoration: none; margin-left: 6px; }
+.sp-loose { margin-top: 20px; }
+.sp-error { color: var(--danger); }
+.sp-loading { padding: 24px 32px; }
+.sp-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 8px 16px; background: #FEF3C7; border-bottom: 1px solid #FCD34D; font-size: 0.92rem; }
+.sp-bar span { flex: 1; min-width: 240px; }
+.sp-bar-bad { background: var(--danger-soft); border-bottom-color: #EAD4D1; }
+.sp-bar .btn, .sp-bar .btn-ghost { padding: 5px 12px; font-size: 0.88rem; }

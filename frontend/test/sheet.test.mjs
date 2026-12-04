@@ -1176,6 +1176,8 @@ const PAGE_ROUTE = {
   // Margins (4 Dec): the season's margins and the checks against Excel,
   // reached from its card on the front door like every other board.
   'Margins.jsx': '/margins',
+  // Spec & Pola (4 Dec): one spec sheet per style, from its card too.
+  'Spec.jsx': '/spec',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1192,6 +1194,8 @@ const BARE_BAND = {
   'StyleEditor.jsx': ['/matrix'],
   // Its band holds its own two tabs (Margins | Data checks), not links.
   'Margins.jsx': [],
+  // Its band names the sheet open in it; the way back is the wordmark.
+  'Spec.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -2576,7 +2580,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 10, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 11, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3429,8 +3433,11 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(COLOURS, q),
                      ...matchBoards(INDEX_BOARDS, q)].map((b) => b.label);
 
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
-              'Sales Historical', 'Color Board', 'Browse', 'Margins'],
+              'Sales Historical', 'Color Board', 'Browse', 'Margins',
+              'Spec & Pola'],
    'an empty box shows every board, in its own order');
+is(hits('pola'), ['Spec & Pola'], 'and "pola" finds the spec sheets');
+is(hits('grading'), ['Spec & Pola'], 'as does the word the sizes come from');
 is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
 is(hits('landed'), ['Margins'], 'as does the word the costing is built to');
 is(hits('photos'), ['SY-AV', '000-AV', 'Shoot'],
