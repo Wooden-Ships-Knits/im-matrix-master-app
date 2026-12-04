@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   boxLegend, doubleLabel, fmtDay, fmtRelease, fmtSheetDate, headerDoubles, LEGEND, problemText,
-  splitByDate,
+  splitByDate, zoneBlocks,
 } from '../src/releasePlan.js';
 
 test('a day reads the same in every time zone', () => {
@@ -126,4 +126,15 @@ test('a collection is headed by the doubles that show most of the release', () =
     [[['/a1.jpg', '/a2.jpg'], 2], [['/b.jpg'], 1], [['/c.jpg'], 1]]);
   assert.deepEqual(got[0].people.map((x) => x.name), ['FLAG V TEE COTTON', 'LOBSTER ROLL']);
   assert.equal(got[2].people.find((x) => x.style_id === 9).here, false);
+});
+
+test('a double photo heads the styles in it, as on the sheet', () => {
+  const pair = (other) => ({ photo_url: `/pair-${other}.jpg`, shoot: 'S26', colours: [], with: [{ style_id: other, name: String(other), colours: [] }] });
+  const americana = { style_id: 5, name: 'AMERICANA V', double_photos: [] };
+  const tee = { style_id: 1, name: 'FLAG V TEE', double_photos: [pair(2), { photo_url: '/tee.jpg', shoot: 'S26', colours: [], with: [] }] };
+  const lobster = { style_id: 2, name: 'LOBSTER ROLL', double_photos: [pair(1)] };
+  const flag = { style_id: 3, name: 'FLAG CREW', double_photos: [{ photo_url: '/flag.jpg', shoot: 'S26', colours: [], with: [] }] };
+  const blocks = zoneBlocks([americana, tee, flag, lobster], new Set([1, 2, 3, 5]));
+  assert.deepEqual(blocks.map((b) => [b.ids, b.double && b.double.photos[0].photo_url]),
+    [[[1, 2], '/pair-1.jpg'], [[5], null], [[3], null]]);
 });

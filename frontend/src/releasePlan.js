@@ -178,3 +178,28 @@ export const headerDoubles = (styles = [], release = new Set()) => {
     .sort((a, b) => b.score - a.score || latest(b) - latest(a) || b.photos.length - a.photos.length
       || a.key.localeCompare(b.key));
 };
+
+// A collection laid out as the sheet lays it out: a double photo spans the
+// columns of the styles in it, side by side under it (FLAG V TEE and
+// LOBSTER ROLL under their picture), the pictures of most styles first;
+// then every other style on its own column, in the board's order, with no
+// picture over it — a double is two styles, so it heads two columns.
+// [{ double: group | null, ids: [style id, …] }]
+export const zoneBlocks = (styles = [], release = new Set()) => {
+  const groups = headerDoubles(styles, release);
+  const place = new Map(styles.map((s, i) => [s.style_id, i]));
+  const used = new Set();
+  const blocks = [];
+  groups.forEach((g) => {
+    const ids = g.people.map((x) => x.style_id).filter((id) => place.has(id) && !used.has(id));
+    if (ids.length < 2) return;
+    ids.sort((a, b) => place.get(a) - place.get(b)).forEach((id) => used.add(id));
+    blocks.push({ double: g, ids });
+  });
+  styles.forEach((s) => {
+    if (used.has(s.style_id)) return;
+    used.add(s.style_id);
+    blocks.push({ double: null, ids: [s.style_id] });
+  });
+  return blocks;
+};
