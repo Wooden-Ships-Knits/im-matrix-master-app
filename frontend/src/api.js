@@ -1,6 +1,10 @@
 import { readSession, writeSession, SESSION_EXPIRED } from './session.js';
 
-async function request(url, options = {}) {
+// `blob: true` hands back the body as a Blob instead of reading it as JSON:
+// a download has to carry the token like every other call (a plain link
+// gets 401), so it comes through here too rather than through a fetch of
+// its own.
+async function request(url, { blob = false, ...options } = {}) {
   // Every call carries the session if there is one. The server decides what
   // it is allowed to do — this only saves it having to ask.
   const token = readSession()?.token;
@@ -26,9 +30,21 @@ async function request(url, options = {}) {
   }
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
-    try { msg = (await res.json()).error || msg; } catch { /* keep default */ }
-    throw new Error(msg);
+    let code = null;
+    try {
+      const body = await res.json();
+      msg = body.error || msg;
+      code = body.code || null;
+    } catch { /* keep default */ }
+    // The status and the server's `code` ride along, for the pages that act
+    // on them rather than only showing the words (the Salesforce upload's
+    // uploads_off and job_running).
+    const err = new Error(msg);
+    err.status = res.status;
+    err.code = code;
+    throw err;
   }
+  if (blob) return res.blob();
   // 204 has no body, and asking for one throws. Handled here so a route that
   // returns nothing cannot tempt the next caller into its own bare fetch.
   if (res.status === 204) return null;
@@ -264,4 +280,67 @@ export const api = {
       `/api/styles/${id}/colorway-image?color=${encodeURIComponent(color)}`,
       { method: 'POST', body: form });
   },
+
+  // ---- The Salesforce upload (Browse → Salesforce upload) ----
+  // Operators only: every /api/sf route answers 403 to a guest. `season` is
+  // the season file's name (F27), `id` a batch folder (2026-12-04_101500).
+  // Jobs answer 202 with {job}; a second one in the season is 409
+  // job_running, and an upload while uploads are off is 403 uploads_off.
+  sfMe: () => request('/api/sf/me'),
+  sfBatches: (season) => request(`${sfRoot(season)}/batches`),
+  // No id: the newest batch.
+  sfBatch: (season, id) => request(`${sfRoot(season)}/batches/${id ? encodeURIComponent(id) : 'latest'}`),
+  sfRows: (season, id, params) => request(`${sfBatchUrl(season, id)}/rows?${sfQuery(params)}`),
+  sfValues: (season, id, params) => request(`${sfBatchUrl(season, id)}/values?${sfQuery(params)}`),
+  sfKeys: (season, id, params) => request(`${sfBatchUrl(season, id)}/keys?${sfQuery(params)}`),
+  sfIssues: (season, id, params) => request(`${sfBatchUrl(season, id)}/issues?${sfQuery(params)}`),
+  sfSkipped: (season, id, params) => request(`${sfBatchUrl(season, id)}/skipped?${sfQuery(params)}`),
+  // An xlsx of the batch, as a Blob. `name` may name a folder in the batch
+  // ("Step_1/Upload Product FALL.xlsx"), so each part is encoded on its own.
+  sfFile: (season, id, name) =>
+    request(`${sfBatchUrl(season, id)}/files/${name.split('/').map(encodeURIComponent).join('/')}`,
+      { blob: true }),
+  sfEditsXlsx: (season, id) => request(`${sfBatchUrl(season, id)}/edits.xlsx`, { blob: true }),
+  sfEdits: (season, id) => request(`${sfBatchUrl(season, id)}/edits`),
+  sfSaveEdit: (season, id, edit) =>
+    request(`${sfBatchUrl(season, id)}/edits`, { method: 'PUT', body: JSON.stringify(edit) }),
+  sfRevertEdit: (season, id, editId) =>
+    request(`${sfBatchUrl(season, id)}/edits/${encodeURIComponent(editId)}`, { method: 'DELETE' }),
+  sfEditLog: (season, params) => request(`${sfRoot(season)}/edit-log?${sfQuery(params)}`),
+  sfSelectedPreview: (season, id, keys) =>
+    request(`${sfBatchUrl(season, id)}/selected-preview`, {
+      method: 'POST', body: JSON.stringify({ keys }),
+    }),
+  sfUploadIm: (season, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request(`${sfRoot(season)}/im`, { method: 'POST', body: form });
+  },
+  sfRebuild: (season) => request(`${sfRoot(season)}/rebuild`, { method: 'POST' }),
+  sfRetryDryRun: (season, id) =>
+    request(`${sfBatchUrl(season, id)}/retry-dry-run`, { method: 'POST' }),
+  // `confirm` is the operator's yes in the confirm dialog; the server refuses
+  // an upload without it. `keys` go with part "selected" only.
+  sfUpload: (season, id, part, keys) =>
+    request(`${sfBatchUrl(season, id)}/upload`, {
+      method: 'POST',
+      body: JSON.stringify(part === 'selected' ? { part, keys, confirm: true } : { part, confirm: true }),
+    }),
+  sfJob: (jobId) => request(`/api/sf/jobs/${encodeURIComponent(jobId)}`),
+  sfJobs: (season) => request(`${sfRoot(season)}/jobs`),
 };
+
+function sfRoot(season) {
+  return `/api/sf/${encodeURIComponent(season)}`;
+}
+
+function sfBatchUrl(season, id) {
+  return `${sfRoot(season)}/batches/${encodeURIComponent(id)}`;
+}
+
+// Empty and false are left out: the server reads a missing parameter as its
+// default, and "edited=false" would be one more thing to parse.
+function sfQuery(params = {}) {
+  return new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v !== '' && v != null && v !== false));
+}
