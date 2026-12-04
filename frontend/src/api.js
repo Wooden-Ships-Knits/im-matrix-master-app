@@ -59,6 +59,18 @@ export const api = {
   // Every name this style and its colourways have gone by.
   nameHistory: (id) => request(`/api/styles/${id}/names`),
   costing: (id) => request(`/api/styles/${id}/costing`),
+  // Read only (migration 0039): one style's chain per size and finishing, the
+  // season's margin board, and the app held against Excel.
+  costingStyle: (id) => request(`/api/costing/style/${id}`),
+  // The chain as it would be if the form were saved: the server runs the
+  // save and rolls it back, so nothing is kept.
+  costingPreview: (id, data) => request(`/api/costing/preview/${id}`, {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  costingSeason: (code) => request(`/api/costing/season/${encodeURIComponent(code)}`),
+  costingChecks: (season) =>
+    request(`/api/costing/checks${season ? `?season=${encodeURIComponent(season)}` : ''}`),
+  costingSeasons: () => request('/api/costing/seasons'),
 
   // The same garment in other seasons, and the links that say so.
   related: (id) => request(`/api/styles/${id}/related`),

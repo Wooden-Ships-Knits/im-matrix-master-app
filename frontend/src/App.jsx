@@ -53,6 +53,7 @@ const Matrix = lazyPage(() => import('./pages/Matrix.jsx'));
 const Design = lazyPage(() => import('./pages/Design.jsx'));
 const ColorTable = lazyPage(() => import('./pages/ColorTable.jsx'));
 const PrintSheet = lazyPage(() => import('./pages/PrintSheet.jsx'));
+const Margins = lazyPage(() => import('./pages/Margins.jsx'));
 
 /**
  * The floor under lazy(): without a boundary, a chunk that cannot be
@@ -156,6 +157,7 @@ export default function App() {
             <Route path="/colors" element={<ColorTable />} />
             <Route path="/print" element={<PrintSheet />} />
             <Route path="/edit/:id" element={<StyleEditor />} />
+            <Route path="/margins" element={<Margins />} />
           </Routes>
         </Suspense>
       </ChunkBoundary>
