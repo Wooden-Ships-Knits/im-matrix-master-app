@@ -4,9 +4,9 @@ import { Printer, Search, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useToast } from '../components/ui.jsx';
 import {
-  boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey,
+  boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey, zoneBlocks,
 } from '../releasePlan.js';
-import DoublePhotos, { DoubleHeader } from './DoublePhotos.jsx';
+import DoublePhotos, { DoubleHead } from './DoublePhotos.jsx';
 
 /**
  * The planning board: the season's SY-AV styles on the left, the Marketing
@@ -451,12 +451,9 @@ export default function ReleaseBoard({ season, onChanged }) {
                   return (
                     <div key={c || '-'} role={zones.length > 1 ? 'tabpanel' : undefined} {...zoneProps(r.key, c)}>
                       {zones.length === 1 && <div className="rpb-zone-name">{zoneName(c)}</div>}
-                      <DoubleHeader styles={items.map((p) => byId[p.style_id]).filter(Boolean)}
-                        release={releaseIds} />
-                      <ul className="rpb-sheet">
-                        {items.map((p) => {
+                      <ZoneBlocks items={items} byId={byId} release={releaseIds}
+                        column={(p) => {
                           const s = byId[p.style_id];
-                          if (!s) return null;
                           return (
                             <StyleColumn key={p.style_id} s={s} gone={p.gone}
                               releaseKey={p.release_key} marks={marks}
@@ -467,8 +464,7 @@ export default function ReleaseBoard({ season, onChanged }) {
                               onDragStart={(e) => startDrag(e, p.style_id, p.release_key)}
                               onRemove={() => remove(p.style_id, p.release_key)} />
                           );
-                        })}
-                      </ul>
+                        }} />
                       {items.length === 0 && <div className="rpb-drop">Drop styles here</div>}
                     </div>
                   );
@@ -560,6 +556,27 @@ function StyleColumn({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDra
   );
 }
 
+// A collection as the sheet lays it out: blocks of styles, each under its
+// double photo (releasePlan.js, zoneBlocks), side by side and wrapping.
+// When none of them has a double photo, no row for them at all.
+function ZoneBlocks({ items, byId, release, column, printOnly = false }) {
+  const placed = items.filter((p) => byId[p.style_id]);
+  const byStyle = new Map(placed.map((p) => [p.style_id, p]));
+  const blocks = zoneBlocks(placed.map((p) => byId[p.style_id]), release);
+  const heads = blocks.some((b) => b.double);
+  return (
+    <div className="rpb-blocks">
+      {blocks.map((b) => (
+        <div key={b.ids.join('-')} className={`rpb-block${heads ? '' : ' no-head'}`}
+          style={{ '--n': b.ids.length }}>
+          {heads && <DoubleHead group={b.double} printOnly={printOnly} />}
+          <ul className="rpb-block-cols">{b.ids.map((id) => column(byStyle.get(id)))}</ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // A release on paper, as the sheet's tab printed: its title, the legend,
 // LAST UPDATE and PRINT DATE, then every collection with its styles.
 function ReleasePrint({ release: r, at, season, inZone, byId, marks }) {
@@ -584,12 +601,10 @@ function ReleasePrint({ release: r, at, season, inZone, byId, marks }) {
         return (
           <section key={c || '-'} className="rp-print-zone">
             {r.collections.length > 0 && <h2>{c || 'No collection'}</h2>}
-            <DoubleHeader styles={items.map((p) => byId[p.style_id])} release={releaseIds} max={4} printOnly />
-            <ul className="rpb-sheet">
-              {items.map((p) => (
+            <ZoneBlocks items={items} byId={byId} release={releaseIds} printOnly
+              column={(p) => (
                 <StyleColumn key={p.style_id} s={byId[p.style_id]} releaseKey={r.key} marks={marks} printOnly />
-              ))}
-            </ul>
+              )} />
           </section>
         );
       })}

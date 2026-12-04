@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import PhotoViewer from '../components/PhotoViewer.jsx';
-import { doubleLabel, headerDoubles } from '../releasePlan.js';
+import { doubleLabel } from '../releasePlan.js';
 
 /**
  * A style's double photos: the shoot's pictures of two styles or more (or
@@ -49,58 +49,39 @@ export default function DoublePhotos({ style, max = 4 }) {
 const inColours = (p) => (p.colours?.length ? `${p.name} in ${p.colours.join(' and ')}` : p.name);
 
 /**
- * The double photos over a collection, as the sheet has its pictures of
- * two models above the styles: large, marked D, one per pair of styles and
- * colours (a burst of frames shows its first, and how many there are), the
- * pairs showing the most of the release first (releasePlan.js,
- * headerDoubles). A click shows it full size; "+N more" opens every frame.
- * On paper, the first `max` pairs and nothing to click.
+ * The double photo heading a block of styles (releasePlan.js, zoneBlocks),
+ * as the sheet's picture of two models heads their columns: marked D; a
+ * burst of frames steps through with ‹ ›; a click shows it full size. No
+ * double: an empty cell, so the colours below still line up. On paper, the
+ * first frame and nothing to click.
  */
-export function DoubleHeader({ styles, release, max = 6, printOnly = false }) {
-  const [open, setOpen] = useState(null);
-  const [all, setAll] = useState(false);
-  const groups = headerDoubles(styles, release);
-  if (!groups.length) return null;
-  const tiles = all && !printOnly
-    ? groups.flatMap((g) => g.photos.map((p) => ({ ...p, people: g.people, frames: 1 })))
-    : groups.slice(0, max).map((g) => ({ ...g.photos[0], people: g.people, frames: g.photos.length }));
-  const total = groups.reduce((n, g) => n + g.photos.length, 0);
+export function DoubleHead({ group, printOnly = false }) {
+  const [at, setAt] = useState(0);
+  const [open, setOpen] = useState(false);
+  if (!group) return <div className="rpb-dh is-empty" aria-hidden="true" />;
+  const frames = group.photos;
+  const cur = frames[at % frames.length];
+  const label = group.people.map(inColours).join(', with ');
+  const step = (n) => setAt((i) => (i + n + frames.length) % frames.length);
   return (
-    <div className="rpb-dhead" aria-label="Double photos">
-      <ul>
-        {tiles.map((d) => (
-          <li key={d.photo_url}>
-            <button type="button" className="rpb-dhead-photo" disabled={printOnly}
-              title={d.people.map(inColours).join(', with ')} onClick={() => setOpen(d)}>
-              <img src={d.photo_url} alt="" loading={printOnly ? 'eager' : 'lazy'} draggable="false" />
-              <b className="rp-d" aria-hidden="true">D</b>
-              {d.frames > 1 && <span className="rpb-dhead-frames">{d.frames} frames</span>}
-            </button>
-            <span className="rpb-dhead-who">
-              {d.people.map((p) => (
-                <span key={p.style_id} className={p.here ? undefined : 'is-elsewhere'}>{inColours(p)}</span>
-              ))}
-              {d.shoot && <em>{d.shoot} shoot</em>}
-            </span>
-          </li>
-        ))}
-        {!printOnly && !all && total > tiles.length && (
-          <li className="rpb-dhead-more">
-            <button type="button" onClick={() => setAll(true)}>
-              All {total} double photos
-            </button>
-          </li>
-        )}
-        {!printOnly && all && (
-          <li className="rpb-dhead-more">
-            <button type="button" onClick={() => setAll(false)}>Fewer</button>
-          </li>
-        )}
-      </ul>
+    <div className="rpb-dh">
+      <button type="button" className="rpb-dh-photo" disabled={printOnly} title={label}
+        onClick={() => setOpen(true)}>
+        <img src={cur.photo_url} alt={`Double photo: ${label}`} loading={printOnly ? 'eager' : 'lazy'}
+          draggable="false" />
+        <b className="rp-d" aria-hidden="true">D</b>
+      </button>
+      {!printOnly && frames.length > 1 && (
+        <div className="rpb-dh-step">
+          <button type="button" aria-label="Previous frame" onClick={() => step(-1)}>‹</button>
+          <span>{(at % frames.length) + 1}/{frames.length}</span>
+          <button type="button" aria-label="Next frame" onClick={() => step(1)}>›</button>
+        </div>
+      )}
       {open && (
-        <PhotoViewer src={open.photo_url}
-          label={`Double photo${open.shoot ? ` (${open.shoot} shoot)` : ''} — ${open.people.map(inColours).join(', with ')}`}
-          onClose={() => setOpen(null)} />
+        <PhotoViewer src={cur.photo_url}
+          label={`Double photo${cur.shoot ? ` (${cur.shoot} shoot)` : ''} — ${label}`}
+          onClose={() => setOpen(false)} />
       )}
     </div>
   );
