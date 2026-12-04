@@ -278,3 +278,260 @@ export function bomLines(row = {}) {
 
 /** Is this a BOM column (shown in the BOM list rather than among the details)? */
 export const isBomColumn = (column) => /^BOM\d+(QTY)?__C$/.test(column);
+
+// ---- findings ----
+
+export const LEVELS = [
+  { level: 'BERAT', label: 'Blocking', note: 'These hold the batch: fix them in the IM, then Process again.' },
+  { level: 'PERINGATAN', label: 'Warnings', note: 'Recorded only; they do not stop an upload.' },
+];
+
+// The IM check's codes stay as they are (spec D7); this says what each means.
+export const FINDINGS = {
+  BENANG_X_TANPA_PERSEN: 'A yarn with Y% = X is sent with quantity 0: its weight is already in another slot of the same colour.',
+  BOM_LEBIH_DARI_BATAS: 'The BOM has more slots filled than Salesforce has fields for; the extra ones are not sent.',
+  BOM_SWATCH_TANPA_QTY: "A swatch BOM quantity could not be read (Y% must be '=kg/SWATCH WEIGHT' or a number); it is left empty.",
+  BUKAN_XLSX: 'The IM is not an .xlsx file.',
+  COLLECTION_TIDAK_ADA: 'A collection named in the season settings is not in the IM.',
+  DAFTAR_SAMPLE_BELUM_ADA: 'There is no reps sample list yet, so no sample products are made.',
+  DAFTAR_SAMPLE_RUSAK: 'The reps sample list cannot be read.',
+  FINISHING_DUA_BLOK_BEDA: 'Both finishing blocks are chosen, with different values.',
+  FINISHING_KOSONG: "The style's FINAL FINISHING CATEGORY is empty, so FINISHINGCATEGORY__C is sent empty.",
+  FINISHING_TIDAK_DIKENAL: 'FINAL FINISHING CATEGORY is neither FAF nor FAH; it is not used.',
+  GAUGE_TIDAK_DIKENAL: 'The gauge has no knitting-time (LT_K*) field; it is left empty.',
+  HARGA_BUKAN_ANGKA: 'The price is not a number.',
+  HEADER_TIDAK_ADA: 'The header row was not found in the IM sheet.',
+  HEADER_TIDAK_DIKENAL: 'A group header in the IM is not in the season settings (add it as a collection or subgroup).',
+  INPUT_RUSAK: 'The IM file cannot be opened.',
+  INPUT_TIDAK_ADA: 'The IM file was not found.',
+  INPUT_TIDAK_JELAS: 'Exactly one IM file is needed.',
+  KANCING_RESLETING_ENDS_SALAH: 'Buttons and zippers are counted from ENDS, which must be a whole number.',
+  KOLOM_GANDA: 'A column appears more than once in the IM.',
+  KOLOM_TIDAK_ADA: 'A required column is missing from the IM.',
+  KOLOM_WAJIB_KOSONG: 'A required cell is empty (the product code, or WS TAG COLOR).',
+  LINK_TANPA_KOLOM: 'The gauge has no LINK time field; it is left empty.',
+  LT_DARI_NILAI: "A time cell holds a value instead of the '(minutes/60)*…' formula; the minutes are worked back from the value.",
+  LT_FIN_FAH_KOSONG: 'The FAH block follows the FAF times, but they are missing; LT_FIN__C is left empty.',
+  LT_TIDAK_TERBACA: 'A process time cannot be read; it is left empty.',
+  NAMA_RUSAK: "DESCRIPTION is not in the form 'STYLE - SIZE'.",
+  PENANDA_AKHIR_TIDAK_ADA: 'The end marker was not found, so the whole sheet was read.',
+  PRICEBOOK: 'A pricebook in Salesforce is missing, inactive or duplicated, and the upload cannot fix it by itself.',
+  PRODUK_DI_DUA_COLLECTION: 'The product is in two collections; it goes into the templates of each.',
+  PRODUK_GANDA_BEDA_NILAI: 'The same NAME appears more than once with different values.',
+  PRODUK_GANDA_DIGABUNG: 'The same NAME appears more than once with the same values; the rows are merged.',
+  PRODUK_TANPA_HARGA: 'No price: the product is left out of Step 2 and Step 3.',
+  PRODUK_TANPA_SUBGROUP: 'Product rows sit directly above a collection label, without a subgroup.',
+  REPS_SHOPIFY_ONLY: 'A Shopify Only product is on the reps sample list; its sample is made and priced like a 000 product.',
+  SAMPLE_DARI_BARIS_DAFTAR: 'A reps sample was taken from the rows named in the sample list.',
+  SAMPLE_GANDA: 'A colour on the sample list matches more than one product.',
+  SAMPLE_TIDAK_KETEMU: 'An entry of the reps sample list was not found in the IM.',
+  SHEET_TIDAK_ADA: "The IM has no sheet with the season's name.",
+  SKU_GANDA: 'The same SKU is used by different products.',
+  STATUS_BEDA_PRODUK: 'A status row closes a different product.',
+  STATUS_KOSONG: 'The WHS column is empty, so the warehouse status cannot be decided.',
+  SUBGROUP_SALAH_COLLECTION: 'A subgroup sits under a different collection than the season settings say.',
+  TANPA_COLLECTION: 'Product rows have no collection label below them.',
+  UKURAN_TIDAK_DIKENAL: 'The size is not one the upload knows.',
+  WHS_TIDAK_DIKENAL: 'The WHS column holds something other than 000, BOTH or SY.',
+};
+
+export const findingText = (code) => FINDINGS[code] || 'A finding of the IM check (see the validation report).';
+
+/**
+ * The findings to list, from …/issues `counts` ({BERAT: {CODE: n}, …}) and
+ * the batch's blocking codes. PRICEBOOK blocks without being a finding of
+ * the IM check, so it is added from the batch.
+ */
+export function findingGroups(counts = {}, blocking = []) {
+  return LEVELS.map(({ level, label, note }) => {
+    const codes = Object.entries(counts[level] || {})
+      .map(([code, n]) => ({ code, count: n, text: findingText(code), fromIm: true }));
+    if (level === 'BERAT' && blocking.includes('PRICEBOOK') && !codes.some((c) => c.code === 'PRICEBOOK')) {
+      codes.push({ code: 'PRICEBOOK', count: null, text: findingText('PRICEBOOK'), fromIm: false });
+    }
+    codes.sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.code.localeCompare(b.code));
+    return { level, label, note, codes };
+  }).filter((g) => g.codes.length);
+}
+
+// ---- the engine's messages, in English ----
+
+const PRICEBOOK_STATUS = {
+  ada: 'found', 'ada, tidak aktif': 'inactive', 'belum ada': 'missing',
+  dibuat: 'created', dobel: 'duplicate', 'gagal dibuat': 'could not be created',
+};
+const pricebookStatus = (word) => PRICEBOOK_STATUS[word] || word;
+
+const LABEL = { Harga: 'Price', 'Status gudang': 'Status', Nama: 'Name' };
+const label = (word) => LABEL[word] || word;
+const status = (word) => batchStatus(word).toLowerCase();
+
+const LOGIN_REFUSED = /SalesforceAuthenticationFailed|INVALID_LOGIN|authentication failure/i;
+
+// A message that wraps others comes first, so the inner ones are each
+// translated on their own; then the whole sentences.
+const RULES = [
+  // a build that stopped: its blocking findings, then where to read more
+  [/^Build tidak bisa jalan \(lihat laporan_validasi\.xlsx\)$/,
+    () => 'The IM could not be built (see the validation report)'],
+  [/^(.+) \(lihat laporan_validasi\.xlsx\)$/s,
+    (m) => `${m[1].split('; ').map(englishMessage).join('; ')} (see the validation report)`],
+  // the build
+  [/^File IM harus \.xlsx: (.+)$/, (m) => `The IM must be an .xlsx file: ${m[1]}`],
+  [/^File IM tidak ditemukan: (.+)$/, (m) => `The IM file was not found: ${m[1]}`],
+  [/^File IM tidak bisa dibuka \((.+?)\): (.+)$/, (m) => `The IM file cannot be opened (${m[1]}): ${m[2]}`],
+  [/^Sheet '(.+?)' tidak ada di (.+?)\. Sheet yang ada: (.*)$/,
+    (m) => `The IM has no sheet '${m[1]}' (${m[2]} has: ${m[3]})`],
+  [/^Baris header \(berisi (.+?) dan (.+?)\) tidak ditemukan di (\d+) baris pertama sheet '(.+)'$/,
+    (m) => `No header row (with ${m[1]} and ${m[2]}) in the first ${m[3]} rows of sheet '${m[4]}'`],
+  [/^Kolom wajib tidak ditemukan di IM: (.+)$/, (m) => `Required columns missing from the IM: ${m[1]}`],
+  [/^Subgroup '(.+?)' ada di bawah collection '(.+?)' \(baris (\d+)\), tapi di pengaturan season masuk (.+)$/,
+    (m) => `Subgroup '${m[1]}' sits under collection '${m[2]}' (row ${m[3]}), but the season settings put it in ${m[4]}`],
+  [/^Header grup '(.+?)' di baris (\d+) tidak ada di pengaturan season \((.+?)\); tambahkan sebagai collection atau subgroup$/,
+    (m) => `Group header '${m[1]}' (row ${m[2]}) is not in the season settings (${m[3]}); add it as a collection or subgroup`],
+  [/^Input\/ harus berisi tepat 1 file \.xlsx/, () => 'Exactly one IM file is needed'],
+  // the blocking findings, which also lead the batch's error when the build stops
+  [/^Kolom '(.+?)' \((.+?)\) ada di (\d+) tempat: (.+?)\. Sementara dipakai (\S+)\. Pilih yang benar di pengaturan season, (.+)$/,
+    (m) => `Column '${m[1]}' (${m[2]}) is in ${m[3]} places: ${m[4]}. ${m[5]} is used for now; pick the right one in the season settings, ${m[6].replace(/^mis\. /, 'e.g. ').replace(' untuk kolom ', ' for column ')}`],
+  [/^DESCRIPTION tidak berformat 'STYLE - SIZE': (.+)$/, (m) => `DESCRIPTION is not in the form 'STYLE - SIZE': ${m[1]}`],
+  [/^WS TAG COLOR kosong \(dan bukan baris status\): (.+)$/,
+    (m) => `WS TAG COLOR is empty (and this is not a status row): ${m[1]}`],
+  [/^Baris status '(.+?)' \(baris (\d+)\) menutup produk lain$/,
+    (m) => `Status row '${m[1]}' (row ${m[2]}) closes a different product`],
+  [/^Ukuran '(.+?)' tidak dikenal \(harus (.+?)\): (.+)$/, (m) => `Unknown size '${m[1]}' (must be ${m[2]}): ${m[3]}`],
+  [/^Kolom WHS berisi '(.+?)' \(dikenal: 000, BOTH, SY\); status gudang tidak bisa ditentukan$/,
+    (m) => `The WHS column holds '${m[1]}' (known: 000, BOTH, SY); the warehouse status cannot be decided`],
+  [/^Kolom WHS berisi '(.+?)' \(dikenal: 000, BOTH, SY\); dipakai status baris$/,
+    (m) => `The WHS column holds '${m[1]}' (known: 000, BOTH, SY); the status row is used`],
+  [/^Kolom WHS \(setelah WS TAG COLOR\) kosong; status gudang tidak bisa ditentukan$/,
+    () => 'The WHS column (after WS TAG COLOR) is empty; the warehouse status cannot be decided'],
+  [/^(\d+) baris produk tidak punya label collection di bawahnya \(baris (.+?)\); tidak diproses$/,
+    (m) => `${m[1]} product rows have no collection label below them (rows ${m[2]}); they are left out`],
+  [/^Collection '(.+?)' dari pengaturan tidak ditemukan di IM$/,
+    (m) => `Collection '${m[1]}' from the season settings is not in the IM`],
+  [/^Kode produk tidak lengkap, kolom kosong: (.+)$/, (m) => `The product code is incomplete; empty: ${m[1]}`],
+  [/^Harga bukan angka: (.+)$/, (m) => `The price is not a number: ${m[1]}`],
+  [/^NAME sama muncul (\d+)x dengan nilai berbeda di: (.+?); baris Excel (.+?)\. Template memakai baris pertama$/,
+    (m) => `The same NAME appears ${m[1]} times with different ${m[2]}; Excel rows ${m[3]}. The first row is used`],
+  [/^SKU (.+?) dipakai (\d+) NAME berbeda: (.+)$/, (m) => `SKU ${m[1]} is used by ${m[2]} different NAMEs: ${m[3]}`],
+  // the dry-run and the pricebooks
+  [/^Dry-run gagal: (.+)$/s, (m) => (LOGIN_REFUSED.test(m[1])
+    ? 'Salesforce refused the login: the password or security token may have changed. The batch is unchanged; Retry dry-run once it is fixed.'
+    : `The dry-run against Salesforce failed: ${m[1]}`)],
+  [/^Pricebook bermasalah: (.+)$/, (m) => `Pricebook problem: ${m[1].split('; ')
+    .map((p) => p.replace(/^(.*): (.+)$/, (_, book, word) => `${book}: ${pricebookStatus(word)}`)).join('; ')}`],
+  [/^Pricebook belum siap: (.+)$/, (m) => `The pricebooks are not ready: ${m[1].split('; ')
+    .map((p) => p.replace(/^(.*?) (ada, tidak aktif|belum ada|dobel|gagal dibuat)$/, (_, book, word) => `${book} ${pricebookStatus(word)}`))
+    .join('; ')}`],
+  [/^pricebook belum siap$/, () => 'the pricebooks are not ready'],
+  // one thing at a time
+  [/^Batch sedang dibuat, tunggu sebentar$/, () => 'A batch is being built; wait a moment'],
+  [/^Batch sedang dipakai, coba lagi$/, () => 'The batch is busy; try again'],
+  [/^Upload sedang berjalan; batch baru dibuat setelah upload selesai$/,
+    () => 'An upload is running; make the new batch after it ends'],
+  [/^Upload sedang berjalan; dry-run diulang setelah upload selesai$/,
+    () => 'An upload is running; retry the dry-run after it ends'],
+  [/^Upload atau pembuatan batch lain sedang berjalan; tunggu sebentar$/,
+    () => 'Another upload or batch build is running; wait a moment'],
+  [/^Hanya batch terbaru yang bisa dry-run ulang$/, () => 'Only the newest batch can retry its dry-run'],
+  [/^Batch berstatus (\S+); dry-run tidak perlu diulang$/,
+    (m) => `The batch is ${status(m[1])}; its dry-run does not need a retry`],
+  // edits
+  [/^Hanya batch terbaru yang bisa diedit$/, () => 'Only the newest batch can be edited'],
+  [/^Batch berstatus (\S+); tidak bisa diedit$/, (m) => `The batch is ${status(m[1])}; it cannot be edited`],
+  [/^Upload reps sample sedang berjalan; batch tidak bisa diedit$/,
+    () => 'A reps sample upload is running; the batch cannot be edited'],
+  [/^Upload terpilih sedang berjalan; batch tidak bisa diedit$/,
+    () => 'An upload of selected products is running; the batch cannot be edited'],
+  [/^Edit (\S+) tidak bisa dibatalkan: (.+) — batalkan dulu edit yang bergantung padanya$/,
+    (m) => `Edit ${m[1]} cannot be reverted: ${englishMessage(m[2])}; revert the edit that depends on it first`],
+  [/^Edit (\S+) tidak ada$/, (m) => `Edit ${m[1]} no longer exists`],
+  [/^Batch (\S+) tidak ada$/, (m) => `Batch ${m[1]} does not exist`],
+  [/^(.+) harus TRUE atau FALSE$/, (m) => `${label(m[1])} must be TRUE or FALSE`],
+  [/^(.+) tidak boleh kosong$/, (m) => `${label(m[1])} cannot be empty`],
+  [/^(.+) harus salah satu dari: (.+)$/, (m) => `${label(m[1])} must be one of: ${m[2]}`],
+  [/^(.+) harus berupa angka$/, (m) => `${label(m[1])} must be a number`],
+  [/^(.+) tidak boleh negatif$/, (m) => `${label(m[1])} cannot be negative`],
+  [/^(.+) harus lebih dari 0$/, (m) => `${label(m[1])} must be more than 0`],
+  [/^(.+) maksimal (\d+) karakter \((\d+) diisi\)$/,
+    (m) => `${label(m[1])} can have at most ${m[2]} characters (${m[3]} given)`],
+  [/^Produk (.+) tidak ada di batch ini$/, (m) => `Product ${m[1]} is not in this batch`],
+  [/^Nama (.+) sudah dipakai produk lain di collection (.+)$/,
+    (m) => `The name ${m[1]} is already used by another product in collection ${m[2]}`],
+  [/^Kolom (\S+) tidak ada di (\S+)$/, (m) => `Column ${m[1]} is not in ${m[2]}`],
+  [/^Kolom (\S+) tidak bisa diedit$/, (m) => `Column ${m[1]} cannot be edited`],
+  [/^Kolom (\S+) tidak ada$/, (m) => `Column ${m[1]} does not exist`],
+  [/^Pilih baris pricebook yang diedit$/, () => 'Choose the pricebook row to edit'],
+  [/^Baris (\S+) (.*) untuk (.+) tidak ada$/, (m) => `${m[3]} has no ${m[1]} row ${m[2]}`.replace(/\s+/g, ' ')],
+  // uploads
+  [/^Batch ini sudah usang; hanya batch terbaru yang bisa di-upload$/,
+    () => 'This batch is outdated; only the newest batch can be uploaded'],
+  [/^Upload lain di batch ini sedang berjalan$/, () => 'Another upload of this batch is running'],
+  [/^Upload terpilih tidak bisa: (.+)$/,
+    (m) => `The selected products cannot be uploaded: ${englishMessage(m[1])}`],
+  [/^Pilih minimal satu produk$/, () => 'Select at least one product'],
+  [/^(\d+) produk tidak ada di batch ini: (.+)$/, (m) => `${m[1]} products are not in this batch: ${m[2]}`],
+  [/^Upload terpilih ditahan: (.+)$/, (m) => `The selected upload is held: ${m[1]}`],
+  [/^(\d+) produk terpilih bermasalah berat \((.+)\); hapus dari pilihan atau perbaiki di IM$/,
+    (m) => `${m[1]} selected products have a blocking finding (${m[2]}); untick them or fix them in the IM`],
+  [/^File IM di batch tidak ada; buat batch baru$/, () => "The batch's IM file is missing; make a new batch"],
+  [/^File IM di batch berubah setelah direview; buat batch baru$/,
+    () => "The batch's IM file changed after the review; make a new batch"],
+  [/^Batch berstatus (\S+); tidak bisa di-upload(?:: (.+))?$/s,
+    (m) => `The batch is ${status(m[1])}; it cannot be uploaded${m[2] ? `: ${englishMessage(m[2])}` : ''}`],
+  [/^Upload reps sample sedang berjalan; tunggu sampai selesai$/,
+    () => 'A reps sample upload is running; wait until it ends'],
+  [/^Upload terpilih sedang berjalan; tunggu sampai selesai$/,
+    () => 'An upload of selected products is running; wait until it ends'],
+  [/^(.+) masih WIP: aturan produknya belum final, upload ke Salesforce belum dibuka$/,
+    (m) => `${m[1]} is work in progress: its product rules are not final, so uploads to Salesforce are not open yet`],
+  [/^Upload berhenti: (.+)$/s, (m) => `The upload stopped: ${englishMessage(m[1])}`],
+  [/^Upload selesai tapi log gagal disimpan: (.+)$/s,
+    (m) => `The upload finished, but its log could not be saved: ${m[1]}`],
+  [/^Upload terputus di tengah jalan \(proses berhenti\)$/,
+    () => 'The upload was interrupted (the process stopped)'],
+];
+
+/**
+ * An engine message in English. A message this does not know is shown as
+ * the engine wrote it rather than hidden: an untranslated sentence is
+ * better than a page that says nothing went wrong.
+ */
+export function englishMessage(text) {
+  let message = String(text ?? '').trim();
+  // An upload attempt keeps its error as Python's repr: BatchError('…').
+  const repr = /^[A-Za-z_]+\((['"])([\s\S]*)\1\)$/.exec(message);
+  if (repr) message = repr[2];
+  for (const [pattern, english] of RULES) {
+    const m = pattern.exec(message);
+    if (m) return english(m);
+  }
+  return message;
+}
+
+// Why the dry-run skipped a row (its log's AKSI: "dilewati (…)").
+const SKIPS = [
+  [/^SKU \+ Family dobel di IM$/, () => 'SKU + Family appear twice in the IM'],
+  [/^dobel di Salesforce$/, () => 'The product is twice in Salesforce'],
+  [/^sudah diambil alih oleh (.+)$/, (m) => `Already taken over by ${m[1]}`],
+  [/^SKU sudah ada di Family lain: (.+)$/, (m) => `The SKU already exists in another Family: ${m[1]}`],
+  [/^angka di luar batas field: (.+)$/, (m) => `A number does not fit its Salesforce field: ${m[1]}`],
+  [/^produk tidak ada di Step 1$/, () => 'The product is not in Step 1'],
+  [/^harga standard tidak ada$/, () => 'There is no standard price'],
+  [/^pricebook (.+) tidak ada$/, (m) => `Pricebook ${m[1]} does not exist`],
+  [/^harga dobel di Salesforce$/, () => 'The price is twice in Salesforce'],
+  [/^Additional Product Info dobel di Salesforce$/, () => 'Additional Product Info is twice in Salesforce'],
+];
+
+export function skipReason(action) {
+  const inner = /^dilewati \((.*)\)$/s.exec(String(action ?? ''));
+  if (!inner) return String(action ?? '');
+  for (const [pattern, english] of SKIPS) {
+    const m = pattern.exec(inner[1]);
+    if (m) return english(m);
+  }
+  return inner[1];
+}
+
+/** The step a log row names ('1 Product2'), as the page names it. */
+export const stepLabel = (logStep) => (STEPS.find((s) => s.log === logStep) || {}).label || logStep || '';

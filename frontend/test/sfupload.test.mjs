@@ -218,6 +218,106 @@ is([sf.sortParam({ column: 'NAME', dir: 'desc' }), sf.sortParam(null)], ['NAME:d
 is(sf.bomLines({ BOM1__C: 'Y1 RED', BOM1QTY__C: 0.25, BOM2__C: '', BOM3__C: 'XBP4', BOM3QTY__C: 6 }),
   [{ slot: 1, item: 'Y1 RED', qty: '0.25' }, { slot: 3, item: 'XBP4', qty: '6' }], 'BOM 1–40: the filled slots');
 is([sf.isBomColumn('BOM12QTY__C'), sf.isBomColumn('BOMLM__C')], [true, false], 'BOM n, not the label BOMs');
+console.log('\n-- findings --');
+// Every code the IM check can raise has an English explanation (spec D7).
+const pyCodes = new Set();
+for (const f of fs.readdirSync('backend/im2sf').filter((n) => n.endsWith('.py'))) {
+  const src = read(`backend/im2sf/${f}`);
+  for (const m of src.matchAll(/\.(?:add|fatal)\(\s*(?:(?:BERAT|PERINGATAN|level)\s*,\s*)?"([A-Z][A-Z0-9_]+)"/g)) {
+    pyCodes.add(m[1]);
+  }
+}
+is(pyCodes.size > 40, true, 'the engine’s finding codes are found');
+is([...pyCodes].filter((c) => !(c in sf.FINDINGS)), [], 'and every one is explained');
+const groups = sf.findingGroups({ BERAT: { SKU_GANDA: 2, NAMA_RUSAK: 5 }, PERINGATAN: { FINISHING_KOSONG: 9 } },
+  ['NAMA_RUSAK', 'PRICEBOOK', 'SKU_GANDA']);
+is(groups.map((g) => [g.label, g.codes.map((c) => [c.code, c.count])]),
+  [['Blocking', [['NAMA_RUSAK', 5], ['SKU_GANDA', 2], ['PRICEBOOK', null]]], ['Warnings', [['FINISHING_KOSONG', 9]]]],
+  'grouped blocking first, most first; PRICEBOOK comes from the batch');
+is(sf.findingGroups({}, []), [], 'no findings, no groups');
+
+console.log('\n-- the engine’s messages, in English --');
+const INDONESIAN = /\b(tidak|sudah|sedang|berjalan|harus|gagal|dilewati|ditahan|terbaru|hanya|dobel|boleh|pilih|lihat|berisi|baris|bisa|belum|dipakai|maksimal|terputus|berhenti|tunggu|bermasalah|kosong|ditemukan)\b/i;
+const MESSAGES = [
+  ['Dry-run gagal: SalesforceAuthenticationFailed(\'INVALID_LOGIN\')',
+    'Salesforce refused the login: the password or security token may have changed. The batch is unchanged; Retry dry-run once it is fixed.'],
+  ['Dry-run gagal: ConnectionError(\'timed out\')', "The dry-run against Salesforce failed: ConnectionError('timed out')"],
+  ['Pricebook bermasalah: FW27 Wholesale: dobel; Standard Price Book: belum ada',
+    'Pricebook problem: FW27 Wholesale: duplicate; Standard Price Book: missing'],
+  ["Sheet 'F27' tidak ada di IM.xlsx. Sheet yang ada: S27 (lihat laporan_validasi.xlsx)",
+    "The IM has no sheet 'F27' (IM.xlsx has: S27) (see the validation report)"],
+  ['Build tidak bisa jalan (lihat laporan_validasi.xlsx)', 'The IM could not be built (see the validation report)'],
+  ['Batch sedang dibuat, tunggu sebentar', 'A batch is being built; wait a moment'],
+  ['Batch sedang dipakai, coba lagi', 'The batch is busy; try again'],
+  ['Hanya batch terbaru yang bisa diedit', 'Only the newest batch can be edited'],
+  ['Batch berstatus diupload; tidak bisa diedit', 'The batch is uploaded; it cannot be edited'],
+  ['Harga harus lebih dari 0', 'Price must be more than 0'],
+  ['Harga harus berupa angka', 'Price must be a number'],
+  ['Status gudang harus salah satu dari: 000 Only, 000+Shopify, Shopify Only',
+    'Status must be one of: 000 Only, 000+Shopify, Shopify Only'],
+  ['Nama tidak boleh kosong', 'Name cannot be empty'],
+  ['Nama maksimal 80 karakter (91 diisi)', 'Name can have at most 80 characters (91 given)'],
+  ['Nama ALIANA CREW - S sudah dipakai produk lain di collection FALL',
+    'The name ALIANA CREW - S is already used by another product in collection FALL'],
+  ['Edit e4 tidak bisa dibatalkan: Nama X sudah dipakai produk lain di collection FALL — batalkan dulu edit yang bergantung padanya',
+    'Edit e4 cannot be reverted: The name X is already used by another product in collection FALL; revert the edit that depends on it first'],
+  ['Produk A | F tidak ada di batch ini', 'Product A | F is not in this batch'],
+  ['Upload berhenti: Pricebook belum siap: FW27 Wholesale belum ada',
+    'The upload stopped: The pricebooks are not ready: FW27 Wholesale missing'],
+  ["BatchError('Upload terputus di tengah jalan (proses berhenti)')", 'The upload was interrupted (the process stopped)'],
+  ['Batch berstatus ditahan; tidak bisa di-upload: Pricebook bermasalah: X: dobel',
+    'The batch is held; it cannot be uploaded: Pricebook problem: X: duplicate'],
+  ['Upload terpilih tidak bisa: pricebook belum siap',
+    'The selected products cannot be uploaded: the pricebooks are not ready'],
+  ['3 produk terpilih bermasalah berat (A | F, B | F, C | F); hapus dari pilihan atau perbaiki di IM',
+    '3 selected products have a blocking finding (A | F, B | F, C | F); untick them or fix them in the IM'],
+  ["Ukuran 'XXL' tidak dikenal (harus XS, S, M, L, XL): 'CREW - XXL'",
+    "Unknown size 'XXL' (must be XS, S, M, L, XL): 'CREW - XXL'"],
+  ['F27-SWATCH masih WIP: aturan produknya belum final, upload ke Salesforce belum dibuka',
+    'F27-SWATCH is work in progress: its product rules are not final, so uploads to Salesforce are not open yet'],
+];
+for (const [indonesian, english] of MESSAGES) is(sf.englishMessage(indonesian), english, indonesian);
+// Every refusal the engine can send the page, in a form with values filled in.
+const REFUSALS = [
+  'Upload sedang berjalan; batch baru dibuat setelah upload selesai',
+  'Upload sedang berjalan; dry-run diulang setelah upload selesai',
+  'Upload atau pembuatan batch lain sedang berjalan; tunggu sebentar',
+  'Hanya batch terbaru yang bisa dry-run ulang', 'Batch berstatus diupload; dry-run tidak perlu diulang',
+  'Upload reps sample sedang berjalan; batch tidak bisa diedit', 'Upload terpilih sedang berjalan; batch tidak bisa diedit',
+  'Edit e9 tidak ada', 'Batch 2026-12-04_101500 tidak ada', 'ISACTIVE harus TRUE atau FALSE',
+  'Harga tidak boleh negatif', 'Kolom NAMEX tidak ada di step1', 'Kolom SKU__C tidak bisa diedit',
+  'Pilih baris pricebook yang diedit', 'Kolom step9.X tidak ada', 'Baris step3 FW27 Wholesale untuk A | F tidak ada',
+  'Batch ini sudah usang; hanya batch terbaru yang bisa di-upload', 'Upload lain di batch ini sedang berjalan',
+  'Pilih minimal satu produk', '2 produk tidak ada di batch ini: A | F, B | F', 'Upload terpilih ditahan: x',
+  'File IM di batch tidak ada; buat batch baru', 'File IM di batch berubah setelah direview; buat batch baru',
+  'Upload reps sample sedang berjalan; tunggu sampai selesai', 'Upload terpilih sedang berjalan; tunggu sampai selesai',
+  'Upload selesai tapi log gagal disimpan: disk full', 'File IM harus .xlsx: IM.xls',
+  'File IM tidak ditemukan: /x/IM.xlsx', 'File IM tidak bisa dibuka (IM.xlsx): bad zip',
+  "Baris header (berisi CAT dan STYLE) tidak ditemukan di 30 baris pertama sheet 'F27'",
+  'Kolom wajib tidak ditemukan di IM: STYLE; GAUCE',
+  "Subgroup 'GRASSY' ada di bawah collection 'FALL' (baris 120), tapi di pengaturan season masuk ESSENTIALS",
+  "Header grup 'HOLIDAY' di baris 80 tidak ada di pengaturan season (F27.json); tambahkan sebagai collection atau subgroup",
+  "DESCRIPTION tidak berformat 'STYLE - SIZE': 'CREW'", "WS TAG COLOR kosong (dan bukan baris status): 'CREW - S'",
+  "Baris status 'CREW - 000 ONLY' (baris 40) menutup produk lain",
+  "Kolom WHS berisi 'X' (dikenal: 000, BOTH, SY); status gudang tidak bisa ditentukan",
+  'Kolom WHS (setelah WS TAG COLOR) kosong; status gudang tidak bisa ditentukan',
+  '4 baris produk tidak punya label collection di bawahnya (baris 10–13); tidak diproses',
+  "Collection 'LUXE' dari pengaturan tidak ditemukan di IM", 'Kode produk tidak lengkap, kolom kosong: CAT, #',
+  "Harga bukan angka: 'TBD'", 'SKU FA27-001 dipakai 2 NAME berbeda: A, B',
+  'NAME sama muncul 2x dengan nilai berbeda di: price; baris Excel 10, 12. Template memakai baris pertama',
+  "Kolom 'STYLE' (style) ada di 2 tempat: C, D. Sementara dipakai C. Pilih yang benar di pengaturan season, mis. {\"name\": \"STYLE\", \"nth\": 2} untuk kolom D",
+];
+is(REFUSALS.map(sf.englishMessage).filter((e) => INDONESIAN.test(e)), [],
+  'no refusal of the engine reaches the page in Indonesian');
+is(sf.englishMessage('Another job is running'), 'Another job is running', 'English from the API is left alone');
+
+is([sf.skipReason('dilewati (SKU sudah ada di Family lain: F27)'),
+  sf.skipReason('dilewati (angka di luar batas field: Packing_Volume__c=1e16 (max 14 digits before the point))'),
+  sf.skipReason('dilewati (pricebook FW27 Wholesale tidak ada)')],
+  ['The SKU already exists in another Family: F27',
+   'A number does not fit its Salesforce field: Packing_Volume__c=1e16 (max 14 digits before the point)',
+   'Pricebook FW27 Wholesale does not exist'], 'why the dry-run skipped a row');
+is(sf.stepLabel('4 Additional Product Info'), 'Step 4 product details', 'and in which step');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
