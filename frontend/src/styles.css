@@ -4588,10 +4588,12 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-name { font-weight: 600; font-size: 0.88rem; }
 .rpb-count { margin-left: auto; font-size: 0.75rem; font-weight: 600; color: var(--muted); background: var(--inset); border-radius: 999px; padding: 1px 9px; }
 .rpb-zones { display: grid; gap: 10px; }
-.rpb-zone { border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm); padding: 8px 10px 10px; min-height: 64px; background: var(--card); transition: background 0.12s var(--ease), border-color 0.12s var(--ease); }
-.rpb-zone.is-over { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); }
+/* No border of its own: the grid's lines are the frame. While a style is
+   dragged over it, the drop area shows itself. */
+.rpb-zone { border-radius: var(--radius-sm); padding: 4px 0 6px; min-height: 64px; outline: 2px dashed transparent; outline-offset: 2px; transition: background 0.12s var(--ease), outline-color 0.12s var(--ease); }
+.rpb-zone.is-over { outline-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); }
 .rpb-zone-name { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
-.rpb-drop { font-size: 0.75rem; color: var(--muted); text-align: center; padding: 10px 0; }
+.rpb-drop { font-size: 0.75rem; color: var(--muted); text-align: center; padding: 14px 0; border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm); }
 
 /* A release as the sheet draws it: style columns side by side, colours down
    each. The label boxes take the sheet's legend: REPEAT COLOR is its blue. */
