@@ -4549,7 +4549,12 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rp-collection small { color: var(--muted); font-family: inherit; font-size: 0.8rem; margin-left: 4px; }
 .rp-group-block:first-of-type .rp-collection { margin-top: 0; }
 
-.rpb { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 18px; }
+.rpb { display: grid; grid-template-columns: var(--lib-w, 440px) 14px minmax(0, 1fr); column-gap: 4px; row-gap: 18px; align-items: start; margin-top: 18px; }
+/* The bar that widens the library: as tall as the screen, sticky like it. */
+.rpb-resize { position: sticky; top: 12px; height: calc(100vh - 24px); display: grid; place-items: center; cursor: col-resize; touch-action: none; border-radius: 6px; }
+.rpb-resize span { width: 4px; height: 56px; border-radius: 999px; background: var(--border-strong); transition: background 0.12s var(--ease), height 0.12s var(--ease); }
+.rpb-resize:hover span, .rpb-resize:focus-visible span, .rpb-resize:active span { background: var(--green-deep); height: 96px; }
+.rpb-resize:focus-visible { outline: 0; box-shadow: var(--focus); }
 .rpb-lib { position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; padding: 14px; transition: box-shadow 0.15s var(--ease); }
 .rpb-lib.is-over { box-shadow: inset 0 0 0 2px var(--danger); }
 .rpb-lib-head { display: grid; gap: 8px; margin-bottom: 10px; }
@@ -4654,6 +4659,7 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 @media (max-width: 900px) {
   .rpb { grid-template-columns: 1fr; }
   .rpb-lib { position: static; max-height: 60vh; }
+  .rpb-resize { display: none; }
 }
 .rpb-legend { margin: 0; font-size: 0.72rem; color: var(--muted); }
 .rpb-legend b { font-size: 0.6rem; padding: 0 5px; border-radius: 4px; }
