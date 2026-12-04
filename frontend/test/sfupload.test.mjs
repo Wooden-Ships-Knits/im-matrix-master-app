@@ -345,6 +345,21 @@ is(/batchFiles\(batch\)\.map\(\(f\) => \(/.test(card) && /onClick=\{\(\) => onDo
   true, 'every download goes to the page’s own download, which carries the token');
 is(/\{batch\.error && <p className="sfu-error">\{englishMessage\(batch\.error\)\}<\/p>\}/.test(card), true,
   'a build or dry-run that failed says why, in English');
+console.log('\n-- findings, on screen --');
+const findings = read('frontend/src/sections/SfFindings.jsx');
+is(/const groups = findingGroups\(counts, batch\.blocking \|\| \[\]\);/.test(findings), true,
+  'the findings come grouped, blocking first');
+is(/<code className="sfu-code">\{c\.code\}<\/code>/.test(findings)
+  && /<span className="sfu-code-text">\{c\.text\}<\/span>/.test(findings), true,
+  'each code as it is, with its English explanation (spec D7)');
+is(/onFocus\(\{ label: code, keys: \[\.\.\.keys\] \}\);/.test(findings), true,
+  'Show narrows the table to the products of the code');
+is(/if \(page \* ALL_SIZE >= r\.total\) break;/.test(findings), true,
+  'all of them, however many pages the findings run to');
+is(/<td className="sfu-wrap">\{englishMessage\(i\.PESAN\)\}<\/td>/.test(findings), true,
+  'the list shows each finding’s detail, in English where the page knows it');
+is(/<td className="sfu-wrap">\{skipReason\(r\.AKSI\)\}<\/td>/.test(findings), true,
+  'and the dry-run’s skipped rows say why');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
