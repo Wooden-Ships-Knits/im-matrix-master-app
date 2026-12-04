@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useToast } from '../components/ui.jsx';
-import { cardPhoto, fmtTab } from '../releasePlan.js';
+import { cardPhoto, firstTab, fmtTab } from '../releasePlan.js';
 import DoublePhotos from './DoublePhotos.jsx';
 
 /**
@@ -10,6 +10,10 @@ import DoublePhotos from './DoublePhotos.jsx';
  * Calendar's releases on the right, each split into its collections. A
  * style is dragged onto a release and a collection; dragged between them
  * to move it; dragged back onto the library, or ×, to take it off.
+ *
+ * One release at a time, chosen by its tab, the way the sheet has a tab per
+ * release date. A style dragged over a tab opens it, to be dropped in one of
+ * its collections; dropped on the tab itself it goes in without one.
  *
  * A release reads like the team's release-plan sheet: each style a column,
  * its SY colours down it, each a photo over a box with the style and the
@@ -23,6 +27,10 @@ import DoublePhotos from './DoublePhotos.jsx';
 const DRAG = 'application/x-release-style';
 const UNSCHEDULED = 'unscheduled';
 const zoneId = (key, collection) => `${key}::${collection || ''}`;
+// How long a drag rests on a tab before the tab opens.
+const OPEN_AFTER_MS = 450;
+// Today as the calendar writes it, in the reader's own day.
+const todayIso = () => new Date().toLocaleDateString('sv-SE');
 
 export default function ReleaseBoard({ season, onChanged }) {
   const toast = useToast();
@@ -31,6 +39,11 @@ export default function ReleaseBoard({ season, onChanged }) {
   const [onlyFree, setOnlyFree] = useState(false);
   const [over, setOver] = useState(null);       // the zone under a drag
   const [seeding, setSeeding] = useState(false);
+  const [tab, setTab] = useState(null);         // the open release's key
+  const tabRefs = useRef({});
+  const opening = useRef(null);                 // {key, timer} while a drag rests on a tab
+  const stopOpening = () => { clearTimeout(opening.current?.timer); opening.current = null; };
+  useEffect(() => stopOpening, []);
 
   const load = () => api.releaseBoard(season).then(setBoard);
   useEffect(() => {
@@ -120,13 +133,56 @@ export default function ReleaseBoard({ season, onChanged }) {
 
   if (!board) return <p className="result-count">Loading the board…</p>;
 
+  // In date order, as the calendar has them; "No date" last, as on Releases.
   const releases = [
-    { key: UNSCHEDULED, name: 'Planned, no date yet', date: null, collections: [], unscheduled: true },
     ...board.releases,
-  ];
+    { key: UNSCHEDULED, name: 'Planned, no date yet', date: null, collections: [], unscheduled: true },
+  ].map((r) => ({ ...r, id: r.key }));
+  const countOf = (r) => (r.collections.length ? [...r.collections, ''] : [''])
+    .reduce((n, c) => n + (inZone[zoneId(r.key, c)]?.length || 0), 0);
+  const openKey = releases.some((r) => r.key === tab) ? tab : firstTab(releases, todayIso());
+  const open = releases.find((r) => r.key === openKey);
+
+  // Left and right move between tabs, as on Releases.
+  const onTabKey = (e) => {
+    const at = releases.findIndex((r) => r.key === openKey);
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step === undefined || at < 0) return;
+    e.preventDefault();
+    const next = releases[Math.min(Math.max(at + step, 0), releases.length - 1)];
+    setTab(next.key);
+    tabRefs.current[next.key]?.focus();
+  };
+
+  // A tab under a drag: rest on it and it opens; drop on it and the style
+  // goes in, under the release's only collection or under none.
+  const tabDrag = (r) => ({
+    onDragOver: (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (over !== `tab:${r.key}`) setOver(`tab:${r.key}`);
+      if (opening.current?.key !== r.key && r.key !== openKey) {
+        stopOpening();
+        opening.current = { key: r.key, timer: setTimeout(() => setTab(r.key), OPEN_AFTER_MS) };
+      }
+    },
+    onDragLeave: () => {
+      if (over === `tab:${r.key}`) setOver(null);
+      if (opening.current?.key === r.key) stopOpening();
+    },
+    onDrop: (e) => {
+      e.preventDefault();
+      stopOpening();
+      setOver(null);
+      const d = dragged(e);
+      if (!d) return;
+      place(d.styleId, d.from, r.key, r.collections.length === 1 ? r.collections[0] : '');
+      setTab(r.key);
+    },
+  });
 
   return (
-    <div className="rpb">
+    <div className="rpb" onDragEnd={() => { stopOpening(); setOver(null); }}>
       {/* ---- the library ---- */}
       <aside className={`card rpb-lib${over === 'library' ? ' is-over' : ''}`}
         aria-label="Style library"
@@ -176,11 +232,28 @@ export default function ReleaseBoard({ season, onChanged }) {
           <span className="rpb-key-box is-new">NEW COLOR</span>
           Each style is a column with its SY colours down it. Drag a column to move the style; × takes it off.
         </p>
-        {releases.map((r) => {
+        <nav className="rp-tabs rpb-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
+          {releases.map((r) => (
+            <button key={r.key} type="button" role="tab" id={`rpb-tab-${r.key}`}
+              ref={(el) => { tabRefs.current[r.key] = el; }}
+              aria-selected={r.key === openKey} aria-controls="rpb-panel"
+              tabIndex={r.key === openKey ? 0 : -1} title={r.name}
+              className={`rp-tabbtn${r.key === openKey ? ' on' : ''}`
+                + `${r.tentative && !r.unscheduled ? ' is-tbd' : ''}${r.cancelled ? ' is-cancelled' : ''}`
+                + `${over === `tab:${r.key}` ? ' is-over' : ''}`}
+              onClick={() => setTab(r.key)} {...tabDrag(r)}>
+              <span className="rp-tabdate">{fmtTab(r.date, r.end_date)}</span>
+              <span className="rp-tabname">{r.name}</span>
+              <span className="rp-tabcount">{countOf(r)}</span>
+            </button>
+          ))}
+        </nav>
+        {[open].filter(Boolean).map((r) => {
           const zones = r.collections.length ? [...r.collections, ''] : [''];
-          const count = zones.reduce((n, c) => n + (inZone[zoneId(r.key, c)]?.length || 0), 0);
+          const count = countOf(r);
           return (
-            <section key={r.key} className={`card rpb-release${r.cancelled ? ' is-cancelled' : ''}`
+            <section key={r.key} id="rpb-panel" role="tabpanel" aria-labelledby={`rpb-tab-${r.key}`}
+              className={`card rpb-release${r.cancelled ? ' is-cancelled' : ''}`
               + `${r.unscheduled ? ' is-unscheduled' : ''}`}>
               <header className="rpb-release-head">
                 <span className="rpb-date">{r.unscheduled ? 'No date' : fmtTab(r.date, r.end_date)}</span>
