@@ -132,3 +132,13 @@ export const boxLegend = (marks, release, styleId, colour, isNew) => {
   if (mark) return { key: mark.legend, source: mark.source };
   return { key: isNew ? 'new' : 'repeat', source: 'sy' };
 };
+
+// The sheet's own way of writing a date: "Fri, Dec 4, 26"; with the time
+// of day for the board, "Fri, Dec 4, 26 · 13:48" (the reader's clock).
+export const fmtSheetDate = (iso, withTime = false) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: '2-digit' });
+  if (!withTime) return day;
+  return `${day} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};

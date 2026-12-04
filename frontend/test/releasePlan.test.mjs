@@ -5,7 +5,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boxLegend, doubleLabel, fmtDay, fmtRelease, LEGEND, problemText, splitByDate } from '../src/releasePlan.js';
+import {
+  boxLegend, doubleLabel, fmtDay, fmtRelease, fmtSheetDate, LEGEND, problemText, splitByDate,
+} from '../src/releasePlan.js';
 
 test('a day reads the same in every time zone', () => {
   assert.equal(fmtDay('2027-01-09'), 'Sat 9 Jan 2027');
@@ -99,4 +101,10 @@ test('a colour box goes by its mark, else by SY-AV', () => {
   assert.deepEqual(boxLegend({}, 'cal-1', 7, 'RED', false), { key: 'repeat', source: 'sy' });
   assert.equal(LEGEND.length, 6);
   assert.equal(LEGEND.find((l) => l.key === 'repeat').fill, '#00B0F0');
+});
+
+test('dates as the sheet writes them', () => {
+  assert.equal(fmtSheetDate('2026-12-04T05:00:00Z'), 'Fri, Dec 4, 26');
+  assert.match(fmtSheetDate('2026-12-04T05:00:00Z', true), /^Fri, Dec 4, 26 · \d\d:\d\d$/);
+  assert.equal(fmtSheetDate(null), '');
 });

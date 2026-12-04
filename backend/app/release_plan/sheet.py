@@ -110,31 +110,3 @@ def read(spreadsheet_id) -> dict:
                      for s in meta.get("sheets") or []],
             "index": index.get("values") or []}
 
-
-DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
-
-
-def export_xlsx(spreadsheet_id) -> bytes:
-    """The whole spreadsheet as Excel exports it — the only way to read the
-    boxes over a release tab's grid (legend.read_labels). Over a hundred MB
-    for S27, with its pictures: a minute or so, read now and then, never on
-    the timer. Needs read access to the file through Drive, which sharing the
-    sheet with the account already gives."""
-    import requests  # noqa: PLC0415
-    from google.auth.transport.requests import AuthorizedSession  # noqa: PLC0415
-    from google.oauth2 import service_account  # noqa: PLC0415
-
-    path = key_path()
-    if not path or not Path(path).is_file():
-        raise SheetError(503, "Release plan credentials are not set up")
-    info = json.loads(Path(path).read_text())
-    session = AuthorizedSession(service_account.Credentials.from_service_account_info(
-        info, scopes=[DRIVE_SCOPE]))
-    try:
-        r = session.get(f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/export",
-                        params={"format": "xlsx"}, timeout=600)
-    except requests.RequestException as exc:
-        raise SheetError(502, f"Google did not answer: {exc}") from exc
-    if r.status_code != 200 or not r.content.startswith(b"PK"):
-        raise SheetError(502, f"Google answered {r.status_code} to the export of the sheet")
-    return r.content

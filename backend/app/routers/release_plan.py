@@ -9,8 +9,7 @@ out for them. A read-only token (READ_TOKENS) gets in; nothing here writes.
 """
 import json
 import secrets
-import threading
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Body, File, Form, HTTPException, Query, Security, UploadFile
 from fastapi.security import HTTPBearer
@@ -169,23 +168,16 @@ def board_legend(payload: dict = Body(...)):
     return {"release": key, "style_id": style_id, "colour": colour, "legend": mark}
 
 
-@router.post("/api/release-plan/board/legend/copy", status_code=202)
-def board_legend_copy(payload: dict = Body(...)):
-    """{season}: copy every box's legend colour from the sheet's release
-    tabs, in the background; the board's `legend_copy` says how it went."""
+@router.post("/api/release-plan/board/printed")
+def board_printed(payload: dict = Body(...)):
+    """{season, release}: the release was printed from the board — its PRINT DATE."""
     se = store.season(payload.get("season"))
     if not se:
         raise HTTPException(404, f"No season {payload.get('season')}")
-    if se["code"] not in settings.release_plan_sheet_map:
-        raise HTTPException(400, f"No release-plan sheet for {se['code']} in RELEASE_PLAN_SHEETS")
-    state = store.legend_state(se["id"]) or {}
-    # A copy left "running" by a restart is not one: after 15 minutes, go again.
-    if state.get("status") == "running" and state.get("started_at", "") > (
-            datetime.now(timezone.utc) - timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%SZ"):
-        return {"status": "running"}
-    threading.Thread(target=sync.legend_from_sheet, args=(se["code"],),
-                     name="release-plan-legend", daemon=True).start()
-    return {"status": "running"}
+    key = str(payload.get("release") or "")
+    if store.placeable(se["id"], key) is None:
+        raise HTTPException(404, "No such release in this season")
+    return {"release": key, "printed_at": store.mark_printed(se["id"], key)}
 
 
 @router.post("/api/release-plan/sync")

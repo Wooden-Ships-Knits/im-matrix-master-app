@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Printer, Search, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useToast } from '../components/ui.jsx';
-import { boxLegend, cardPhoto, firstTab, fmtSynced, fmtTab, LEGEND, legendByKey } from '../releasePlan.js';
+import {
+  boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey,
+} from '../releasePlan.js';
 import DoublePhotos from './DoublePhotos.jsx';
 
 /**
@@ -19,8 +22,10 @@ import DoublePhotos from './DoublePhotos.jsx';
  * the release's only collection or none.
  *
  * Each colour box carries the sheet's legend (ALREADY RELEASED … REPEAT
- * COLOR, white for new): copied from the sheet's release tabs, or set by
- * clicking the box; without either, SY-AV's repeat or new.
+ * COLOR, white for new), set by clicking the box; without one, SY-AV's
+ * repeat or new. The board replaces the sheet, so a release also says when
+ * it was last changed and last printed (LAST UPDATE, PRINT DATE), and
+ * prints whole — every collection — as the sheet's tab did.
  *
  * A release reads like the team's release-plan sheet: each style a column,
  * its SY colours down it, each a photo over a box with the style and the
@@ -59,6 +64,7 @@ export default function ReleaseBoard({ season, onChanged }) {
   const [tab, setTab] = useState(null);         // the open release's key
   const [zoneTab, setZoneTab] = useState({});   // {release key: its open collection}
   const [menu, setMenu] = useState(null);       // the box whose legend is being chosen
+  const [printing, setPrinting] = useState(null); // {release, at} while one is being printed
   const [libWidth, setLibWidth] = useState(readLib);
   const resizing = useRef(null);
   // Dragging the bar: the library follows the pointer; let go, and it is kept.
@@ -99,13 +105,7 @@ export default function ReleaseBoard({ season, onChanged }) {
   const library = board?.library || [];
   const marks = useMemo(() => Object.fromEntries((board?.marks || []).map((m) => [
     `${m.release_key}|${m.style_id}|${m.colour}`, m])), [board]);
-  const copying = board?.legend_copy?.status === 'running';
-  // While the sheet is being read (a minute or so), look again now and then.
-  useEffect(() => {
-    if (!copying) return undefined;
-    const t = setTimeout(() => load().catch(() => {}), 5000);
-    return () => clearTimeout(t);
-  }, [board]);
+
   const byId = useMemo(() => Object.fromEntries(library.map((s) => [s.style_id, s])), [library]);
   const placed = board?.placed || [];
   const times = useMemo(() => {
@@ -159,15 +159,36 @@ export default function ReleaseBoard({ season, onChanged }) {
     });
     api.setColourLegend(season, release, styleId, colour, legend).then(saved, failed);
   };
-  const copyLegend = async () => {
+
+  // Print a release whole: every collection, its LAST UPDATE, and today as
+  // its PRINT DATE — recorded first, so the paper and PDM say the same.
+  const print = async (r) => {
+    let at = new Date().toISOString();
     try {
-      await api.copyLegendFromSheet(season);
-      toast?.('Reading the colours from the sheet — about a minute');
-      load().catch(() => {});
+      at = (await api.releasePrinted(season, r.key)).printed_at || at;
     } catch (err) {
-      toast?.(err.message || 'Could not start the copy', 'error');
+      toast?.(err.message || 'Could not record the print date', 'error');
     }
+    setPrinting({ release: r, at });
   };
+  useEffect(() => {
+    if (!printing) return undefined;
+    document.body.classList.add('rp-printing');
+    const done = () => {
+      document.body.classList.remove('rp-printing');
+      setPrinting(null);
+      load().catch(() => {});
+    };
+    window.addEventListener('afterprint', done, { once: true });
+    // The photos first: a sheet printed before they load prints blanks.
+    const imgs = [...document.querySelectorAll('.rp-print-root img')];
+    Promise.race([
+      Promise.all(imgs.map((im) => (im.complete ? null
+        : new Promise((ok) => { im.onload = ok; im.onerror = ok; })))),
+      new Promise((ok) => setTimeout(ok, 8000)),
+    ]).then(() => window.print());
+    return () => window.removeEventListener('afterprint', done);
+  }, [printing]);
 
   const seed = async () => {
     setSeeding(true);
@@ -209,7 +230,8 @@ export default function ReleaseBoard({ season, onChanged }) {
   // In date order, as the calendar has them; "No date" last, as on Releases.
   const releases = [
     ...board.releases,
-    { key: UNSCHEDULED, name: 'Planned, no date yet', date: null, collections: [], unscheduled: true },
+    { key: UNSCHEDULED, name: 'Planned, no date yet', date: null, collections: [], unscheduled: true,
+      ...(board.unscheduled || {}) },
   ].map((r) => ({ ...r, id: r.key }));
   const countOf = (r) => (r.collections.length ? [...r.collections, ''] : [''])
     .reduce((n, c) => n + (inZone[zoneId(r.key, c)]?.length || 0), 0);
@@ -352,12 +374,6 @@ export default function ReleaseBoard({ season, onChanged }) {
             Each style is a column with its SY colours down it. Click a colour&rsquo;s box to set its legend;
             drag a column to move the style; × takes it off.
           </p>
-          <div className="rpb-key-copy">
-            <button type="button" className="btn btn-ghost" disabled={copying} onClick={copyLegend}>
-              {copying ? 'Reading the sheet…' : 'Copy colours from the sheet'}
-            </button>
-            <LegendCopyState state={board.legend_copy} />
-          </div>
         </div>
         <nav className="rp-tabs rpb-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
           {releases.map((r) => (
@@ -403,6 +419,17 @@ export default function ReleaseBoard({ season, onChanged }) {
                 {r.cancelled && <span className="rp-badge rp-badge-cancel">Cancelled</span>}
                 <span className="rpb-count">{count}</span>
               </header>
+              <div className="rpb-release-meta">
+                <span><b>LAST UPDATE:</b> {r.updated_at ? fmtSheetDate(r.updated_at, true) : '—'}</span>
+                <span><b>PRINT DATE:</b> {r.printed_at ? fmtSheetDate(r.printed_at, true) : 'not printed yet'}</span>
+                {r.updated_at && r.printed_at && r.updated_at > r.printed_at && (
+                  <span className="rpb-stale">changed since it was printed</span>
+                )}
+                <button type="button" className="btn btn-ghost rpb-print" onClick={() => print(r)}
+                  disabled={!!printing} title="Print this release, every collection">
+                  <Printer size={15} /> Print
+                </button>
+              </div>
               {zones.length > 1 && (
                 <nav className="rpb-ctabs" role="tablist" aria-label={`Collections of ${r.name}`}
                   onKeyDown={onZoneKey}>
@@ -448,6 +475,9 @@ export default function ReleaseBoard({ season, onChanged }) {
           );
         })}
       </div>
+      {printing && createPortal(
+        <ReleasePrint release={printing.release} at={printing.at} season={season}
+          inZone={inZone} byId={byId} marks={marks} />, document.body)}
     </div>
   );
 }
@@ -457,10 +487,33 @@ export default function ReleaseBoard({ season, onChanged }) {
 // and the colour, blue when the colour is a repeat. Every cell is the same
 // height (styles.css, --cell-h), so the rows line up across the columns. A
 // style not on SY shows its own photo once.
-function StyleColumn({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDragStart, onRemove }) {
+function StyleColumn({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDragStart, onRemove,
+  printOnly = false }) {
   const cells = s.colors.length
     ? s.colors
     : [{ name: 'Not on SY', photo_url: cardPhoto(s).url, new: true, off: true }];
+  if (printOnly) {
+    // On paper: the photos and the boxes in their legend colours, nothing to click.
+    return (
+      <li className="rpb-col">
+        {cells.map((c, i) => {
+          const fill = c.off ? undefined
+            : (legendByKey[boxLegend(marks, releaseKey, s.style_id, c.name, c.new).key] || legendByKey.new).fill;
+          return (
+            <div key={`${i}-${c.name}`} className="rpb-cell">
+              <div className="rpb-cell-photo">
+                {c.photo_url ? <img src={c.photo_url} alt="" /> : <span>No photo</span>}
+              </div>
+              <div className="rpb-cell-label" style={fill ? { background: fill } : undefined}>
+                <b>{s.name}</b>
+                <span>{c.name}</span>
+              </div>
+            </div>
+          );
+        })}
+      </li>
+    );
+  }
   const said = { sheet: 'copied from the sheet', manual: 'set on the board', sy: 'from SY-AV' };
   return (
     <li className={`rpb-col${gone ? ' is-gone' : ''}`} draggable onDragStart={onDragStart}
@@ -507,6 +560,41 @@ function StyleColumn({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDra
   );
 }
 
+// A release on paper, as the sheet's tab printed: its title, the legend,
+// LAST UPDATE and PRINT DATE, then every collection with its styles.
+function ReleasePrint({ release: r, at, season, inZone, byId, marks }) {
+  const zones = r.collections.length ? [...r.collections, ''] : [''];
+  const when = r.unscheduled ? 'NO DATE' : fmtRelease(r.date, r.end_date).toUpperCase();
+  return (
+    <div className="rp-print-root">
+      <header className="rp-print-head">
+        <h1>{season} - RELEASE PLAN - {when} - {r.name}</h1>
+        <div className="rpb-key-boxes">
+          {LEGEND.map((l) => (
+            <span key={l.key} className="rpb-key-box" style={{ background: l.fill }}>{l.label}</span>
+          ))}
+        </div>
+        <p><b>LAST UPDATE:</b> {r.updated_at ? fmtSheetDate(r.updated_at) : ''}</p>
+        <p><b>PRINT DATE:</b> {fmtSheetDate(at)}</p>
+      </header>
+      {zones.map((c) => {
+        const items = (inZone[zoneId(r.key, c)] || []).filter((p) => byId[p.style_id]);
+        if (!items.length) return null;
+        return (
+          <section key={c || '-'} className="rp-print-zone">
+            {r.collections.length > 0 && <h2>{c || 'No collection'}</h2>}
+            <ul className="rpb-sheet">
+              {items.map((p) => (
+                <StyleColumn key={p.style_id} s={byId[p.style_id]} releaseKey={r.key} marks={marks} printOnly />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 // The legend's choices for one box, and "SY-AV" to take the mark off.
 function LegendMenu({ current, onPick, onClose }) {
   const ref = useRef(null);
@@ -536,19 +624,6 @@ function LegendMenu({ current, onPick, onClose }) {
         <i aria-hidden="true" />Automatic — SY-AV&rsquo;s repeat / new
       </button>
     </div>
-  );
-}
-
-function LegendCopyState({ state }) {
-  if (!state) return <span className="rpb-key-state">Not copied from the sheet yet</span>;
-  if (state.status === 'running') return <span className="rpb-key-state">Started {fmtSynced(state.started_at)}</span>;
-  if (state.status === 'failed') {
-    return <span className="rpb-key-state is-error">Copy failed: {state.error}</span>;
-  }
-  return (
-    <span className="rpb-key-state">
-      Copied {fmtSynced(state.finished_at)} · {state.kept} boxes from the sheet
-    </span>
   );
 }
 
