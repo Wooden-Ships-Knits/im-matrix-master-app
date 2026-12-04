@@ -36,7 +36,7 @@ def test_every_field_the_contract_promises_is_in_the_schema():
         "style_id", "name", "collection", "slot", "release_collection", "photo_url",
         "release_photo", "colors", "double_photos"}
     assert set(schema("Colour")["properties"]) == {"name", "photo_url"}
-    assert set(schema("DoublePhoto")["properties"]) == {"photo_url", "colours", "with"}
+    assert set(schema("DoublePhoto")["properties"]) == {"photo_url", "shoot", "colours", "with"}
     assert set(schema("DoubleWith")["properties"]) == {"style_id", "name", "colours"}
     assert set(schema("Error")["properties"]["error"]["$ref"].split("/")[-1:]) == {"ErrorDetail"}
 

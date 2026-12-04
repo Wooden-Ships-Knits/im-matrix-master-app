@@ -38,7 +38,8 @@ export default function DoublePhotos({ style, max = 4 }) {
         )}
       </ul>
       {open && (
-        <PhotoViewer src={open.photo_url} label={`Double photo — ${doubleLabel(style.name, open)}`}
+        <PhotoViewer src={open.photo_url}
+          label={`Double photo${open.shoot ? ` (${open.shoot} shoot)` : ''} — ${doubleLabel(style.name, open)}`}
           onClose={() => setOpen(null)} />
       )}
     </div>

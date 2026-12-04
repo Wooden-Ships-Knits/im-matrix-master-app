@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     dropbox_app_secret: str = ""
     dropbox_refresh_token: str = ""
     dropbox_photos_root: str = "ns:1935628336"
+    # How many new double photos one sync copies into the bucket; the rest
+    # wait for the next. 0: they are found and counted, and not copied.
+    release_plan_doubles_per_sync: int = 60
     marketing_calendar_url: str = ""
     marketing_calendar_token: str = ""
     public_url: str = ""

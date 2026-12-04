@@ -136,8 +136,10 @@ export default function ReleasePlan() {
                 </li>
                 {plan?.doubles && (
                   <li>
-                    <b>Double photos</b> Dropbox · {plan.doubles.photos}
-                    {plan.doubles.pending > 0 && <em> · {plan.doubles.pending} still copying</em>}
+                    <b>Double photos</b> Dropbox
+                    {plan.doubles.folders?.length > 0 && ` ${plan.doubles.folders.join(', ')}`}
+                    {` · ${plan.doubles.photos}`}
+                    {plan.doubles.pending > 0 && <em> · {plan.doubles.pending} waiting to be copied</em>}
                   </li>
                 )}
               </ul>

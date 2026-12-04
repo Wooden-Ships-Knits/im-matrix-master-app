@@ -8,6 +8,11 @@ COTTON/`, `S26-MINI DAISY V COTTON/`), byte for byte the same. So a double is
 one content hash, and its styles are the folders it is in; the colour is the
 one of the style's colours its file name spells out there.
 
+A repeat style's doubles were taken the season it was new, so they are read
+from that season's folder too (S26-FLAG V TEE COTTON/ for S27's FLAG V TEE
+COTTON): a style folder of any season counts, and the styles handed in carry
+their earlier names (store.double_styles).
+
 Pure, like build.py: what a double is, whose it is, and which copy of a
 frame a style keeps. Dropbox is read in sync.py, the result kept in store.py.
 """
@@ -29,6 +34,9 @@ _MARK = re.compile(r"^(?P<before>.*?) D (?:\(S\) )?(?P<shot>[A-Z]?\d{3,})\b")
 NOT_THIS_SHOOT = re.compile(r"/[^/]*(RECOLOR|PAST SEASON|OLD DESIGN|CANCEL|HOLD FROM)[^/]*/")
 
 
+_FOLDER = re.compile(r"^([SF]\d{2})-(.+)$", re.I)
+
+
 @dataclass
 class Double:
     content_hash: str
@@ -36,6 +44,7 @@ class Double:
     size: int | None
     shot: str                   # the frame number, M0117
     styles: dict = field(default_factory=dict)      # style id -> its colours on it
+    shoot: str = ""             # the season it was taken, S26
 
 
 def parse(name) -> tuple[str, str] | None:
@@ -48,13 +57,16 @@ def parse(name) -> tuple[str, str] | None:
     return (m["before"], m["shot"]) if m else None
 
 
-def style_folder(path, season) -> str | None:
-    """The style a file is filed under: its nearest folder called
-    '<season>-<STYLE NAME>', less the ' (S)' some of them carry."""
-    prefix = f"{str(season).upper()}-"
+def style_folder(path) -> tuple[str, str] | None:
+    """(season, style) a file is filed under: its nearest folder called
+    '<season>-<STYLE NAME>' — S26-KATE STRIPED V COTTON — less the ' (S)'
+    some of them carry."""
     for part in reversed(str(path).split("/")[:-1]):
-        if part.upper().startswith(prefix):
-            return re.sub(r"\s*\(S\)\s*$", "", part[len(prefix):]).strip() or None
+        m = _FOLDER.match(part.strip())
+        if m:
+            name = re.sub(r"\s*\(S\)\s*$", "", m.group(2)).strip()
+            if name:
+                return m.group(1).upper(), name
     return None
 
 
@@ -87,8 +99,10 @@ def _rank(path) -> tuple:
 def plan(files, season, styles) -> tuple[list[Double], list[str]]:
     """The double photos among `files` (Dropbox listing rows: name,
     path_display, path_lower, content_hash, size) that show any of the
-    season's `styles` ([{id, name, colours}]), and the style folders with
-    doubles in them that are no style of the season.
+    season's `styles` ([{id, name, colours}], a style once per name it has
+    gone by), and the season's own style folders with doubles in them that
+    are no style of the season — an earlier season's folders are full of
+    styles that did not come back, and are not reported.
 
     The shoot keeps several copies of a frame — as shot, colour-corrected,
     reviewed — each its own file. A style shows one of them, the best
@@ -104,18 +118,21 @@ def plan(files, season, styles) -> tuple[list[Double], list[str]]:
         parsed = parse(f["name"])
         if not parsed or NOT_THIS_SHOOT.search(str(f["path_display"]).upper()):
             continue
-        folder = style_folder(f["path_display"], season)
-        if not folder:
+        found_in = style_folder(f["path_display"])
+        if not found_in:
             continue
+        shoot, folder = found_in
         candidates = by_slug.get(slug(folder))
         if not candidates:
-            unknown.add(folder)
+            if shoot == str(season).upper():
+                unknown.add(folder)
             continue
         before, shot = parsed
         colour_of = {s["id"]: colour_in(before, s["colours"]) for s in candidates}
         # Two styles of one name: the one whose colour the file spells.
         named = [s for s in candidates if colour_of[s["id"]]] or candidates
-        g = groups.setdefault(f["content_hash"], {"files": [], "shots": Counter(), "styles": {}})
+        g = groups.setdefault(f["content_hash"], {"files": [], "shots": Counter(), "styles": {},
+                                                  "shoot": shoot})
         g["files"].append(f)
         g["shots"][shot] += 1
         for s in named:
@@ -129,17 +146,18 @@ def plan(files, season, styles) -> tuple[list[Double], list[str]]:
         found.append((max(_rank(x["path_display"]) for x in g["files"]),
                       Double(h, first["path_lower"], first.get("size"),
                              g["shots"].most_common(1)[0][0],
-                             {sid: sorted(c) for sid, c in g["styles"].items()})))
-    # Each style keeps its best copy of each frame.
+                             {sid: sorted(c) for sid, c in g["styles"].items()}, g["shoot"])))
+    # Each style keeps its best copy of each frame — of each shoot: frame
+    # numbers start again every season.
     best: dict = {}
     for rank, d in found:
         for sid in d.styles:
-            key = (sid, d.shot)
+            key = (sid, d.shoot, d.shot)
             if key not in best or (rank, d.content_hash) > best[key][0]:
                 best[key] = ((rank, d.content_hash), d)
     for _, d in found:
-        d.styles = {sid: c for sid, c in d.styles.items() if best[(sid, d.shot)][1] is d}
-    kept = sorted((d for _, d in found if d.styles), key=lambda d: (d.shot, d.content_hash))
+        d.styles = {sid: c for sid, c in d.styles.items() if best[(sid, d.shoot, d.shot)][1] is d}
+    kept = sorted((d for _, d in found if d.styles), key=lambda d: (d.shoot, d.shot, d.content_hash))
     return kept, sorted(unknown)
 
 

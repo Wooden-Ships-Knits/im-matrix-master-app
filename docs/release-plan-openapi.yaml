@@ -96,6 +96,7 @@ paths:
                     - name: WHITE/SCARLET MACAW/HUDSON BAY
                     double_photos:
                     - photo_url: https://dev-plm-master.pt-infashion.com/uploads/s27/doubles/american-dream-crew-chunky-cotton+flag-crew-cotton-h0117-0123456789.jpg
+                      shoot: S26
                       colours:
                       - DARKEST INDIGO/REAL RED/WHITE
                       with:
@@ -167,6 +168,15 @@ components:
           title: Photo Url
           examples:
           - https://dev-plm-master.pt-infashion.com/uploads/s27/doubles/kate-striped-v-cotton+mini-daisy-v-cotton-m0117-0123456789.jpg
+        shoot:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Shoot
+          description: The season it was taken. A repeat style's double photos are often from the season
+            it was new.
+          examples:
+          - S26
         colours:
           items:
             type: string
@@ -185,6 +195,7 @@ components:
       type: object
       required:
       - photo_url
+      - shoot
       - colours
       - with
       title: DoublePhoto

@@ -78,6 +78,7 @@ def test_the_v1_shape(client, monkeypatch):
     assert rel["styles"][0]["photo_url"] == "https://pdm.example.com/uploads/s27/a.jpg"
     assert rel["styles"][0]["double_photos"] == [{
         "photo_url": "https://pdm.example.com/uploads/s27/doubles/a+b-h0117-0123456789.jpg",
+        "shoot": None,
         "colours": ["NAVY"],
         "with": [{"style_id": 4790, "name": "FLAG CREW COTTON", "colours": []}]}]
 

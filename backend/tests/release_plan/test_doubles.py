@@ -32,12 +32,14 @@ def test_a_double_is_a_photo_with_a_d_before_its_shot():
 
 
 def test_the_style_is_the_nearest_season_folder():
-    assert doubles.style_folder(f"{ROOT}/S26 BEACH/S26-ANCHOR RAGLAN COTTON (S)/x.jpg", "S26") \
-        == "ANCHOR RAGLAN COTTON"
+    assert doubles.style_folder(f"{ROOT}/S26 BEACH/S26-ANCHOR RAGLAN COTTON (S)/x.jpg") \
+        == ("S26", "ANCHOR RAGLAN COTTON")
     assert doubles.style_folder(
-        f"{ROOT}/S26 LAKE - REVIEWED/S26-KEY WEST CREW COTTON/NEED EDITING/x.jpg", "S26") \
-        == "KEY WEST CREW COTTON"
-    assert doubles.style_folder(f"{ROOT}/S26 BEACH/x.jpg", "S26") is None
+        f"{ROOT}/S26 LAKE - REVIEWED/S26-KEY WEST CREW COTTON/NEED EDITING/x.jpg") \
+        == ("S26", "KEY WEST CREW COTTON")
+    assert doubles.style_folder("/Photos/26FALL/F26 X/F26-FLAG V TEE COTTON/x.jpg") \
+        == ("F26", "FLAG V TEE COTTON")
+    assert doubles.style_folder(f"{ROOT}/S26 BEACH/x.jpg") is None
 
 
 def test_the_colour_is_the_last_of_the_styles_colours_the_name_spells():
@@ -155,3 +157,28 @@ def test_pictures_of_other_seasons_and_old_designs_are_not_this_release():
               "h"),
         ], "S26", STYLES)
         assert found == [], folder
+
+
+def test_a_repeats_doubles_come_from_the_season_it_was_new():
+    # S27's FLAG V TEE COTTON (id 31) ran in F26 as FLAG V TEE; its alias is that name.
+    s27 = [{"id": 31, "name": "FLAG V TEE COTTON", "colours": ["FLAG"]},
+           {"id": 31, "name": "FLAG V TEE", "colours": ["FLAG"]},
+           {"id": 32, "name": "LOBSTER ROLL CREW COTTON", "colours": ["DARKEST INDIGO/REAL RED"]}]
+    found, unknown = doubles.plan([
+        {"path_display": "/Photos/26FALL/F26 AM/F26-FLAG V TEE/F26 FLAG V TEE CT FLAG D M0117.jpg",
+         "path_lower": "/photos/26fall/a/f26 flag v tee ct flag d m0117.jpg", "name":
+         "F26 FLAG V TEE CT FLAG D M0117.jpg", "content_hash": "f26", "size": 1},
+        {"path_display": "/Photos/26SPRING/S26 AM/S26-LOBSTER ROLL CREW COTTON/"
+                         "S26 LOBSTER ROLL CR CT DARKEST INDIGO REAL RED D M0117.jpg",
+         "path_lower": "/photos/26spring/b/x d m0117.jpg", "name":
+         "S26 LOBSTER ROLL CR CT DARKEST INDIGO REAL RED D M0117.jpg", "content_hash": "s26", "size": 1},
+        # An S26 style that did not come back is not "unknown" for S27.
+        {"path_display": "/Photos/26SPRING/S26 AM/S26-GONE CREW COTTON/S26 GONE CR CT RED D M0001.jpg",
+         "path_lower": "/photos/26spring/c/y d m0001.jpg", "name": "S26 GONE CR CT RED D M0001.jpg",
+         "content_hash": "gone", "size": 1},
+    ], "S27", s27)
+    # Same frame number in two shoots: two pictures, not two copies of one.
+    assert {(d.shoot, d.shot, d.content_hash): d.styles for d in found} == {
+        ("F26", "M0117", "f26"): {31: ["FLAG"]},
+        ("S26", "M0117", "s26"): {32: ["DARKEST INDIGO/REAL RED"]}}
+    assert unknown == []
