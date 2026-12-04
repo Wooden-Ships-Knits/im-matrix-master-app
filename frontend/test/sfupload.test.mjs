@@ -374,6 +374,36 @@ is(/disabled=\{!batch\}/.test(history) && /onDownload\(batch, \{ name: 'edits\.x
   true, 'and downloaded as xlsx, per batch');
 is(/<td>\{editAction\(e\.action\)\}<\/td>/.test(history) && /fieldLabel\(e\.field\)/.test(history), true,
   'in English');
+console.log('\n-- the review table --');
+const colf = read('frontend/src/components/ColumnFilter.jsx');
+is(/onOpen = null,/.test(colf) && /useEffect\(\(\) => \{ if \(open\) onOpen\?\.\(\); \}, \[open\]\);/.test(colf), true,
+  'the column funnel says when it opens, for a table paged on the server');
+const table = read('frontend/src/sections/SfReviewTable.jsx');
+is(/onOpen=\{\(\) => loadValues\(col\)\}/.test(table), true, 'so a column’s values are asked for then');
+is(/STEPS\.map\(\(s\) => \(/.test(table) && /onClick=\{\(\) => pickStep\(s\.id\)\}>\{s\.label\}<\/button>/.test(table),
+  true, 'Step 1–4, one at a time');
+is(/api\.sfRows\(season, batch\.id, \{ \.\.\.query, sort: sortParam\(sort\), page, size: SIZE \}\)/.test(table), true,
+  'filtered, sorted and paged by the server');
+is(/!SYSTEM_COLUMNS\.includes\(c\)/.test(table), true, 'without the columns Salesforce fills in');
+is(['Select all filtered', 'Edited only', 'Search this step', 'Clear selection'].every((w) => table.includes(w)), true,
+  'search, edited only, select all filtered');
+is(/values=\{Object\.values\(PRODUCT_UPLOAD\)\}/.test(table)
+  && /onChange=\{\(kept\) => setColumn\('UPLOAD', kept && kept\.map\(uploadWord\)\)\}/.test(table), true,
+  'the UPLOAD column has its funnel too, in English');
+is(/<span className="sfu-lock" title="Held: a blocking finding/.test(table), true,
+  'a product with a blocking finding has a lock, not a box');
+is(/const pageKeys = \[\.\.\.new Set\(items\.filter\(\(r\) => r\._key && !r\._held\)/.test(table), true,
+  'and is never ticked with the page');
+is(/disabled=\{!!blockedSelected\}/.test(table) && /disabled=\{!!blockedAll\}/.test(table), true,
+  'both upload buttons are off by one rule');
+is(/uploadBlocked\(\{ batch, uploadsEnabled, busy, part: 'selected', selected: selection\.size \}\)/.test(table)
+  && /uploadBlocked\(\{ batch, uploadsEnabled, busy, part: 'main' \}\)/.test(table), true,
+  'uploadBlocked, which says no first of all while uploads are off');
+is(/Upload selected \(\{count\(selection\.size\)\}\)/.test(table) && />\s*Upload all\s*</.test(table), true,
+  'Upload selected (n) and Upload all');
+is(/onClick=\{\(\) => onUpload\('selected'\)\}/.test(table) && /onClick=\{\(\) => onUpload\('main'\)\}/.test(table),
+  true, 'and they only ask: the section confirms and sends');
+is(/api\.sfUpload/.test(table), false, 'the table never uploads by itself');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

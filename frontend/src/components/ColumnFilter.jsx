@@ -52,6 +52,10 @@ export default function ColumnFilter({
   // nobody can find. So it is named here, with the way to take it off.
   contains = null,
   onContains,
+  // Called each time the panel opens. For a table paged on the server (the
+  // Salesforce upload's), where the page cannot list a column's values
+  // itself and asks for them only when somebody opens the funnel.
+  onOpen = null,
 }) {
   const [open, setOpen] = useState(false);
   const [find, setFind] = useState('');
@@ -72,6 +76,8 @@ export default function ColumnFilter({
   // Measured before paint, or the panel is drawn at the top-left corner for
   // one frame and jumps.
   useLayoutEffect(() => { if (open) place(); }, [open]);
+
+  useEffect(() => { if (open) onOpen?.(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return undefined;
