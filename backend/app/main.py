@@ -51,7 +51,10 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):
-    return JSONResponse(status_code=exc.status_code, content={"error": exc.detail})
+    # A detail that is already a dict ({error, code}) goes out as it is: the
+    # Salesforce upload's page acts on the code (uploads_off, job_running).
+    content = exc.detail if isinstance(exc.detail, dict) else {"error": exc.detail}
+    return JSONResponse(status_code=exc.status_code, content=content)
 
 
 @app.exception_handler(RequestValidationError)
