@@ -3,6 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from im2sf import batch as B
+from test_build import season_file
 
 from app.auth import require_operator
 from app.main import app
@@ -39,6 +40,11 @@ def test_me_says_uploads_are_off_and_which_seasons_have_settings(store, operator
         "uploads_enabled": False, "seasons": [{"season": "F27", "name": "F27", "kind": "product", "wip": False}]}
     monkeypatch.setenv("IM2SF_UPLOADS_ENABLED", "true")
     assert operator.get("/api/sf/me").json()["uploads_enabled"] is True
+    swatch = store.tmp / "swatch"
+    swatch.mkdir()
+    season_file(swatch, season="F27 SWATCH", kind="swatch").rename(store.tmp / "seasons" / "F27-SWATCH.json")
+    seasons = operator.get("/api/sf/me").json()["seasons"]
+    assert [s["season"] for s in seasons] == ["F27", "F27-SWATCH"]   # by season name, not file name ("-" < ".")
 
 
 def test_a_season_without_settings(store, operator):

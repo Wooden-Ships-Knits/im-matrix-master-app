@@ -157,7 +157,7 @@ def products_of(d):
 def me():
     """Whether uploads are on (spec §6), and the seasons that have upload settings (seasons/<season>.json)."""
     seasons = []
-    for path in sorted(seasons_dir().glob("*.json")):
+    for path in sorted(seasons_dir().glob("*.json"), key=lambda p: p.stem):   # F27 before F27-SWATCH
         try:
             s = load_season(path)
         except SeasonError as exc:
