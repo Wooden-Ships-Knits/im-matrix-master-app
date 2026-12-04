@@ -383,3 +383,81 @@ def skipped(season: str, batch_id: str, q: str = "", page: int = 1, size: int = 
     if q:
         items = [r for r in items if q.lower() in str(r.get("KUNCI", "")).lower()]
     return page_of(items, page, size)
+
+
+# ---- downloads and edits ----------------------------------------------------------------------------------------
+
+class EditIn(BaseModel):
+    step: str
+    column: str
+    key: str
+    value: Any = None
+    pricebook: str | None = None
+
+
+def engine_error(exc):
+    """A refusal of the engine: 409 for the state of the batch, 422 for the value sent."""
+    return HTTPException(409 if isinstance(exc, B.BatchError) else 422, str(exc))
+
+
+@router.get("/{season}/batches/{batch_id}/files/{name:path}")
+def files(season: str, batch_id: str, name: str):
+    """An xlsx of the batch: the validation report, a Step file, a dry-run or upload log. Never the stored IM."""
+    d = batch_dir(season, batch_id)
+    path = (d / name).resolve()
+    if (not path.is_relative_to(d.resolve()) or path.suffix.lower() != ".xlsx" or not path.is_file()
+            or path.name.lower().startswith(STORED_PREFIX)):
+        raise HTTPException(404, "No such file")
+    return FileResponse(path, filename=f"{batch_id} {path.name}")
+
+
+@router.get("/{season}/batches/{batch_id}/edits")
+def edits(season: str, batch_id: str):
+    d = batch_dir(season, batch_id)
+    return {"edits": B.load_edits(d), "log": B.read_edit_log(d.parent, batch=batch_id)}
+
+
+@router.get("/{season}/batches/{batch_id}/edits.xlsx")
+def edits_xlsx(season: str, batch_id: str):
+    """The batch's edits (sheet Edit) and their log (sheet Log)."""
+    d = batch_dir(season, batch_id)
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        pd.DataFrame(B.load_edits(d), columns=["id", "key", "field", "pricebook", "im_value", "value", "by", "at"]) \
+            .to_excel(writer, sheet_name="Edit", index=False)
+        pd.DataFrame(B.read_edit_log(d.parent, batch=batch_id)).to_excel(writer, sheet_name="Log", index=False)
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": f'attachment; filename="{batch_id} edits.xlsx"'})
+
+
+@router.put("/{season}/batches/{batch_id}/edits")
+def put_edit(season: str, batch_id: str, body: EditIn):
+    """Save one edit to this batch's upload (not the IM, not PDM's tables). The engine allows the newest batch
+    only, while it is not uploading or fully uploaded."""
+    d = batch_dir(season, batch_id)
+    try:
+        saved = B.save_edit(d, sf_jobs.OPERATOR, body.step, body.column, body.key, body.value, body.pricebook)
+    except (B.BatchError, EditError) as exc:
+        raise engine_error(exc) from None
+    return {"edit": saved}
+
+
+@router.delete("/{season}/batches/{batch_id}/edits/{edit_id}")
+def delete_edit(season: str, batch_id: str, edit_id: str):
+    """Revert to IM: cancel one edit."""
+    d = batch_dir(season, batch_id)
+    try:
+        B.cancel_edit(d, sf_jobs.OPERATOR, edit_id)
+    except (B.BatchError, EditError) as exc:
+        raise engine_error(exc) from None
+    return {"ok": True}
+
+
+@router.get("/{season}/edit-log")
+def edit_log(season: str, batch: str = "", sku: str = "", field: str = "", page: int = 1, size: int = 50):
+    """Every edit of the season, newest first."""
+    entries = B.read_edit_log(root_of(season), batch=batch or None, field=field or None)
+    if sku:
+        entries = [e for e in entries if sku.lower() in str(e.get("key", "")).lower()]
+    return page_of(entries, page, size)
