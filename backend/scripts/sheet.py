@@ -15,6 +15,42 @@ ERRORS = {"#VALUE!", "#DIV/0!", "#REF!", "#N/A", "#NAME?", "#NULL!", "#NUM!"}
 SIZES = {"X/S", "S/M", "M/L", "X/L"}
 
 
+def col_number(letters):
+    """A -> 1, Z -> 26, AA -> 27."""
+    n = 0
+    for ch in letters:
+        n = n * 26 + (ord(ch) - 64)
+    return n
+
+
+def col_letters(n):
+    out = ""
+    while n:
+        n, r = divmod(n - 1, 26)
+        out = chr(65 + r) + out
+    return out
+
+
+# A reference to shift: not inside a string or a quoted sheet name, not part
+# of a longer name (LOG10, a sheet called F26!), not a function call.
+_SHIFTABLE = re.compile(
+    r"(\"[^\"]*\")|('[^']*')|(?<![A-Za-z0-9_.])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\d(A-Za-z_!])")
+
+
+def shift_formula(text, drow, dcol):
+    """The master formula of a shared block, as it reads drow/dcol away."""
+    def move(m):
+        if m.group(1) or m.group(2):
+            return m.group(0)
+        cabs, col, rabs, row = m.group(3), m.group(4), m.group(5), int(m.group(6))
+        if not cabs:
+            col = col_letters(col_number(col) + dcol)
+        if not rabs:
+            row += drow
+        return f"{cabs}{col}{rabs}{row}"
+    return _SHIFTABLE.sub(move, text)
+
+
 class Ambiguous(Exception):
     """A header name that sits on more than one populated column."""
 
@@ -205,21 +241,36 @@ class Sheet:
         in the formula: =(24/60)*($FQ$55*$FQ$54). Reading them beats dividing
         the cost by a rate, and the same formula names the cells holding the
         season's labour rate, so nothing has to be hardcoded per season.
+
+        Most formulas in these workbooks are *shared*: Excel writes the text
+        once, on the first cell of a filled-down block, and every other cell
+        carries only <f t="shared" si="7"/>. Reading only cells with text saw
+        about one formula in seven (S25: 68k of 508k), so each shared child is
+        rebuilt from its master by shifting the relative references, the way
+        Excel does when it fills down.
         """
         want = set(letters)
         out = {}
+        masters = {}
         for ev, el in ET.iterparse(self.z.open(self.part), events=("end",)):
             if el.tag != NS + "row":
                 continue
             ri = int(el.get("r"))
-            if ri > self.header_row:
-                for c in el.findall(NS + "c"):
-                    f = c.find(NS + "f")
-                    if f is None or not f.text:
-                        continue
-                    letter = _col(c.get("r"))
-                    if letter in want:
-                        out.setdefault(ri, {})[letter] = f.text
+            for c in el.findall(NS + "c"):
+                f = c.find(NS + "f")
+                if f is None:
+                    continue
+                letter = _col(c.get("r"))
+                text = f.text
+                if f.get("t") == "shared":
+                    si = f.get("si")
+                    if text:
+                        masters[si] = (text, ri, col_number(letter))
+                    elif si in masters:
+                        mt, mr, mc = masters[si]
+                        text = shift_formula(mt, ri - mr, col_number(letter) - mc)
+                if text and ri > self.header_row and letter in want:
+                    out.setdefault(ri, {})[letter] = text
             el.clear()
         self.formulas = out
         return out

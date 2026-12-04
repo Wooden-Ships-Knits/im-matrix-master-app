@@ -26,7 +26,9 @@ from sheet import (Sheet, Ambiguous, channel_of, collection_at,  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SEASONS = ["S25", "F25", "S26", "F26", "S27", "F27"]
-API = "http://localhost:8085"
+# The stack to write to. Defaults to the local dev stack; a second stack (a
+# worktree on its own ports) is reached with IM_MASTER_API=http://localhost:8086.
+API = os.environ.get("IM_MASTER_API", "http://localhost:8085")
 
 # Operation code -> header name. S25/F25/F26 call the column EMBRO/STAMP;
 # S26 and S27 renamed it to STAMP, so both names are offered.

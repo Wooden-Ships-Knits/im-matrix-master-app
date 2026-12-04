@@ -1173,6 +1173,9 @@ const PAGE_ROUTE = {
   // panel became a line: the wordmark, the season, the search, the way
   // out. It links to no page — the cards under it are the links.
   'Home.jsx': '/',
+  // Margins (4 Dec): the season's margins and the checks against Excel,
+  // reached from its card on the front door like every other board.
+  'Margins.jsx': '/margins',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1187,6 +1190,8 @@ const BARE_BAND = {
   'Matrix.jsx': [], 'Browse.jsx': [], 'Report.jsx': [], 'Home.jsx': [],
   // The editor keeps its one way back to the sheet the style sits in.
   'StyleEditor.jsx': ['/matrix'],
+  // Its band holds its own two tabs (Margins | Data checks), not links.
+  'Margins.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -2571,7 +2576,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 9, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 10, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3424,8 +3429,10 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(COLOURS, q),
                      ...matchBoards(INDEX_BOARDS, q)].map((b) => b.label);
 
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
-              'Sales Historical', 'Color Board', 'Browse'],
+              'Sales Historical', 'Color Board', 'Browse', 'Margins'],
    'an empty box shows every board, in its own order');
+is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
+is(hits('landed'), ['Margins'], 'as does the word the costing is built to');
 is(hits('photos'), ['SY-AV', '000-AV', 'Shoot'],
    'a word nobody can see on a card still finds it');
 is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
@@ -4537,6 +4544,73 @@ is(/\.sy-color\.tbd \{[^}]*align-self: center;/.test(tbdCss), true,
 is(/@media print \{\n\s*\.sy-color\.tbd \{ -webkit-print-color-adjust: exact;/
    .test(tbdCss), true, 'and it survives the printer, which would otherwise '
    + 'drop the background and leave the name in plain black');
+
+// ---- the Costing input card ----
+// Only S/M is typed; the card grades the other sizes the way the IM MASTER
+// does. The pre-component weight is what costing reads, so it is graded under
+// its own key and the finished weight (the Matrix's) is left alone.
+console.log('\n-- the Costing input card grades sizes off S/M --');
+const { regradeSizes, offRatio, regradePcs, offPcs } = await import('../src/grading.js');
+const fourSizes = [{ size: 'X/S' }, { size: 'S/M' }, { size: 'M/L' }, { size: 'X/L' }];
+const preGraded = regradeSizes(fourSizes, 0.3, 0.92, 'pre_wt_kg');
+is(preGraded.map((x) => x.pre_wt_kg), [0.276, 0.3, 0.33, 0.363],
+   'pre-component weight: X/S x0.92, M/L x1.1, X/L x1.21 of S/M');
+is(preGraded.some((x) => 'weight_kg' in x), false, 'the finished weight is not touched');
+is(regradeSizes(fourSizes, 0.3, 0.9, 'pre_wt_kg')[0].pre_wt_kg, 0.27,
+   "X/S follows the style's own factor");
+is(regradeSizes(preGraded, '', 0.92, 'pre_wt_kg').map((x) => x.pre_wt_kg), ['', '', '', ''],
+   'clearing S/M clears the sizes graded from it');
+is(offRatio(preGraded, 0.92, 'pre_wt_kg'), false, 'graded weights follow the ratios');
+is(offRatio(preGraded.map((x) => (x.size === 'X/L' ? { ...x, pre_wt_kg: 0.37 } : x)), 0.92, 'pre_wt_kg'),
+   true, 'a size adjusted by hand is flagged');
+is(offRatio(preGraded, 0.9, 'pre_wt_kg'), true, 'and so is an X/S on the other factor');
+is(offRatio(preGraded, 0.92), false, 'the finished-weight check reads its own key');
+
+const pcsGraded = regradePcs(fourSizes, 24);
+is(pcsGraded.map((x) => x.pcs_per_box), [26, 24, 22, 20], 'pieces per box: X/S +2, M/L -2, X/L -4');
+is(regradePcs(fourSizes, 2).map((x) => x.pcs_per_box), [4, 2, 1, 1], 'never fewer than one piece');
+is(regradePcs(pcsGraded, '').map((x) => x.pcs_per_box), ['', '', '', ''], 'clearing S/M clears the rest');
+is(offPcs(pcsGraded), false, 'graded pieces follow S/M');
+is(offPcs(pcsGraded.map((x) => (x.size === 'X/L' ? { ...x, pcs_per_box: 18 } : x))), true,
+   'a box packed by hand is flagged');
+is(offPcs([{ size: 'S/M', pcs_per_box: '' }, { size: 'X/L', pcs_per_box: 9 }]), false,
+   'nothing to compare against without S/M');
+
+// The live preview runs the very code a save runs, then throws it away. If
+// the rollback ever went, typing in the card would write to the database.
+console.log('\n-- the live preview never keeps a write --');
+const costingPy = fs.readFileSync('backend/app/costing.py', 'utf8');
+const previewAt = costingPy.indexOf('def preview(');
+if (previewAt < 0) throw new Error('"def preview(" is no longer in backend/app/costing.py');
+const previewPy = costingPy.slice(previewAt).split(/\n(?=def |@)/)[0];
+is(/repo\.write_style\(cur, payload, style_id\)/.test(previewPy), true,
+   'the preview is the save, not a second copy of its arithmetic');
+is(/finally:\s*\n\s*conn\.rollback\(\)/.test(previewPy), true, 'and is always rolled back');
+is(/def save_style\([^)]*\)[^:]*:[\s\S]{0,400}?return write_style\(cur, payload, style_id\)/
+   .test(repoSrc), true, 'save_style is a transaction around the same write_style');
+is(/\(m\.season_id IS NOT DISTINCT FROM %s\) DESC/.test(repoSrc), true,
+   "a style's yarn is found at its own season's price, not the first season's");
+const editorSrc = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+// The card is the Costing tab's alone: the user asked why Pricing needed the
+// same inputs again (4 Dec 2026). The preview still runs on both, since the
+// Pricing margins follow a typed price.
+is(/const costingCard = section === 'costing';/.test(editorSrc)
+   && /\{costingCard && \(\s*<section className="card card-pad costing-input-card">/.test(editorSrc), true,
+   'the input card shows on the Costing tab only');
+is(/const costingOnScreen = section === 'costing' \|\| section === 'pricing';/.test(editorSrc), true,
+   'the live preview runs on Costing and Pricing');
+is(/<Field label="Admin %"/.test(fs.readFileSync('frontend/src/sections/PricingSection.jsx', 'utf8')), false,
+   'admin % is typed on the Costing card, not a second time on Pricing');
+// A wide monitor gets the section beside the style card and the tiles; the
+// tiles keep their place whichever section is open.
+const wideCss = cssSrcEarly.slice(cssSrcEarly.indexOf('@media (min-width: 2300px)'));
+is(/\.page\.page-editor \{ max-width: none; \}/.test(wideCss)
+   && /\.editor-layout > \.editor-grid \{ display: contents; \}/.test(wideCss), true,
+   'from 2300px the editor fills the screen in three columns');
+is(/<main className="page page-editor">/.test(editorSrc) && /<div className="editor-layout">/.test(editorSrc), true,
+   'the editor page carries the classes that layout hangs on');
+is(/if \(seq === previewSeq\.current\) setLiveChain\(c\)/.test(editorSrc), true,
+   'a preview that comes back after a newer one is dropped');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

@@ -3308,12 +3308,13 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    Proportions come from the workbook's own rows: a 12-row photo under a
    30pt number, a 57.75pt name (two lines at 10pt), then 30pt rows. */
 .pmx-grid {
-  display: grid; grid-template-columns: repeat(12, 1fr);
-  gap: 6mm 2mm; align-content: start;
+  display: grid; gap: 6mm 2mm; align-content: start;
+  /* On screen, as many columns as fit at 150px or wider, never more than
+     twelve. Fixed counts at 1500 / 1100 / 760px made a 1501px window twelve
+     columns of 112px, too narrow for the price rows below to be read at a
+     size anyone asked for. Print sets twelve again, as the workbook has. */
+  grid-template-columns: repeat(auto-fill, minmax(max(150px, calc((100% - 11 * 2mm) / 12)), 1fr));
 }
-@media (max-width: 1500px) { .pmx-grid { grid-template-columns: repeat(8, 1fr); } }
-@media (max-width: 1100px) { .pmx-grid { grid-template-columns: repeat(6, 1fr); } }
-@media (max-width: 760px)  { .pmx-grid { grid-template-columns: repeat(3, 1fr); } }
 
 .pmx-card {
   display: flex; flex-direction: column; gap: 3px;
@@ -3401,6 +3402,66 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   .pmx-card { break-inside: avoid; }
   .pmx-input { background: transparent !important; }
   .pmx-side:not(.on), .pmx-slash { color: #9a9a9a; }
+}
+
+/* ---- The price rows, readable at a glance (4 Dec 2026) ----
+   On screen the rows under the name were 10px grey type pushed to the right,
+   and an unmarked FAF / FAH was light grey on white: nothing said it could be
+   pressed until the pointer happened to land on it. Now the figures are bold,
+   larger and centred on the column, and an unmarked side is a dashed pill —
+   an empty slot to circle — that firms up under the pointer; the marked side
+   is filled.
+
+   Centred on the column, not on what the label leaves: each row is three
+   tracks, label | figure | nothing, with the outer two equal. A typed figure
+   spans the row (the whole width takes the click) and its label sits over
+   the left edge; on a narrow column a long label is cut, never the figure.
+
+   Sizes follow the column's width (cqi): twelve columns still fit a 1500px
+   window, and a 2560px one is not left with small type in wide columns.
+   Screen only — print keeps the workbook's sizes above. The card becomes a
+   size container for that; the photo viewer inside it is portalled to the
+   body, so the containment does not trap its fixed overlay. */
+@media screen {
+  .pmx-card { container-type: inline-size; }
+  .pmx-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center; column-gap: 2px; min-height: 28px; padding: 2px;
+  }
+  .pmx-row.big { min-height: 32px; }
+  .pmx-row.note { min-height: 18px; }
+  .pmx-row > dt {
+    grid-row: 1; grid-column: 1; justify-self: start; min-width: 0; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: clamp(0.58rem, 6.8cqi, 0.78rem); color: #6e6e6e;
+  }
+  .pmx-row.empty dt { color: #ababab; }
+  .pmx-row > dd { grid-row: 1; grid-column: 2; min-width: 0; }
+  .pmx-row:not(.pmx-finish) > dd { grid-column: 1 / -1; }
+  .pmx-row:not(.pmx-finish):not(.note) > dt { position: relative; z-index: 1; pointer-events: none; }
+  .pmx-row:not(.note) dd {
+    text-align: center; color: #1b1b1b; font-weight: 800;
+    font-size: clamp(0.82rem, 9.5cqi, 1.25rem);
+  }
+  .pmx-row.note { font-size: clamp(0.62rem, 7cqi, 0.84rem); }
+
+  .pmx-input { text-align: center; line-height: 1.3; padding: 1px 2px; border-radius: 5px; }
+  .pmx-input:hover { background: #f1f1f1; }
+  .pmx-input:focus { background: #fff8c5; }
+  .pmx-input::placeholder { color: #c4c4c4; }
+
+  .pmx-finish dd { justify-content: center; gap: 3px; }
+  .pmx-side, .pmx-slash { font-size: clamp(0.66rem, 8.4cqi, 1rem); }
+  .pmx-side { padding: 0.1em 0.42em; font-weight: 800; color: #a3a3a3; }
+  button.pmx-side { transition: background-color .12s, border-color .12s, color .12s; }
+  button.pmx-side:not(.on) { border: 1.5px dashed #c4c4c4; background: #fff; color: #6b6b6b; }
+  button.pmx-side:not(.on):hover {
+    border-style: solid; border-color: #1b1b1b; background: #f2f2f2; color: #1b1b1b;
+  }
+  button.pmx-side:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
+  .pmx-side.on { background: #1b1b1b; border-color: #1b1b1b; color: #fff; }
+  button.pmx-side.on:hover { background: #474747; border-color: #474747; }
+  .pmx-slash { color: #c8c8c8; font-weight: 700; }
 }
 
 /* ---- The design sheets ----
@@ -4632,4 +4693,160 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 /* A key is read on paper; a picker is not. */
 @media print {
   .legend-gear, .legend-shut, .legend-tune { display: none !important; }
+}
+
+/* ================= Costing (read only, migration 0039) ================= */
+.costing-head {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.costing-recipe { font-size: 0.92rem; line-height: 1.5; }
+.costing-missing {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: var(--radius-sm);
+  background: var(--danger-soft); color: var(--danger); font-size: 0.9rem;
+}
+.costing-table { min-width: 640px; }
+.costing-table tr.costing-group td {
+  padding-top: 14px; font-size: 0.72rem; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--green-deep); border-bottom: 1px solid var(--border);
+}
+.costing-table tr.strong td { font-weight: 700; }
+.costing-table td:first-child { color: var(--muted); white-space: nowrap; }
+.costing-table tr.strong td:first-child { color: var(--text); }
+.est-mark {
+  margin-left: 3px; font-size: 0.62rem; font-weight: 700; letter-spacing: .03em;
+  color: var(--tan); cursor: help; text-transform: uppercase;
+}
+.xl-same { color: var(--success); }
+.xl-diff { color: var(--tan); cursor: help; }
+.costing-review { margin: 0; padding-left: 18px; font-size: 0.9rem; line-height: 1.6; }
+.costing-review .sev-error b, .mg-rules .sev-error b { color: var(--danger); }
+
+/* FAF | FAH switch */
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.seg-btn {
+  background: #fff; border: 0; padding: 6px 14px; font: inherit; font-size: 0.88rem;
+  font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.seg-btn + .seg-btn { border-left: 1px solid var(--border); }
+.seg-btn.on { background: var(--green-deep); color: #fff; }
+.seg-note { font-weight: 400; opacity: 0.85; }
+
+/* margin against the season's band */
+.m-low { color: var(--danger); font-weight: 700; }
+.m-ok { color: var(--success); font-weight: 600; }
+.m-high { color: var(--tan); font-weight: 600; }
+.calc-table td.m-low, .calc-table td.m-ok, .calc-table td.m-high { font-variant-numeric: tabular-nums; }
+.calc-table tr.dim td { opacity: 0.5; }
+.chan-tag {
+  margin-left: 6px; font-size: 0.64rem; font-weight: 700; letter-spacing: .04em;
+  color: var(--green-deep); border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 4px; padding: 0 4px;
+}
+
+/* the Margins page */
+.mg-head { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: center; }
+.mg-targets { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.9rem; }
+.mg-find { max-width: 260px; }
+.mg-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.mg-table { min-width: 1100px; }
+.mg-table td { white-space: nowrap; }
+.mg-style { color: var(--text); font-weight: 600; text-decoration: none; }
+.mg-style:hover { text-decoration: underline; }
+.mg-spread { font-size: 0.74rem; font-weight: 400; color: var(--muted); }
+.mg-notes { white-space: normal !important; }
+.mg-flag {
+  display: inline-block; margin: 1px 4px 1px 0; font-size: 0.72rem; padding: 1px 6px;
+  border-radius: 5px; background: var(--inset); border: 1px solid var(--border); color: var(--muted);
+}
+.mg-flag.est { color: var(--tan); }
+.mg-flag.miss { color: var(--danger); background: var(--danger-soft); border-color: #EAD4D1; }
+.th-sort {
+  background: none; border: 0; padding: 0; font: inherit; color: inherit;
+  text-transform: inherit; letter-spacing: inherit; cursor: pointer;
+}
+.th-sort:hover { color: var(--text); }
+.mg-score { font-size: 1rem; margin: 0 0 12px; }
+.mg-score b { font-size: 1.4rem; color: var(--green-deep); }
+.calc-table tr.mg-unexplained td { color: var(--danger); }
+.mg-rules { list-style: none; margin: 0; padding: 0; }
+.mg-rules > li { border-bottom: 1px solid var(--inset); padding: 6px 0; }
+.mg-rule {
+  background: none; border: 0; padding: 0; font: inherit; text-align: left;
+  cursor: pointer; color: var(--text); width: 100%;
+}
+.mg-count {
+  display: inline-block; min-width: 26px; text-align: center; font-size: 0.78rem; font-weight: 700;
+  background: var(--inset); border-radius: 10px; padding: 0 7px; margin-left: 4px;
+}
+.mg-items { margin: 6px 0 4px; padding-left: 18px; font-size: 0.88rem; line-height: 1.6; }
+
+/* ---- Costing input: the cost's few figures, under the section tiles ----
+   The tiles' column is shorter than the style card beside it, so the card
+   sits in space that was empty. Only on the Costing tab. */
+.editor-side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+
+/* A wide monitor: the section goes beside the style card and the tiles
+   rather than under them. Capped at 1440px the editor left two empty bands
+   either side on a 2560px screen, and the costing breakdown started below
+   the fold. Here the three sit side by side at about the widths they had —
+   the style card and the tiles column near 700 and 600, the section the
+   rest — and the tiles stay put whichever section is open. */
+@media (min-width: 2300px) {
+  .page.page-editor { max-width: none; }
+  .editor-layout {
+    display: grid; gap: 22px; align-items: start;
+    grid-template-columns: minmax(700px, 0.6fr) minmax(580px, 0.5fr) minmax(0, 1fr);
+  }
+  .editor-layout > .editor-grid { display: contents; }
+  .editor-layout > .section-card { margin-top: 0; }
+}
+.ci-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ci-state {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--muted); white-space: nowrap;
+}
+.ci-state.live { color: var(--tan); }
+.ci-intro { margin: 4px 0 10px; font-size: 0.84rem; color: var(--muted); line-height: 1.45; }
+.ci-line {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 14px; row-gap: 3px;
+  align-items: center; padding: 6px 0; border-top: 1px solid var(--border);
+}
+.ci-label { font-size: 0.88rem; font-weight: 600; line-height: 1.25; }
+.ci-hint { display: block; font-size: 0.72rem; font-weight: 500; color: var(--muted); margin-top: 1px; }
+.ci-box { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ci-box > .input, .ci-box > .combo { flex: 1 1 0; width: auto; min-width: 64px; }
+.ci-box .input { padding-top: 7px; padding-bottom: 7px; }
+.ci-box .input::placeholder { color: #A9A39A; font-style: italic; }
+.ci-box > select.ci-factor { flex: 0 0 116px; width: 116px; font-size: 0.82rem; padding-left: 10px; padding-right: 6px; }
+/* the estimate's factor, until the style has weights or one is picked */
+.ci-box > select.ci-factor.est { color: #8A8378; font-style: italic; }
+.ci-box3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex: 1 1 auto; min-width: 0; }
+.ci-note { grid-column: 2; font-size: 0.76rem; color: var(--muted); line-height: 1.35; min-width: 0; }
+.ci-est { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-est .est-mark { margin-left: 0; }
+.ci-warn { color: var(--tan); }
+.ci-ops { flex: 1 1 auto; min-width: 0; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-use, .ci-link {
+  flex: 0 0 auto; border-radius: 8px; padding: 6px 11px; font: inherit; font-size: 0.78rem;
+  font-weight: 700; cursor: pointer;
+}
+.ci-use { border: 1px solid var(--tan); background: #fff; color: var(--tan); }
+.ci-use:hover { background: var(--tan); color: #fff; }
+.ci-link { border: 1px solid var(--border); background: #fff; color: var(--muted); }
+.ci-link:hover { border-color: var(--border-strong); color: var(--text); }
+.ci-result { margin-top: 6px; padding-top: 12px; border-top: 1.5px solid var(--border-strong); }
+.ci-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ci-figs > div { display: flex; flex-direction: column; gap: 2px; }
+.ci-k { font-size: 0.72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.ci-figs b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.ci-m { font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.ci-foot { margin: 10px 0 0; font-size: 0.76rem; color: var(--muted); }
+.preview-note {
+  margin: 0 0 12px; padding: 7px 12px; border-radius: var(--radius-sm);
+  background: rgba(169, 126, 82, 0.12); color: #7A5A37; font-size: 0.86rem;
+}
+@media (max-width: 560px) {
+  .ci-line { grid-template-columns: 1fr; }
+  .ci-note { grid-column: 1; }
 }
