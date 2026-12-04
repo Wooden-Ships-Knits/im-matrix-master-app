@@ -417,6 +417,35 @@ is(/await api\.sfRevertEdit\(season, batch\.id, edit\.id\);/.test(detail) && /Re
 is(/const off = !!blocked \|\| noPrice \|\| saving === f\.field;/.test(detail), true,
   'nothing to edit where the batch may not be edited');
 is(/showToast\(englishMessage\(err\.message\), 'error'\)/.test(detail), true, 'and a refusal is read in English');
+console.log('\n-- the section --');
+const section = read('frontend/src/sections/SfUpload.jsx');
+// The hold, as the page keeps it (spec §6): off means off.
+is((section.match(/api\.sfUpload\(/g) || []).length, 2, 'two ways to upload, Upload all and Upload selected');
+is((section.match(/run: \(\) => start\(\(\) => api\.sfUpload\(/g) || []).length, 2,
+  'and both only from the confirm dialog');
+is(/const reason = uploadBlocked\(\{ batch, uploadsEnabled, busy, part, selected: selection\.size \}\);\n\s*if \(reason\) \{ showToast\(reason, 'error'\); return; \}/
+  .test(section), true, 'which is not even offered while uploadBlocked says no');
+is(/err\.code === 'uploads_off'\) \{[\s\S]{0,160}onUploadsOff\(\);\n\s*showToast\(UPLOADS_OFF, 'error'\);\n\s*\}/
+  .test(section), true, 'a 403 uploads_off turns the page’s uploads off and is shown, never retried');
+is(/me && !uploadsEnabled && \(\s*<div className="sfu-banner" role="note">/.test(section)
+  && /<strong>\{UPLOADS_OFF\}<\/strong>/.test(section), true,
+  'the banner says "Uploads to Salesforce are switched off" while they are');
+is(/An upload cannot be undone: the old Salesforce values survive only in the upload log\./.test(section), true,
+  'the confirm dialog says an upload cannot be undone');
+is(/\{count\(r\.insert\)\} new, \{count\(r\.update\)\} changed/.test(section), true,
+  'with what it would insert and update per object');
+is(/err\.code === 'job_running'\) \{\n\s*showToast\(JOB_RUNNING, 'error'\);/.test(section), true,
+  'a second job in the season: "Another job is running"');
+is(/No upload settings for \{season\} yet/.test(section), true, 'a season without settings says so');
+is(/const season = useSeason\(\);/.test(section) && /if \(e\.target\.value\) writeSeason\(e\.target\.value\);/.test(section),
+  true, 'the season is PDM’s own, and picking one here picks it for the app');
+is(/writeSeason\(''\)/.test(section), false, 'without ever unchoosing it');
+is(/<SfSeason key=\{season\}/.test(section), true, 'another season starts from nothing');
+is(/const TABS = \[\['review', 'Review'\], \['history', 'History'\], \['editlog', 'Edit log'\]\];/.test(section), true,
+  'Review, History and Edit log');
+is(/setInterval\(async \(\) => \{/.test(section) && /\}, POLL_MS\);/.test(section), true,
+  'a running job is followed until it ends');
+is(/saveBlob\(blob, savedName\(id, file\.name\)\)/.test(section), true, 'downloads are saved from a Blob');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
