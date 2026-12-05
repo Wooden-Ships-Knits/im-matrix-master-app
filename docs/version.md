@@ -4,6 +4,1711 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
+> **A gap in this file.** It records v0.1 and then nothing until v1.1. The app
+> was designed, built, loaded with real data and shown to the team in between,
+> and none of that was written down here — read the git log for `v1.0`
+> (2026-11-24) and the commits around it instead. v1.1 begins **after the two
+> `hide features` commits** of 2026-11-26, the point at which the rebuild
+> started being walked through with the team one screen at a time.
+
+---
+
+## v1.3 — the store's own names, and a sheet that fits the screen
+
+**2026-12-03** · base `0a3d469` (v1.2c) · `c6d808b`, `f6d89b8`, `05d886c`
+
+Three threads, and they are not related except by the week they
+happened in. **The API stopped answering strangers** — it had been
+serving every GET in full, prices and sales included, to anyone who
+asked. **The sheets got a filter and a shape of their own** — one
+attribute filter over all six instead of one, and the two availability
+sheets stopped borrowing Matrix Master's numbering, its ordering and
+its scrollbar. And **a garment got the names it is sold under on the
+web store**, which the line sheet has never had a place for.
+
+Alongside them, S27's **variant photographs** came out of a second
+workbook — the SY-AV MATRIX, which nobody had read before — and into
+the bucket.
+
+### Added
+
+**A read-only API token, and every GET behind one.** `guard_api`
+replaces `guard_writes` in `main.py`: a request to `/api/*` without a
+bearer token is 401, with two exceptions and only two — `/api/auth/*`,
+or there would be no way to sign in, and `GET /api/health`, which the
+dev banner reads before anybody has. Three kinds of token now, all sent
+the same way:
+
+| | |
+|---|---|
+| operator | `POST /api/auth/login`, the team password. Reads and writes. |
+| guest | `POST /api/auth/guest`, no password. Reads; every write 403. |
+| read-only | an entry in `READ_TOKENS`, for another system that syncs. Reads; every write 403. Never expires. |
+
+A read token is a `<label>:<secret>` line in `.env`, revoked by deleting
+the line. **Deleting it is not enough on its own:** compose does not
+recreate a container when the *contents* of an `env_file` change, so it
+is `up -d --force-recreate backend`, never `restart`. `docs/api.md` is
+generated from the running schema — 72 endpoints — and says all of this
+at the top.
+
+**A photo viewer, in two stages.** A click on a garment opens the photo
+over the sheet; a click on *that* fills the screen and the wheel zooms,
+holding whatever is under the pointer. Escape steps back one stage
+rather than closing the lot. The wheel listener is attached by hand,
+because React registers `wheel` passively and a passive listener cannot
+call `preventDefault` — so the page scrolled behind the zoom.
+
+**Double-clicking a style's name opens its editor**, which the photo
+beside it already did. A single click on the name still does nothing,
+so selecting text to copy it is unchanged.
+
+**The colourway pens, read off the workbook's own legend.** Rows 2–6 of
+every printed page carry it, and it settles a question that had been
+answered from memory: **pink is `000 ONLY COLOR`, not SY-only.** There
+is no SY pen at all — SY-only colours sit below the red rule and are
+marked by *where they are*, not by their ink. Green is `NEW COLOR`,
+black `REPEAT`, light pink `000 REPEAT`; red, purple and blue stay hand
+pens. The light pink is `#E27FD5`: the workbook's own `FF99FF` reads at
+1.5:1 against white and a first try at `#F6B3F0` at 1.66:1, neither of
+which is a name you read so much as one you infer.
+
+**A colour settings panel in the legend** — 19 adjustable colours in six
+groups, kept per browser. Every hex that used to live in three files now
+lives in `palette.js`, which is what the darkening above proved was
+needed: the three copies had already drifted.
+
+**An attribute filter on every sheet.** It was Matrix Master's alone,
+so SY-AV, 000-AV, Shoot and Sales Historical had the whole season or
+nothing. The rules moved to `attrs.js`, the bar to `AttrFilter.jsx`, and
+Sales Historical — which is its own page — got the same bar and a find
+box to go with it.
+
+**Typed at, not scrolled through.** `Suggest.jsx` is a closed-list
+typeahead: you type, and what you are typing towards is listed under
+your hand. Arrows walk it, Enter takes it, Escape puts the chosen label
+back. Typing alone never commits, so `ragln` narrows to nothing visible
+rather than quietly emptying the sheet. It is the deliberate opposite of
+`Combo` beside it, which invents values for the editor's free-text
+fields.
+
+**Equal to, or Contains.** Two different questions, and `attrs.js`
+stores them as two different shapes: `['1 PLY']` is a set, `{has:
+'cotton'}` is a question. Contains is kept as a predicate rather than
+expanded to today's matching values, because "every yarn with cotton in
+it" has to keep meaning that when a style arrives next month in a cotton
+nobody has used yet. Ticks cannot draw that, so a column held by a
+fragment is named in the grid's own funnel with a way to take it off.
+
+**Collection-SY** (migration `0034`) and **Style-SY** (`0035`). The
+store writes for a shopper and the line sheet for a buyer, so the same
+garment can sit in a different collection and be listed under a
+different name. Both are free text, not a second link into
+`collections`: that table is the season's own pages, and a store name
+typed into it would appear in the Matrix and in every collection picker
+as a page nobody made. **Nothing matches on either** — `style_name` and
+`collection_id` stay the keys for sales, for linking a garment across
+seasons, and for the SKU.
+
+Both lock shut on a style that is not sold on SY, the way the SY prices
+already do: there is no store listing for a garment nobody can buy
+there. Locked, never hidden — a name typed before the channel was ticked
+comes straight back when it is. Style-SY sits behind a small tick box on
+the Style label's own line, because on nearly every style the two names
+are the same and an open box inviting a second one is an invitation to
+create something that then has to be kept in step.
+
+**S27's variant photographs — 179 of them.** The Matrix Master draws one
+picture per garment; the **SY-AV MATRIX** draws one per *colour*, and
+nobody had read it. Its pictures are not anchored to cells at all —
+they are stacked inside nested groups, positioned in the group's own
+coordinate space — so the geometry is ignored and the **label** is read
+instead: every picture is grouped with a text box saying
+`MAUI V CHUNKY COTTON BLEACH DENIM`. Style and colour run together with
+no separator, so the split is done with the season's own style names,
+longest first, and the remainder has to be a colour that style actually
+runs in.
+
+Three scripts, in the pattern `read_matrix.py` already set: `read_sy_av.py`
+on the host (where the Drive is), `load_sy_photos.py` in the container
+(where the database and the bucket credentials are), and
+`link_colour_photos.py` for every *other* machine — one bucket serves
+them all, so a second machine is only missing the column saying where
+the bytes are. It works that out from the names rather than from a file
+copied across.
+
+Four judgements in the matching, each worth re-reading when a count
+looks wrong:
+
+- **Reversed pairs match.** S27's BEACH V COTTON is `BREAKER WHITE/KHAKI`
+  in the database and `KHAKI/BREAKER WHITE` in the workbook. Only when
+  exactly one stored colour reverses to it.
+- **The CXL page's photographs still land**, on 21 colourways. It is
+  self-validating: a photo only attaches when the colourway exists, and
+  colourways come from Salesforce.
+- **Thumbnails are refused** under 200px. Thirteen were uploaded before
+  this rule existed — one of them 39px — and taken back out of the
+  bucket and the database. Blown up to fill a cell they are worse than
+  the empty shirt, which at least reads as "none yet".
+- **276 pictures carry no label** and are left alone; 126 of those are
+  GAME DAY's personalised jerseys, where one label covers nine
+  front-and-back pictures.
+
+### Changed
+
+**The two availability sheets stopped borrowing Matrix Master.** They
+showed its numbers, which meant a sheet drawing 23 of a collection's 68
+styles numbered them `1, 2, 4, 10, 11, 16` — its sequence with holes
+where a style does not sell on this channel. They count what they draw
+now, as plain integers; the Master's second `S1, S2` sequence for
+web-only styles marks nothing out on a sheet where every style is on SY.
+Shoot keeps the Master's, because it is a list of work carried back to
+the Master card.
+
+**Their colours read alphabetically.** The stored order is the card's
+bands — sample colour, then sold, then SY-only below the red rule — and
+those bands are drawn on the card, not here. All it did on these sheets
+was put the sample colour on top and leave the rest looking unsorted.
+
+**And they wrap instead of scrolling sideways.** A collection of 43
+styles ran off the right of the screen and had to be dragged, which is a
+scrollbar inside a card on a page that already scrolls. A style of more
+than four colours now runs on into the next column under one number,
+shared out **evenly** — five colours go `3 + 2`, not `4 + 1`, and ten go
+`4 + 3 + 3`, not `4 + 4 + 2` (`lanes.js`).
+
+The grid is a real CSS grid rather than wrapping flex, which is what
+lets each row carry a thin rule: wrapped flex rows exist only as a
+result, nothing can be said about one, and since every style in a row is
+a different height a border on each would have come out as ticks at nine
+different heights.
+
+**Sales Historical's header matches the other five.** It had the season
+and the collection on the first line beside the tabs, making it the only
+sheet whose bar was a different shape. Two lines now, in the same order
+— find, season, collection, print — and Print moved up out of the form,
+where sitting beside Run it read as a second way to run the report.
+
+**The availability switch moved into the bar**, out of a full-width card
+below it that held a single tick box. Same 70px of page the search cost
+before it moved up on 1 Dec.
+
+**`notebooks/` is tracked.** `.gitignore` had the whole folder, so none
+of those scripts reached the VM by `git pull` — they went over by `scp`,
+which is item 5 of v1.2c's *Still open*. The rule is now
+`notebooks/out/`, which is the gigabyte of extracted workbook media it
+was really there for. Twelve files, 112 KB, no secrets.
+
+### Fixed
+
+**`/uploads/` served only one folder deep.** The guard on that route
+allowed `s27/foo.jpg` and refused `s27/colours/foo.jpg`, so all 179
+variant photographs came back 404 while the bytes sat in the bucket and
+the rows pointed straight at them. One character — `?` to `*`. The guard
+still refuses `..`, a leading slash, a double slash and anything outside
+the characters a slug is made of; it is now tested by *running* the
+regex, because reading one tells you very little about what it allows.
+
+**A nested name had nowhere to land without a bucket.** `photos.put`
+made the uploads folder but not the parents of the file inside it, so
+the same path that worked in Cloud Storage would have failed on a
+machine keeping photos on a volume.
+
+**Magenta stopped being a hand pen.** It was offered in the sample and
+main bands (`ZONE_PENS`), and it is now *derived* — a new colour on a
+000-only style is magenta because of what the colour is, not because
+somebody clicked until it went pink. The bands offer red, purple and
+blue; the click no longer walks through a mark the rule sets itself.
+
+### Tests
+
+**1,041 assertions**, from a file that went 3,105 lines to 3,986. Every
+new pin was mutation-verified: the rule it guards was broken on purpose,
+the suite run, and the change reverted — and each one was expected to
+fail, so a pin that passed anyway was a pin that said nothing.
+
+The groups worth naming:
+
+- **the closed API** — a guarded path is the whole three-line condition,
+  not just `startswith("/api/")`, which passed with an inline exemption
+  smuggled in;
+- **the pen rule**, behavioural rather than textual, over a module built
+  from `channel.js` and two slices of `SheetCard.jsx`;
+- **the palette**, with `window` and `document` stubbed before importing
+  it;
+- **`attrs.js` and `lanes.js` imported outright** rather than read out of
+  a page — they are plain JS, so the rules are run instead of matched.
+  `spread` is checked for every count from 1 to 40: never over the cap,
+  never an empty column, nothing lost, order never disturbed;
+- **the `/uploads/` guard**, executed against nine paths.
+
+Four traps in the test file itself, all of which cost time and all of
+which will happen again:
+
+1. **A crashed run looks exactly like a clean one under `grep`.** Three
+   times a renamed const or a moved `cut()` marker threw before the
+   first assertion; `grep -c '^ok'` reported a healthy number and the
+   exit code was the only thing that said otherwise. Check the tail.
+2. **`cut(text, from, to)` searches `to` from index 0**, not from
+   `from`. `cut(editor, '<Field label="Collection-SY">', '</Field>')`
+   throws, because the first `</Field>` is dozens of fields earlier.
+3. **A pin that counts characters between two bits of markup fails on a
+   reindent.** One did, when cells moved a level deeper into a column.
+   Rewritten to read with the whitespace collapsed.
+4. **A mutation can silently edit the wrong line.** `border-bottom: 1px
+   solid var(--border);` appears twice in `styles.css`; the mutation
+   meant for `.sy-group` hit the other one and reported a false gap.
+
+One mutation was *correctly* not caught: an early return in `spread` is
+a shortcut the loop below reproduces, identical for every count from 1
+to 60. Noted in the code rather than pinned.
+
+### Still open
+
+1. **The VM has none of this.** It is running v1.2c's code, which is why
+   its `/uploads/s27/colours/` 404s. `git pull`, restart the backend —
+   which applies migrations `0034` and `0035` on start — then
+   `link_colour_photos.py S27 --go` to set its 179 rows. The bytes are
+   already there; one bucket serves both machines.
+2. **512 of S27's 691 colourways still have no photograph.** The
+   workbook does not have one for them. The other five seasons have no
+   variant photographs at all — their SY-AV workbooks have not been
+   read.
+3. **A photo added by hand is invisible to the other machine.** The
+   bytes go to the shared bucket, but `photo_url` is written only on the
+   machine that received the upload. There is no sync.
+4. **The exposed read token needs rotating.** One was pasted into a chat
+   window on 2 Dec and must be treated as burned —
+   `openssl rand -hex 24`, `READ_TOKENS=blast-planner:<new>`, then
+   `up -d --force-recreate backend`.
+5. **F27 comes out 98% pink** on the pen rule, because Salesforce has not
+   flagged the season for Shopify yet, so every colour reads as 000-only.
+   Either restrict the pink to two-channel styles or re-run
+   `salesforce_colorways.py` once F27 is on the store.
+6. Carried from v1.2c and unchanged: **no sales and no BOM data**, **S25
+   and F25 have no attributes**, **68 styles have no colourways**, **the
+   colour-encoded workbook data is still only on paper**, and **there is
+   no production site** — only `dev-plm-master`.
+
+---
+
+## v1.2c — real data, and the photos leave the building
+
+**2026-12-02** · base `661a6b0` · commit hash to be filled in
+
+The app stopped being a shape with sample rows in it. Six seasons of
+real garments came in from the Matrix Master workbooks, their colours
+and channels from Salesforce, and their photos moved out of the
+container they were sitting in and into Cloud Storage. The database
+and the pictures are on the VM; the dev site shows them.
+
+> The version file's numbering ran behind its tags: the section below
+> this one is headed v1.1e and was cut as v1.2 and v1.2a. Left as it
+> is rather than renamed, because that is what those commits say.
+
+### Added
+
+**Six seasons of styles, from the workbooks.** S25, F25, S26, F26,
+S27 and F27 — **1,672 styles, 1,666 photos**. The 26 and 27 seasons
+came in whole (attributes, tag, colourways); S25 and F25 came in as
+names, photos and sheet order alone (`--names`), because they are
+here for the garment history rather than to be worked on. It shows:
+126 of S26's styles and 118 of F26's now have an earlier run behind
+them, which is what makes EXACT REPEAT true and gives a sale a style
+to land on.
+
+Four shapes in those sheets each cost a rewrite of the parser, and
+each is worth knowing because the next workbook will do them again:
+
+- a card too wide for its column is **split in two**, `15A` / `15B`,
+  and merged back into one style here;
+- a page can run **two numbering schemes at once** — S26's ESSENTIALS
+  goes `27 28 … 36 S1 S2 … S6`, the S-run being the web-store-only
+  cards — and S27's GAME DAY numbers its nine `S1 - A`, `S1 -B`;
+- **a page is a title plus a number row**, never a number row alone:
+  a line of colour codes like `BJ 035` matches "numbers" on its own
+  and cuts a real page in half;
+- under the colour list some pages carry a **row of counts** (3 5 3 1
+  3) labelled out in column 22, which read as colourways from every
+  anchor the parser had — 2,300 false colours, until a colour had to
+  contain a letter.
+
+**Colourways and channels, from Salesforce** — **4,601 across the six
+seasons**, each with a channel and a band, and every style's own
+channel rolled up from its colours. The colour is the second-from-last
+segment of `SKU__c`; SY is `Shopify__c = 'Y'`; 000 is a price-book
+entry in `<SEASON> Wholesale`; the sample colour is the SKU ending
+`-S`. Two judgements worth re-reading when the numbers look odd: a
+**sample counts for no channel** (F27's samples carry `Shopify__c =
+'Y'` while the garments beside them carry nothing — counting them
+would put the range on the store a season early), and a **swatch does
+count for wholesale**, since it is how a colour enters the book before
+there is a garment to ship.
+
+**Photos in Cloud Storage, served by signed link.** `GCS_BUCKET` set,
+and `/uploads/<name>` answers 307 to a one-hour signed URL from
+`gs://ptif-pdm-photos`; unset, the app keeps serving the volume as
+before (`app/photos.py`). The stored path never changes, so there was
+no column to rewrite and a machine without credentials still works.
+Signed rather than public because the app is behind a password and a
+public bucket is not: next season's range would be one guessed URL
+away. The signing identity is its own service account with
+objectAdmin on that bucket alone.
+
+**The photos have names now.** `f27/voyage-vintage-crew-chunky_red-
+paprika-kale-green-marled.jpg` — season folder, style, and the colour
+the **sample** was knitted in. The season is a folder because 277 of
+the 1,666 would otherwise have overwritten each other
+(`crop-boyfriend-crew-cotton` has run in nine seasons); 663 styles
+have no `-S` SKU and are named for the style alone; the 48 pairs that
+share a name inside one season carry the style id. The workbook
+originals stay under `originals/` as the archive, 1.19GB of them.
+
+**The VM has all of it** — 1,672 styles, 4,601 colourways, 1,666
+photos, every `photo_url` resolving, served at
+`dev-plm-master.pt-infashion.com`. Restoring a dump over an existing
+schema failed 226 times before the obvious fix: `DROP SCHEMA public
+CASCADE` first, then restore whole. Only the seasons had survived the
+first attempt.
+
+### Changed
+
+**The AV sheets are filtered in SQL, not in the browser.** `SY-AV` and
+`000-AV` ask `/api/styles/matrix?channel=sy|000`; the colourway arrays
+come back narrowed and the card draws what it is handed. The rule — a
+colour is on a channel when its OWN channel says so, and a silent
+colour inherits the style's only where the style sells one way — is
+the same sentence in `_colour_filter` (repo.py) as in `avColorways`
+(channel.js), and the two were run against each other over **6,688
+style/sheet pairs across six seasons: 0 disagreements**, before the
+client-side filter was removed.
+
+The costs are the ones that were predicted out loud: the sheet is part
+of the question now, so changing tab is a fetch rather than a filter,
+and a channel edited on an AV sheet re-asks quietly, because the
+colour just changed may no longer belong on the sheet it was changed
+on. What is bought is a rule that something other than a browser can
+use.
+
+### Still open
+
+1. **No sales and no BOM.** `style_sales` is empty, so Sales
+   Historical has nothing to show; `colorway_yarns` is empty, so the
+   Design page's Color Sequence & Diagram draws blank slots.
+2. **S25 and F25 have no attributes.** Parsed and waiting in
+   `notebooks/out/*.json`.
+3. **68 styles have no colourways** — mostly workbook names carrying a
+   second name inside them, `HIP HARE CREW COTTON (NAME FOR SY: …)`,
+   which cannot match a Salesforce `Style__c`.
+4. **The colour-encoded workbook data is still only on paper**: the
+   workflow chips, the colourway pens, band membership beyond the
+   sample band. All of it is fill and font colour, and S25's and S26's
+   stylesheets will not even parse (`apply_stylesheet` is stubbed out
+   in the reader).
+5. **The VM runs hand-copied files.** `photos.py`, `main.py`,
+   `settings.py`, `routers/uploads.py`, `routers/styles.py`,
+   `repo.py`, `requirements.txt`, both compose files,
+   `frontend/src/pages/Matrix.jsx` and `notebooks/rename_photos.py`
+   went over by scp. A commit and a pull there settles it.
+6. **There is no production site** — only `dev-plm-master`. A live one
+   is nginx pointing a second hostname at the profile-gated `nginx`
+   service.
+
+---
+
+## v1.1e — the sheet gets the screen
+
+**2026-12-01** · base `98f9d13` · commit hash to be filled in
+
+From the boss, having opened F26: *"when I go in — half the screen is
+taken up by headers… non-productive uses that I don't want… between a
+vertical loss of 50% and a horizontal loss of 50%, the widgets are only
+getting 25% of the usable space."* Correct, and worth quoting in full,
+because every item below is one of its consequences.
+
+It was **the front door** she was describing — read as the Matrix at
+first, and fixed there before the mistake came back. The Matrix had the
+same furniture and keeps the same treatment; the front door is the one
+the note was about.
+
+### Changed
+
+**The front door opens with one bar** — and this is the page the note
+was about. The arithmetic on a 1920×1080 screen: a 96px band, a 280px
+season panel and 44px of padding, about **420px before the first
+card**, which is 47% of the height; and the boards sat in an 880px
+column, 46% of the width. Half and half, which is where the 25% came
+from.
+
+- The band, the panel and the search are one line: the name, the
+  season, the search, the way out. About 52px.
+- The panel's one fact was which season, in 2.6rem type. The picker
+  says it in the bar and names it in full — FALL 27, not F27 — so the
+  fact is still on screen and the page starts with the boards.
+- The sections run the full width. 880px is a reading measure, right
+  for a column of text and wrong for a wall of cards; on a 1920px
+  screen it left 54% of the glass empty.
+- The search box printed its placeholder over its own magnifier for
+  an afternoon: the icon is drawn over the field and the field's
+  32px of left padding comes from `input.home-find-input` (0,1,1),
+  which the bar's own `.home-bar .input` padding (0,2,0) outweighed.
+  Fixed by claiming the room at the bar's own specificity. Moving a
+  control onto the dark bar means re-checking every rule that sized
+  it, not just the ones that coloured it.
+- The footer went: it put the name of the company under a page whose
+  top line carries it. So did `.season-hero` and the `--hero-*` tokens
+  — the season's weight is in the band now, which every screen wears,
+  rather than in one box on the front door.
+
+**The Matrix opens with one bar too.** The wordmark, the six sheets, the two
+views, the search, the season, the collection and Print are a single
+sticky dark line. They were a 75px band, a 230px card of labelled
+pickers and a tab row under it — about **300px of furniture above the
+first garment**, now about 52px, or 95px when the bar wraps on a
+narrower screen.
+
+- No labels on the pickers. A select showing `F26` over the word
+  "Season" spends a line naming what the value already says; the title
+  carries it for anyone who wants it spelled out.
+- The search was a card of its own holding one field — "Find a style"
+  written above a box whose placeholder said it again. It is in the bar.
+- Sticky rather than fixed, so the grid needs no space reserved for it,
+  and static below 900px where the bar is four blocks that each want a
+  line.
+
+**And the page runs the full width of the glass** (`.page-wide`): no
+1440px cap and 16px of side padding. That cap is right for a page of
+text — past about 90 characters a line is hard to track back from — and
+wrong for a grid of 160px cards, where every 160px thrown away is a
+garment somebody has to scroll for. On a 1920px monitor the grid gains
+about 480px, three more columns.
+
+**Layout is the first tab, and the one you land on.** It is what the
+team opens the Matrix for; Attributes is the filling-in job and is now
+asked for, in the bar or with `?tab=grid`. The address carries
+`tab=grid` rather than `tab=layout`, since what has to survive a reload
+is the tab that is *not* the default.
+
+**The front door opens on a season** rather than on a question — the
+third from the top of the list. The newest codes are made before the
+work reaches them (F28 and S28 exist while F27 is being filled in), so
+the newest season is the least likely to be wanted and the third is the
+one in hand. Fewer than three: the oldest there is. Only when nothing
+has been chosen — a season picked on purpose outlives a page load —
+and without the colour fade, since there is nothing to fade from on a
+page that has just appeared (`writeSeason(code, { fade: false })`).
+
+**The list is newest-first**, which is the order the server sends. It
+was being reversed on the way in, which put S25 at the top and the
+season in hand eight rows down.
+
+**The floating panels move.** The tray and the key hover over the sheet
+so the drop target and the meaning of a colour are where the eye
+already is; the cost is that they sit on top of cards, and which cards
+depends on the collection, the screen and the day. `FloatStack` gives
+them a grip: drag to place, double-click to put back, remembered per
+page in `localStorage`. A grip of its own rather than dragging by the
+panel headers, which are already the buttons that open and shut them —
+a header that drags *and* toggles has to guess which was meant from how
+far the pointer moved. A window made smaller drags the stack back into
+view, because a panel off the glass cannot be dragged back.
+
+**The TBD tray is hidden**, and **the key moved into the page** above
+the sheet. The tray held styles with no block yet, one short drag from
+one; there is nothing parked in the seasons being worked on, so it was
+a panel over the cards saying "nothing here". It is commented out, not
+removed — the parked styles still load.
+
+The key hovered so it would be beside the card being read. What it was
+actually beside was whichever cards it covered. In the page it covers
+nothing, takes the full width — where the keys fall into as many
+columns as fit rather than the two that fitted in a 520px panel — and
+starts **shut**, a bar the height of its own title, because a key open
+by default pushes the sheet down to explain marks nobody has asked
+about yet.
+
+**And the key itself was mostly white space.** Written flat — a
+heading, then the keys under it — it was drawn flat: every heading a
+line, every key a line in a column as wide as the longest label. At
+full width that made thirty keys into fourteen rows with the page
+empty to the right of them.
+
+Grouping the keys under their heading and running them across the row
+halved it and was still half empty: a section of three keys used a
+quarter of the width and the rest of the row was nothing. So the
+sections are **poured into two or three columns** (`columns: 400px 3`),
+which uses both directions at once.
+
+Multi-column rather than a grid, because grid rows align: one tall
+section would hold every other column open to its own height, which is
+the empty space again. `break-inside: avoid` keeps a section whole, and
+the bands under "Colourway font colour" are rendered inside their
+section rather than after it — "3 · BELOW THE RED RULE" alone at the
+top of the next column names a part of a sheet the reader has lost
+track of. Chips 15px rather than 18px, rules between sections instead
+of under every heading.
+
+With nothing left floating, `FloatStack` and its grip are gone, one day
+old. The `.float-stack` rules stay for whenever the tray comes back; the
+drag is in the history if a floating widget ever returns.
+
+**Checklist and Attributes are switches on the Layout tab**, as they
+have always been on the printed sheet (where the second is still
+labelled "Details" — the switch is the same, the word is not yet). The chips (IM, IM-P, Y%, P, S …) and
+the ten attribute rows are what make a card tall, and a sheet being
+read for its arrangement needs neither — but the screen drew every
+chip and every empty attribute row of 36 cards whatever the job was.
+
+- A third switch, **Editing**, puts away the handles rather than a
+  block: the pen, the highlighter and remove on every colourway, and
+  the + that adds one. Off, the sheet is the sheet — which is how it
+  is read, and how it is shown to somebody who should not be changing
+  it. It works by handing the card nothing to call rather than by
+  drawing a second kind of card, so there is one card, not two.
+  Dragging to rearrange stays: it has nothing on screen to hide.
+- On the bar's second line, at the left — the space a wrapped row was
+  leaving empty. The bar is written as two rows now rather than one
+  left to wrap: a wrapped row puts its tail wherever the width happens
+  to end it, so the switches trailed the tabs on one screen and led
+  the season on the next.
+- Only on Layout. The Attributes tab *is* the details, and a switch to
+  hide them there would empty the page.
+- Per browser (`im-master:mx-blocks`): it is how one person likes to
+  look at the sheet, not something to send anybody in a link.
+- **The print link carries the choice**, so a sheet set up with the
+  chips off prints with the chips off. The printed sheet has read
+  `checklist=0` / `details=0` since it was built; nothing on screen
+  used to send them.
+
+**S25 and F25 are in too**, as names and photos only (`--names`):
+322 and 310 styles, 631 photos, no colourways and no attributes. They
+are there for the garment history rather than to be worked on — 126 of
+S26's styles and 118 of F26's now have a run in a 25 season behind
+them, which is what makes EXACT REPEAT true and gives a sale a style
+to land on. Their colourways came from Salesforce the same afternoon:
+860 for S25, 782 for F25, which puts **4,601 colourways across six
+seasons**, every one of them Salesforce's.
+
+**A colourway row is grey until somebody marks it.** Yellow was the
+row nobody had touched, which was right while every colour had been
+typed in by hand and none of them was final. 2,959 colourways arrived
+from Salesforce in one go and the app became a wall of highlighter
+saying "not final yet" about every colour in the database. Grey is the
+row as it arrives now and yellow is the mark somebody applies, which
+is what a highlighter is for. One line — `DEFAULT_COLORWAY_HIGHLIGHT`
+— plus the two keys in the legend, which say which is which; nothing
+is stored on a row either way.
+
+**A note that is a paragraph folds to one line**, with *see more*
+beside it. One of F27's reads "So pls make this update: once there
+were OTHER new FALL colors…" for three sentences; on a 160px card that
+is three times the height of the photo above it, and every card in
+that row grows to match. Past about two lines (`LONG_NOTE = 64`) the
+card keeps one clipped line and the whole thing opens beside the card
+— the same place the editor writes notes, for the same reason: there
+is no room on the card and the card clips what overflows it. It opens
+the other way round for the last column, measured when it opens, since
+which column a card is in is the browser's decision.
+
+**On paper nothing is folded.** There is nothing to click on a printed
+sheet, and a note cut off mid-sentence there is worse than a tall card.
+
+**The sheet can be narrowed to one attribute**, from the bar: pick
+Sleeve category, pick Raglan, and the Layout blocks and the count
+follow. Two selects rather than a box to type in — the values are a
+closed list the season already has, and a typed "ragln" finds nothing
+while looking like an empty season.
+
+**Several at once**: Add filter puts another attribute and answer
+beside the first, so 1 Ply AND Raglan AND Cropped is one reading of
+the sheet rather than three. An attribute already being asked about is
+not offered again — two slots on one column would fight, the second
+winning silently — and changing a slot's attribute drops the question
+it used to ask. The button only appears once the last slot is
+answering something, because a row of empty pickers is a row of
+nothing.
+
+It writes the **same `colFilters` the Attributes grid has always had**,
+and the Layout tab now reads them too. They were the grid's alone
+before, which was defensible while the filter lived inside the grid
+and indefensible the moment it moved to the bar over both: a sheet
+narrowed to 1 Ply that goes back to 313 cards when you switch tab is
+two filters wearing one name. "Any" removes the filter rather than
+matching nothing, and Clear says how many columns the grid has set
+when it is more than this one.
+
+**The boards can be dragged into an order**, per browser. The running
+order of a collection is a decision the team makes together and lives
+on the style; which door you reach for first is personal, so this one
+is `localStorage` (`im-master:home-order`, labels per section) and
+nobody finds their front door rearranged because somebody tidied
+theirs.
+
+- **Within a section.** Dragging Shoot into Indexes would make the
+  headings lie, and the headings are what the sections are for.
+- **Not while the search is narrowing them.** A drop two places along
+  in a filtered list lands somewhere else once the box is cleared, so
+  the cards simply are not draggable until the box is empty.
+- A board added to the app after an order was saved sorts to the end
+  rather than vanishing: the order is a preference about a set that
+  keeps changing under it.
+- A section that has been moved grows a **Reset** beside its heading,
+  and only that section — a reset on an untouched one is a button that
+  does nothing, and one button for the page would drop an order the
+  person is not looking at.
+
+**Sales Historical wears the same bar.** It is one of the six sheets,
+so it carries the row that gets between them, and the two pickers that
+say which styles — the season and the collection. What stays on the
+page is the part that is this screen's own question: over which weeks,
+and above what. Its sheet runs the full width too.
+
+### Still open
+
+1. **None of this was seen in a browser.** There is no headless browser
+   on this machine, so the bar, the full-width grid and the drag are
+   verified by the build, the pins and the arithmetic above, not by eye.
+
+---
+
+## v1.1d — one season, chosen once
+
+**2026-11-30** · base `98f9d13` · commit hash to be filled in
+
+The boss's note on the dashboard asked for a season filter at the top
+"instead of each page". This is that, taken at its word: the season is
+asked for once, at the front door, and every screen behind it opens in
+that season. The app also puts the season's colours on, so there is never
+a question which one is on screen.
+
+### Added
+
+**The front door is a season gate.** `/` now opens on a panel asking which
+season, and nothing else — the cards are not drawn until one is chosen.
+They were all links to screens that would only have asked the same
+question on arrival.
+
+- Remembered in `localStorage` (`im-master:season`), not in React state at
+  the top. The pages are separate chunks reached by their own addresses,
+  and a reload on `/matrix` has to land in the same season as the tab that
+  opened it.
+- Changing it anywhere changes it everywhere, in the same tab and in the
+  others — two tabs on two seasons in two palettes is exactly the
+  confusion this removes. `useSeason()` subscribes through
+  `useSyncExternalStore`, and the `storage` event carries it between tabs.
+- The Matrix card also carries `?season=` in its address, so it is a link
+  somebody can send.
+
+**The app wears the season.** A season code is `S` or `F` and two digits,
+so the first letter is all it takes. `S` is spring — sage, cream, deep
+forest; `F` is fall — oatmeal, terracotta, mocha. Both are from the
+references the team picked.
+
+- **Nothing here is structural.** Each season is a block of token
+  overrides on `:root[data-season="…"]`: `--bg`, `--band-dark`,
+  `--green-deep`, `--accent-rgb`, `--tan`, `--border`, `--inset`. Screens
+  written months ago follow the season without being touched, and screens
+  written tomorrow follow it by using the tokens like everything else.
+- Which only works while the tinted rules *read* the token. Ten rules
+  mixed the old green by hand as `rgba(47, 107, 92, …)` — a literal green
+  left behind would have stayed green in a fall season, on one control.
+  They now read `rgba(var(--accent-rgb), …)`, and the test fails if a
+  literal comes back.
+- The attribute goes on `<html>`, not on a wrapper, so the page
+  background and the print sheet are inside it too. Applied in a *layout*
+  effect in `App.jsx`: an ordinary effect paints after the first frame,
+  which is a flash of the wrong season on every page load.
+- No season chosen means no attribute and no palette. Not a default — a
+  season code nobody planned for must not be given a palette at random.
+
+**The season changes with a fade.** The whole app repaints, and that is
+worth watching rather than blinking — half a second, background, border,
+text and shadow. One broad rule on `*`, which is only affordable because
+it hangs off `data-season-shift`, an attribute `season.js` puts on for
+460ms and takes off again: a permanent transition on every element is paid
+for on every hover of every cell of a sheet with a few thousand of them.
+A page load does not fade — there is nothing to fade from — and neither
+does choosing the season that is already chosen. `prefers-reduced-motion`
+turns it off.
+
+**The 000-AV Matrix**, the fourth sheet. SY-AV asked of the other
+channel: what is available to sell to wholesale, one picture per colour.
+One body serves both — written twice they drift, and a fix to the photo
+frame would land on one sheet and not the other. `avColorways(row, which)`
+in `channel.js` is the only difference between them, and `syColorways` is
+now that function asked for SY.
+
+- **A colour sold BOTH ways is on both sheets.** They are not two halves
+  of one list, and an exclusive split would quietly empty 000-AV of
+  everything that also sells on SY.
+- A colour of a wholesale-only garment is on it without anybody having
+  filled the column in — the same inheritance the SY sheet uses.
+
+**The Shoot sheet**, the fifth, and the sixth card. Every colour of the
+season in a frame, opening on the ones with no photograph — which is what
+makes it a list of work rather than a gallery. It is the AV body again
+with no channel in it: a garment is photographed in a colour whoever it
+is going to be sold to, so `avColorways(row, 'all')` takes the lot. The
+filter uses the same `colorwayPhoto` rule the frame itself draws by, so
+what is listed is exactly what comes up empty, and the frames upload the
+same way. Today that is 1,466 of 1,467 styles.
+
+**The front door has sections, and the matrices are the first.** Master,
+SY-AV, Pricing, 000-AV, Sales Historical and Shoot are cards under one
+heading rather than one card called *Matrix* with the sheets hidden
+behind it — which was the
+boss's objection to the old dashboard: the name says the cabinet, not what
+is in it. Each card lands on its sheet (`?sheet=`), and switching between
+them on the page is still a click rather than a page load. Three to a
+row, in a grid rather than a wrapping flex line, so a card in a row of
+one is as wide as a card in a row of three and the columns line up down
+the page. Colour is the second section, holding Color Board. A name and a picture of the sheet
+on each card and nothing else.
+
+**Sales Historical is the fifth card** in Matrices, and the Report screen
+is now that and nothing else. It was the general report desk — any kind
+of report, named and carried through draft, submitted and approved — and
+only one kind was ever run. The Matrix Master form beside it had already
+been commented out, which left a tab bar over one tab and a *Kind* picker
+with one answer.
+
+- The page makes and lists `sales history` runs only. Reports of other
+  kinds filed before this are still in the table; they are simply not on
+  this screen.
+- **The season is picked on the form**, as on the Matrix, and holds no
+  local copy — choosing one there moves the whole app. The *period* is
+  this screen's own question: a season's sales are asked about over
+  whatever weeks are being looked at, which is why it keeps a screen
+  rather than becoming a sixth tab.
+- A run is still a report: the same trail of who prepared it and who
+  approved it, and the same held filters rather than a frozen copy of the
+  rows, so opening one shows the figures as they are now.
+- It keeps its own screen rather than becoming a fifth tab on the Matrix,
+  because it asks for a period as well as a season — a form, not a tab.
+- `MatrixSalesHistory.jsx` is no longer rendered. Its search box had been
+  commented out, so the panel drew nothing; the file is still there for
+  whenever the lookup comes back.
+
+**A search box on the front door**, at the right above the sections. It
+narrows the cards rather than searching the data — the boards are what is
+being chosen between, and there are seven of them, not seven thousand.
+
+- **It matches words that are not on the cards.** Each board carries a
+  `find` line in `boards.js`: "photos" reaches Shoot, "price" reaches
+  Pricing, "swatches" reaches Color Board. The cards themselves stay a
+  name and a picture.
+- Two words narrow rather than widen — every keystroke bringing more back
+  is the opposite of searching — and both spellings of colour work.
+- **Enter opens the board when only one is left.** On three matches it
+  does nothing, because picking one would be a guess.
+- A section with no matches is not drawn; no matches at all says so.
+- The board list moved out of `Home.jsx` into `boards.js`, with the
+  colour app's address, so the card and the Enter key cannot send you to
+  two different places.
+
+**Browse is back on the front door**, under a heading of its own,
+Indexes. It is not a matrix — the matrices are what you work in, Browse
+is how you find the one style you are after — so it is a section rather
+than a seventh card in Matrices. It is a board like the others
+(`INDEXES` in `boards.js`), which means the search box finds it: "browse"
+of course, but also "lookup" and "index".
+
+**Browse opens in the chosen season.** It used to open on every season
+at once, which is right for "find me that style from two years ago" and
+wrong the other ninety-nine times, when the style is in the season being
+worked on. All seasons is still one pick away. The season is read on the
+way in rather than followed, so a filter cannot move under a search in
+progress — and picking a different season here moves the whole app to
+it, so going on to the Matrix does not land you back in the one you just
+left. Choosing "All seasons" widens the search without changing the
+season — but it does take the season's colours off: a list spanning
+every season under one season's palette is the page contradicting
+itself, so the app drops to the neutral colours the front door wears
+before a season is picked. Only the paint; the season is still chosen,
+and leaving Browse puts it straight back on. Browse is the one screen
+allowed to be outside a season, so it is the only one that says so.
+
+**Sales Historical shows the sheet.** It used to take a click on
+Preview to see a single figure: the form filed a report, and the print
+layout was where you found out what it said. The cards are on the page
+now, under the form — the same `SheetCard` the Matrix Master draws and
+the printer prints, one block per collection, the sold quantities per
+colourway and channel with a total.
+
+The numbers follow the period. Change the dates and the sheet re-asks,
+debounced by 300ms because a date field reports every half-typed year
+on its way to a real one. The figures that are up stay up, greyed,
+while the next ones come: blanking the sheet on every keystroke would
+mean typing a period over an empty page, which is the Preview click
+again. A Run puts what it fetched on screen without a reload.
+
+The repeat colouring moved to `SheetCard.jsx` as `repeatVerdict` and
+the printed sheet now marks with that one rather than a copy of its
+own, so a card cannot be green here and plain on paper. The test suite
+reads it from its new home — and did not say so for a few minutes,
+because a slice that cannot find its marker throws rather than failing,
+and a `grep FAIL` over a crashed run looks exactly like a clean one.
+
+**A key, floating over the sales sheet**, the same panel the Matrix
+has (`LegendKey` takes its rows as a prop now; the layout sheet's stay
+the default). Different sheet, different marks: no circles and no
+sample band here, and two the layout sheet does not have — the frame
+round the photo is SY and the highlight behind the name is WHS 000.
+
+The three colours are listed under both surfaces rather than once with
+a note: the colour says what, the surface says which channel, so one
+list teaches half of it. Drawn as the card draws them, a ring for the
+frame and a fill for the highlight, and pinned against `--mark-*` in
+styles.css — a key that disagrees with the card is worse than no key.
+The colourway pens are the Matrix's own rows, `BAND_PENS` and the
+three hand pens, read from the same arrays rather than copied — the
+pink pair included, which the first version dropped. Same colourway,
+same pens: a name written in red on one sheet and black on the other
+would read as two different things. Listed once rather than split into
+bands, because the sales card has no bands, only a table. The pink pair
+still describes the workbook rather than the screen, exactly as it does
+on the Matrix — see the note under `LEGEND`.
+
+The number's colours are in there too, which is overdue: the channel
+pills came off the cards on 30 Nov because the number already says it,
+and nothing said what the number says.
+
+**The collection filter is a field now.** The first thing the sheet did
+on screen was show nothing: the scope is seeded from the last filed
+run, so a report filed against AMERICANA was filtering every later
+season to nothing with no field on the page to say so. A filter nobody
+can see is a broken page. It is a picker beside the season, listing
+that season's collections, and a collection the new season does not
+have is dropped rather than kept — the same rule the Matrix has had.
+
+Empty means two things on this page, so it says which: nothing in the
+season, or a window nobody has pulled yet. "Preview the sheet" is
+"Print" now — the sheet is already here; what the print route adds is
+A4 pages, page numbers and the key.
+
+**The status pills are gone from Sales Historical** — All, draft,
+submitted, approved, rejected. Nobody here sends a sales sheet for
+approval, so four of the five always matched nothing and the fifth was
+every row. The list is asked for once now rather than on every pill,
+and `.rep-filters` and `.btn-chip.on` went with them, the second having
+had no other user.
+
+The workflow underneath is still there: each row carries its status, and
+Send for approval / Approve / Send back still set it. Say the word and
+that goes too — it reaches the API and the reports table, so it is a
+bigger pull than the pills were.
+
+**A Sign out button**, at the right of the front door's band and of
+Browse's. There was no way out before: the session is kept in the
+browser and lasts twelve hours, so somebody who clicked "Continue as
+guest" once was a guest for the rest of the day, with the password
+screen unreachable short of clearing site data. That is why it is on
+Browse as well — a guest never sees the front door.
+
+Signing out is this browser forgetting its token. Nothing is revoked
+server-side because nothing is stored there: the token is signed, not
+kept, and it expires on its own. It travels the same wire as an expired
+token (`SESSION_EXPIRED`), so there is one path back to the login
+screen rather than two. **The chosen season is not cleared** — it is how
+the team works, not who they are. No confirmation either: it costs a
+password to undo, and the screens holding unsaved work do not show the
+button.
+
+**And its band is the wordmark now**, the same as the Matrix and Sales
+Historical: the front door is how you get from one board to another, so
+the five links that put the whole app in the band of a screen one click
+in are commented out with the rest. The routes still work.
+
+The nav-band test had quietly stopped checking any of this: it read the
+band with a regex, and a commented-out `<Link>` still looks like a link
+to a regex, so every band hidden since 26 Nov was still "linking to
+every other page". It strips the comments now, and the four pages with
+deliberately bare bands state what they have left.
+
+**The cards show a miniature of the sheet rather than an icon**
+(`SheetThumb.jsx`): rows of Matrix cards with their two rules, a grid of
+colour photos, a photo beside a money table, a table of sold quantities.
+The shapes tell them apart faster than icons did. Drawn, not rendered
+from data — the front door has to open instantly, and a real preview
+would mean fetching a season before anything could be painted, then
+showing near-empty boxes for a season nobody has filled in. The trade is
+that a redesigned sheet has to have its miniature told, which is why they
+are blocks and rules and nothing that pretends to be content.
+
+### Changed
+
+- **The season pickers are gone from the checklist and the design
+  sheets**, which asked the question the front door already asked. Their
+  bands now *say* which season instead, as a link back to the front door
+  — a page that states the season without offering a way to change it
+  sends people hunting for the picker that used to be there.
+- **The Matrix kept its picker.** That is where seasons are compared — a
+  sheet is read against last year's — and going out to the front door and
+  back to do it is three clicks for one question. It holds no season of
+  its own: picking there writes the app's, so the next screen opens where
+  this one was left, and the band does not say it a second time.
+- **Adding a season moved to the front door** with the picker it stood
+  beside: that panel is the only screen that lists the seasons now, so it
+  is the only one that can make one. Same `^[SF]\d{2}$` check, same
+  landing in the season just made. Adding a *collection* stayed on the
+  Matrix — a collection belongs to a season, and that is the screen where
+  a season's blocks are worked on.
+- **A new style still starts in the chosen season.**
+- **The sales sheet's channel pill is gone.** It sat under every photo
+  saying `000 ONLY` / `SY ONLY` / `BOTH`, while the number above the
+  photo was already coloured by the same channel — the same fact twice,
+  and the pill cost a row of height on a card that has to fit A4. The key
+  now points at the number, and says what an uncoloured one means: BOTH,
+  or nobody filled it in. BOTH was the one thing the pill said that the
+  number does not, and the Matrix card had already made that choice
+  deliberately — colouring the ordinary case would leave only the blanks
+  unmarked.
+- **Add is gone from the front door and from every band.** A style is
+  added from inside the sheet it will sit in — `AddStyle`, on the Matrix
+  Master grid, where the season and the collection are already decided.
+  `/new` is untouched and still opens if you type it.
+- **Sales Historical's band is down to the wordmark.** The
+  row of sheets at the top of the page is how you get to the other
+  matrices from there; the five band links put the whole app back in
+  front of you one click in, which is what the Matrix hid them for.
+- **A link still wins, and is adopted.** `/matrix?season=F29` opens F29
+  whatever the app is set to — a link is somebody pointing at a particular
+  sheet. It is written to the app's season rather than held on the page,
+  so the band and the sheet cannot end up saying two different things.
+- **A new style's season is checked against the list** before it is used.
+  A code remembered from months ago may since have been deleted, and the
+  editor would have carried a season with no row behind it.
+- `SEASON_NAMES` in `PrintSheet.jsx` now reads `SEASON_WORD` from the new
+  `season.js` instead of keeping its own copy of the same two words.
+
+### Still open
+
+1. **One page still has a season field, on purpose.** Browse searches
+   across every season. Sales Historical lost its own and follows the app
+   like the rest.
+2. **A screen opened with no season chosen** says so and points at the
+   main menu. That is only reachable by typing an address — the front door
+   draws no cards until a season is picked.
+3. ~~The hand-copied backend files~~ — **closed 1 Dec 2026.** The image
+   was rebuilt (`up -d --build backend`) and `repo.py` in the container
+   now matches the host byte for byte. Worth knowing for next time: in
+   the dev stack it could not have drifted anyway, because
+   docker-compose.dev.yml bind-mounts `./backend` over `/app`. The copies
+   were drifting because that run was the production stack.
+4. **Name both compose files in development.** `docker compose up -d
+   --build backend` on its own is the production stack: it recreates the
+   backend without `APP_DEV` (no DEVELOPMENT band), without `--reload`,
+   and without the source bind mount. The dev stack is
+   `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+   --build backend`. The "orphan container" warning the short form prints
+   is the Vite container, which only the dev file declares — **never
+   answer it with `--remove-orphans`**, which deletes the dev frontend
+   on :5174.
+5. Everything else v1.1c left open: Checklist and Design still hidden
+   (Browse and Sales Historical came back on 30 Nov and 1 Dec); the pens
+   not drawn from the channel; nothing imported into `whs_channel`; the
+   five unexplained legend keys.
+
+---
+
+## v1.1c — the SY-AV sheet, and a photo per colour
+
+**2026-11-28** · base `3bb336f` · commit hash to be filled in
+
+Another letter rather than v1.2. It is still the walkthrough: two things
+that were hidden come back, and the sheet the team asked for next gets
+built. The next whole number is for the next phase — rename this if the new
+sheet feels like one.
+
+### Added
+
+**The SY-AV Matrix**, a third sheet beside Matrix Master and Pricing Matrix.
+The Master sheet shows a garment; this shows what is available to sell on
+SY, which is a *colour*. Columns are styles, in the Master sheet's own order
+and numbering, so a column here is the same column there; down each column
+are that style's SY colours, one framed photo each.
+
+- **The colour's own channel decides, not the style's.** A garment sold both
+  ways can have one colour that only goes to wholesale, and that colour is
+  not on SY. `SY ONLY` and `BOTH` are on the sheet; `000 ONLY` is not.
+- **A colour with no channel recorded is left off by default**, because
+  nobody has said it sells on SY. That is every one of the 3,582 imported
+  colourways, so a tick box shows them — and the sheet labels each one
+  *channel not set* rather than passing silence off as an answer. Without
+  the box the sheet opens empty and reads as broken rather than unfilled.
+- Read-only except for the photos. Everything else about a colour is edited
+  where it is edited — the Matrix card and the style editor — and a third
+  place to change it would be a third place to disagree.
+- The columns scroll sideways. A season runs to sixty styles and no screen
+  is sixty columns wide. Every cell is the same height, so the rows line up
+  across the sheet without any cell knowing about its neighbours.
+
+**A photo per colourway.** `style_colorways.photo_url` (migration
+`0033_colorway_photo`), beside `styles.photo_url` and not instead of it.
+
+- **The main photo is the first colourway's photo.** That is the colour the
+  team shoots, so for that one colour the style's picture is not a stand-in,
+  it is the answer — it shows on the SY-AV sheet and in the editor when the
+  first colour is picked. Every other colour shows its own or shows none: a
+  picture of the garment in BREAKER WHITE says nothing about KHAKI.
+  (`colorwayPhoto`, in the new `photo.js`.)
+- **First means first in the STYLE's list**, not first on the sheet drawing
+  it. The SY-AV sheet filters to the colours sold on SY, and if the first
+  colourway is 000-only then the colour at the top of that sheet is the
+  second one — which the main photo is not of.
+- The Add / Replace button says what it will do to the **colour**, not what
+  is on screen. The first colour shows the garment's photo and still has
+  none of its own, so it reads *Add photo*.
+- Uploaded from two places, as asked: click a frame on the SY-AV sheet, or
+  pick the colour from the dropdown above the photo in the style editor.
+- Same uploads volume, same resize, same immutable random name as a style
+  photo — the two routes now share one `_store` helper so they cannot drift.
+- **The colour travels as a query parameter, not a path segment.**
+  "KHAKI/BREAKER WHITE" is an ordinary colourway name, and a `%2F` inside a
+  path is normalised or refused by proxies and servers before any route
+  sees it. Tested against a real slash-bearing colourway.
+- Named, not numbered: `save_style` deletes and re-inserts the colourway
+  rows on every save, so an id the browser held would be stale by the time
+  it uploaded. For the same reason `photo_url` is **carried** across that
+  rewrite and never read from the payload — the editor has no field for it,
+  and a save that took it from the form would blank every colourway photo
+  the moment an older client saved.
+- `matrix_rows` gains `colorway_photos` and `colorway_channels`, both
+  colour → value maps with the unset colours simply absent.
+
+### Changed
+
+- **Narrowing a style to one channel takes its colours with it.** Tick the
+  style down to SY ONLY or 000 ONLY and every colourway is set to the same
+  thing — every colour of an SY-only garment sells on SY, and ticking that
+  out fourteen times by hand is how a column stays empty.
+  - **Widening back to BOTH does not blanket them with BOTH.** BOTH is not
+    a fact about a colour just because it is one about the garment. It puts
+    back what each colour was before the narrowing, so a misclick costs
+    nothing. Clearing both boxes restores too: "nobody has said" is as
+    un-single-channel as BOTH is.
+  - A colour edited **by hand after** the narrowing keeps that edit. Only
+    colours still holding exactly what the cascade gave them are put back —
+    a typed answer outranks a remembered one.
+  - Narrowing twice keeps the **first** memory. SY ONLY, then 000 ONLY,
+    then BOTH lands on what was there before any of it.
+  - The memory lives in the open editor, not the database, and a save or
+    loading another style drops it. Nothing records what a colour's channel
+    used to be, and keeping it across styles would widen one style's
+    colours against another's.
+  - The rule is `cascadeChannel` in `channel.js`, pure and keyed by
+    colourway name. The editor calls it **outside** the state updater: it
+    returns a memo to keep, and an updater that writes a ref runs twice
+    under StrictMode — the second pass would see the memory spent and hand
+    back the unrestored list, so widening would silently do nothing in
+    development.
+  - **This is what will finally fill `whs_channel`** for colours somebody
+    touches. For the rest, see below.
+- **A colour of a one-channel style now READS as that channel**, without
+  anything being written. The cascade only fires when somebody clicks the
+  style's boxes, which does nothing for the 3,582 colourways already in the
+  database under styles that were already SY ONLY — and nobody is going to
+  open 301 styles to click a box confirming what the style already says.
+  - `effectiveChannel` in `channel.js`: a blank colour inherits a SY ONLY
+    or 000 ONLY style's channel, because there is nowhere else for it to
+    go. A style on BOTH, or with no channel, settles nothing — those leave
+    the question genuinely open. A colour that states its own channel keeps
+    it, contradiction and all.
+  - The editor's boxes and the SY-AV sheet both read it, so the **702
+    colours of the 301 SY-only styles are on that sheet already**, without
+    the toggle and without a backfill.
+  - **It is a reading, not a write.** The column stays blank until somebody
+    clicks. Pinned both ways: the editor never sends an inherited value as
+    though the colour had stated it, and the server has no fallback either.
+  - On a one-channel style **both** colourway boxes are now fixed, not just
+    the barred one — there is no exception a colour could be, and a tick
+    that springs straight back is worse than one that cannot be clicked.
+    A disabled box that is ON keeps its full weight; fading a ticked box
+    would read as "off and unavailable", the opposite of what it means.
+- **Every photo frame now behaves the same way.** Double-click opens the
+  style; hovering brings up an **Add photo** button. The Matrix card
+  already worked like this — the Pricing Matrix card had the double-click
+  but no way to add a picture, and the SY-AV cell had neither: the whole
+  frame was the file picker, so a single click anywhere on a photo threw up
+  a dialog nobody asked for.
+  - The Pricing Matrix uploads the **style's** photo — the same
+    `styles.photo_url` the Matrix card and the printed sheet draw, through
+    the same route. Not a third way in.
+  - The SY-AV cell uploads that **colour's** photo, as before.
+  - Both buttons appear on hover **and on keyboard focus**: a control that
+    exists only under a pointer cannot be reached by tab. Neither prints.
+  - `.pmx-photo-add` and `.sy-add` are their own classes rather than reuses
+    of the Matrix card's `.sheet-photo-add` — the card's frame is twice the
+    size and its button is sized for it. The shared look is written once so
+    the two small ones cannot drift.
+  - The pill clips inside its frame rather than pushing out of it: the
+    Pricing Matrix runs twelve cards across a page, so the narrowest frame
+    is about 118px.
+  - **Every file input is hidden with the `hidden` attribute**, not with a
+    class. One hidden only by the project stylesheet renders as the native
+    "Choose File | No file chosen" across the middle of the photo the
+    moment that stylesheet is late, missing or overridden — which is what
+    the Pricing Matrix did on its first outing, because the dev server's
+    watcher had missed the CSS. `hidden` is the browser's own
+    `display: none` and needs nothing loaded. Pinned across all four files
+    that have one.
+- **Color Board is back on the front door**, as the third card — renamed
+  from Color Table, and pointing at **color-board.pt-infashion.com** rather
+  than at PDM's own `/colors` screen. The colour work lives in its own app
+  for now.
+  - An `<a href>`, not a router `<Link>`. A `<Link>` aimed at an address
+    the router does not own goes nowhere at all, silently.
+  - Same tab: it is a destination, not something looked up beside what you
+    were doing, and the front door has no unsaved work to come back to.
+  - `/colors` is untouched and still opens if you type it. The card is
+    simply not the way there any more.
+- **Pricing Matrix is no longer hidden.** The tab and the line under it are
+  back; the route always worked. Nothing else was hidden on that screen.
+- **On the Pricing Matrix, LINE is now WHS, and a SALE row sits under
+  RETAIL.** The row was called Line while the column behind it is
+  `whls_line_price_usd` and the style editor's Pricing section calls the
+  same figure Wholesale — two names for one number on two screens is how
+  somebody types it into both.
+  - SALE needed no new column and no migration: `final_sale_price_usd`
+    already exists, `matrix_rows` already selects it, the editor already
+    edits it as *Sale Price*, and `_MATRIX_MONEY` already lets the sheet
+    write it. It had simply never been on the sheet, next to the retail
+    price it is marked down from. Empty on all 1,467 styles so far.
+- **The finishing picker says what FAF and FAH stand for.** Finishing at
+  factory and finishing at home. It read "FAH — take home", which sounds
+  like a perk rather than like where the work is done. The 0006 migration
+  had it right all along; only the screen was wrong, and a test now holds
+  the two in step.
+- **In the style editor, the dropdown above the photo now picks the photo.**
+  It already chose which colourway's yarns to show; it now also chooses
+  which picture the pane draws, and the button says which one it is about
+  to replace — "Change photo of AZURE SLATE", not "Change photo".
+  - **There is no separate "Main photo" entry.** The dropdown is a list of
+    colours and nothing else, because the garment's photo IS the first
+    colour's. Picking the first colour reads and **writes**
+    `styles.photo_url` — the picture the Matrix card and the printed sheet
+    draw — rather than making a second one in the colourway column that
+    would silently cover it. Only a colour that is not the first gets a
+    photo of its own.
+  - The first colour is the default, so the yarn list under the dropdown
+    shows on open exactly as it always did.
+  - Colourway photos upload **after** the save, not on pick: a colour typed
+    in this sitting has no row to attach to until the save creates it.
+- **One long colourway list no longer stretches a whole collection.** The
+  main band is padded so the red rule under it is straight; the figure used
+  to be the tallest band in the *block*, so a style with fourteen colourways
+  left every card in its collection with a column of blank rows — rows above
+  it included, which that style is nowhere near and never seen beside.
+  - It is now the tallest band in the **grid row**, which is the only place
+    the rule has to be straight: the cards you can see side by side.
+  - That needs the column count, and the track is `repeat(auto-fill,
+    minmax(160px, 1fr))` — the browser's decision, not the stylesheet's. A
+    new `SheetGrid` reads it off the laid-out element (`getComputedStyle`'s
+    `grid-template-columns` resolves to one entry per column) and watches it
+    with a `ResizeObserver`.
+  - **So the rule re-aligns when the grid rewraps.** That is the trade, and
+    it is the right way round: a rule straight across a row you can see
+    beats one straight across a collection you have to scroll. The old code
+    chose the other way on purpose, and the comment saying so is replaced.
+  - The observer watches the grid's box, so taller cards fire it too.
+    Setting state only on a *changed* count is what keeps that from looping.
+  - Before the first measurement every card asks for its own height and none
+    is padded — the safe thing to draw for one frame.
+- `sheet` in the URL now carries whichever sheet is not the default, rather
+  than naming `pricing`, so all three can be linked to.
+
+### Deleted
+
+Nothing.
+
+### Not done
+
+**No ply or CHUNKY chip on the SY-AV cells.** The workbook puts one on every
+picture, and it looks derived from the style name — CHUNKY if the name says
+chunky, otherwise "1 PLY". The app has `styles.ply`, and it is **null on
+1,463 of 1,467 styles**, so a chip drawn from the data would be blank almost
+everywhere, and a chip drawn from the name would be a guess baked into the
+sheet. Say which it should be and it is a few lines.
+
+### Tests
+
+9 under *the red rule lines up with the row, not the collection*:
+`rowMainRows` groups a block of five into rows of three and of two and takes
+the tallest in each, treats a width wider than the block as the old
+whole-block figure, pads nothing before the grid has been measured, and does
+not trip on an empty block. Plus four on the wiring — Matrix works out no
+per-collection figure any more, each card gets its own row's, the count is
+measured rather than assumed, and an unchanged count sets no state.
+Mutation-tested by taking the tallest in the block again and by dropping the
+unmeasured guard — three pins failed.
+
+14 under *SY-AV shows a colour, not a garment*: the filter keeps SY ONLY and
+BOTH and drops 000 ONLY, the toggle adds only what is UNSAID and never what
+was ruled out, an all-unset sheet is empty by default, the page offers three
+sheets with master left out of the URL, the Pricing tab is back, the upload
+route keeps the colour out of the path and the client encodes it into the
+query, and a save carries `photo_url` over without ever reading it from the
+payload. Mutation-tested by making the filter accept any stated channel and
+by dropping `photo_url` from the save's carry-over — five pins failed.
+
+11 under *the main photo is the first colour's photo*: the first colour
+falls back to the garment's picture and no other colour does, a colour's
+own always wins, a style with no photo gives nothing away, the sheet asks
+the style's own list rather than its filtered column, and Add vs Replace is
+decided by the colour's own photo. Four more on the editor: it offers no
+separate main photo, it knows which colour the garment's picture is of,
+only a colour that is not the first gets one of its own, and the first
+writes the style photo instead. Mutation-tested three ways — letting every
+colour borrow the garment's, taking "first" from the sheet instead of the
+style, and letting the first colour make a second picture.
+
+4 under *a hidden file input is hidden by the browser*: every file input
+in the app carries the attribute, not just a class.
+
+12 under *every photo frame behaves the same way*: all three frames open
+the style on a double-click and carry their own add button, the SY-AV frame
+is no longer the file picker itself, both new buttons show on hover and on
+focus, neither prints, and the pricing card uploads the style photo rather
+than inventing a route. Mutation-tested by giving the pricing button the
+Matrix card's class.
+
+5 under *the front door*: the colour app's address is written once, the
+card is an anchor rather than a router Link, it says Color Board, nothing
+on the page still points at the built-in screen, and `/colors` is still
+routed. Mutation-tested by making it a `<Link>`.
+
+12 under *a colour of a one-channel style inherits it*: the inheritance
+fires for SY ONLY and 000 ONLY and for neither BOTH nor unset, a colour's
+own word always wins, the SY-AV sheet reads it the same way, nothing is
+written on either side of the wire, and the settled box is fixed rather
+than offering a choice that is not there. Mutation-tested by letting BOTH
+leak through the inheritance and by making the settled box clickable again.
+
+16 under *narrowing a style takes its colours with it*: the cascade sets
+every colour and remembers each one exactly, widening to BOTH or to nothing
+restores rather than blankets, a hand edit after the narrowing survives
+(including when it happens to match what the restore would write), a second
+narrowing keeps the first memory, widening with nothing outstanding does not
+even rebuild the list, a style with no colourways is not an error, a colour
+added during the narrowing goes back to nothing said, and the editor
+cascades outside the state updater. Mutation-tested three ways — blanketing
+on widen, letting the second narrowing overwrite the memory, and restoring
+over hand edits — nine pins failed between them.
+
+10 under the pricing sheet's existing block: the stack reads FAF/FAH, WHS,
+Retail, Sale, FAF/FAH, NO X/L in that order, nothing still says Line, Sale
+is the column the editor calls Sale Price, and **every money row's key is
+one `_MATRIX_MONEY` accepts** — a row on this card is editable, so a key
+the server would not take is a blur that silently fails. Mutation-tested by
+giving the Sale row a plausible-but-wrong key, which the cross-check caught.
+Three of the ten are the finishing picker: it spells both letters out, it
+says the same as the migration that made the column, and no "take home"
+survives anywhere it is drawn.
+
+One existing pin was updated rather than added: the URL assertion named
+`pricing`, and there are three sheets now.
+
+**542 passing in all**, `npx vite build` clean.
+
+The backend was exercised against the live database on a scratch style:
+a photo attaches to a named colour, a colour the style has not got is
+refused, `load_style` returns it and leaves the other colour alone, it
+survives a save that never mentions it, and `matrix_rows` hands the sheet
+both maps with unset colours left out. The real HTTP route was then run
+against a real colourway whose name contains a slash — upload 200, file
+served 200, a bad colour 404. Scratch style deleted, test photo deleted,
+all 3,582 colourways back to no photo.
+
+### Still open
+
+1. **The backend container is running hand-copied files** — `repo.py`,
+   `uploads.py` and the new migration went in with `docker compose cp`.
+   The migration is **already applied to the database** and stays applied;
+   the Python does not survive a recreate. Run
+   `docker compose up -d --build backend`.
+2. **Browse, Report, Checklist and Design are still hidden** on the home
+   page and in the top band, and so is the band's own Color Table link —
+   only the home-page card came back, and it goes to the separate app, not
+   to `/colors`. Pricing Matrix was unhidden in full.
+3. Everything v1.1b left open: the pens not yet drawn from the channel,
+   nothing imported into `whs_channel` (which is also what the SY-AV filter
+   needs), the five unexplained legend keys, and the v1.1 carry-overs.
+
+---
+
+## v1.1b — channels on the colourway, and a sheet you can strip down
+
+**2026-11-28** · base `9b39985` · commit hash to be filled in
+
+A letter rather than v1.2, because nothing here changes what the project is
+doing: it is the same screen-at-a-time walkthrough v1.1 began, two days
+further on. The next whole number is for the next phase.
+
+v1.1 ended with the colourway pens specified but half of them undrawable:
+the legend said pink meant "new colour, 000 only" and the app had nowhere to
+record that a colour was 000-only. The bulk of this version gives that fact
+a home, and the rest is what the walkthrough turned up along the way — two
+switches on the print toolbar, a one-channel card that no longer draws a
+half it cannot use, and a layout gap that turned out to be a real bug.
+
+### Added
+
+**A channel on each colourway**, in the style editor's BOM section beside
+Remove: two tick boxes, SY and 000, in the channel's own colours. A garment
+sold on both channels can still have one colour that only goes to wholesale —
+which is exactly what the pink pens on the Matrix card mean.
+
+- **A box the style does not sell through is shut, not merely faded.** A
+  colour cannot go where the garment does not. A style with no channel
+  recorded bars nothing, because most rows are in that state and shutting
+  every box on all of them would make the control look broken.
+- A disabled box still shows its stored value, so a style narrowed to one
+  channel after its colours were set reads as the contradiction it is rather
+  than quietly losing what it said.
+- A colour just typed in starts with **no channel**, not with both ticked.
+  "Nobody has said" is the truth about it; BOTH is an answer nobody gave.
+
+**Checklist and Details switches on the print toolbar**, beside the style
+count. Either one unticked takes that block off every card on the sheet: the
+prepared-steps chips, and the attribute rows at the foot. Both on by default,
+and off is carried in the URL (`?checklist=0`, `?details=0`) rather than in
+React state — the toolbar is `display: none` when printing, so a sheet set up
+a particular way has to be a link.
+
+- The row estimate is told about it. `cardHeightMm` drops the blocks it is
+  not printing, so the "needs more rows than fit" warning stops budgeting
+  for ten attribute rows that are switched off and telling the operator to
+  halve a page that would have fitted.
+- `SheetCard` gained a `details` prop, defaulting to on. The checklist needed
+  nothing new: it already draws nothing for an empty `steps`.
+
+**What three of the four hand pens mean**, as a *Misc* block at the foot of
+the legend's Colourway font colour section:
+
+| pen | meaning |
+| --- | --- |
+| blue | Discontinued colour for SY |
+| purple | Year round colour |
+| red | Hold colour for SY |
+
+- Nothing derives these — someone picks them by clicking a colourway name —
+  so the legend is the only record of what they mean. The same four
+  meanings are written above `COLORWAY_MARKS` in `SheetCard.jsx`, where the
+  pens are applied, and a test pins the two to stay in step.
+- They match where the card already offers them (`ZONE_PENS`): purple
+  between the rules, red and blue below the red rule — and two of the three
+  are about SY, which is the band under the red rule. That agreement is
+  evidence the model is right, not a coincidence worth leaving unremarked.
+- **Magenta stays out of Misc.** It is the pink in the band grid — "new
+  colour, 000 only" — so it answers the same two questions as the
+  green/black base rather than saying something extra. All four hand pens
+  are now accounted for.
+- The legend writes the hexes out by hand rather than reading them from the
+  stylesheet, so a pin compares each Misc swatch against `--pen-*` in
+  `styles.css`. A pen recoloured there and not here would leave the key
+  describing a colour the card no longer draws.
+
+**`frontend/src/channel.js`** (new). `channelOf`, `channelParts` and
+`styleAllows` — one vocabulary for the style, the colourway and the card. The
+words "BOTH" / "SY ONLY" / "000 ONLY" are now written out in three places
+(this file, `SheetCard.jsx`, `repo.py`), and the tests compare the three lists
+rather than trusting them.
+
+### Changed
+
+- **`style_colorways.whs_channel` is now written by the editor.** It had been
+  carried over blindly on every save — `save_style` deletes and re-inserts the
+  colourway rows, and restored the old value because "the editor never had"
+  it. It does now. A payload that omits the key still means "leave it alone",
+  so a client that does not know the field cannot blank it; an empty string
+  means "nobody has said", which is a real answer and not the same as BOTH.
+  A value outside the vocabulary is refused rather than stored.
+- `load_style` returns each colourway's `whs_channel`.
+- `CheckBox` takes `disabled` and `title`.
+- The legend's keys were rewritten with the team several times: the pens are
+  set out band by band, no key names its own colour, sections are ruled off,
+  the panel is 520px with the keys in two columns, the repeat rings are drawn
+  as rings rather than fills, and a yellow ring was added for "not sure it is
+  a repeat".
+- **Bands 1 and 2 share one heading.** They take an identical set of four
+  pens, and printing the set twice invited the reader to hunt for a
+  difference that is not there — and left two lists to keep in step the next
+  time a pen changes. A heading can now carry `also`, a second band name
+  under the first with an "&" between them.
+- **A black X now sits inside every filled repeat dot**, on the card and in
+  the legend — the mark the Matrix Master workbook puts there. Drawn as two
+  percentage-sized bars so it scales with the dot, which is 9px on the printed
+  sheet, 12px on the Matrix screen and 7px in a one-row block.
+- **A one-channel card no longer has a half it cannot use.** An SY-only style
+  used to draw all three bands and strike out the colours above the red rule.
+  It now draws one band — the SY-ONLY list — with no sample band, no 000 list
+  and no black rule above it. A 000-only style loses the band below the red
+  rule, and keeps its sample colour: the sample band and the 000 list are the
+  same half of the card, not a third thing.
+  - **The colours are folded, not dropped.** `byZone` hands a hidden band's
+    colours to the band standing in its place, so they read under the red
+    rule instead of disappearing. This is not optional: of the **301 styles
+    marked SY ONLY, not one has a colour below the red rule** — the bands
+    were filled in before the channel was, so hiding without folding would
+    have emptied 301 cards.
+  - The fold is a reading, not a migration. `style_colorways.zone` is left
+    alone, so a style put back on both channels reads as it always did.
+  - `mainRowCount` returns 0 for a card that does not draw its main band, so
+    an SY-only style no longer makes every other card in its block pad out
+    blank rows for a band nobody sees.
+
+### Fixed
+
+**The gap under the sample colour.** `.sheet-colours` has `flex-grow: 1` so
+the colour list absorbs the card's free space and the blocks below it sit at
+the bottom, lining up across a row. That rule was written when the list was
+one `<ul>`. It is three now, and three growing flex children *share* the free
+space — so a short card opened a gap under the sample colour and another
+under the band between the rules, in the middle of the list where they read
+as mistakes rather than as slack. Only the last band drawn grows now, which
+puts the space under the whole list where there is nothing to look at. This
+was on the Matrix screen as well as the printed sheet; taking Details off
+just made it impossible to miss.
+
+### Deleted
+
+Nothing.
+
+### Tests
+
+13 new assertions in `frontend/test/sheet.test.mjs` under *a colourway has a
+channel of its own*: the three vocabularies agree, empty is not BOTH,
+`channelParts` is the exact inverse of `channelOf` for all four combinations,
+and `styleAllows` shuts the right box. Two were mutation-tested — dropping a
+word from the server's list, and making an unset style shut both boxes — and
+both pins failed as they should.
+
+12 more under *the sheet can leave blocks off the card*: the toolbar offers
+both boxes, both default to on, off goes to the URL, the card is handed an
+empty step list and a `details` prop, and switching a block off makes
+`cardHeightMm` smaller and `rowsThatFit` no smaller. Mutation-tested by
+un-telling `cardHeightMm` about the blocks, by defaulting Checklist to off,
+and by ungating the attribute rows — four pins failed between them.
+
+16 more under *an SY-only card has no 000 half*: `allowsZone` and `showsZone`
+part company exactly on the sample band of an SY-only style; the fold moves
+every colour under the red rule in alphabetical order and leaves
+`colorway_zones` untouched; the same style on BOTH reads as three bands
+again; the 000-only mirror folds the other way and keeps its sample colour;
+and `mainRowCount` is 0 for a band that is not drawn. Mutation-tested by
+switching the fold off and by folding into the wrong band — three pins failed
+each time.
+
+3 more under *only one colourway band takes the slack*: a band does not grow
+on its own account, the last one drawn does, and the colourway list is the
+only `<ul>` on the card — which is the assumption `:last-of-type` rests on,
+and a second kind of list would quietly steal the slack back. Mutation-tested
+by restoring `flex-grow: 1` on every band.
+
+7 more under *the legend says what the hand pens mean*: Misc carries exactly
+the three non-grid pens in that order, each swatch equals the matching
+`--pen-*` in `styles.css`, magenta is in the grid rather than in Misc,
+`SheetCard.jsx` records the same meanings, and bands 1 and 2 are one heading
+with the four pens written once. Mutation-tested by nudging a hex by one
+digit and by splitting the heading back in two — four pins failed.
+
+Total for this version: **51 new assertions**, 449 passing in all,
+`node frontend/test/sheet.test.mjs` green, `npx vite build` clean.
+
+The backend was exercised against the live database through the real
+`save_style` / `load_style` path on a scratch style, since no unit harness
+reaches it: a new style saves and reads back each colour's channel, an edited
+one is written, an emptied one is cleared, an omitted key does not blank it,
+and a word outside the vocabulary is refused. The scratch style was deleted
+and all 3,582 colourways are back to a null channel.
+
+### Still open
+
+1. **The pens still are not drawn from the channel.** The data is now
+   capturable, but `penOf()` in `SheetCard.jsx` still offers four hand pens
+   with no recorded meaning (magenta, purple, red, blue) instead of deriving
+   green / black / pink / light pink from *new-or-repeat* × *000-only*. There
+   is no light pink pen at all. That is the remaining half of the legend.
+2. **Nothing has been imported into the new column** — all 3,582 colourways
+   still have a null channel, so the facts have to be typed in or imported
+   before the pens could show anything.
+3. **The backend container is running a hand-copied `repo.py`.** It was pushed
+   in with `docker compose cp` to test, and survives a restart but not a
+   recreate. Run `docker compose up -d --build backend` to bake it in.
+4. **Browse and Report are still hidden on the front door.** Unhiding them
+   was asked for and is not in this commit — it is uncommenting two blocks in
+   `Home.jsx`, but the same `a44b14e` also hid things in `Matrix.jsx`,
+   `StyleEditor.jsx`, `repo.py` and `yarn_names.py`, and pinned the hiding in
+   the tests, so what else sits behind those two words has to be read first.
+5. **Five legend keys still have no meaning recorded** — the three
+   highlighter-bar colours (green, amber, blue) and the purple band with its
+   star. The four colourway pens are no longer among them. The rows are
+   commented out at the foot of `LEGEND`, ready to fill in.
+6. Carried over from v1.1: `APP_PASSWORD` on the VM, the username question,
+   the surplus `.xlsx`, the other pages' band links, and what "Done" means on
+   the checklist.
+
+---
+
+## v1.1 — the team walkthrough
+
+**2026-11-27** · commit `9b39985` · base `07ce3cc`
+
+The phase this cuts: the app stopped being built for the people building it
+and started being shown to the people who will use it. v1.0 was the whole
+surface; the two `hide features` commits narrowed what the front door offers;
+this version makes the two screens that are still showing — **Matrix Master
+Layout** and **Matrix Master Attributes** — stand on their own in front of
+someone who has never seen them.
+
+### Where it starts
+
+The boundary is `07ce3cc`. The two commits named `hide features`, immediately
+before it, did this, and are **not** part of v1.1:
+
+| Commit | What it hid |
+|---|---|
+| `a44b14e` | Five of seven home cards; the band links on Matrix and the style editor; the Pricing Matrix tab. Also fixed the doubled yarn label (`YST YST RED PAPRIKA - 893 - 893`) and removed the unused `yarn_label()` helper. |
+| `07ce3cc` | The database name and reset warning in the DEVELOPMENT banner. |
+
+Nothing there was deleted — every route still works, and every hidden block is
+commented out in place with the date and the reason.
+
+### Added
+
+**A Legend on the Matrix Master Layout tab** — `frontend/src/sections/LegendKey.jsx`
+(new, 153 lines). A second floating panel under the TBD tray, saying what the
+colours and marks on a card mean. Collapsible, remembered per browser, hidden
+when printing.
+
+Its contents are one array, `LEGEND`, written by hand — nothing is read from
+the database. 17 keys are filled in, all of them read off the card code and
+`styles.css`:
+
+| Group | Keys |
+|---|---|
+| The number | pink = 000 only · red = SY only · white = both |
+| Above the photo | the two repeat circles, filled / hollow / orange-ringed, and "no circles = not a repeat" |
+| Colourways | the three bands and their rules · yellow vs grey row · green vs black name |
+| At the foot | filled vs outlined step chip |
+
+**Column filters on the Matrix Master Attributes grid** —
+`frontend/src/components/ColumnFilter.jsx` (new, 205 lines). The funnel the
+workbook has, on every column header: sort A→Z / Z→A, a search box over the
+values, and a tick list of every distinct value. `(Blank)` is a real, tickable
+value, because "which styles still have no Construction" is what this grid gets
+asked most.
+
+Behaviour worth knowing, all of it deliberate:
+
+- Filtering one column narrows the choices offered in the next, as Excel does —
+  but a value a column already keeps stays in its own list, so nothing can be
+  ticked off and then be impossible to tick back on.
+- Unticking the last value returns the column to **no filter**, not to a list
+  that happens to name every value. A style added tomorrow appears without
+  anyone clearing anything.
+- Sorting and filtering belong to the Attributes grid alone. The Layout tab
+  keeps the arrangement the team saved.
+- A bar above the grid says how many styles are showing and how many columns
+  are filtering, with one **Clear filters** button — with thirteen columns
+  scrolling sideways, the column doing the filtering is usually off screen.
+
+**`PDM FEATURE CHECKLIST.gs`** (new, 237 lines, project root). A Google Apps
+Script that builds the team's feature checklist as a native Google Sheet —
+64 features across six apps, a Status dropdown, the Features cell greying on
+Done and staying yellow otherwise, and a Progress tab counting each block. Run
+once against the sheet; it rebuilds both tabs from scratch, so it is not to be
+re-run after PICs are filled in.
+
+The live sheet is `14nGCueDTUQ6zSL7paNVj9Mz6JZdML2uhBtTAPGEY_ZU`. It has since
+been edited by hand: PICs assigned, **Color Table renamed to Yarn Automation**,
+and the repeated App names cleared so each shows once per block. The Progress
+tab was rewritten to count by row range rather than by App name, because
+clearing those names broke the `COUNTIFS` the script generates. **The script
+and the live sheet have diverged — the sheet is the real artefact.**
+
+### Changed
+
+- **The TBD tray no longer positions itself.** `.tbd-tray` lost its own
+  `position: fixed` / `top` / `right` / `z-index` and now sits in a new
+  `.float-stack`, a fixed column holding both hovering widgets. The tray's
+  height changes as styles are parked, so anything pinned under it by its own
+  `top` would overlap it or leave a hole. Add a third widget by putting it in
+  the stack; nothing needs measuring.
+- **`compare` and `cellText` were lifted out of the `Matrix` component** to
+  module scope and exported, so the drift pins can import the real functions
+  instead of copies of them.
+- `frontend/src/styles.css` — +229 / −10. `.float-stack`, `.legend-*`,
+  `.colf-*`. All three hidden when printing.
+- `frontend/src/pages/Matrix.jsx` — +160 / −19.
+
+### Fixed
+
+- **Z→A sorting put blanks first.** The sort direction was applied by negating
+  the comparator, which flipped the blanks-last rule along with everything
+  else. A blank is the absence of an answer, not the smallest one, so it
+  belongs last whichever way the answers run. The direction is now applied
+  inside `compare`. Found by a test written against the new code, before it
+  reached anyone.
+
+### Deleted
+
+Nothing. No file, route, column or behaviour was removed in v1.1.
+
+### Tests
+
+`frontend/test/sheet.test.mjs` — +40 lines, four new pins under
+*the Attributes grid sorts the way a spreadsheet does*:
+
+- A→Z reads the numbers inside the words (`3GG` before `12GG`)
+- Z→A reverses them
+- A→Z puts blanks last
+- **and Z→A puts them last too, not first** — the pin for the bug above
+
+Each was mutation-tested: the exact original negation was reintroduced and the
+blanks pin failed on it. The pins import the real `format.js`, because a
+`toFixed()` stand-in rounded `0.2435` down to `0,243` — which is the very thing
+`roundFixed` exists to get right, so a pin built on the stub would have
+asserted the bug. Full suite passes.
+
+### Still open
+
+1. **Five legend keys have no meaning recorded** — the three highlighter-bar
+   colours, and the purple band with its star. They are applied by hand and
+   the app stores no meaning for them, so only the person marking them can
+   say. They sit commented out at the foot of `LEGEND`.
+2. **The colourway name pens are specified but not implemented.** The meanings
+   were given on 2026-11-28 and written into `LEGEND`: green = new colour,
+   black = repeat (SY + 000), pink = new but 000 only, light pink = repeat but
+   000 only; below the red rule, green and black only, since that band is
+   SY-ONLY by position. Two facts crossed, not four unrelated pens.
+
+   Green and black already work — `penOf()` derives them from `new_colorways`.
+   **Pink and light pink are not drawn at all.** The app instead offers four
+   hand pens with no recorded meaning (magenta, purple, red, blue, two per
+   band), and the "000 only" half of the rule has nowhere to live:
+   `style_colorways.whs_channel` and `.sell_restriction` exist for it and are
+   **empty on all 3,582 rows**. Making the screen match the legend means
+   deriving the pen from the two facts and importing or capturing 000-only.
+   Only 7 hand marks exist in the whole database, so changing the palette
+   costs almost nothing.
+3. **`APP_PASSWORD` on the VM** — the team was given `admin123`. Unless the
+   VM's `.env` says so, that password does not work.
+4. **No username field exists.** The login takes one shared password. Whether
+   to add a real `admin` box, or go straight to company-domain sign-in, is
+   undecided.
+5. **`PDM FEATURE CHECKLIST.xlsx` is still in the project root**, superseded by
+   the Google Sheet and kept only as a backup.
+6. **Band links on the other pages still point everywhere** — Browse,
+   Checklist, Report, Color Table and Design were not narrowed the way Matrix
+   and the style editor were.
+7. **What "Done" means on the checklist** — built, or usable with real data.
+   Several IM Master rows are marked Done while the measurements, trims,
+   photos, the eleven Matrix attribute columns and the S25–F26 season rates
+   are all still empty.
+
+---
+
 ## v0.1 — design complete, nothing built
 
 **2026-09-21** · commit `c3ac3a8` · 21 commits · 16 documents · 4,794 lines

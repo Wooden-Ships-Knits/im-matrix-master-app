@@ -42,3 +42,23 @@ export const writeSession = (session) => {
 };
 
 export const isOperator = (session) => session?.role === 'operator';
+
+/**
+ * Sign out, on purpose.
+ *
+ * The same ending as an expired token, so it travels the same wire: the
+ * app is already listening for SESSION_EXPIRED to put the login screen
+ * back, and a second path to the same place is a second path to get
+ * wrong. The difference is only in who decided.
+ *
+ * Nothing is revoked server-side, because there is nothing to revoke —
+ * the token is signed, not stored, and it dies on its own twelve hours
+ * in. Signing out is this browser forgetting it.
+ *
+ * The chosen season stays. It is how the team works, not who they are,
+ * and making the next person pick it again would be a small theft.
+ */
+export const signOut = () => {
+  writeSession(null);
+  window.dispatchEvent(new Event(SESSION_EXPIRED));
+};

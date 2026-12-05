@@ -4,7 +4,11 @@ import { Printer, ArrowLeft, RotateCcw } from 'lucide-react';
 import { api } from '../api.js';
 // The card itself is shared with the Matrix screen, so what the team
 // arranges there is what comes out of the printer.
-import SheetCard, { qty, sum, attributesOf, numberCards } from '../sections/SheetCard.jsx';
+import SheetCard, {
+  qty, sum, attributesOf, numberCards, repeatVerdict,
+} from '../sections/SheetCard.jsx';
+import { CheckBox } from '../components/ui.jsx';
+import { SEASON_WORD } from '../season.js';
 
 // What fits on one A4 sheet, landscape, and still reads across a table.
 // Adjustable from the toolbar: how much fits depends on how tall the cards
@@ -54,10 +58,15 @@ const MM_PER_PX = 25.4 / 96;
  * The blocks are the ones stacked on every card, so the figure moves when the
  * card does rather than being a number someone has to remember to update.
  */
-const cardHeightMm = (columns, oneRow, type) => {
+const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
+  const { checklist = true, details = true } = blocks;
   const width = cardWidthMm(columns);
   const photo = width * (oneRow ? 3.6 / 3 : 3.4 / 3);
-  const stepRows = oneRow ? 10 : 2;      // one-row stacks the chips 1 per line
+  // Nothing at all when the block is switched off — otherwise the warning
+  // about a page holding too few rows goes on counting rows that are not
+  // being printed, and tells the operator to drop to 10 per page for a
+  // sheet that fits 20.
+  const stepRows = checklist ? (oneRow ? 10 : 2) : 0;  // one-row stacks 1 per line
   return photo
     + type.chip * MM_PER_PT * 1.2 + MM_PER_PX          // number
     + 32 * MM_PER_PX                                    // band, highlighter, circles
@@ -66,12 +75,13 @@ const cardHeightMm = (columns, oneRow, type) => {
     + type.chip * MM_PER_PT * 1.2 + 3 * MM_PER_PX       // NEW / EXACT REPEAT
     + 2 * (type.body * MM_PER_PT * 1.35 + 2 * MM_PER_PX)  // two colourways
     + stepRows * (type.chip * MM_PER_PT * 1.35 + 2 * MM_PER_PX)
-    + 10 * (type.body * MM_PER_PT * 1.35);              // the ten attributes
+    + (details ? 10 : 0) * (type.body * MM_PER_PT * 1.35);   // the attributes
 };
 
 /** How many rows of cards a page can actually hold. */
-const rowsThatFit = (columns, oneRow, type) => Math.max(
-  1, Math.floor((PAGE_HEIGHT_MM + 6) / (cardHeightMm(columns, oneRow, type) + 6)));
+const rowsThatFit = (columns, oneRow, type, blocks) => Math.max(
+  1, Math.floor(
+    (PAGE_HEIGHT_MM + 6) / (cardHeightMm(columns, oneRow, type, blocks) + 6)));
 
 const typeScale = (columns) => {
   const width = cardWidthMm(columns);
@@ -93,30 +103,6 @@ const WIDE_RATIO = 1.3;
 
 const today = () => new Date().toLocaleDateString(undefined,
   { day: 'numeric', month: 'long', year: 'numeric' });
-
-/**
- * The Matrix Master colouring: two facts crossed.
- *
- *                     sold >= threshold      sold < threshold
- *   repeating           good (green)           drop (blue)
- *   not repeating       add  (red)             — nothing
- *
- * "Repeating" means the same garment runs again a year later in the same half
- * of the year (F26 -> F27), which the product link answers.
- *
- * Returns null — no colour at all — whenever the question cannot be answered:
- * no threshold set, no sales fetched, or the next season not imported yet.
- * Colouring an unknown green or red is worse than leaving it plain, because
- * a colour reads as a decision that someone made.
- */
-const verdict = (repeating, sold, threshold) => {
-  if (!threshold || sold == null) return null;
-  const above = Number(sold) >= Number(threshold);
-  if (repeating && above) return 'good';
-  if (!repeating && above) return 'add';
-  if (repeating && !above) return 'drop';
-  return null;
-};
 
 /**
  * The key, spelled out. Every line names the season and the number, because
@@ -152,10 +138,12 @@ const surfacesFor = (sy, whs) => [
   ['Highlight behind the name', 'WHS 000', whs],
 ];
 
+// The colour of the NUMBER above each photo. BOTH is not in the list: it
+// is the ordinary case and colouring it would leave only the blanks
+// unmarked, which says the opposite of what is meant.
 const CHANNEL_LEGEND = [
   ['whs', '000 ONLY', 'Wholesale only. Not sold on the SY web store, so an empty SY column is expected, not a gap.'],
   ['sy', 'SY ONLY', 'SY web store only. Not sold through wholesale, so an empty 000 column is expected.'],
-  ['both', 'BOTH', 'Released on both channels, so a quantity is expected in either column.'],
 ];
 
 /**
@@ -238,7 +226,8 @@ const cutPages = (items, perPage, isWide) => {
 };
 
 
-const SEASON_NAMES = { S: 'SPRING', F: 'FALL' };
+// Named here as well because the sheet's own slicing test cuts on it.
+const SEASON_NAMES = SEASON_WORD;
 const seasonTitle = (code) => (code
   ? `${SEASON_NAMES[code[0]] || ''} ${code.slice(1)}`.trim()
   : 'ALL SEASONS');
@@ -318,10 +307,10 @@ export default function PrintSheet() {
   // WHS 000. Same rule, different quantity and different threshold — a style
   // can be worth repeating for the web store and not for wholesale.
   const syVerdict = (s) => (s.next_season_loaded
-    ? verdict(s.repeats_next, sum(s, 'sy'), syThreshold)
+    ? repeatVerdict(s.repeats_next, sum(s, 'sy'), syThreshold)
     : null);
   const whsVerdict = (s) => (s.next_season_loaded
-    ? verdict(s.repeats_next, sum(s, 'whs_000'), whsThreshold)
+    ? repeatVerdict(s.repeats_next, sum(s, 'whs_000'), whsThreshold)
     : null);
 
   // Which season the repeat question is about, and whether it can be asked.
@@ -350,12 +339,26 @@ export default function PrintSheet() {
   // pagination, so both are settled before the pages are cut.
   const perPage = Number(params.get('per_page')) || PER_PAGE;
   const layout = params.get('layout') === 'row' ? 'row' : 'grid';
+  // Two blocks the sheet can go without: the checklist chips and the ten
+  // attribute rows beneath them. Both on unless the URL says otherwise, so
+  // an old link prints the sheet it always printed, and a sheet set up
+  // without them is that link — the toolbar does not survive the printer,
+  // and neither would a choice kept in React state.
+  const blocks = {
+    checklist: params.get('checklist') !== '0',
+    details: params.get('details') !== '0',
+  };
+  const showBlock = (key) => (on) => {
+    const next = new URLSearchParams(params);
+    if (on) next.delete(key); else next.set(key, '0');
+    setParams(next, { replace: true });
+  };
   const scale = typeScale(layout === 'row' ? perPage : 5);
   // In one-row layout the page is one row by definition; in the grid it is
   // five across, so asking for more than five means asking for more rows.
   const columns = layout === 'row' ? perPage : 5;
   const rowsAsked = layout === 'row' ? 1 : Math.ceil(perPage / 5);
-  const rowsFit = rowsThatFit(columns, layout === 'row', scale);
+  const rowsFit = rowsThatFit(columns, layout === 'row', scale, blocks);
   const overflows = rowsAsked > rowsFit;
   const [steps, setSteps] = useState([]);
   const [wide, setWide] = useState({});
@@ -476,7 +479,7 @@ export default function PrintSheet() {
           <span className="sheet-warn-inline"
             title="Estimated from the blocks every card carries; a style with many colourways runs taller still">
             {perPage} per page needs {rowsAsked} rows — about
-            {' '}{Math.round(cardHeightMm(columns, layout === 'row', scale))}mm each,
+            {' '}{Math.round(cardHeightMm(columns, layout === 'row', scale, blocks))}mm each,
             and the page holds {rowsFit}. Try {rowsFit * 5} per page.
           </span>
         )}
@@ -499,6 +502,19 @@ export default function PrintSheet() {
         <span className="sheet-bar-title">
           {title && <strong>{title} · </strong>}
           {rows && <>{rows.length} styles · {pages.length} page{pages.length === 1 ? '' : 's'}</>}
+        </span>
+
+        {/* What each card carries. Taking a block off makes every card
+            shorter, so the page fits more of them — which is the point of
+            the switch, and why the row estimate above is told about it. */}
+        <span className="sheet-shows">
+          <CheckBox label="Checklist" checked={blocks.checklist}
+            onChange={showBlock('checklist')}
+            title="The prepared-steps chips: IM, IM-P, Y%, P, S …" />
+          <CheckBox label="Details" checked={blocks.details}
+            onChange={showBlock('details')}
+            title={'The attribute rows at the foot of the card: weight, gauge,'
+              + ' construction, base body, sleeve, ply, yarn'} />
         </span>
         <button type="button" className="btn btn-save" onClick={() => window.print()}>
           <Printer size={16} /> Print
@@ -600,7 +616,7 @@ export default function PrintSheet() {
               </>)}
 
               <div className="sheet-legend-chan">
-                <strong>CHANNEL</strong>
+                <strong>CHANNEL — on the number</strong>
                 {CHANNEL_LEGEND.map(([key, label, text]) => (
                   <span className="sheet-legend-chan-item" key={key}>
                     <i className={`sheet-key chan-${key}`} aria-hidden="true" />
@@ -608,7 +624,7 @@ export default function PrintSheet() {
                   </span>
                 ))}
                 <span className="sheet-legend-chan-item plain">
-                  No badge: the workbook did not say which.
+                  No colour: BOTH, or the workbook did not say which.
                 </span>
               </div>
             </div>
@@ -629,7 +645,8 @@ export default function PrintSheet() {
                 style={s}
                 index={p.numbers[s.id]}
                 view={view}
-                steps={steps}
+                steps={blocks.checklist ? steps : []}
+                details={blocks.details}
                 wide={Boolean(wide[s.id])}
                 frameMark={view === 'sales' ? syVerdict(s) : null}
                 nameMark={view === 'sales' ? whsVerdict(s) : null}

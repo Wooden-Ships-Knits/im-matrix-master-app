@@ -71,6 +71,16 @@ def matrix(
     # The printed sheet and the sales report leave it off and never see a
     # style that has no position.
     include_parked: bool = Query(False),
+    # Which availability sheet is asking. "sy" is SY-AV, "000" is
+    # 000-AV, nothing is every colour — the Master, Pricing and Shoot
+    # sheets. The rows come back with their colourways already
+    # narrowed, so the browser draws what it is handed.
+    channel: str | None = Query(None, pattern="^(sy|000)$"),
+    # Colours nobody has given a channel. Left out by default, because
+    # "nobody has said" is not "yes" — and shown when the sheet's own
+    # toggle asks for them, which is how a season whose channels are
+    # not filled in yet is still readable.
+    with_unset: bool = Query(False),
 ):
     """The styles a printed review sheet covers, grouped by collection.
 
@@ -78,7 +88,8 @@ def matrix(
     """
     return repo.matrix_rows(season=season, collection=collection, q=q,
                             start_date=start_date, end_date=end_date,
-                            include_parked=include_parked)
+                            include_parked=include_parked,
+                            channel=channel, with_unset=with_unset)
 
 
 @router.get("/{style_id}")
@@ -164,6 +175,24 @@ def update_style(style_id: int, payload: dict = Body(...)):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return repo.load_style(style_id)
+
+
+@router.put("/{style_id}/operations")
+def update_operations(style_id: int, payload: dict = Body(...)):
+    """Replace one style's operation minutes and nothing else.
+
+    `{"operations": [{"code": "LINK", "minutes": 30}, ...]}` — the same rows
+    the whole-style PUT takes. For the IM backfill, which must not send a
+    style's sizes and colourways back through a save to change its minutes.
+    """
+    rows = payload.get("operations")
+    if not isinstance(rows, list):
+        raise HTTPException(status_code=400, detail="operations must be a list")
+    try:
+        stored = repo.set_style_operations(style_id, rows)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"id": style_id, "stored": stored}
 
 
 @router.delete("/{style_id}")

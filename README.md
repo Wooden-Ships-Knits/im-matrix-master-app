@@ -237,6 +237,8 @@ Python on the development machine has a broken `pyexpat`.
 | | |
 |---|---|
 | `import_season.py` | the workbooks into the database |
+| `backfill_pricing.py` | the Pricing Matrix only — prices and FAF / FAH from each IM, never blanking (caveats.md §13) |
+| `backfill_operations.py` | operation minutes only, from each IM, through `PUT /api/styles/<id>/operations`; never blanking |
 | `link_products.py` | give every style a product, matching exact names |
 | `extract_weight_rates.py` | read tolerance and distribution rates out of each workbook |
 | `seed_s27.py` | S27 reference data — rates, operations, materials |
@@ -254,6 +256,12 @@ columns, because S27 has two called `FINAL RETAIL PRICE` that disagree on
 
 `docs/` carries the reasoning rather than the code:
 
+- `usage.md` — **how to use the app**, screen by screen. The one to hand to
+  somebody who is not going to read any of the others
+- `mockups/` — the pictures that decided how a sheet looks, each with the
+  rules read off it and where those rules live, plus a four-minute
+  walkthrough of the whole app. **Not in git** (`.gitignore`): it is
+  megabytes of binaries. Open the repo in the Drive share to see it
 - `schema.md` — the tables, and why each one exists
 - `identity.md` — why a stable key is the point of the project
 - `season-drift.md` — what changes between seasons, measured

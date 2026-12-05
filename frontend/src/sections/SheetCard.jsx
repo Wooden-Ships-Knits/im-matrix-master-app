@@ -1,6 +1,8 @@
-import { Fragment, memo, useId, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
 import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote } from 'lucide-react';
+import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
+import { effectiveChannel } from '../channel.js';
 
 /**
  * One style, as the Matrix Master and Sales History sheets draw it.
@@ -15,6 +17,19 @@ import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
  * same code in both places.
  */
 
+/**
+ * How many characters of note fit on a card before it is folded away.
+ *
+ * At the Matrix's 160px a line holds about thirty, so this is two
+ * lines and a bit — enough that most notes ("SEND TO PB", "Repeat 000
+ * + SY") are never folded, and the paragraphs always are.
+ */
+const LONG_NOTE = 64;
+
+// The note panel's width plus the gap it leaves, for working out
+// whether it still fits to the right of the card.
+const PANEL_PX = 276;
+
 // Sold quantity for one colourway on one channel.
 export const qty = (style, colour, channel) => style.sales?.[colour]?.[channel] ?? null;
 
@@ -26,6 +41,34 @@ export const sum = (style, channel) => {
 };
 
 export const cell = (v) => (v == null ? '' : Number(v).toLocaleString('en-US'));
+
+/**
+ * The Matrix Master colouring: two facts crossed.
+ *
+ *                     sold >= threshold      sold < threshold
+ *   repeating           good (green)           drop (blue)
+ *   not repeating       add  (red)             — nothing
+ *
+ * "Repeating" means the same garment runs again a year later in the same
+ * half of the year (F26 -> F27), which the product link answers.
+ *
+ * Returns null — no colour at all — whenever the question cannot be
+ * answered: no threshold set, or no sales fetched. Colouring an unknown
+ * green or red is worse than leaving it plain, because a colour reads as
+ * a decision somebody made.
+ *
+ * Here rather than on the printed sheet because the sheet is drawn in two
+ * places now — Sales Historical shows it on screen — and the same card
+ * marked differently in each would be the worst of both.
+ */
+export const repeatVerdict = (repeating, sold, threshold) => {
+  if (!threshold || sold == null) return null;
+  const above = Number(sold) >= Number(threshold);
+  if (repeating && above) return 'good';
+  if (!repeating && above) return 'add';
+  if (repeating && !above) return 'drop';
+  return null;
+};
 
 /**
  * Let a multi-colour name wrap at its separators.
@@ -108,12 +151,19 @@ export const RING_MARKS = ['yellow', 'orange'];
 // The background behind a colourway name, as opposed to the pen it is
 // written in. Kept in step with COLORWAY_HIGHLIGHTS in backend/app/repo.py.
 //
-// Every row has one: there is no plain white state. A colourway that has
-// never been touched reads as yellow, and clicking switches it to grey and
-// back. So this is a switch, not a cycle — nothing is ever unset on screen,
-// whatever the column holds.
+// Every row has one: there is no plain white state. Clicking switches
+// between the two, so this is a switch rather than a cycle — nothing
+// is ever unset on screen, whatever the column holds.
+//
+// GREY is the row nobody has said anything about — 1 Dec 2026, when
+// the colourways arrived from Salesforce. Yellow used to be that row,
+// which was defensible while every colour had been typed in by hand
+// and none of them was final; with 2,959 colours imported at once it
+// made the whole app a wall of highlighter, and said "not final yet"
+// about every colour in the database. Yellow is now the mark somebody
+// applies, which is what a highlighter is for.
 export const COLORWAY_HIGHLIGHTS = ['yellow', 'grey'];
-export const DEFAULT_COLORWAY_HIGHLIGHT = 'yellow';
+export const DEFAULT_COLORWAY_HIGHLIGHT = 'grey';
 
 export const litOf = (stored) => (
   COLORWAY_HIGHLIGHTS.includes(stored) ? stored : DEFAULT_COLORWAY_HIGHLIGHT);
@@ -153,6 +203,41 @@ export const allowsZone = (style, zone) => {
   return true;                       // the sample band is not a channel
 };
 
+/**
+ * Whether a band is DRAWN on the card at all.
+ *
+ * allowsZone says whether a colour may live in a band; this says whether the
+ * band is there to see. The difference is a style that sells through SY only:
+ * the whole 000 half of the card — the sample colour above the black rule and
+ * the list between the rules — is not a faded half, it is absent. What is
+ * left is the SY-ONLY band under the red rule, which is the whole card.
+ *
+ * The other way round is narrower. A 000-only style loses the band below the
+ * red rule and keeps the rest, because the sample colour and the list between
+ * the rules are the 000 half, not a third thing.
+ *
+ * Hiding a band does not delete what is in it — `byZone` folds its colours
+ * into the band that stands in its place. See `standsInFor`.
+ */
+export const showsZone = (style, zone) => (
+  style?.whs_channel === 'SY ONLY' ? zone === 'extra' : allowsZone(style, zone));
+
+/**
+ * The band a hidden one hands its colours to.
+ *
+ * A band is only ever hidden because the style sells through one channel,
+ * and that leaves exactly one band standing: the SY-ONLY list under the red
+ * rule, or the 000 list between them. Colours filed in a band the card no
+ * longer draws are shown there instead of vanishing — 301 styles are marked
+ * SY ONLY and not one of them has a colour under the red rule, because the
+ * bands were filled in before the channel was.
+ *
+ * Nothing is written. This is how the card READS the data; the stored band
+ * is left alone, for the day the style sells both ways again.
+ */
+export const standsInFor = (style) => (
+  style?.whs_channel === 'SY ONLY' ? 'extra' : 'main');
+
 // The sample band holds one colour: the one the garment is shown in. A
 // second would not be a sample of anything.
 export const ZONE_LIMIT = { sample: 1 };
@@ -161,6 +246,35 @@ export const ZONE_LIMIT = { sample: 1 };
 // block and passes the largest back down as `minMainRows`, so the red rule
 // lands at the same height across the block — see the prop.
 export const mainRowCount = (style) => byZone(style).main.length;
+
+/**
+ * How many rows each card's main band should occupy — one figure per card,
+ * worked out from the cards it is actually beside.
+ *
+ * The red rule under the main band has to line up with its NEIGHBOURS, and a
+ * card's neighbours are the cards in the same row of the grid. Taking the
+ * tallest in the whole collection instead, one style with fourteen
+ * colourways stretches every card in it — including the rows above, which
+ * that style is nowhere near and never seen next to.
+ *
+ * `columns` is how many cards the grid is fitting across, which only the
+ * rendered grid knows: the track is `auto-fill`, so it changes with the
+ * window. The rule therefore re-aligns when the grid rewraps. That is the
+ * trade, and it is the right way round — a rule straight across a row you
+ * can see beats a rule straight across a collection you have to scroll.
+ *
+ * Nothing measured yet (0, or the grid not laid out) means every card asks
+ * for its own height and none is padded, which is the safe thing to draw
+ * for the one frame before the measurement lands.
+ */
+export const rowMainRows = (items, columns) => {
+  const own = (items || []).map(mainRowCount);
+  if (!(columns > 0)) return own;
+  return own.map((_, i) => {
+    const start = Math.floor(i / columns) * columns;
+    return Math.max(...own.slice(start, start + columns));
+  });
+};
 
 export const zoneIsFull = (bands, zone) => (
   ZONE_LIMIT[zone] != null && (bands[zone] || []).length >= ZONE_LIMIT[zone]);
@@ -185,42 +299,105 @@ const alphabetical = (a, b) => String(a).localeCompare(String(b));
  *
  * Anything with no band recorded falls into 'main', so a row the server has
  * not told us about appears somewhere rather than vanishing between the rules.
+ *
+ * These are the bands AS THE CARD DRAWS THEM, not as they are stored: a band
+ * the style's channel hides passes its colours to the one standing in its
+ * place — see standsInFor. So this is what to ask for the card, and
+ * `style.colorway_zones` is what to ask for the record.
  */
 export const byZone = (style) => {
   const out = { sample: [], main: [], extra: [] };
   for (const c of style?.colorways || []) out[zoneOf(style, c)].push(c);
+  const kept = standsInFor(style);
+  for (const z of COLORWAY_ZONES) {
+    if (z === kept || showsZone(style, z) || out[z].length === 0) continue;
+    out[kept] = out[kept].concat(out[z]);
+    out[z] = [];
+  }
   for (const z of SORTED_ZONES) out[z].sort(alphabetical);
   return out;
 };
 
+/**
+ * The pens applied by hand, and what each one means.
+ *
+ *   red      hold colour for SY
+ *   purple   year-round colour
+ *   magenta  new colour, 000 only
+ *   blue     discontinued colour for SY
+ *
+ * Nothing derives these — someone picks them by clicking a name — so this
+ * comment and the Misc rows in LegendKey.jsx are the only places the
+ * meanings are written down. Keep the two in step.
+ *
+ * Magenta is the odd one out: it answers the same two questions as the
+ * green/black base (new or repeat, both channels or 000 only) rather than
+ * saying something extra, which is why the legend lists it in the band grid
+ * and the other three under Misc.
+ */
 export const COLORWAY_MARKS = ['red', 'purple', 'magenta', 'blue'];
 
 /**
  * Which pens a band offers, in the order a click walks through them.
  *
- * The two lower bands are the two channels, and each has its own pair — so a
- * pen means the same thing wherever you see it rather than depending on which
- * half of the card you are looking at. The sample band is not a channel and
- * keeps all four.
+ * These three are the pens that say one particular thing about one colour —
+ * hold for SY, year round, discontinued for SY — and nothing in the data
+ * answers any of them, so they are applied by hand. Red and blue are about
+ * SY, which is the band under the red rule; purple sits between the rules.
  *
- * The base underneath is not in here: it is black when the colour ran before
- * and green when it is new, which is read off the data, not chosen.
+ * MAGENTA CAME OUT OF THIS on 2 Dec 2026. It means "new colour, 000 only",
+ * which is two facts the data now holds — so it is read off the channel in
+ * penOf below rather than chosen. Offering it by hand as well would be a
+ * second source for one fact, and the two would disagree within a week. It
+ * stays in COLORWAY_MARKS because the server still accepts a row carrying
+ * it; no row does (every one of the 4,601 colourways has no hand pen).
+ *
+ * The base underneath is not in here either: green/black and the 000 pair
+ * are read off the data — see penOf.
  */
 export const ZONE_PENS = {
-  sample: COLORWAY_MARKS,
-  main: ['magenta', 'purple'],
+  sample: ['red', 'purple', 'blue'],
+  main: ['purple'],
   extra: ['red', 'blue'],
 };
 
 export const pensFor = (zone) => ZONE_PENS[zone] || COLORWAY_MARKS;
 
 /**
- * The pen a colourway's name is written in.
+ * The pen a colourway's name is written in — TWO FACTS CROSSED.
  *
- * A hand-applied pen wins, because someone meant it. Otherwise the name is
- * green when the colour is new to this garment and plain black when it ran
- * before — the two states that are read off the data rather than chosen.
+ * Straight off the workbook's own key, which every printed page carries in
+ * rows 2-6 and which nothing had ever read (read_matrix.py skips those rows
+ * and switches openpyxl's stylesheet off entirely). In its own colours:
+ *
+ *     NEW COLOR           green        00B050
+ *     REPEAT COLOR        black
+ *     000 ONLY COLOR      pink         FF00FF
+ *     000 REPEAT COLOR    light pink   FF99FF
+ *
+ * So green/black answers "is this colour new to this garment", and the pink
+ * pair answers the same question for a colour that goes to WHOLESALE ONLY.
+ * Both halves are read off the data and neither is chosen: new/repeat comes
+ * from new_colorways, which matrix_rows works out in SQL against earlier
+ * seasons of the same product, and the channel from the colourway's own
+ * whs_channel — or the style's, where the colour is silent and the garment
+ * sells one way only (effectiveChannel).
+ *
+ * THERE IS NO SY PEN, and that is not an omission: a colour sold on SY and
+ * nowhere else lives below the red rule, where the band it is written in
+ * already says so. Which is why the 000 pens cannot apply in that band —
+ * a pink name under the red rule would contradict the rule above it.
+ *
+ * A hand-applied pen still wins where one exists, because someone meant it.
  */
+export const NAME_PENS = {
+  '000 ONLY': { new: 'magenta', repeat: 'lightpink' },
+  // Both channels, SY only, and nobody-has-said all read the same way. The
+  // first two are the workbook's green/black; the third is not an answer,
+  // and drawing it as one would be the sheet inventing a channel.
+  other: { new: 'green', repeat: '' },
+};
+
 export const penOf = (style, colour, zone = null) => {
   const band = zone || zoneOf(style, colour);
   const hand = style?.colorway_marks?.[colour];
@@ -229,7 +406,10 @@ export const penOf = (style, colour, zone = null) => {
   // one red name in a band that cannot produce one. The mark is kept, not
   // cleared — drag it back and the red returns — but it is not drawn here.
   if (hand && pensFor(band).includes(hand)) return hand;
-  return (style?.new_colorways || []).includes(colour) ? 'green' : '';
+  const channel = effectiveChannel(
+    style?.colorway_channels?.[colour], style?.whs_channel);
+  const pens = (band === 'extra' ? null : NAME_PENS[channel]) || NAME_PENS.other;
+  return (style?.new_colorways || []).includes(colour) ? pens.new : pens.repeat;
 };
 
 export const nextColorwayMark = (current, zone = 'sample') => {
@@ -332,6 +512,11 @@ function SheetCard({
   style: s,
   view = 'matrix',
   steps = [],
+  // The ten attribute rows at the foot of the card. The printed sheet can
+  // go without them — a sheet read for what is prepared does not need the
+  // gauge and the ply — so the print toolbar turns them off. The checklist
+  // above them switches off by being handed an empty `steps`.
+  details = true,
   wide = false,
   // { yarn_codes: [...] } — suggestions for the fields that have a known
   // vocabulary. Offered, never enforced: a new yarn is used before its
@@ -388,6 +573,25 @@ function SheetCard({
   // longer than anything else on the card.
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(s.notes || '');
+  // A note long enough to be read beside the card rather than on it.
+  // Some are a paragraph — "So pls make this update: once there were
+  // OTHER new FALL colors…" — and printed in full they are three
+  // times the height of the photo above them, on a sheet whose whole
+  // job is to put garments next to each other.
+  const longNote = (s.notes || '').trim().length > LONG_NOTE;
+  const [noteShown, setNoteShown] = useState(false);
+  // Which side the panel opens on. It sits to the RIGHT of the card,
+  // which is off the glass for the last column of a full-width grid —
+  // and the one sheet where a note is long enough to need this is the
+  // one that runs the whole width. Measured when it opens, because
+  // which column a card is in is the browser's decision.
+  const cardRef = useRef(null);
+  const [flip, setFlip] = useState(false);
+  useEffect(() => {
+    if (!noteShown && !noteOpen) return;
+    const box = cardRef.current?.getBoundingClientRect();
+    if (box) setFlip(box.right + PANEL_PX > window.innerWidth);
+  }, [noteShown, noteOpen]);
 
   const classes = ['sheet-card'];
   if (focused) classes.push('is-focused');
@@ -397,7 +601,8 @@ function SheetCard({
   if (onEdit) classes.push('is-editable');
   // The card clips its content so long names cannot escape their column; the
   // note panel has to escape, so the clipping lifts while it is open.
-  if (noteOpen) classes.push('note-open');
+  if (noteOpen || noteShown) classes.push('note-open');
+  if ((noteOpen || noteShown) && flip) classes.push('note-left');
 
   // Opening the style is on the photo, not the whole card. The card is
   // covered in single-click controls now — the colourway pens, the
@@ -405,6 +610,14 @@ function SheetCard({
   // second click races a navigation. The photo is the one part with nothing
   // else to do, and it is the biggest thing to aim at.
   const open = onOpen ? () => onOpen(s) : undefined;
+
+  // And a single click opens the PHOTO. A card is 160px wide and the photos
+  // are not all the shape of its frame — the front-and-back pairs are twice
+  // as wide — so the sheet shows which garment it is and this shows the
+  // garment. It shares the frame with the double-click above, which is why
+  // the click waits a moment before acting (usePhotoPeek).
+  const peek = usePhotoPeek();
+  const shot = s.image_path ? { src: s.image_path, label: s.name } : null;
 
   // Whether this garment ran in the previous season at all — the circles say
   // where it came FROM, not where it is going. Two hollow circles would read
@@ -426,6 +639,8 @@ function SheetCard({
   const [dragColour, setDragColour] = useState(null);
   const [dropZone, setDropZone] = useState(null);
 
+  // Bands as the card draws them: on a one-channel style the hidden band's
+  // colours are already folded into the one that is left.
   const bands = byZone(s);
 
   /**
@@ -496,7 +711,8 @@ function SheetCard({
   };
 
   return (
-    <div className={classes.join(' ')} data-style-id={s.id} {...(drag?.handlers || {})}>
+    <div ref={cardRef} className={classes.join(' ')} data-style-id={s.id}
+      {...(drag?.handlers || {})}>
       {drag && (
         <span className="sheet-drag" aria-hidden="true" title={drag.title}>
           <GripVertical size={13} />
@@ -651,9 +867,11 @@ function SheetCard({
 
       <div
         className={`sheet-photo${frameMark ? ` mark-${frameMark}` : ''}${
-          open ? ' can-open' : ''}`}
-        onDoubleClick={open}
-        title={open ? `Double-click to open ${s.name}` : undefined}
+          shot || open ? ' can-open' : ''}`}
+        {...peek.frame(shot, open)}
+        title={[shot && 'Click to see the photo',
+                open && `double-click to open ${s.name}`]
+          .filter(Boolean).join(' · ') || undefined}
         // Dropping a file anywhere on the frame is the quickest way through a
         // collection: no dialog, no editor, one drag per style.
         onDragOver={onPhoto ? (e) => {
@@ -688,9 +906,13 @@ function SheetCard({
 
         {onPhoto && (
           <>
+            {/* `hidden` as well as the class — see PriceCard. Without the
+                attribute this renders as a native "No file chosen" across
+                the photo whenever the stylesheet has not arrived. */}
             <input
               id={fileId}
               ref={fileRef}
+              hidden
               className="sheet-photo-file"
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -717,18 +939,10 @@ function SheetCard({
         )}
       </div>
 
-      {/* Which channels the style sells through. Kept even when the style
-          carries no badge, so the table below starts at the same height on
-          every card. */}
-      {view === 'sales' && (
-        <div className="sheet-badges">
-          {CHANNEL_MARK[s.whs_channel] && (
-            <span className={`sheet-chan ${CHANNEL_MARK[s.whs_channel]}`}>
-              {s.whs_channel}
-            </span>
-          )}
-        </div>
-      )}
+      {/* No channel pill. The sales sheet used to carry one under every
+          photo; the number above the photo is already coloured by the
+          same channel (idx-whs / idx-sy), so the pill was the same fact
+          twice and a row of card height to say it. */}
 
       {/* Beside the card rather than in it: at 160px there is no room to
           write in, and the photo clips its own contents. */}
@@ -764,9 +978,46 @@ function SheetCard({
           Always rendered, blank when there is nothing to say, so a card with
           a note and one without keep their names on the same line. The empty
           one shows no yellow — it holds the space and nothing else. */}
-      <div className={`sheet-note${s.notes ? '' : ' empty'}`}>{s.notes || ''}</div>
+      <div className={`sheet-note${s.notes ? '' : ' empty'}`
+        + `${longNote ? ' is-long' : ''}`}>
+        {longNote ? (
+          <>
+            {/* One line of it, clipped, so the card keeps its height
+                and the note still says which note it is. */}
+            <span className="sheet-note-line">{s.notes}</span>
+            <button type="button" className="sheet-note-more"
+              aria-expanded={noteShown}
+              onClick={(e) => { e.stopPropagation(); setNoteShown((was) => !was); }}>
+              {noteShown ? 'less' : 'see more'}
+            </button>
+          </>
+        ) : (s.notes || '')}
+      </div>
 
-      <div className={`sheet-name${nameMark ? ` mark-${nameMark}` : ''}`}>
+      {/* The whole note, beside the card — the same place the editor's
+          own note panel opens, and for the same reason: there is no
+          room on a 160px card and the card clips what overflows it. */}
+      {noteShown && (
+        <div className="sheet-note-panel is-read" role="note"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}>
+          <p className="sheet-note-full">{s.notes}</p>
+          <div className="sheet-note-actions">
+            <button type="button" className="btn-chip ghost"
+              onClick={() => setNoteShown(false)}>Close</button>
+          </div>
+        </div>
+      )}
+
+      {/* The name opens the style too, on the same double-click as the
+          photo above it. The two of them are the only parts of a card with
+          nothing else to do — everything between carries a control — and
+          the name is the thing somebody is reading when they decide to go
+          and look at the style. */}
+      <div className={`sheet-name${nameMark ? ` mark-${nameMark}` : ''}${
+          open ? ' can-open' : ''}`}
+        onDoubleClick={open}
+        title={open ? `Double-click to open ${s.name}` : undefined}>
         {s.name}
       </div>
 
@@ -887,7 +1138,13 @@ function SheetCard({
             Each band is its own <ul> so an EMPTY one can still be dropped
             into — a single list would have no target to aim at once the last
             colour had been dragged out of a band. */}
+        {/* A band this style does not sell through is not drawn, and nor is
+            the rule above it — the rule belongs to the band beneath it. An
+            SY-only card therefore opens straight onto the red rule with the
+            SY-ONLY list under it and no 000 half above, struck out or
+            otherwise. Its colours are in that list: byZone folded them in. */}
         {COLORWAY_ZONES.map((zone, zi) => {
+          if (!showsZone(s, zone)) return null;
           const colours = bands[zone];
           // The rule above this band. The first band has nothing above it.
           const rule = zi === 0 ? null : (zi === 1 ? 'black' : 'red');
@@ -935,8 +1192,10 @@ function SheetCard({
                   const pen = penOf(s, c, zone);
                   const className = [pen && `pen-${pen}`, `lit-${lit}`,
                     dragColour === c && 'dragging',
-                    // Faded rather than removed: the colour is really there,
-                    // and someone has to be able to drag it where it belongs.
+                    // A backstop. A band the style cannot sell through is
+                    // not drawn at all, so this should never fire — if it
+                    // does, the colour is marked rather than passed off as
+                    // belonging where it sits.
                     !allowsZone(s, zone) && 'off-channel']
                     .filter(Boolean).join(' ');
                   return (
@@ -1123,6 +1382,7 @@ function SheetCard({
           </div>
         )}
 
+        {details && (
         <dl className="sheet-attrs">
           {attributesOf(s).map((a) => {
             if (!onEdit || !a.field) {
@@ -1193,12 +1453,16 @@ function SheetCard({
             );
           })}
         </dl>
+        )}
       </>)}
 
       {/* The datalists these inputs name live once at page level
           (Matrix.jsx renders them beside the grid): 313 cards each carrying
           a full copy of the yarn list was thousands of duplicate <option>
           nodes. */}
+
+      {/* Written here, drawn on the body: the card clips its contents. */}
+      {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}
     </div>
   );
 }

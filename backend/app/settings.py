@@ -23,6 +23,25 @@ class Settings(BaseSettings):
     # How long a signed-in session lasts before it has to be entered again.
     session_hours: int = 12
 
+    # Standing tokens that may READ the API and nothing else.
+    #
+    # For another system rather than a person at a browser: a session token
+    # is signed with the password and dies in session_hours, which is right
+    # for somebody who can sign in again and useless for a nightly sync.
+    # These do not expire. They are revoked by taking one out and restarting
+    # — the app reads this at startup, so a removed token is dead the moment
+    # the container comes back.
+    #
+    # One entry per consumer, "<label>:<secret>", comma-separated, and the
+    # whole entry is what that consumer sends:
+    #
+    #     READ_TOKENS=blast-planner:<secret>,other-system:<secret>
+    #
+    # The label is there so one consumer can be cut off without changing
+    # anybody else's token, and so what gets written down in a ticket is the
+    # label and not the secret.
+    read_tokens: str = ""
+
     # True on a developer's machine, false on the VM. The two sites look
     # identical, and only one of them is the one people rely on — so the
     # difference has to be visible rather than remembered.
@@ -34,6 +53,50 @@ class Settings(BaseSettings):
     max_upload_mb: int = 8
     upload_dir: str = "/app/data/uploads"
 
+    # Photos in Cloud Storage instead of the uploads volume. Empty and
+    # nothing changes: the app keeps the files on disk and serves them
+    # itself, which is what a machine with no credentials should do.
+    # Set them and /uploads/<name> redirects to a signed link instead
+    # (app/photos.py). The key is a service account's own JSON, because
+    # signing a URL needs a private key and not merely permission.
+    gcs_bucket: str = ""
+    gcs_credentials: str = ""
+
+    # The release plan (app/release_plan). The sheet is read as a service
+    # account: this key, or the photos' GCS_CREDENTIALS when it is empty —
+    # the same pdm-photos account, so there is no second key to look after.
+    # The Marketing Calendar is optional: with no URL the sync uses the
+    # sheet's dates alone. PUBLIC_URL makes /api/v1's photo links absolute
+    # for the Blast Planner; empty, they stay /uploads/… paths.
+    release_plan_credentials: str = ""
+    # Which sheet holds each season's release plan, set here rather than
+    # pasted into the page: "S27:<spreadsheet id>,F27:<spreadsheet id>".
+    # A season without one is synced from the Marketing Calendar alone —
+    # its releases, with no styles in them.
+    release_plan_sheets: str = ""
+    # How often the release plan syncs by itself, in minutes: the calendar,
+    # the sheets and the photo list, for every season in RELEASE_PLAN_SHEETS
+    # or synced before. 0 turns it off and leaves only the Sync button.
+    release_plan_sync_minutes: int = 5
+
+    # Dropbox, where the shoot's photos are: the release plan takes its
+    # double photos (two people, two or more styles; a "D" in the file name)
+    # from the season's folder. An app key, its secret and a refresh token —
+    # the app gets a fresh access token itself, so nothing here expires.
+    # The root is the Photos shared folder ("/Web Admin/Photos"), by its
+    # namespace id so it does not depend on whose Dropbox mounts it where.
+    # Empty key: no Dropbox, and no double photos.
+    dropbox_app_key: str = ""
+    dropbox_app_secret: str = ""
+    dropbox_refresh_token: str = ""
+    dropbox_photos_root: str = "ns:1935628336"
+    # How many new double photos one sync copies into the bucket; the rest
+    # wait for the next. 0: they are found and counted, and not copied.
+    release_plan_doubles_per_sync: int = 60
+    marketing_calendar_url: str = ""
+    marketing_calendar_token: str = ""
+    public_url: str = ""
+
     # Sales fetching. Empty by default so the app still starts without them —
     # only a sales fetch fails, and it says which one is missing.
     salesforce_username: str = ""
@@ -44,6 +107,21 @@ class Settings(BaseSettings):
     shopify_access_token: str = ""
     shopify_client_id: str = ""
     shopify_client_secret: str = ""
+
+    @property
+    def read_token_entries(self) -> list[str]:
+        """The read-only tokens, as the consumers send them."""
+        return [t.strip() for t in self.read_tokens.split(",") if t.strip()]
+
+    @property
+    def release_plan_sheet_map(self) -> dict[str, str]:
+        """{season code: spreadsheet id} from RELEASE_PLAN_SHEETS."""
+        out = {}
+        for entry in self.release_plan_sheets.split(","):
+            code, _, sheet = entry.strip().partition(":")
+            if code.strip() and sheet.strip():
+                out[code.strip().upper()] = sheet.strip()
+        return out
 
     @property
     def conninfo(self) -> dict:

@@ -8,6 +8,7 @@ state equals the payload" is true by construction (flow.md §3).
 Field names here match what the React client already sends. The mapping to the
 v2 tables lives in this one module so the rest of the code speaks v2.
 """
+import re
 from decimal import Decimal, InvalidOperation
 
 from psycopg.rows import dict_row
@@ -21,6 +22,13 @@ from .db import pool, transaction
 # Columns on `styles` that the client sends and reads back unchanged.
 FLAT = [
     "style_name", "status", "style_number", "sku_code", "sub_group", "sell_sy", "sell_000",
+    # Where the garment sits on the web store, when that is not where it
+    # sits in the season (migration 0034). The season collection is
+    # collection_id and is handled apart from these, being a link.
+    "collection_sy",
+    # The name it is sold under on the web store, when that is not the
+    # one everything else matches on (migration 0035).
+    "style_name_sy",
     "construction", "composition_care", "color_sequence", "gauge_detail", "gauge",
     "tension",
     "total_ends", "logo_label", "details", "bagging_method", "polybag_sticker",
@@ -34,12 +42,18 @@ FLAT = [
     "length_category", "yarn_type", "ply",
     # cost inputs: admin % and the knit minutes the labour cost is built from
     "admin_pct", "knit_minutes_dev", "knit_minutes_prod",
+    # What a home finisher is paid per piece, on a style finished at home
+    # (FAH). The costing's FAH line uses it in place of the FINISHING minutes.
+    "finishing_home_price_idr",
     # Which X/S grading factor this style uses, 0.9 or 0.92 (migration 0005).
     "xs_weight_factor",
     # Channel and finishing, read from the DESCRIPTION suffix (migration 0006).
     "whs_channel", "finishing_location",
     "whls_line_price_usd", "whls_retail_price_usd", "sy_retail_price_usd",
     "final_sale_price_usd", "price_000", "final_sample_price_usd",
+    # The Pricing Matrix's own rows (migration 0034): the side PB marked on
+    # each FAF / FAH row, and the NO X/L note.
+    "finishing_000", "finishing_sy", "no_xl",
 ]
 
 # client name -> column name, where they differ
@@ -59,7 +73,7 @@ ALIAS = {
 UNALIAS = {v: k for k, v in ALIAS.items()}
 
 NUMERIC = {
-    "admin_pct", "knit_minutes_dev",
+    "admin_pct", "knit_minutes_dev", "finishing_home_price_idr",
     "box_length_cm", "box_depth_cm", "box_height_cm", "whls_line_price_usd",
     "whls_retail_price_usd", "sy_retail_price_usd", "final_sale_price_usd",
     "price_000", "final_sample_price_usd",
@@ -87,6 +101,20 @@ def _clean(v):
         v = v.strip()
         return v or None
     return v
+
+
+def _flag(v) -> bool:
+    """A yes/no that may arrive as JSON true or as the text "false".
+
+    bool("false") is True, so text is read as words rather than truthiness.
+    """
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "yes", "on", "y")
+    return bool(v)
+
+
+# What a FAF / FAH row on the Pricing Matrix may hold (migration 0034).
+FINISHING_SIDES = ("FAF", "FAH", "BOTH")
 
 
 def get_or_create(cur, table, column, value, extra=None, scope=None):
@@ -223,7 +251,7 @@ def load_style(style_id: int) -> dict | None:
             cur.execute(
                 """
                 SELECT z.code AS size, ss.finished_wt_kg AS weight_kg,
-                       ss.pcs_per_box
+                       ss.pcs_per_box, ss.pre_component_wt_kg AS pre_wt_kg
                 FROM style_sizes ss JOIN sizes z ON z.id = ss.size_id
                 WHERE ss.style_id = %s ORDER BY z.sort_order
                 """, (style_id,))
@@ -235,6 +263,15 @@ def load_style(style_id: int) -> dict | None:
             cur.execute(
                 """
                 SELECT cw.id, cw.ws_tag_color AS name, cw.subbed_on, cw.sub_reason,
+                       -- This colour's own channel, which need not be the
+                       -- style's: a garment sold on both can still have one
+                       -- colour that only goes to wholesale.
+                       cw.whs_channel,
+                       cw.photo_url,
+                       -- This colour has to be shot. The first colourway's
+                       -- picture is the garment's, so ITS flag is
+                       -- styles.needs_photo and this one is false on it.
+                       cw.needs_photo,
                        t.ws_tag_color AS sub_to
                 FROM style_colorways cw
                 LEFT JOIN style_colorways t ON t.id = cw.subbed_to_colorway_id
@@ -251,9 +288,17 @@ def load_style(style_id: int) -> dict | None:
                 cur.execute(
                     """
                     SELECT cy.colorway_id,
-                           trim(concat_ws(' ', y.prefix, y.name,
-                                 CASE WHEN y.color_code IS NULL THEN NULL
-                                      ELSE '- ' || y.color_code END)) AS yarn,
+                           -- The label IS the name. `yarn_colors.name` holds the
+                           -- whole written text ("YST RED PAPRIKA - 893"), and
+                           -- prefix/color_code are parts cut OUT of it by
+                           -- yarn_names.parse_yarn_name, not parts to build it
+                           -- back from: concatenating them printed the prefix and
+                           -- the code twice ("YST YST RED PAPRIKA - 893 - 893").
+                           -- Measured on the live data — all 394 rows with a
+                           -- prefix begin with it, all 386 with a code end with
+                           -- it, and the 264 trims have neither and are already
+                           -- whole.
+                           btrim(y.name) AS yarn,
                            cy.percent, cy.ends, cy.component
                     FROM colorway_yarns cy
                     LEFT JOIN yarn_colors y ON y.id = cy.yarn_color_id
@@ -486,6 +531,10 @@ _IMPORT_SKIP = {
     # Where it sits on the sheet, and how it has been marked up. A copy is
     # placed by the slot that created it and has been marked up by nobody.
     "matrix_order", "matrix_parked", "matrix_highlight", "matrix_band",
+    # Where it sits on the two availability sheets, when it has been placed
+    # there at all. Null is the usual state and means "follow matrix_order",
+    # which is exactly what a fresh copy should do.
+    "syav_order", "av000_order",
     "past_sy_mark", "past_000_mark", "needs_photo",
     # Said about the garment this season, by somebody, about this season.
     "notes", "status",
@@ -495,6 +544,10 @@ _IMPORT_SKIP = {
     "whls_line_price_usd", "whls_retail_price_usd", "sy_retail_price_usd",
     "sy_mark_up", "final_sale_price_usd", "final_sample_price_usd",
     "price_000", "similar_repeat_price_note",
+    # Decided with the prices, on the same sheet, for the same reason.
+    # no_xl is not here: the team prints that note, not PB, and it is about
+    # the garment (too heavy, too dear in X/L) rather than this season.
+    "finishing_000", "finishing_sy",
 }
 
 
@@ -633,8 +686,10 @@ def import_style(source_id: int, season: str, collection: str | None = None,
 
             cur.execute("""
                 INSERT INTO style_sizes
-                    (style_id, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box)
-                SELECT %s, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box
+                    (style_id, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
+                     distribution_wt_kg, pricing_wt_kg)
+                SELECT %s, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
+                       distribution_wt_kg, pricing_wt_kg
                   FROM style_sizes WHERE style_id = %s
             """, (new_id, source_id))
 
@@ -654,17 +709,17 @@ def import_style(source_id: int, season: str, collection: str | None = None,
             # to the copy's own row. A NULL stays NULL: that is an operation
             # on the style rather than on one colour.
             cur.execute("""
-                SELECT operation_id, colorway_id, minutes
+                SELECT operation_id, colorway_id, minutes, price_idr
                   FROM style_operations WHERE style_id = %s
             """, (source_id,))
             for op in cur.fetchall():
                 cur.execute(
                     "INSERT INTO style_operations"
-                    " (style_id, operation_id, colorway_id, minutes)"
-                    " VALUES (%s, %s, %s, %s)",
+                    " (style_id, operation_id, colorway_id, minutes, price_idr)"
+                    " VALUES (%s, %s, %s, %s, %s)",
                     (new_id, op["operation_id"],
                      remap.get(op["colorway_id"]) if op["colorway_id"] else None,
-                     op["minutes"]))
+                     op["minutes"], op["price_idr"]))
 
             # The name, filed against the shared product for this season, so
             # a sales line arriving under it matches. save_style does this for
@@ -850,254 +905,387 @@ def unlink_style(style_id: int) -> None:
 
 
 # -------------------------------------------------------------------- write
+def _write_operations(cur, style_id: int, rows) -> int:
+    """Replace a style's operation minutes with these. Returns rows stored.
+
+    A row is stored only where this style differs from the season standard,
+    or uses an operation that is not standard. Blank means "use the
+    standard"; 0 means "not used on this style". A code the operations table
+    does not know is skipped — which is how four seasons imported before
+    seed_s27 created the codes arrived with none (backfill_operations.py).
+    """
+    # An operation costed as money rather than minutes (style_operations.
+    # price_idr, from the IM loader) is not in the editor: keep it.
+    cur.execute("SELECT operation_id, price_idr FROM style_operations"
+                " WHERE style_id = %s AND colorway_id IS NULL AND price_idr IS NOT NULL",
+                (style_id,))
+    money = {r["operation_id"]: r["price_idr"] for r in cur.fetchall()}
+    cur.execute("DELETE FROM style_operations WHERE style_id = %s", (style_id,))
+    cur.execute("SELECT id, code, default_minutes, applies_by_default"
+                " FROM operations")
+    ops = {r["code"]: r for r in cur.fetchall()}
+    stored = 0
+    for row in rows or []:
+        op = ops.get((row.get("code") or "").strip())
+        if not op:
+            continue
+        mins = _num(row.get("minutes"))
+        if mins is None:
+            continue
+        standard = op["default_minutes"] if op["applies_by_default"] else None
+        if standard is not None and mins == standard and op["id"] not in money:
+            continue          # same as the standard — nothing to store
+        cur.execute(
+            "INSERT INTO style_operations (style_id, operation_id, minutes, price_idr)"
+            " VALUES (%s,%s,%s,%s)", (style_id, op["id"], mins, money.pop(op["id"], None)))
+        stored += 1
+    for op_id, price in money.items():
+        cur.execute(
+            "INSERT INTO style_operations (style_id, operation_id, price_idr)"
+            " VALUES (%s,%s,%s)", (style_id, op_id, price))
+        stored += 1
+    return stored
+
+
+def set_style_operations(style_id: int, rows) -> int:
+    """Write only a style's operation minutes — its sizes, colourways and
+    prices are not read or touched, which a whole-style PUT cannot promise."""
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT 1 FROM styles WHERE id = %s", (style_id,))
+            if not cur.fetchone():
+                raise LookupError("Style not found")
+            stored = _write_operations(cur, style_id, rows)
+            cur.execute("UPDATE styles SET updated_at = now() WHERE id = %s",
+                        (style_id,))
+            return stored
+
+
+def _material_id(cur, name, season_id):
+    """The yarn a style is costed with, by name, at its own season's price.
+
+    The IM loader keeps one row per yarn per season, because the price
+    moves (COTTON ACRYLIC: 192,090 IDR/kg in S25 and F25, 198,493 from S26).
+    This used to call get_or_create with the season as `extra` rather than
+    `scope`, so the name matched the first row of any season — and every
+    save re-priced an F27 style's yarn at S25's rate.
+
+    The season's own row first. A season that has none borrows the newest
+    priced row of the same yarn rather than starting a priceless one; a
+    name nobody has used yet is created in the style's season.
+    """
+    name = _clean(name)
+    if not name:
+        return None
+    cur.execute(
+        """SELECT m.id FROM materials m LEFT JOIN seasons se ON se.id = m.season_id
+            WHERE lower(btrim(m.name)) = lower(btrim(%s))
+            ORDER BY (m.season_id IS NOT DISTINCT FROM %s) DESC,
+                     (m.price_idr IS NOT NULL) DESC,
+                     se.year_yy DESC NULLS LAST, se.season_type ASC, m.id DESC
+            LIMIT 1""", (name, season_id))
+    row = cur.fetchone()
+    if row:
+        return row["id"]
+    return get_or_create(cur, "materials", "name", name,
+                         scope={"season_id": season_id} if season_id else None)
+
+
 def save_style(payload: dict, style_id: int | None = None) -> int:
     """Create or replace a style and all its children, in one transaction."""
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            season_id = _season_id(cur, payload.get("season"))
-            collection_id = get_or_create(
-                cur, "collections", "name", payload.get("collection"),
-                scope={"season_id": season_id},
-            ) if _clean(payload.get("collection")) else None
+            return write_style(cur, payload, style_id)
 
-            # A key the client did not send is left alone: on insert the column
-            # default applies, on update the stored value stays. Writing NULL
-            # for an absent key would override `status` and the sell flags,
-            # which carry NOT NULL defaults.
-            values = {}
-            for col in FLAT:
-                key = UNALIAS.get(col, col)
-                if key not in payload:
-                    continue
-                raw = payload[key]
-                if col in NUMERIC:
-                    values[col] = _num(raw)
-                elif col in INTEGER:
-                    values[col] = _int(raw)
-                elif col in ("sell_sy", "sell_000"):
-                    values[col] = bool(raw)
-                else:
-                    values[col] = _clean(raw)
-            values["status"] = _clean(payload.get("status")) or "draft"
-            # The content code decides the duty category, and with it every
-            # duty and landed figure (schema.md §2.3).
-            if "content_code" in payload:
-                code = _clean(payload.get("content_code"))
-                content_id = None
-                if code:
-                    cur.execute("SELECT id FROM content_codes WHERE upper(code) = upper(%s)",
-                                (code,))
-                    row = cur.fetchone()
-                    content_id = row["id"] if row else None
-                values["content_code_id"] = content_id
-            # The yarn price drives material cost, and with it landed and margin.
-            if "material" in payload:
-                values["material_id"] = get_or_create(
-                    cur, "materials", "name", payload.get("material"),
-                    {"season_id": season_id} if season_id else None)
-            values["season_id"] = season_id
-            values["collection_id"] = collection_id
-            if not values.get("style_name"):
-                raise ValueError("Style name is required")
 
-            is_new = style_id is None
-            if style_id and values.get("style_name"):
-                # Read before the UPDATE below overwrites it — afterwards the
-                # old spelling is gone and there is nothing to record.
-                cur.execute("SELECT style_name FROM styles WHERE id = %s", (style_id,))
-                was = cur.fetchone()
-                if was:
-                    _record_rename(cur, style_id, "style",
-                                   was["style_name"], values["style_name"])
-            if style_id:
-                sets = ", ".join(f"{k} = %s" for k in values)
-                cur.execute(
-                    f"UPDATE styles SET {sets}, updated_at = now(), version = version + 1 "
-                    "WHERE id = %s RETURNING id",
-                    [*values.values(), style_id],
-                )
-                if not cur.fetchone():
-                    raise LookupError("Style not found")
-            else:
-                cols = ", ".join(values)
-                ph = ", ".join(["%s"] * len(values))
-                cur.execute(
-                    f"INSERT INTO styles ({cols}) VALUES ({ph}) RETURNING id",
-                    list(values.values()),
-                )
-                style_id = cur.fetchone()["id"]
+def write_style(cur, payload: dict, style_id: int | None = None) -> int:
+    """save_style's writes, on a cursor whose transaction the caller owns.
 
-            # Every style needs a product, from the moment it exists.
-            #
-            # Products used to be handed out only by scripts/link_products.py,
-            # run by hand after a workbook import — so a style created in the
-            # app never got one, and a style with no product cannot be linked
-            # to another season ("Both styles need a product first"), shows no
-            # related seasons, and is invisible to sales matching, which joins
-            # on the product. The app could create styles it could never
-            # finish.
-            #
-            # Matched on the name the same way the script does, so creating
-            # F27's MAUI V CHUNKY COTTON where F26 already has one joins them
-            # without anybody pressing Link.
-            # The channel follows the tick boxes whenever they are written,
-            # so the editor's read-only display cannot be contradicted by
-            # anything that reaches this function another way.
-            if "sell_sy" in values or "sell_000" in values:
-                _derive_channel(cur, style_id)
+    The costing preview (costing.preview) runs this and rolls back, so the
+    figures it shows are the ones a save would leave, by the same code.
+    """
+    season_id = _season_id(cur, payload.get("season"))
+    collection_id = get_or_create(
+        cur, "collections", "name", payload.get("collection"),
+        scope={"season_id": season_id},
+    ) if _clean(payload.get("collection")) else None
 
-            _ensure_product(cur, style_id)
-            if is_new:
-                if payload.get("matrix_parked"):
-                    # Created into the tray: no position yet, and it must not
-                    # be numbered or it would be on the sheet as well.
-                    cur.execute(
-                        "UPDATE styles SET matrix_parked = true,"
-                        " matrix_order = NULL WHERE id = %s", (style_id,))
-                else:
-                    # Last on the sheet, not wherever its name happens to fall.
-                    # Only on creation: re-running this on every save would
-                    # shove a style to the end of its collection each time
-                    # anyone corrected a typo on it.
-                    _append_to_matrix_order(cur, style_id)
+    # A key the client did not send is left alone: on insert the column
+    # default applies, on update the stored value stays. Writing NULL
+    # for an absent key would override `status` and the sell flags,
+    # which carry NOT NULL defaults.
+    values = {}
+    for col in FLAT:
+        key = UNALIAS.get(col, col)
+        if key not in payload:
+            continue
+        raw = payload[key]
+        if col in NUMERIC:
+            values[col] = _num(raw)
+        elif col in INTEGER:
+            values[col] = _int(raw)
+        elif col in ("sell_sy", "sell_000"):
+            values[col] = bool(raw)
+        elif col == "no_xl":
+            # NOT NULL with a default: a blank from a form is "no
+            # note", and the string "false" must not read as true.
+            values[col] = _flag(raw)
+        else:
+            values[col] = _clean(raw)
+    values["status"] = _clean(payload.get("status")) or "draft"
+    # The content code decides the duty category, and with it every
+    # duty and landed figure (schema.md §2.3).
+    if "content_code" in payload:
+        code = _clean(payload.get("content_code"))
+        content_id = None
+        if code:
+            cur.execute("SELECT id FROM content_codes WHERE upper(code) = upper(%s)",
+                        (code,))
+            row = cur.fetchone()
+            content_id = row["id"] if row else None
+        values["content_code_id"] = content_id
+    # The yarn price drives material cost, and with it landed and margin.
+    if "material" in payload:
+        values["material_id"] = _material_id(cur, payload.get("material"), season_id)
+    values["season_id"] = season_id
+    values["collection_id"] = collection_id
+    if not values.get("style_name"):
+        raise ValueError("Style name is required")
 
-            # Children are replaced, not diffed (flow.md §3).
-            #
-            # Which means anything on a colourway that the editor does not
-            # send would be destroyed by a save. Some of it is set elsewhere
-            # entirely — the pen colour comes from the Matrix screen — so the
-            # editor legitimately knows nothing about it and cannot send it
-            # back. Kept here across the rewrite, keyed by the colourway name,
-            # which is unique per style.
-            #
-            # subbed_to_colorway_id is deliberately not kept: it points at a
-            # row id that this rewrite destroys, so restoring it would either
-            # dangle or fail the constraint.
-            cur.execute("""
-                SELECT ws_tag_color, mark, highlight, zone,
-                       product_colorway_id, whs_channel,
-                       reps_color, color_sequence, sell_restriction,
-                       subbed_on, sub_reason
-                  FROM style_colorways WHERE style_id = %s
-            """, (style_id,))
-            kept = {r["ws_tag_color"]: dict(r) for r in cur.fetchall()}
+    is_new = style_id is None
+    if style_id and values.get("style_name"):
+        # Read before the UPDATE below overwrites it — afterwards the
+        # old spelling is gone and there is nothing to record.
+        cur.execute("SELECT style_name FROM styles WHERE id = %s", (style_id,))
+        was = cur.fetchone()
+        if was:
+            _record_rename(cur, style_id, "style",
+                           was["style_name"], values["style_name"])
+    if style_id:
+        sets = ", ".join(f"{k} = %s" for k in values)
+        cur.execute(
+            f"UPDATE styles SET {sets}, updated_at = now(), version = version + 1 "
+            "WHERE id = %s RETURNING id",
+            [*values.values(), style_id],
+        )
+        if not cur.fetchone():
+            raise LookupError("Style not found")
+    else:
+        cols = ", ".join(values)
+        ph = ", ".join(["%s"] * len(values))
+        cur.execute(
+            f"INSERT INTO styles ({cols}) VALUES ({ph}) RETURNING id",
+            list(values.values()),
+        )
+        style_id = cur.fetchone()["id"]
 
-            cur.execute("DELETE FROM style_sizes WHERE style_id = %s", (style_id,))
-            cur.execute("DELETE FROM style_measurements WHERE style_id = %s", (style_id,))
-            cur.execute("DELETE FROM style_colorways WHERE style_id = %s", (style_id,))
+    # Every style needs a product, from the moment it exists.
+    #
+    # Products used to be handed out only by scripts/link_products.py,
+    # run by hand after a workbook import — so a style created in the
+    # app never got one, and a style with no product cannot be linked
+    # to another season ("Both styles need a product first"), shows no
+    # related seasons, and is invisible to sales matching, which joins
+    # on the product. The app could create styles it could never
+    # finish.
+    #
+    # Matched on the name the same way the script does, so creating
+    # F27's MAUI V CHUNKY COTTON where F26 already has one joins them
+    # without anybody pressing Link.
+    # The channel follows the tick boxes whenever they are written,
+    # so the editor's read-only display cannot be contradicted by
+    # anything that reaches this function another way.
+    if "sell_sy" in values or "sell_000" in values:
+        _derive_channel(cur, style_id)
 
-            for row in payload.get("sizes") or []:
-                size_id = get_or_create(cur, "sizes", "code", row.get("size"))
-                if size_id:
-                    cur.execute(
-                        "INSERT INTO style_sizes (style_id, size_id, finished_wt_kg,"
-                        " pcs_per_box) VALUES (%s,%s,%s,%s)",
-                        (style_id, size_id, _num(row.get("weight_kg")),
-                         # per size, falling back to the style-level figure
-                         _int(row.get("pcs_per_box")) or values.get("pcs_per_box")),
-                    )
-
-            for order, cw in enumerate(payload.get("colorways") or []):
-                name = _clean(cw.get("name"))
-                if not name:
-                    continue
-                cur.execute(
-                    "INSERT INTO style_colorways (style_id, ws_tag_color, sort_order)"
-                    " VALUES (%s,%s,%s) RETURNING id",
-                    (style_id, name, order),
-                )
-                cw_id = cur.fetchone()["id"]
-                # Put back what the editor never had.
-                prior = kept.get(name)
-                if prior:
-                    cur.execute("""
-                        UPDATE style_colorways
-                           SET mark = %s, product_colorway_id = %s,
-                               whs_channel = %s, reps_color = %s,
-                               color_sequence = %s, sell_restriction = %s,
-                               subbed_on = %s, sub_reason = %s
-                         WHERE id = %s
-                    """, (prior["mark"], prior["product_colorway_id"],
-                          prior["whs_channel"], prior["reps_color"],
-                          prior["color_sequence"], prior["sell_restriction"],
-                          prior["subbed_on"], prior["sub_reason"], cw_id))
-                for slot, line in enumerate(cw.get("bom") or [], start=1):
-                    yarn = _clean(line.get("yarn"))
-                    if not yarn:
-                        continue
-                    if slot > 21:
-                        break
-                    yarn_id = get_or_create(cur, "yarn_colors", "name", yarn)
-                    part = _clean(line.get("component"))
-                    if part:
-                        part = part.lower()
-                        if part not in GARMENT_PARTS:
-                            raise ValueError(
-                                f"{part!r} is not a part of the garment"
-                                f" — expected one of {', '.join(GARMENT_PARTS)}")
-                    cur.execute(
-                        "INSERT INTO colorway_yarns (colorway_id, slot, yarn_color_id,"
-                        " percent, ends, component) VALUES (%s,%s,%s,%s,%s,%s)",
-                        (cw_id, slot, yarn_id, _num(line.get("percent")),
-                         _num(line.get("ends")), part),
-                    )
-
-            # Resolve "sub to" once every colourway exists, by name within
-            # this style. A colourway cannot be subbed to itself.
+    _ensure_product(cur, style_id)
+    if is_new:
+        if payload.get("matrix_parked"):
+            # Created into the tray: no position yet, and it must not
+            # be numbered or it would be on the sheet as well.
             cur.execute(
-                "SELECT id, ws_tag_color FROM style_colorways WHERE style_id = %s",
-                (style_id,))
-            by_name = {r["ws_tag_color"].strip().lower(): r["id"] for r in cur.fetchall()}
-            for cw in payload.get("colorways") or []:
-                name = _clean(cw.get("name"))
-                target = _clean(cw.get("sub_to"))
-                if not name:
-                    continue
-                src = by_name.get(name.strip().lower())
-                dst = by_name.get(target.strip().lower()) if target else None
-                if src and (dst or cw.get("sub_reason") or cw.get("subbed_on")):
-                    cur.execute(
-                        "UPDATE style_colorways SET subbed_to_colorway_id = %s,"
-                        " subbed_on = %s, sub_reason = %s WHERE id = %s",
-                        (dst if dst != src else None,
-                         cw.get("subbed_on") or None,
-                         _clean(cw.get("sub_reason")), src))
+                "UPDATE styles SET matrix_parked = true,"
+                " matrix_order = NULL WHERE id = %s", (style_id,))
+        else:
+            # Last on the sheet, not wherever its name happens to fall.
+            # Only on creation: re-running this on every save would
+            # shove a style to the end of its collection each time
+            # anyone corrected a typo on it.
+            _append_to_matrix_order(cur, style_id)
 
-            # Operations: a row is stored only where this style differs from
-            # the season standard, or uses an operation that is not standard.
-            # Blank means "use the standard"; 0 means "not used on this style".
-            if "operations" in payload:
-                cur.execute(
-                    "DELETE FROM style_operations WHERE style_id = %s", (style_id,))
-                cur.execute("SELECT id, code, default_minutes, applies_by_default"
-                            " FROM operations")
-                ops = {r["code"]: r for r in cur.fetchall()}
-                for row in payload.get("operations") or []:
-                    op = ops.get((row.get("code") or "").strip())
-                    if not op:
-                        continue
-                    mins = _num(row.get("minutes"))
-                    if mins is None:
-                        continue
-                    standard = op["default_minutes"] if op["applies_by_default"] else None
-                    if standard is not None and mins == standard:
-                        continue          # same as the standard — nothing to store
-                    cur.execute(
-                        "INSERT INTO style_operations (style_id, operation_id, minutes)"
-                        " VALUES (%s,%s,%s)", (style_id, op["id"], mins))
+    # Children are replaced, not diffed (flow.md §3).
+    #
+    # Which means anything on a colourway that the editor does not
+    # send would be destroyed by a save. Some of it is set elsewhere
+    # entirely — the pen colour comes from the Matrix screen — so the
+    # editor legitimately knows nothing about it and cannot send it
+    # back. Kept here across the rewrite, keyed by the colourway name,
+    # which is unique per style.
+    #
+    # subbed_to_colorway_id is deliberately not kept: it points at a
+    # row id that this rewrite destroys, so restoring it would either
+    # dangle or fail the constraint.
+    cur.execute("""
+        SELECT ws_tag_color, mark, highlight, zone,
+               product_colorway_id, whs_channel, photo_url,
+               needs_photo,
+               reps_color, color_sequence, sell_restriction,
+               subbed_on, sub_reason
+          FROM style_colorways WHERE style_id = %s
+    """, (style_id,))
+    kept = {r["ws_tag_color"]: dict(r) for r in cur.fetchall()}
 
-            for m in payload.get("measurements") or []:
-                point = _clean(m.get("pom"))
-                size_id = get_or_create(cur, "sizes", "code", m.get("size"))
-                if point and size_id:
-                    cur.execute(
-                        "INSERT INTO style_measurements (style_id, size_id, point,"
-                        " value_cm) VALUES (%s,%s,%s,%s)"
-                        " ON CONFLICT (style_id, size_id, point) DO UPDATE"
-                        " SET value_cm = EXCLUDED.value_cm",
-                        (style_id, size_id, point, _num(m.get("value_cm"))),
-                    )
-            return style_id
+    # The weights costing reads that the editor does not show
+    # (pre-component, distribution, pricing: IM loader) stay as they were.
+    cur.execute("""
+        SELECT size_id, pre_component_wt_kg, distribution_wt_kg, pricing_wt_kg
+          FROM style_sizes WHERE style_id = %s
+    """, (style_id,))
+    weights = {r["size_id"]: r for r in cur.fetchall()}
+
+    cur.execute("DELETE FROM style_sizes WHERE style_id = %s", (style_id,))
+    cur.execute("DELETE FROM style_measurements WHERE style_id = %s", (style_id,))
+    cur.execute("DELETE FROM style_colorways WHERE style_id = %s", (style_id,))
+
+    for row in payload.get("sizes") or []:
+        size_id = get_or_create(cur, "sizes", "code", row.get("size"))
+        if size_id:
+            w = weights.get(size_id) or {}
+            pre = w.get("pre_component_wt_kg")
+            dist, pricing = w.get("distribution_wt_kg"), w.get("pricing_wt_kg")
+            # The pre-component weight is what the costing weighs the
+            # yarn on (the Costing input card). A client that does not
+            # send it leaves it as it was. A new one drops the
+            # distribution and pricing weights the IM worked out from
+            # the old one: kept, they would win over it in
+            # v_style_costing and the new weight would cost nothing.
+            if "pre_wt_kg" in row:
+                typed = _num(row.get("pre_wt_kg"))
+                if typed != pre:
+                    pre, dist, pricing = typed, None, None
+            cur.execute(
+                "INSERT INTO style_sizes (style_id, size_id, finished_wt_kg,"
+                " pcs_per_box, pre_component_wt_kg, distribution_wt_kg, pricing_wt_kg)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (style_id, size_id, _num(row.get("weight_kg")),
+                 # per size, falling back to the style-level figure
+                 _int(row.get("pcs_per_box")) or values.get("pcs_per_box"),
+                 pre, dist, pricing),
+            )
+
+    for order, cw in enumerate(payload.get("colorways") or []):
+        name = _clean(cw.get("name"))
+        if not name:
+            continue
+        cur.execute(
+            "INSERT INTO style_colorways (style_id, ws_tag_color, sort_order)"
+            " VALUES (%s,%s,%s) RETURNING id",
+            (style_id, name, order),
+        )
+        cw_id = cur.fetchone()["id"]
+        # Put back what the editor never had.
+        prior = kept.get(name)
+        # The channel IS the editor's now, but only when it sent one.
+        # A client that does not know the field must not blank it,
+        # so the key being absent means "leave it alone" while an
+        # empty string means "nobody has said", which is a real
+        # answer and different from BOTH.
+        if "whs_channel" in cw:
+            channel = _clean(cw.get("whs_channel")) or None
+            if channel and channel not in WHS_CHANNELS:
+                raise ValueError(
+                    f"{channel!r} is not a sales channel"
+                    f" — expected one of {', '.join(WHS_CHANNELS)}")
+        else:
+            channel = prior["whs_channel"] if prior else None
+        if prior:
+            # photo_url is carried, never taken from the payload: it
+            # is set by the upload route, the editor has no field for
+            # it, and a save that read it from the form would blank
+            # every colourway photo the moment an older client saved.
+            #
+            # needs_photo is carried for the same reason: the editor
+            # raises it with its own request, the way the Matrix
+            # raises the style's, and it is not in the form. Without
+            # this line, saving a style would clear every colour's
+            # flag — the one bug this whole `kept` map exists for.
+            cur.execute("""
+                UPDATE style_colorways
+                   SET mark = %s, product_colorway_id = %s,
+                       whs_channel = %s, photo_url = %s,
+                       needs_photo = %s, reps_color = %s,
+                       color_sequence = %s, sell_restriction = %s,
+                       subbed_on = %s, sub_reason = %s
+                 WHERE id = %s
+            """, (prior["mark"], prior["product_colorway_id"],
+                  channel, prior["photo_url"], prior["needs_photo"],
+                  prior["reps_color"],
+                  prior["color_sequence"], prior["sell_restriction"],
+                  prior["subbed_on"], prior["sub_reason"], cw_id))
+        elif channel:
+            # A colour added in this same save has no prior row to
+            # carry anything over from, and would otherwise lose the
+            # channel it was given on the way in.
+            cur.execute(
+                "UPDATE style_colorways SET whs_channel = %s WHERE id = %s",
+                (channel, cw_id))
+        for slot, line in enumerate(cw.get("bom") or [], start=1):
+            yarn = _clean(line.get("yarn"))
+            if not yarn:
+                continue
+            if slot > 21:
+                break
+            yarn_id = get_or_create(cur, "yarn_colors", "name", yarn)
+            part = _clean(line.get("component"))
+            if part:
+                part = part.lower()
+                if part not in GARMENT_PARTS:
+                    raise ValueError(
+                        f"{part!r} is not a part of the garment"
+                        f" — expected one of {', '.join(GARMENT_PARTS)}")
+            cur.execute(
+                "INSERT INTO colorway_yarns (colorway_id, slot, yarn_color_id,"
+                " percent, ends, component) VALUES (%s,%s,%s,%s,%s,%s)",
+                (cw_id, slot, yarn_id, _num(line.get("percent")),
+                 _num(line.get("ends")), part),
+            )
+
+    # Resolve "sub to" once every colourway exists, by name within
+    # this style. A colourway cannot be subbed to itself.
+    cur.execute(
+        "SELECT id, ws_tag_color FROM style_colorways WHERE style_id = %s",
+        (style_id,))
+    by_name = {r["ws_tag_color"].strip().lower(): r["id"] for r in cur.fetchall()}
+    for cw in payload.get("colorways") or []:
+        name = _clean(cw.get("name"))
+        target = _clean(cw.get("sub_to"))
+        if not name:
+            continue
+        src = by_name.get(name.strip().lower())
+        dst = by_name.get(target.strip().lower()) if target else None
+        if src and (dst or cw.get("sub_reason") or cw.get("subbed_on")):
+            cur.execute(
+                "UPDATE style_colorways SET subbed_to_colorway_id = %s,"
+                " subbed_on = %s, sub_reason = %s WHERE id = %s",
+                (dst if dst != src else None,
+                 cw.get("subbed_on") or None,
+                 _clean(cw.get("sub_reason")), src))
+
+    if "operations" in payload:
+        _write_operations(cur, style_id, payload.get("operations"))
+
+    for m in payload.get("measurements") or []:
+        point = _clean(m.get("pom"))
+        size_id = get_or_create(cur, "sizes", "code", m.get("size"))
+        if point and size_id:
+            cur.execute(
+                "INSERT INTO style_measurements (style_id, size_id, point,"
+                " value_cm) VALUES (%s,%s,%s,%s)"
+                " ON CONFLICT (style_id, size_id, point) DO UPDATE"
+                " SET value_cm = EXCLUDED.value_cm",
+                (style_id, size_id, point, _num(m.get("value_cm"))),
+            )
+    return style_id
 
 
 # Everything that goes when a style does. Eight tables cascade off styles, so
@@ -1151,6 +1339,24 @@ def set_photo(style_id: int, path: str) -> None:
             cur.execute("UPDATE styles SET photo_url = %s WHERE id = %s", (path, style_id))
 
 
+def set_colorway_photo(style_id: int, colour: str, path: str) -> bool:
+    """Attach a photo to one colour of one style. False if there is no such
+    colour, so the route can answer 404 rather than reporting a silent no-op.
+
+    The colour is named, not numbered: `ws_tag_color` is unique per style and
+    is what every other per-colourway call takes. A row id would be the
+    wrong key — save_style deletes and re-inserts these rows on every save,
+    so the id a client held would be gone by the time it uploaded.
+    """
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE style_colorways SET photo_url = %s"
+                " WHERE style_id = %s AND ws_tag_color = %s",
+                (path, style_id, (colour or "").strip()))
+            return cur.rowcount > 0
+
+
 # --------------------------------------------------------------------- meta
 def lookup_products(q=None, limit: int = 40) -> list[dict]:
     """Find a garment and show every season it ran in, under any name.
@@ -1194,10 +1400,53 @@ def lookup_products(q=None, limit: int = 40) -> list[dict]:
             return [dict(r) for r in cur.fetchall()]
 
 
+# Which colours an availability sheet asks for, as SQL.
+#
+# The rule itself is the one in frontend/src/channel.js and it has to
+# stay the same sentence in both: a colour is on a channel when its OWN
+# channel says so, and a colour that says nothing inherits the style's
+# when the style sells one way only — there is nowhere else for it to
+# go. A colour that says nothing on a style that says nothing is left
+# out unless `with_unset` asks for it, because "nobody has said" is not
+# "yes".
+#
+# `all` is the shoot sheet: a garment is photographed in a colour
+# whoever it is going to be sold to, so no channel comes into it.
+AV_CHANNEL_SQL = {
+    "sy": "('SY ONLY', 'BOTH')",
+    "000": "('000 ONLY', 'BOTH')",
+}
+
+
+def _colour_filter(channel: str | None, with_unset: bool) -> str:
+    """The WHERE clause that puts a colourway on one AV sheet."""
+    if channel not in AV_CHANNEL_SQL:
+        return "TRUE"
+    wanted = AV_CHANNEL_SQL[channel]
+    style_says = "s.whs_channel" if not with_unset else "NULL"
+    return f"""(
+        CASE
+          WHEN cw.whs_channel IS NOT NULL THEN cw.whs_channel IN {wanted}
+          -- The colour is silent: the style answers for it, but only
+          -- when the style sells one way. BOTH and blank leave the
+          -- question genuinely open.
+          WHEN s.whs_channel IN ('SY ONLY', '000 ONLY')
+               THEN s.whs_channel IN {wanted}
+          ELSE {'TRUE' if with_unset else 'FALSE'}
+        END)"""
+
+
 def matrix_rows(season=None, collection=None, q=None,
                 start_date=None, end_date=None,
-                include_parked=False) -> list[dict]:
+                include_parked=False,
+                channel=None, with_unset=False) -> list[dict]:
     """One row per style, with what a printed review sheet shows.
+
+    `channel` is which availability sheet is asking — "sy" for SY-AV,
+    "000" for 000-AV, nothing for the sheets that show every colour.
+    The colourway arrays come back already narrowed, so the browser
+    draws what it is given rather than deciding again (and differently)
+    which colours belong.
 
     Grouped by collection because that is how the sheet is worked through, one
     worksheet per collection.
@@ -1227,6 +1476,13 @@ def matrix_rows(season=None, collection=None, q=None,
                AND upper(btrim(h.new_value)) = c.was_name
         )
         SELECT s.id, s.style_name AS name, s.ply, s.photo_url AS image_path,
+               -- The garment behind the style, and where the style stands.
+               -- The sheet reads neither: it has is_repeat for the first and
+               -- shows nothing but active styles anyway (WHERE below). They
+               -- are here for a system syncing this endpoint, which needs
+               -- the product to know that F27's BEACH V COTTON and S26's are
+               -- one garment, and the status to know what it is looking at.
+               s.product_id, s.status,
                se.code AS season, col.name AS collection,
                s.gauge_detail, s.whs_channel,
                concat(se.cat_code, se.season_number, cc.code, s.gauge,
@@ -1239,8 +1495,11 @@ def matrix_rows(season=None, collection=None, q=None,
                  WHERE o.product_id = s.product_id AND o.id <> s.id
                    AND se2.season_number < se.season_number
                  ORDER BY se2.season_number DESC LIMIT 1) AS last_season,
+               -- The filter below is TRUE for the sheets that show
+               -- every colour, and the channel test for SY-AV and
+               -- 000-AV (see _colour_filter).
                ARRAY(SELECT cw.ws_tag_color FROM style_colorways cw
-                      WHERE cw.style_id = s.id
+                      WHERE cw.style_id = s.id AND {COLOUR_FILTER}
                       ORDER BY cw.sort_order, cw.ws_tag_color) AS colorways,
                -- Which of those colours are NEW — written in green on the
                -- card, where a carried-over colour is plain black.
@@ -1282,6 +1541,8 @@ def matrix_rows(season=None, collection=None, q=None,
                cwagg.marks AS colorway_marks,
                cwagg.zones AS colorway_zones,
                cwagg.lits  AS colorway_highlights,
+               cwagg.photos AS colorway_photos,
+               cwagg.chans AS colorway_channels,
                -- The attribute block the workbook prints under each photo.
                -- Most of these columns exist but were never imported, so they
                -- come back null today and the sheet prints the row blank.
@@ -1299,6 +1560,13 @@ def matrix_rows(season=None, collection=None, q=None,
                s.bottom_type, s.bottom_rib, s.distressed,
                s.sleeve_category, s.sleeve_length, s.length_category,
                s.similar_style_past, s.yarn_type, s.matrix_parked,
+               -- Where the card sits on SY-AV and on 000-AV, or null for
+               -- "follow the Matrix Master". The sheets sort on these
+               -- themselves rather than asking the server for a third
+               -- ORDER BY: both availability sheets are built out of the
+               -- SAME fetch as the Matrix, and one query cannot come back
+               -- in two orders at once.
+               s.syav_order, s.av000_order,
                -- The pricing block. Read by the Pricing Matrix view, which
                -- draws the same styles in the same order as the layout sheet
                -- but shows what each one costs instead of what it is made of.
@@ -1306,6 +1574,7 @@ def matrix_rows(season=None, collection=None, q=None,
                s.whls_line_price_usd, s.whls_retail_price_usd,
                s.sy_retail_price_usd, s.final_sale_price_usd,
                s.final_sample_price_usd, s.price_000,
+               s.finishing_000, s.finishing_sy, s.no_xl,
                -- The S/M weight is what the workbook shows; the others are
                -- graded from it.
                (SELECT ss.finished_wt_kg FROM style_sizes ss
@@ -1419,10 +1688,22 @@ def matrix_rows(season=None, collection=None, q=None,
                    coalesce(jsonb_object_agg(cw.ws_tag_color, cw.zone),
                             '{}'::jsonb) AS zones,
                    coalesce(jsonb_object_agg(cw.ws_tag_color, cw.highlight)
-                        FILTER (WHERE cw.highlight IS NOT NULL), '{}'::jsonb) AS lits
-              FROM style_colorways cw WHERE cw.style_id = s.id) cwagg ON true
+                        FILTER (WHERE cw.highlight IS NOT NULL), '{}'::jsonb) AS lits,
+                   -- Only the colours that HAVE one. A missing key and a
+                   -- null both read as "no photo" on the sheet, and the
+                   -- filter keeps the payload to the handful that do.
+                   coalesce(jsonb_object_agg(cw.ws_tag_color, cw.photo_url)
+                        FILTER (WHERE cw.photo_url IS NOT NULL), '{}'::jsonb) AS photos,
+                   -- The channel each colour sells on, for the SY-AV sheet.
+                   -- Unset rows are left out: absent means "nobody has
+                   -- said", which is not the same as any of the three words.
+                   coalesce(jsonb_object_agg(cw.ws_tag_color, cw.whs_channel)
+                        FILTER (WHERE cw.whs_channel IS NOT NULL), '{}'::jsonb) AS chans
+              FROM style_colorways cw
+             WHERE cw.style_id = s.id AND {COLOUR_FILTER}) cwagg ON true
         WHERE s.status <> 'draft'
-    """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE)
+    """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE) \
+        .replace("{COLOUR_FILTER}", _colour_filter(channel, with_unset))
     # Placeholders bind in the order they appear, and all five are in the
     # SELECT: the checklist's AUTO_STEPS, then the four sales dates.
     args: list = [AUTO_STEPS, start_date, start_date, end_date, end_date]
@@ -1957,7 +2238,9 @@ def meta() -> dict:
                 "rates": rates,
                 "sizes": col("SELECT code AS v FROM sizes ORDER BY sort_order"),
                 "contentCodes": col("SELECT code AS v FROM content_codes ORDER BY v"),
-                "materials": col("SELECT name AS v FROM materials WHERE kind = 'yarn'"
+                # One line per yarn: the IM loader keeps a row per season,
+                # because the price moves, and the list is of names.
+                "materials": col("SELECT DISTINCT name AS v FROM materials WHERE kind = 'yarn'"
                                  " ORDER BY v"),
                 "collections": col("SELECT DISTINCT name AS v FROM collections ORDER BY v"),
                 # Collections belong to a season — S26's COTTON and F26's
@@ -2265,7 +2548,8 @@ _MATRIX_MONEY = {
 _MATRIX_KEYS = ({f["key"] for f in MATRIX_FIELDS}
                 | {"matrix_highlight", "matrix_band", "needs_photo", "notes"}
                 | {"whs_channel", "colorway_tag"}
-                | _MATRIX_MONEY | {"finishing_location", "style_number"})
+                | _MATRIX_MONEY | {"finishing_location", "style_number"}
+                | {"finishing_000", "finishing_sy", "no_xl"})
 
 _MATRIX_NUMERIC = {f["key"] for f in MATRIX_FIELDS if f.get("numeric")}
 
@@ -2339,12 +2623,20 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
             # and the same scheme written two ways reads as two schemes — so
             # the case is settled here rather than left to whoever types it.
             text = text.upper()
-        if key == "needs_photo":
+        if key in ("needs_photo", "no_xl"):
             # It arrives over JSON as a string, and "false" is a true one, so
             # the words are read rather than left to Python's truthiness.
             sets.append(f"{key} = %s")
             args.append(text.lower() in ("1", "true", "yes", "on"))
             continue
+        if key in ("finishing_000", "finishing_sy"):
+            # The sheet's two FAF / FAH rows. Checked here as well as by the
+            # table, so a bad value is a message rather than a 500.
+            text = text.upper()
+            if text and text not in FINISHING_SIDES:
+                raise ValueError(
+                    f"{text!r} is not a finishing side"
+                    f" — expected one of {', '.join(FINISHING_SIDES)}")
         # An emptied cell is "not known", whatever its type — stored as NULL
         # rather than "" so the sheet and the importer agree on what absent
         # looks like. Half the columns here arrived empty-string from the
@@ -2448,6 +2740,66 @@ def clear_matrix_order(style_ids: list[int]) -> int:
             return cur.rowcount
 
 
+# Which column holds each availability sheet's own running order. A dict,
+# not a format string built from whatever arrived: the sheet name comes off
+# the wire, and the only names that can reach a SQL statement are these two.
+#
+# 'shoot' is deliberately absent. It keeps the Matrix Master numbering —
+# those numbers are what the photographer calls out, and a sheet that
+# renumbered them would be giving two names to one garment.
+AV_ORDER_COLUMN = {"syav": "syav_order", "000av": "av000_order"}
+
+
+def _av_column(sheet: str) -> str:
+    """The order column for a sheet name, or a ValueError naming the two."""
+    try:
+        return AV_ORDER_COLUMN[sheet]
+    except KeyError:
+        raise ValueError(
+            f"{sheet!r} has no running order of its own"
+            f" — expected one of {', '.join(sorted(AV_ORDER_COLUMN))}") from None
+
+
+def set_av_order(sheet: str, style_ids: list[int]) -> int:
+    """Place these styles on one availability sheet, first to last.
+
+    The whole block is sent, as with set_matrix_order, so the server never
+    has to work out what the screen meant by "third" — and so a block is
+    either wholly placed or wholly inherited. A half-numbered block would
+    sort its placed cards first and its unplaced ones after, which is not
+    what anybody dragging one card meant to say.
+
+    matrix_order is untouched. Arranging SY-AV is a statement about SY-AV;
+    the Matrix Master is the agreed running order and a photo session does
+    not get to rewrite it.
+    """
+    col = _av_column(sheet)
+    ids = [int(i) for i in style_ids]
+    if not ids:
+        return 0
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"""
+                UPDATE styles s SET {col} = pos.ord
+                  FROM unnest(%s::bigint[]) WITH ORDINALITY AS pos(id, ord)
+                 WHERE s.id = pos.id
+            """, (ids,))
+            return cur.rowcount
+
+
+def clear_av_order(sheet: str, style_ids: list[int]) -> int:
+    """Back to the Matrix Master order for these styles on this sheet."""
+    col = _av_column(sheet)
+    ids = [int(i) for i in style_ids]
+    if not ids:
+        return 0
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"UPDATE styles SET {col} = NULL WHERE id = ANY(%s)", (ids,))
+            return cur.rowcount
+
+
 def yarn_codes(min_colours: int = 5) -> list[str]:
     """The yarn codes worth offering in a list, commonest first.
 
@@ -2487,6 +2839,32 @@ def _is_yarn(name) -> bool:
     return str(name or "").strip().split(" ", 1)[0].upper() in _YARN_MATERIALS
 
 
+# The YARN ANALYSIS status column per season, best first. The tabs disagree:
+# YCA keeps an old and a new S27 column, YAC spells one "S27 YARN STATUS NEW"
+# with no dash, and F26 has a NEW and an OLD. The newest wins, as PPIC reads
+# it — the old ones stay in the batch for anyone who wants the history.
+SEASON_COLS = {
+    "S26": ("S26 YARN STATUS",),
+    "F26": ("F26 YARN STATUS - NEW", "F26 YARN STATUS", "F26 YARN STATUS - OLD"),
+    "S27": ("S27 YARN STATUS - NEW", "S27 YARN STATUS NEW", "S27 YARN STATUS",
+            "S27 YARN STATUS - OLD"),
+    "F27": ("F27 YARN STATUS",),
+    "S28": ("S28 YARN STATUS",),
+}
+
+
+def _palette_per_season(status: dict | None) -> dict:
+    """{season: the status PPIC wrote}, for the seasons the board groups by."""
+    out = {}
+    for season, cols in SEASON_COLS.items():
+        for col in cols:
+            value = (status or {}).get(col)
+            if value:
+                out[season] = value
+                break
+    return out
+
+
 def color_table() -> dict:
     """The Color Table: every yarn colour, grouped by palette.
 
@@ -2495,6 +2873,13 @@ def color_table() -> dict:
     because anyone thinks of them as colours. They stay in the table
     (their BOM lines are real); the split (docs/yarn-split.md) is where
     they get reclassified rather than hidden.
+
+    The kilos are NOT on yarn_colors any more (0031). They come from the
+    newest loaded YARN ANALYSIS batch through v_yarn_stock_latest, so the
+    figures have a file, a stock date and a sha256 behind them, and a
+    re-import can never overwrite something a person typed: the two live in
+    different tables. `source` is that provenance, for the page to show, and
+    `queue` is how many rows of that file nobody could place.
 
     style_count comes along so the page can say which swatches are actually
     knitted with, without a request per colour. The full style list is a
@@ -2510,10 +2895,13 @@ def color_table() -> dict:
             by_id = {p["id"]: p for p in palettes}
             cur.execute("""
                 SELECT y.id, y.name, y.palette_id, y.hex,
-                       y.qty_with_proj, y.qty_without_proj,
-                       y.qty_with_proj_3m, y.qty_without_proj_3m,
-                       COALESCE(u.n, 0)
+                       l.qty_with_proj, l.qty_without_proj,
+                       l.qty_with_proj_3m, l.qty_without_proj_3m,
+                       l.o4_now, l.on_hand_kg, c.family,
+                       COALESCE(u.n, 0), l.detail->'status'
                   FROM yarn_colors y
+                  LEFT JOIN v_yarn_stock_latest l ON l.yarn_color_id = y.id
+                  LEFT JOIN colors c ON c.id = y.color_id
                   LEFT JOIN (SELECT cy.yarn_color_id,
                                     count(DISTINCT sc.style_id) AS n
                                FROM colorway_yarns cy
@@ -2523,7 +2911,8 @@ def color_table() -> dict:
                  ORDER BY y.name
             """)
             unsorted = []
-            for cid, name, pal, hexv, qw, qo, qw3, qo3, n in cur.fetchall():
+            for (cid, name, pal, hexv, qw, qo, qw3, qo3,
+                 o4, on_hand, family, n, status) in cur.fetchall():
                 if not _is_yarn(name):
                     continue
                 row = {
@@ -2533,10 +2922,145 @@ def color_table() -> dict:
                     "qty_without_proj": float(qo) if qo is not None else None,
                     "qty_with_proj_3m": float(qw3) if qw3 is not None else None,
                     "qty_without_proj_3m": float(qo3) if qo3 is not None else None,
+                    "o4": o4, "on_hand": float(on_hand) if on_hand is not None else None,
+                    "family": family,
+                    "pal": _palette_per_season(status),
                     "style_count": n,
                 }
                 (by_id[pal]["colors"] if pal in by_id else unsorted).append(row)
-            return {"palettes": palettes, "unsorted": unsorted}
+            changes = open_changes(cur)
+            return {"palettes": palettes, "unsorted": unsorted,
+                    "source": stock_source(cur), "queue": review_counts(cur),
+                    # The deltas ride along with the board so a swatch can
+                    # show what the open changes would leave it with, without
+                    # a second request per colour.
+                    "changes": {"delta": changes["delta"],
+                                "subs": len(changes["subs"]),
+                                "proposals": len(changes["proposals"])}}
+
+
+def stock_source(cur) -> dict:
+    """Which file the figures on the board come from, and when it was read."""
+    cur.execute("""
+        SELECT b.id, b.file_name, b.file_modified_at, b.loaded_at, b.notes,
+               (SELECT max(stock_on) FROM yarn_stock_lines WHERE batch_id = b.id),
+               (SELECT count(*) FROM yarn_stock_lines WHERE batch_id = b.id),
+               (SELECT count(*) FROM yarn_stock_lines
+                 WHERE batch_id = b.id AND yarn_color_id IS NOT NULL)
+          FROM import_batches b
+         WHERE b.id = latest_import_batch('yarn_analysis')
+    """)
+    row = cur.fetchone()
+    if row is None:
+        return {}
+    return {"batch_id": row[0], "file": row[1],
+            "file_modified": row[2].isoformat() if row[2] else None,
+            "loaded_at": row[3].isoformat() if row[3] else None,
+            "notes": row[4] or [],
+            "stock_on": row[5].isoformat() if row[5] else None,
+            "rows": row[6], "placed": row[7]}
+
+
+def review_counts(cur) -> dict:
+    """Open questions per rule, for the badge on the page."""
+    cur.execute("""
+        SELECT r.code, r.severity, r.title, count(i.id) FILTER (WHERE i.status = 'open')
+          FROM review_rules r
+          LEFT JOIN review_items i ON i.rule_code = r.code
+         GROUP BY r.code, r.severity, r.title, r.code
+         ORDER BY r.code
+    """)
+    rules = [{"code": r[0], "severity": r[1], "title": r[2], "open": r[3]}
+             for r in cur.fetchall()]
+    return {"open": sum(r["open"] for r in rules), "rules": rules}
+
+
+def review_queue(status: str = "open", limit: int = 400) -> list[dict]:
+    """The queue itself: what a load could not place, newest sighting first.
+
+    Each item carries the candidates the resolver already found, so the
+    answer is usually a click rather than a search.
+    """
+    if status not in ("open", "confirmed", "dismissed", "all"):
+        raise ValueError("status must be open, confirmed, dismissed or all")
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT i.id, i.rule_code, r.severity, r.title, r.description,
+                       i.raw_value, i.locator, i.detail, i.status,
+                       i.seen_at, b.file_name
+                  FROM review_items i
+                  JOIN review_rules r ON r.code = i.rule_code
+                  LEFT JOIN import_batches b ON b.id = i.batch_id
+                 WHERE (%s = 'all' OR i.status = %s)
+                 ORDER BY (r.severity = 'error') DESC, i.rule_code, i.raw_value
+                 LIMIT %s
+            """, (status, status, int(limit)))
+            return [{"id": r[0], "rule": r[1], "severity": r[2], "title": r[3],
+                     "description": r[4], "raw": r[5], "locator": r[6],
+                     "detail": r[7] or {}, "status": r[8],
+                     "seen_at": r[9].isoformat() if r[9] else None,
+                     "file": r[10]}
+                    for r in cur.fetchall()]
+
+
+def answer_review(item_id: int, yarn_color_id: int | None, who: str | None = None,
+                  dismiss: bool = False) -> dict:
+    """Answer one question: this text means that yarn, or leave it alone.
+
+    Confirming writes the alias, so the answer holds for every load after
+    this one — that is the whole point of the queue. Dismissing closes the
+    item without teaching the resolver anything, for a row that is simply
+    not ours.
+    """
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT raw_value, status FROM review_items WHERE id = %s",
+                        (int(item_id),))
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError("No such review item")
+            raw, status = row
+            if status != "open":
+                raise ValueError(f"That question is already {status}")
+            if dismiss:
+                cur.execute("UPDATE review_items SET status = 'dismissed',"
+                            " closed_at = now(), closed_by = %s WHERE id = %s",
+                            (who, int(item_id)))
+                return {"ok": True, "status": "dismissed"}
+            if yarn_color_id in (None, ""):
+                raise ValueError("Pick the yarn this text means")
+            cur.execute("SELECT name FROM yarn_colors WHERE id = %s",
+                        (int(yarn_color_id),))
+            yarn = cur.fetchone()
+            if yarn is None:
+                raise ValueError("No such colour")
+            cur.execute("""
+                INSERT INTO yarn_aliases (alias_text, source_code, yarn_color_id,
+                                          confirmed_by, note)
+                VALUES (%s, 'yarn_analysis', %s, %s, 'confirmed in the review queue')
+                ON CONFLICT (alias_text, source_code) DO UPDATE
+                   SET yarn_color_id = EXCLUDED.yarn_color_id,
+                       confirmed_by = EXCLUDED.confirmed_by,
+                       confirmed_at = now()
+            """, (raw, int(yarn_color_id), who))
+            cur.execute("UPDATE review_items SET status = 'confirmed',"
+                        " closed_at = now(), closed_by = %s WHERE id = %s",
+                        (who, int(item_id)))
+            # The figure is in the batch already; point it at the yarn now so
+            # the board shows it without waiting for the next import.
+            cur.execute("""
+                UPDATE yarn_stock_lines l
+                   SET yarn_color_id = %s, resolved_by = 'alias'
+                 WHERE l.batch_id = latest_import_batch('yarn_analysis')
+                   AND upper(btrim(regexp_replace(l.yarn_text, '\\s+', ' ', 'g'))) = %s
+                   AND l.yarn_color_id IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM yarn_stock_lines k
+                                    WHERE k.batch_id = l.batch_id
+                                      AND k.yarn_color_id = %s)
+            """, (int(yarn_color_id), raw, int(yarn_color_id)))
+            return {"ok": True, "status": "confirmed",
+                    "yarn": yarn[0], "lines_placed": cur.rowcount}
 
 
 def color_styles(color_id: int) -> list[dict]:
@@ -2581,10 +3105,501 @@ def create_palette(name: str) -> dict:
             return {"id": row[0], "name": row[1]}
 
 
-# What the Color Table may write on a colour. Everything else on
-# yarn_colors belongs to the BOM import.
-_COLOR_FIELDS = ("palette_id", "hex", "qty_with_proj", "qty_without_proj",
-                 "qty_with_proj_3m", "qty_without_proj_3m")
+# ---------------------------------------------------------------- changes
+# A sub has to stay inside the yarn type: YST and YY are the same yarn in two
+# counts, YP and YTX likewise, and nothing else is interchangeable. Proposing
+# acrylic where cotton is knitted is not a colour decision.
+_YARN_GROUP = {"YST": "yst", "YY": "yst", "YCA": "yca", "YAC": "yac",
+               "YP": "yp", "YTX": "yp", "BJ": "bj"}
+
+
+def _group(name) -> str:
+    return _YARN_GROUP.get(str(name or "").strip().split(" ", 1)[0].upper(), "?")
+
+
+def _yarn(cur, color_id: int) -> tuple[int, str]:
+    cur.execute("SELECT id, name FROM yarn_colors WHERE id = %s", (int(color_id),))
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError("No such colour")
+    return row[0], row[1]
+
+
+def _same_group(a: str, b: str) -> None:
+    if _group(a) != _group(b) or _group(a) == "?":
+        raise ValueError(f"Different yarn type: {a.split(' ')[0]} cannot stand in "
+                         f"for {b.split(' ')[0]}")
+
+
+def open_changes(cur) -> dict:
+    """Every open sub and proposal, and what they do to each yarn's AV.
+
+    The delta is the whole point: a colour short by 40 kg that two open
+    changes have already covered is not short any more, and the board has
+    to say so before anyone orders yarn.
+    """
+    cur.execute("""
+        SELECT id, short_id, short_label, sub_id, sub_label, kg, note, who,
+               created_at
+          FROM yarn_subs WHERE status = 'open' ORDER BY id
+    """)
+    subs = [{"id": r[0], "short_id": r[1], "short_label": r[2], "sub_id": r[3],
+             "sub_label": r[4], "kg": float(r[5]), "note": r[6], "who": r[7],
+             "created_at": r[8].isoformat() if r[8] else None}
+            for r in cur.fetchall()]
+    cur.execute("""
+        SELECT p.id, p.colorway_id, p.season, p.style_name, p.colorway_name,
+               p.slots, p.from_id, p.from_label, p.to_id, p.to_label, p.kg,
+               p.note, p.who, p.created_at
+          FROM yarn_proposals p WHERE p.status = 'open' ORDER BY p.id
+    """)
+    proposals = [{"id": r[0], "colorway_id": r[1], "season": r[2],
+                  "style_name": r[3], "colorway_name": r[4], "slots": r[5],
+                  "from_id": r[6], "from_label": r[7], "to_id": r[8],
+                  "to_label": r[9], "kg": float(r[10]) if r[10] is not None else None,
+                  "note": r[11], "who": r[12],
+                  "created_at": r[13].isoformat() if r[13] else None}
+                 for r in cur.fetchall()]
+
+    # The short colour gains the kilos, the colour standing in gives them up.
+    delta: dict[int, float] = {}
+    for s in subs:
+        delta[s["short_id"]] = delta.get(s["short_id"], 0) + s["kg"]
+        delta[s["sub_id"]] = delta.get(s["sub_id"], 0) - s["kg"]
+    for p in proposals:
+        if p["kg"]:
+            delta[p["from_id"]] = delta.get(p["from_id"], 0) + p["kg"]
+            delta[p["to_id"]] = delta.get(p["to_id"], 0) - p["kg"]
+    return {"subs": subs, "proposals": proposals,
+            "delta": {str(k): round(v, 2) for k, v in delta.items() if v}}
+
+
+def color_changes() -> dict:
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            return open_changes(cur)
+
+
+def change_history(limit: int = 200) -> list[dict]:
+    """Closed subs and proposals, newest first — why we stopped proposing it."""
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT 'sub' AS kind, id, short_label, sub_label, kg, status,
+                       closed_at, closed_by, note, who, created_at, NULL, NULL
+                  FROM yarn_subs WHERE status <> 'open'
+                UNION ALL
+                SELECT 'proposal', id, from_label, to_label, kg, status,
+                       closed_at, closed_by, note, who, created_at,
+                       season, style_name
+                  FROM yarn_proposals WHERE status <> 'open'
+                 ORDER BY closed_at DESC NULLS LAST
+                 LIMIT %s
+            """, (int(limit),))
+            return [{"kind": r[0], "id": r[1], "from": r[2], "to": r[3],
+                     "kg": float(r[4]) if r[4] is not None else None,
+                     "status": r[5],
+                     "closed_at": r[6].isoformat() if r[6] else None,
+                     "closed_by": r[7], "note": r[8], "who": r[9],
+                     "created_at": r[10].isoformat() if r[10] else None,
+                     "season": r[11], "style_name": r[12]}
+                    for r in cur.fetchall()]
+
+
+def save_sub(short_id: int, sub_id: int, kg, who=None, note=None) -> dict:
+    """Use `kg` of `sub_id` to cover `short_id`. kg 0 withdraws the pair.
+
+    One open sub per pair: saving again replaces the old one, which is kept
+    as history rather than edited.
+    """
+    try:
+        kg = round(float(kg), 2)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Kilos must be a number") from exc
+    if kg < 0 or kg > 100000:
+        raise ValueError("Kilos must be between 0 and 100,000")
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            short_id, short_label = _yarn(cur, short_id)
+            sub_id, sub_label = _yarn(cur, sub_id)
+            if short_id == sub_id:
+                raise ValueError("A colour cannot stand in for itself")
+            _same_group(sub_label, short_label)
+            cur.execute("SELECT id FROM yarn_subs WHERE status = 'open'"
+                        "   AND short_id = %s AND sub_id = %s", (short_id, sub_id))
+            cur_row = cur.fetchone()
+            if cur_row:
+                cur.execute("UPDATE yarn_subs SET status = %s, closed_at = now(),"
+                            " closed_by = %s WHERE id = %s",
+                            ("withdrawn" if kg == 0 else "replaced", who, cur_row[0]))
+            if kg == 0:
+                return {"ok": True, "withdrawn": cur_row[0] if cur_row else None}
+            cur.execute("""
+                INSERT INTO yarn_subs (short_id, short_label, sub_id, sub_label,
+                                       kg, note, who)
+                VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id
+            """, (short_id, short_label, sub_id, sub_label, kg,
+                  (note or None), (who or None)))
+            return {"ok": True, "id": cur.fetchone()[0],
+                    "replaced": cur_row[0] if cur_row else None}
+
+
+def withdraw_sub(sub_row_id: int, who=None) -> dict:
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE yarn_subs SET status = 'withdrawn',"
+                        " closed_at = now(), closed_by = %s"
+                        " WHERE id = %s AND status = 'open'",
+                        (who, int(sub_row_id)))
+            if cur.rowcount == 0:
+                raise ValueError("That sub is not open")
+    return {"ok": True}
+
+
+def color_colorways(color_id: int) -> list[dict]:
+    """The colourways knitted with this colour, with any open proposal.
+
+    What the panel lists under the styles: a proposal is made against one
+    colourway, not against a style, because that is where a yarn sits.
+    """
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT sc.id, se.code, s.style_name, sc.ws_tag_color,
+                       array_agg(cy.slot ORDER BY cy.slot),
+                       p.id, p.to_id, p.to_label, p.kg, s.id
+                  FROM colorway_yarns cy
+                  JOIN style_colorways sc ON sc.id = cy.colorway_id
+                  JOIN styles s ON s.id = sc.style_id
+                  JOIN seasons se ON se.id = s.season_id
+                  LEFT JOIN yarn_proposals p
+                         ON p.colorway_id = sc.id AND p.from_id = cy.yarn_color_id
+                        AND p.status = 'open'
+                 WHERE cy.yarn_color_id = %s
+                 GROUP BY sc.id, se.code, s.id, s.style_name, sc.ws_tag_color,
+                          se.season_number, p.id, p.to_id, p.to_label, p.kg
+                 ORDER BY se.season_number DESC, s.style_name
+            """, (int(color_id),))
+            return [{"colorway_id": r[0], "season": r[1], "style_name": r[2],
+                     "colorway_name": r[3], "slots": r[4], "style_id": r[9],
+                     "proposal": ({"id": r[5], "to_id": r[6], "to_label": r[7],
+                                   "kg": float(r[8]) if r[8] is not None else None}
+                                  if r[5] else None)}
+                    for r in cur.fetchall()]
+
+
+def save_proposal(colorway_id: int, from_id: int, to_id: int, kg=None,
+                  who=None, note=None) -> dict:
+    """Propose `to_id` instead of `from_id` in one colourway.
+
+    Proposing the original yarn back (to_id == from_id) withdraws the open
+    proposal — the ERP's gesture of dropping a swatch back where it came
+    from, in a form that also works from a select.
+    """
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT sc.id, se.code, s.style_name, sc.ws_tag_color,
+                       array_agg(cy.slot ORDER BY cy.slot)
+                  FROM style_colorways sc
+                  JOIN styles s ON s.id = sc.style_id
+                  JOIN seasons se ON se.id = s.season_id
+                  JOIN colorway_yarns cy ON cy.colorway_id = sc.id
+                 WHERE sc.id = %s AND cy.yarn_color_id = %s
+                 GROUP BY sc.id, se.code, s.style_name, sc.ws_tag_color
+            """, (int(colorway_id), int(from_id)))
+            cw = cur.fetchone()
+            if cw is None:
+                raise ValueError("That colourway does not knit with this colour")
+            from_id, from_label = _yarn(cur, from_id)
+            to_id, to_label = _yarn(cur, to_id)
+
+            cur.execute("SELECT id FROM yarn_proposals WHERE status = 'open'"
+                        "   AND colorway_id = %s AND from_id = %s",
+                        (int(colorway_id), from_id))
+            cur_row = cur.fetchone()
+            if to_id == from_id:
+                if cur_row:
+                    cur.execute("UPDATE yarn_proposals SET status = 'withdrawn',"
+                                " closed_at = now(), closed_by = %s WHERE id = %s",
+                                (who, cur_row[0]))
+                return {"ok": True, "withdrawn": cur_row[0] if cur_row else None}
+
+            _same_group(to_label, from_label)
+            # What this colourway would knit with after the OTHER open
+            # proposals on it: the yarns it has, less the ones proposed away,
+            # plus the ones proposed in. Proposing a yarn it already uses
+            # would merge two slots into one, silently.
+            cur.execute("SELECT yarn_color_id FROM colorway_yarns WHERE colorway_id = %s",
+                        (int(colorway_id),))
+            yarns = {r[0] for r in cur.fetchall()}
+            cur.execute("""SELECT from_id, to_id FROM yarn_proposals
+                            WHERE status = 'open' AND colorway_id = %s AND from_id <> %s""",
+                        (int(colorway_id), from_id))
+            others = cur.fetchall()
+            rest = (yarns - {from_id} - {o[0] for o in others}) | {o[1] for o in others}
+            if to_id in rest:
+                raise ValueError("This colourway already knits with that colour")
+
+            if kg in (None, ""):
+                kilos = None
+            else:
+                try:
+                    kilos = round(float(kg), 2)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Kilos must be a number") from exc
+                if kilos < 0 or kilos > 100000:
+                    raise ValueError("Kilos must be between 0 and 100,000")
+
+            if cur_row:
+                cur.execute("UPDATE yarn_proposals SET status = 'replaced',"
+                            " closed_at = now(), closed_by = %s WHERE id = %s",
+                            (who, cur_row[0]))
+            cur.execute("""
+                INSERT INTO yarn_proposals (colorway_id, season, style_name,
+                    colorway_name, slots, from_id, from_label, to_id, to_label,
+                    kg, note, who)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+            """, (cw[0], cw[1], cw[2], cw[3],
+                  ",".join(f"C{s}" for s in cw[4]), from_id, from_label,
+                  to_id, to_label, kilos, (note or None), (who or None)))
+            return {"ok": True, "id": cur.fetchone()[0],
+                    "replaced": cur_row[0] if cur_row else None}
+
+
+def withdraw_proposal(proposal_id: int, who=None) -> dict:
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE yarn_proposals SET status = 'withdrawn',"
+                        " closed_at = now(), closed_by = %s"
+                        " WHERE id = %s AND status = 'open'",
+                        (who, int(proposal_id)))
+            if cur.rowcount == 0:
+                raise ValueError("That proposal is not open")
+    return {"ok": True}
+
+
+# PPIC writes substitutes in prose: "Platinum, Shelter grey, Silver lining".
+# Split on the separators they use, then match each piece against the colour
+# names of the same yarn type. Nothing is matched across types, and a piece
+# that matches nothing is simply not offered.
+_SPLIT = re.compile(r",|/|;|&|\bVS\b|\bOR\b|\bAND\b|\bTHEN\b|\?", re.I)
+_STRIP = re.compile(r"\bY(ST|CA|AC|Y|P|TX)\b|-?\s*\d{3,4}\b|\(.*?\)", re.I)
+
+
+def _colour_key(text: str) -> str:
+    """A colour name as both spellings write it. GRAY and GREY are the same
+    colour and the two spellings are both in use on both sides."""
+    return re.sub(r"\bGREY\b", "GRAY", " ".join(str(text or "").split()).upper())
+
+
+def sub_candidates(color_id: int) -> list[dict]:
+    """Substitutes PPIC named for this yarn, matched to colours we have.
+
+    Theirs is the only opinion here: no colour distance, no cleverness. The
+    notes come from the loaded batch, so they change when the file does.
+    """
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT y.name,
+                       l.detail->'notes'->>'POTENTIAL SUBS',
+                       l.detail->'notes'->>'COLOR LOOK SIMILAR'
+                  FROM yarn_colors y
+                  LEFT JOIN v_yarn_stock_latest l ON l.yarn_color_id = y.id
+                 WHERE y.id = %s
+            """, (int(color_id),))
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError("No such colour")
+            name, subs_note, similar_note = row
+            group = _group(name)
+
+            # Every colour of the same yarn type, by colour name.
+            cur.execute("""
+                SELECT y.id, y.name, c.name,
+                       l.qty_without_proj, l.qty_with_proj
+                  FROM yarn_colors y
+                  JOIN colors c ON c.id = y.color_id
+                  LEFT JOIN v_yarn_stock_latest l ON l.yarn_color_id = y.id
+                 WHERE y.id <> %s
+            """, (int(color_id),))
+            by_colour: dict[str, dict] = {}
+            for cid, label, colour, av, avp in cur.fetchall():
+                if _group(label) != group:
+                    continue
+                by_colour.setdefault(_colour_key(colour), {
+                    "id": cid, "name": label,
+                    "av": float(av) if av is not None else None,
+                    "av_proj": float(avp) if avp is not None else None})
+
+            out, seen, missing = [], set(), []
+            for note, why in ((subs_note, "subs"), (similar_note, "similar")):
+                if not note:
+                    continue
+                for piece in _SPLIT.split(note):
+                    key = _colour_key(_STRIP.sub(" ", piece))
+                    if len(key) < 3:
+                        continue
+                    hit = by_colour.get(key)
+                    if hit is None:
+                        # PPIC abbreviates ("GUNMETA"): one unique prefix match
+                        # is an answer, two is a guess and is left alone.
+                        near = [v for k, v in by_colour.items() if k.startswith(key)]
+                        hit = near[0] if len(near) == 1 and len(key) >= 5 else None
+                    if hit is None:
+                        # Named by PPIC, not a yarn of ours — most of their
+                        # catalogue is not in our BOM. Say so rather than
+                        # drop it, or the note looks unread.
+                        missing.append(piece.strip())
+                    elif hit["id"] not in seen:
+                        seen.add(hit["id"])
+                        out.append({**hit, "why": why, "as_written": piece.strip()})
+            return {"notes": {"subs": subs_note, "similar": similar_note},
+                    "candidates": out, "unmatched": missing}
+
+
+def changes_csv() -> str:
+    """The open changes as the team writes them in NOTE PERUBAHAN.
+
+    Each row carries the AV of both colours now and after every open change,
+    because the question an approver asks is "and then what is left".
+    """
+    import csv as _csv
+    import io as _io
+
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            changes = open_changes(cur)
+            cur.execute("""
+                SELECT yarn_color_id, qty_with_proj FROM v_yarn_stock_latest
+            """)
+            av = {r[0]: (float(r[1]) if r[1] is not None else None)
+                  for r in cur.fetchall()}
+
+    delta = {int(k): v for k, v in changes["delta"].items()}
+
+    def pair(yid):
+        now = av.get(yid)
+        if now is None:
+            return "", ""
+        return f"{now:.1f}", f"{now + delta.get(yid, 0):.1f}"
+
+    buf = _io.StringIO()
+    w = _csv.writer(buf, delimiter=";")
+    w.writerow(["DATE", "STATUS", "SEASON", "STYLE", "COLOURWAY", "SLOT",
+                "FROM YARN", "TO YARN", "KG MOVED", "AV FROM NOW",
+                "AV FROM AFTER", "AV TO NOW", "AV TO AFTER", "NOTE", "BY"])
+    for p in changes["proposals"]:
+        fa, fb = pair(p["from_id"])
+        ta, tb = pair(p["to_id"])
+        w.writerow([(p["created_at"] or "")[:10], "SUB COLOR (PROPOSAL)",
+                    p["season"] or "", p["style_name"] or "",
+                    p["colorway_name"] or "", p["slots"] or "",
+                    p["from_label"], p["to_label"],
+                    f"{p['kg']:.2f}" if p["kg"] else "",
+                    fa, fb, ta, tb, p["note"] or "", p["who"] or ""])
+    for s in changes["subs"]:
+        fa, fb = pair(s["short_id"])
+        ta, tb = pair(s["sub_id"])
+        w.writerow([(s["created_at"] or "")[:10], "SUB COLOR (KG)", "", "", "", "",
+                    s["short_label"], s["sub_label"], f"{s['kg']:.2f}",
+                    fa, fb, ta, tb, s["note"] or "", s["who"] or ""])
+    # A BOM so Excel opens it as UTF-8 without being asked.
+    return "﻿" + buf.getvalue()
+
+
+# ---------------------------------------------------------------- CSAT
+_CSAT_NAME = re.compile(r"^(default|page-([2-9]|[1-9]\d{1,2}))$")
+
+
+def csat_pages() -> dict:
+    """The pages, in order, with how many colours each holds."""
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT name, title, focus_id, jsonb_array_length(items), updated_at
+                  FROM csat_pages ORDER BY
+                       (CASE WHEN name = 'default' THEN 1
+                             ELSE substr(name, 6)::int END)
+            """)
+            return {"pages": [{"name": r[0], "title": r[1], "focus_id": r[2],
+                               "n": r[3],
+                               "updated_at": r[4].isoformat() if r[4] else None}
+                              for r in cur.fetchall()]}
+
+
+def csat_page(name: str = "default") -> dict:
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT name, title, focus_id, items, updated_at, updated_by"
+                        "  FROM csat_pages WHERE name = %s", (name,))
+            row = cur.fetchone()
+            if row is None:
+                return {"name": name, "title": None, "focus_id": None,
+                        "items": [], "updated_at": None, "updated_by": None}
+            return {"name": row[0], "title": row[1], "focus_id": row[2],
+                    "items": row[3] or [],
+                    "updated_at": row[4].isoformat() if row[4] else None,
+                    "updated_by": row[5]}
+
+
+def save_csat(name: str, items, title=None, focus_id=None, who=None) -> dict:
+    """Place up to 300 colours on one page. x is a share of the width."""
+    name = str(name or "default")
+    if not _CSAT_NAME.match(name):
+        raise ValueError('A page is "default" or "page-<n>"')
+    if not isinstance(items, list) or len(items) > 300:
+        raise ValueError("A page holds at most 300 colours")
+    clean, seen = [], set()
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM yarn_colors")
+            known = {r[0] for r in cur.fetchall()}
+            for it in items:
+                try:
+                    y, x, top = int(it["y"]), float(it["x"]), float(it["top"])
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError("Each colour needs y, x and top") from exc
+                if y in known and y not in seen:
+                    seen.add(y)
+                    clean.append({"y": y, "x": round(min(max(x, 0.0), 1.0), 4),
+                                  "top": round(min(max(top, 0.0), 20000.0), 1)})
+            if focus_id not in (None, "") and int(focus_id) not in known:
+                focus_id = None
+            cur.execute("""
+                INSERT INTO csat_pages (name, title, focus_id, items, updated_at, updated_by)
+                VALUES (%s, %s, %s, %s, now(), %s)
+                ON CONFLICT (name) DO UPDATE
+                   SET title = EXCLUDED.title, focus_id = EXCLUDED.focus_id,
+                       items = EXCLUDED.items, updated_at = now(),
+                       updated_by = EXCLUDED.updated_by
+            """, (name, (str(title).strip()[:60] or None) if title else None,
+                  int(focus_id) if focus_id not in (None, "") else None,
+                  json.dumps(clean), who))
+    return csat_page(name)
+
+
+def delete_csat(name: str) -> dict:
+    """Page 1 is cleared, never deleted: there is always somewhere to start."""
+    if not _CSAT_NAME.match(str(name or "")):
+        raise ValueError('A page is "default" or "page-<n>"')
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            if name == "default":
+                cur.execute("UPDATE csat_pages SET items = '[]'::jsonb,"
+                            " focus_id = NULL, updated_at = now() WHERE name = 'default'")
+                return {"ok": True, "cleared": "default"}
+            cur.execute("DELETE FROM csat_pages WHERE name = %s", (name,))
+    return {"ok": True, "deleted": name}
+
+
+# What the Color Table may write on a colour: the two facts a person owns.
+# The kilos used to be here too and are not any more (0031) — they belong to
+# the file that states them, in yarn_stock_lines, where no screen can edit
+# them and no import can overwrite a person's work.
+_COLOR_FIELDS = ("palette_id", "hex")
 
 
 def update_yarn_color(color_id: int, fields: dict) -> dict:
@@ -2599,16 +3614,8 @@ def update_yarn_color(color_id: int, fields: dict) -> dict:
                     len(value) == 7 and value[0] == "#"
                     and all(c in "0123456789abcdef" for c in value[1:])):
                 raise ValueError("hex must look like #aabbcc")
-        elif key == "palette_id":
-            value = int(raw) if raw not in (None, "") else None
         else:
-            if raw in (None, ""):
-                value = None
-            else:
-                try:
-                    value = Decimal(str(raw))
-                except InvalidOperation as exc:
-                    raise ValueError(f"{key} must be a number") from exc
+            value = int(raw) if raw not in (None, "") else None
         sets.append(f"{key} = %s")
         vals.append(value)
     if not sets:
@@ -2715,6 +3722,38 @@ def set_colorway_mark(style_id: int, colour: str, mark: str) -> dict:
     """
     return _set_colorway(style_id, colour, "mark", mark,
                          COLORWAY_MARKS, "colourway mark")
+
+
+def set_colorway_needs_photo(style_id: int, colour: str, value) -> dict:
+    """Raise or clear NEED NEW PHOTO on one colour.
+
+    A boolean, so it does not go through _set_colorway: that one stores a
+    word from a fixed list, or NULL to clear, and this column is NOT NULL.
+
+    The style's own flag (`styles.needs_photo`, migration 0019) is the one
+    for the FIRST colourway, whose picture is the garment's. The editor
+    sends this request for every other colour and the style one for the
+    first — see StyleEditor's flagPhoto.
+    """
+    name = (colour or "").strip()
+    if not name:
+        raise ValueError("colour is required")
+    # It arrives over JSON as a string as often as a boolean, and "false" is
+    # a true string — the same reading update_style_field does for the
+    # style's flag, so the two cannot disagree about what "off" means.
+    want = (value if isinstance(value, bool)
+            else str(value or "").strip().lower() in ("1", "true", "yes", "on"))
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""
+                UPDATE style_colorways SET needs_photo = %s
+                 WHERE style_id = %s AND ws_tag_color = %s
+             RETURNING ws_tag_color AS color, needs_photo
+            """, (want, style_id, name))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError(f"{name!r} is not a colourway of style {style_id}")
+            return dict(row)
 
 
 def _set_colorway(style_id: int, colour: str, column: str, value: str,

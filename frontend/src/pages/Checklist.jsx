@@ -4,6 +4,8 @@ import { CirclePlus, ClipboardList, TextSearch, Check, Ruler, Palette, SwatchBoo
 import { Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
 import Wordmark from '../components/Wordmark.jsx';
+import { useSeason } from '../season.js';
+import SeasonTag from '../components/SeasonTag.jsx';
 
 // Who ticked it. The API records this against every tick; until there are
 // accounts, the browser remembers what was typed so it is not retyped daily.
@@ -28,7 +30,9 @@ export default function Checklist() {
   const [meta, setMeta] = useState(null);
   const [steps, setSteps] = useState([]);
   const [rows, setRows] = useState(null);
-  const [season, setSeason] = useState('');
+  // Whatever season the app is pointed at. There is no picker here any
+  // more: it asked the same question the front door asks.
+  const season = useSeason();
   const [collection, setCollection] = useState('');
   const [hideDone, setHideDone] = useState(false);
   const [query, setQuery] = useState('');
@@ -55,9 +59,6 @@ export default function Checklist() {
   }, [who]);
 
   const named = who.trim().length > 0;
-  // Clearing the name puts the page back to the start rather than leaving a
-  // loaded grid whose ticks would be recorded against nobody.
-  useEffect(() => { if (!named && season) setSeason(''); }, [named]);
 
   // Collections belong to a season — S26's COTTON and F26's COTTON are
   // different blocks — so only this season's are offered, and one carried
@@ -139,10 +140,10 @@ export default function Checklist() {
       <header className="band">
         <div className="band-row">
           <Wordmark />
-          <Link to="/new" className="band-link"><CirclePlus size={19} /> Add new</Link>
+          <SeasonTag />
           <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Report</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
         </div>
@@ -166,16 +167,6 @@ export default function Checklist() {
               <input className="input" value={who} placeholder="e.g. Putri"
                 required aria-required="true"
                 onChange={(e) => setWho(e.target.value)} />
-            </Field>
-            <Field label="Season"
-              hint={named ? 'Required' : 'Enter your name first'}>
-              <select className="input" value={season} required disabled={!named}
-                onChange={(e) => setSeason(e.target.value)}>
-                <option value="">Choose a season…</option>
-                {(meta?.seasons || []).map((s) => (
-                  <option key={s.code} value={s.code}>{s.code}</option>
-                ))}
-              </select>
             </Field>
             <Field label="Collection"
               hint={season ? `${collections.length} in ${season}` : 'Pick a season first'}>
@@ -204,8 +195,8 @@ export default function Checklist() {
 
         {named && !season && (
           <p className="result-count mx-waiting">
-            Choose a season to start. The checklist is worked through one
-            season at a time, and collection names repeat across seasons.
+            No season chosen. The checklist is worked through one season at
+            a time — pick one on the <Link to="/">main menu</Link>.
           </p>
         )}
 

@@ -14,9 +14,13 @@
   --success: #6D8B74;
 
   --band: #ECE9E2;          /* header band */
+  --band-dark: #2B3732;     /* the dark header the band actually wears */
   --inset: #F2F0EA;         /* grey panels inside cards */
   --tile: #D9D6D0;          /* inactive section tile */
   --green-deep: #2F6B5C;    /* table headers + search */
+  /* The same colour again as three numbers, because a dozen rules
+     want it at 5% or 35% and rgba() cannot take a hex var. */
+  --accent-rgb: 47, 107, 92;
   --tan: #A97E52;           /* home card labels */
   --danger: #C0473B;
   --danger-soft: #FBEDEB;
@@ -30,8 +34,79 @@
   --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(35, 33, 28, 0.04), 0 6px 20px rgba(35, 33, 28, 0.05);
   --shadow-lift: 0 2px 6px rgba(35, 33, 28, 0.07), 0 14px 34px rgba(35, 33, 28, 0.11);
-  --focus: 0 0 0 3px rgba(47, 107, 92, 0.22);
+  --focus: 0 0 0 3px rgba(var(--accent-rgb), 0.22);
   --ease: cubic-bezier(0.25, 0.6, 0.3, 1);
+
+  /* The panel at the top of the front door. Dark by default; each
+     season re-reads these three. */
+}
+
+/* ================= The two seasons =================
+   A season code is S or F and two digits, so the first letter is all
+   it takes: S27 is spring and the app goes fresh — sage, cream, deep
+   forest; F27 is fall and it goes warm — oatmeal, terracotta, mocha.
+
+   Nothing here is structural. Every rule below redefines a token the
+   rest of the file already uses, so a screen written months ago
+   follows the season without being touched, and a screen written
+   tomorrow follows it by using the tokens like everything else.
+
+   The attribute sits on <html> (season.js), not on a wrapper, so the
+   page background and the print sheet are inside it too.
+
+   No season chosen: no attribute, and the app wears its own colours.
+   -------------------------------------------------------------- */
+:root[data-season="spring"] {
+  --bg: #F5F9F2;
+  --band: #EAF3E5;          /* sage */
+  --band-dark: #1F3D2E;     /* deep forest */
+  --inset: #EFF6EA;
+  --border: #E0E9D9;
+  --border-strong: #C8D8BD;
+  --green-deep: #2E6B4F;
+  --accent-rgb: 46, 107, 79;
+  --tan: #35624B;
+  --success: #6D8B74;
+}
+
+/* The band is deep in both seasons — spring's forest, fall's mocha — so
+   every page carries the same weight whichever season it is in. The
+   oatmeal of the reference is the page under it. (It was the front
+   door's season panel that set the tone here until 1 Dec 2026; the
+   panel went, the weight stayed, and it is on every screen now rather
+   than one box.) */
+:root[data-season="fall"] {
+  --bg: #FAF4E8;            /* ivory */
+  --band: #F3E8D7;          /* oatmeal */
+  --band-dark: #4A3025;     /* deep mocha */
+  --inset: #F6EEE1;
+  --border: #E9DCCB;
+  --border-strong: #D5C0AB; /* mocha */
+  --green-deep: #8B4A2B;    /* terracotta, in the green's place */
+  --accent-rgb: 139, 74, 43;
+  --tan: #8B4A2B;
+  --success: #7C8465;       /* olive */
+}
+
+/* Changing season repaints the whole app, so it is worth watching rather
+   than blinking. The rule is broad — every element, every colour property —
+   which is affordable only because the attribute is on for 460ms and then
+   gone (season.js). A permanent transition on `*` would be paid for on
+   every hover of every cell of a sheet with a few thousand of them.
+
+   !important because the properties are named again here with a different
+   duration than the components' own transitions, and for this half second
+   the season wins. */
+:root[data-season-shift], :root[data-season-shift] * {
+  transition: background-color 420ms var(--ease),
+              border-color 420ms var(--ease),
+              color 420ms var(--ease),
+              fill 420ms var(--ease),
+              box-shadow 420ms var(--ease) !important;
+}
+/* Nobody asked to watch anything. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-season-shift], :root[data-season-shift] * { transition: none !important; }
 }
 
 * { box-sizing: border-box; }
@@ -56,7 +131,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-::selection { background: rgba(47, 107, 92, 0.18); }
+::selection { background: rgba(var(--accent-rgb), 0.18); }
 
 /* Thin, quiet scrollbars everywhere a panel scrolls. */
 * { scrollbar-width: thin; scrollbar-color: #C9C4BA transparent; }
@@ -83,7 +158,7 @@ input, select, textarea { font-family: inherit; color: var(--text); }
       transparent 2px 9px),
     repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.045) 0 2px,
       transparent 2px 9px),
-    #2B3732;
+    var(--band-dark);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   padding: 18px 32px;
 }
@@ -95,6 +170,62 @@ input, select, textarea { font-family: inherit; color: var(--text); }
 .band .btn-dark { background: rgba(255, 255, 255, 0.13); color: #fff; }
 .band .btn-dark:hover { background: rgba(255, 255, 255, 0.22); filter: none; }
 .band-row { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+
+/* Which season you are in, at the right of the band. It is a link to the
+   front door because that is where the season is chosen — there is no
+   picker on the page any more, and a label with no way to act on it sends
+   people hunting for the one that used to be there. */
+.band-season {
+  margin-left: auto;
+  display: inline-flex; align-items: baseline; gap: 10px;
+  padding: 7px 16px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  text-decoration: none;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+.band-season:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.45); }
+.band-season-code {
+  font-family: var(--display);
+  font-size: 1.12rem; font-weight: 600; letter-spacing: 0.02em;
+  color: #fff;
+}
+.band-season-note {
+  font-size: 0.68rem; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(240, 243, 238, 0.55);
+}
+/* Nothing chosen is a thing to say plainly, not a blank pill. */
+.band-season.is-empty .band-season-code { color: rgba(240, 243, 238, 0.62); font-style: italic; }
+
+/* The way out. Same pill as the season chip it sits beside, half a step
+   quieter: it is the one control on the band nobody is looking for until
+   they want it, and a loud one invites the mis-click. */
+.band-out {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 15px 8px;
+  font: inherit;
+  font-size: 0.78rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: rgba(240, 243, 238, 0.62);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease),
+    color 0.18s var(--ease);
+}
+.band-out:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.42); color: #fff; }
+/* On the front door the wordmark is centred on the PAGE. Laid out in the
+   row, the button would shift it left by half the button's width. */
+/* The front door's wordmark is no longer centred — it is the left end of
+   a nav bar — so Sign out is laid out in the row like everything else.
+   (1 Dec 2026, with the season panel.) */
+@media (max-width: 640px) {
+  .band-out span { display: none; }
+  .band-out { padding: 7px 10px; }
+}
 
 /* The wordmark is two pieces now: the abbreviation carries the size, the
    expansion explains it. The old single-line rule set the font here, which
@@ -211,10 +342,12 @@ input, select, textarea { font-family: inherit; color: var(--text); }
    caption. Same size family as .group-label so the editor reads as one
    labelling system instead of two. */
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field > label {
+.field > label, .field-head > label {
   font-weight: 600; font-size: 0.82rem; color: #55564F;
   letter-spacing: 0.01em;
 }
+/* A field's label with a switch of its own beside it. */
+.field-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .field .hint { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
 
 .input, select.input, textarea.input {
@@ -259,6 +392,13 @@ select.input {
   display: inline-flex; align-items: center; justify-content: center;
   color: transparent; transition: all 0.12s var(--ease);
 }
+/* Beside a field's label rather than standing on its own, so it is
+   sized against the label (0.82rem) and not against a form row. */
+.check.check-sm { gap: 6px; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+.check.check-sm .box { width: 15px; height: 15px; border-radius: 4px; }
+.check.check-sm .box svg { width: 11px; height: 11px; }
+.check.check-sm:hover { color: var(--text); }
+
 .check:hover .box { border-color: var(--green-deep); }
 .check input:checked + .box { background: var(--green-deep); border-color: var(--green-deep); color: #fff; }
 .check input:focus-visible + .box { box-shadow: var(--focus); }
@@ -278,6 +418,47 @@ select.input {
 .combo-option:hover, .combo-option.hl { background: var(--inset); }
 .combo-option.add { color: var(--green-deep); font-weight: 700; }
 .combo-empty { padding: 10px 12px; color: var(--muted); font-size: 0.92rem; }
+
+/* ================= Suggest =================
+   The other half of the pair: Combo above INVENTS a value, this one
+   chooses between the ones that exist. Same shape, so the two do not
+   read as two different controls — a box you type in, with what you
+   are typing towards listed under your hand. */
+.sug { position: relative; display: inline-flex; align-items: center; }
+/* Room at the right for the caret, or for the X that replaces it. */
+.sug .sug-input { width: 100%; padding-right: 26px; text-overflow: ellipsis; }
+.sug-caret, .sug-clear {
+  position: absolute; right: 7px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sug-caret { color: var(--muted); pointer-events: none; }
+.sug-clear {
+  width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 50%; background: none;
+  color: var(--muted); cursor: pointer;
+}
+.sug-clear:hover { background: var(--inset); color: var(--text); }
+/* Over the band, which is z-index 45 and a stacking context of its own,
+   so this only has to clear its own siblings. */
+.sug-list {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 46;
+  min-width: 100%; max-width: 340px; max-height: 300px; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--border, #ddd); border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+}
+.sug-opt {
+  display: block; width: 100%; padding: 6px 9px;
+  border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 0.84rem; text-align: left; color: #1b1b1b;
+  cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* The pointer and the keyboard mark the same row the same way: two
+   different highlights at once is two cursors to follow. */
+.sug-opt:hover, .sug-opt.hl { background: #eef1ec; }
+.sug-opt.on { font-weight: 700; }
+.sug-none { padding: 7px 9px; font-size: 0.82rem; color: #888; }
 
 /* ================= Cards & layout ================= */
 .page { flex: 1; padding: 26px 32px 60px; max-width: 1440px; margin: 0 auto; width: 100%; }
@@ -307,11 +488,135 @@ select.input {
 }
 
 /* ================= Home ================= */
-.home-band { padding: 26px 32px; }
 .home-wrap {
   flex: 1; display: flex; align-items: center; justify-content: center;
   gap: 56px; flex-wrap: wrap; padding: 60px 24px;
 }
+
+/* ---- The boards, by section ----
+   One section per kind of board rather than one row of everything: the
+   four matrices are one thing with four faces, and reading them as a
+   group is the difference between "which of these four" and "which of
+   these nine". The sections share the panel's width so the page has one
+   left edge. */
+.home-main {
+  flex: 1;
+  display: flex; flex-direction: column; gap: 26px;
+  padding: 18px 20px 36px;
+}
+/* Full width, as the Matrix is. The 880px column was a reading measure
+   applied to a wall of cards: on a 1920px screen it left 54% of the
+   glass empty and the boards in a strip down the middle. */
+.home-section { width: 100%; margin: 0; }
+
+/* What the season panel used to say, when there is anything to say. */
+.home-note { padding: 14px 20px 0; margin: 0; }
+
+/* In the bar, at the right, after the season. */
+.home-find { display: flex; margin-left: auto; }
+.home-find-box { position: relative; display: inline-flex; align-items: center; }
+.home-find-icon {
+  position: absolute; left: 13px;
+  color: var(--muted); pointer-events: none;
+}
+input.home-find-input {
+  width: 210px; max-width: 100%;
+  padding-left: 32px;
+  border-radius: 999px;
+}
+/* In the bar the box is smaller, so the magnifier sits closer in — and
+   the room for it has to be claimed here. `.home-bar .input` sets the
+   bar's own padding and outweighs `input.home-find-input` (0,2,0 against
+   0,1,1), so the 32px that kept the placeholder clear of the icon was
+   being thrown away and "Search" was printed over the glass. */
+.home-bar input.home-find-input { padding-left: 30px; }
+.home-bar .home-find-icon { left: 10px; color: rgba(240, 243, 238, 0.55); }
+/* Safari and Chrome draw their own clear button inside a search input,
+   which lands on top of the right edge of the pill. */
+input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
+.home-section-title {
+  margin: 0 0 18px;
+  font-size: 0.76rem; font-weight: 700;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--muted);
+}
+/* Inside a section the cards are a row that starts at the left, not a
+   centred pair — and smaller, because there are four of them and a
+   section heading above. */
+/* Three to a row, and the fourth starts the next one. A grid rather than
+   a wrapping flex row: every card is then the same width whether its row
+   holds three or one, and the section has columns that line up down the
+   page. 220px is the floor — below three columns' worth the grid drops to
+   two, then to one, on its own.
+
+   auto-FILL, not auto-fit: auto-fit collapses the tracks nothing is in,
+   so a section with one card in it stretched that card the whole way
+   across. auto-fill keeps the three columns and leaves two of them
+   empty, which is the section looking like the one above it. */
+.home-section .home-wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: stretch;
+  gap: 22px; padding: 0;
+}
+/* ---- Dragging the boards into an order ----
+   Per browser, per section. The cards do not move while the search is
+   narrowing them: a drop two places along in a filtered list lands
+   somewhere else once the box is cleared. */
+.home-card[draggable="true"] { cursor: grab; }
+.home-card.dragging { opacity: 0.4; cursor: grabbing; }
+/* The card the drop would land on. An outline rather than a border, so
+   nothing in the row shifts a pixel as the pointer crosses it. */
+.home-card.is-over {
+  outline: 2.5px dashed rgba(var(--accent-rgb), 0.6);
+  outline-offset: 3px;
+}
+/* Beside the heading, and only once that section has been moved. */
+.home-reset {
+  margin-left: 12px;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px;
+  font: inherit; font-size: 0.64rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border); border-radius: 999px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.home-reset:hover { color: var(--text); border-color: var(--border-strong); }
+
+/* The column decides the width now, so a row of one is as wide as a card
+   in a row of three. */
+.home-section .home-card {
+  width: auto; min-height: 196px;
+  gap: 13px; padding: 18px 14px;
+  justify-content: center;
+}
+.home-section .icon-frame { width: 84px; height: 84px; border-radius: 22px; }
+.home-section .label { font-size: 1.2rem; text-align: center; }
+
+/* The mini-screen in place of an icon. A page sits on the card, so it
+   gets a page's edge and a page's shadow rather than the icon chip's
+   tinted square. */
+.thumb-frame {
+  display: block;                 /* a span, so say so before sizing it */
+  width: 100%; max-width: 226px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(35, 33, 28, 0.06);
+  overflow: hidden;
+  line-height: 0;
+  background: #fff;
+  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+.home-card:hover .thumb-frame {
+  border-color: rgba(var(--accent-rgb), 0.4);
+  box-shadow: 0 2px 8px rgba(35, 33, 28, 0.1);
+}
+/* The drawing takes its ink from the season, like the icons did. */
+.home-thumb { display: block; width: 100%; height: auto; color: var(--green-deep); }
+
 /* White cards, filled icon chips. The old beige tiles with dashed icon
    frames were the mock-up's wireframe boxes shipped as the product. */
 .home-card {
@@ -328,29 +633,39 @@ select.input {
 .home-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow-lift);
-  border-color: rgba(47, 107, 92, 0.35);
+  border-color: rgba(var(--accent-rgb), 0.35);
 }
 .home-card .icon-frame {
   width: 108px; height: 108px;
   border: none; border-radius: 28px;
-  background: rgba(47, 107, 92, 0.08);
+  background: rgba(var(--accent-rgb), 0.08);
   display: flex; align-items: center; justify-content: center;
   color: var(--green-deep);
   transition: background 0.18s var(--ease), transform 0.18s var(--ease);
 }
 .home-card:hover .icon-frame {
-  background: rgba(47, 107, 92, 0.14);
+  background: rgba(var(--accent-rgb), 0.14);
   transform: scale(1.04);
 }
 .home-card .label {
   font-family: var(--display);
   font-size: 1.65rem; font-weight: 600; color: var(--tan); letter-spacing: 0.01em;
 }
-.home-foot {
-  text-align: center; color: var(--muted); padding: 0 24px 40px;
-  font-size: 0.78rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.18em;
-}
+/* ---- The season panel ----
+   Gone, 1 Dec 2026. It was the first thing on the front door and about
+   280px of it: an eyebrow, the season in 2.6rem type, and the picker.
+   The picker is in the bar now and its options are named in full, so
+   the panel's one fact is still on screen and the page starts with the
+   boards. The --hero-* tokens went with it; the season palette is
+   stated by the band and the accent instead. */
+.season-add:hover { opacity: 1; }
+.season-add:disabled { opacity: 0.4; cursor: default; }
+/* The one message the panel can carry: a code it will not accept. */
+.season-problem { font-weight: 600; }
+
+
+/* The footer went with the panel: it put the name of the company under
+   a page whose top line carries it. */
 
 /* ================= Editor layout ================= */
 .editor-grid {
@@ -379,10 +694,12 @@ select.input {
   display: flex; align-items: center; justify-content: center;
   transition: border-color 0.14s var(--ease), background 0.14s var(--ease);
 }
-.style-photo:hover { border-color: rgba(47, 107, 92, 0.5); background: #F4F3EC; }
+.style-photo:hover { border-color: rgba(var(--accent-rgb), 0.5); background: #F4F3EC; }
 /* Once a photo is in, the dashed "drop here" edge has nothing to say. */
 .style-photo:has(img) { border: 1px solid var(--border); }
-.style-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Contained, for the reason the sheet card is — see .sheet-photo img. */
+.style-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.style-photo:has(img) { background: #fff; }
 .style-photo .placeholder { color: #B9B5AD; display: flex; flex-direction: column; align-items: center; gap: 10px; font-weight: 600; }
 /* Under the photo: where this style sits on the Matrix layout. */
 .photo-matrix-link { margin-top: 10px; width: 100%; justify-content: center; }
@@ -420,8 +737,8 @@ select.input {
               box-shadow 0.14s var(--ease);
 }
 .tile:hover {
-  background: rgba(47, 107, 92, 0.05); color: var(--green-deep);
-  border-color: rgba(47, 107, 92, 0.4);
+  background: rgba(var(--accent-rgb), 0.05); color: var(--green-deep);
+  border-color: rgba(var(--accent-rgb), 0.4);
   transform: translateY(-1px); box-shadow: 0 4px 12px rgba(35, 33, 28, 0.07);
 }
 .tile.active { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -790,11 +1107,18 @@ select.input {
 .btn-chip.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
 .btn-chip { display: inline-flex; align-items: center; gap: 6px; }
 
+/* The sales sheet on the Sales Historical page, while it is being
+   re-asked: the figures that are up are a true answer to the previous
+   dates, so they stay and go quiet rather than being blanked. */
+.rep-sheet { transition: opacity 0.18s var(--ease); }
+.rep-sheet.is-busy { opacity: 0.5; }
+
 /* ================= Reports =================
-   Prepared, submitted, then approved or sent back. Status leads the row so a
-   list of them can be scanned for what is waiting. */
-.rep-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 14px; }
-.btn-chip.on { background: var(--green-deep); color: #fff; border-color: var(--green-deep); }
+   Prepared, submitted, then approved or sent back — on paper. The row of
+   status pills above the list went on 1 Dec 2026: nobody here sends a
+   sales sheet for approval, so four of the five always matched nothing.
+   `.btn-chip.on` went with them, having had no other user. Status still
+   leads each row. */
 .btn-chip.ok { background: var(--success); color: #fff; border-color: var(--success); }
 
 .rep { padding: 14px 16px; margin-bottom: 12px; }
@@ -827,6 +1151,14 @@ select.input {
   box-shadow: 0 2px 10px rgba(35, 33, 28, 0.04);
 }
 .sheet-bar-title { font-weight: 700; margin-right: auto; }
+
+/* Which blocks each card carries. Smaller than a form checkbox — these sit
+   in a toolbar beside the pickers, not in a dialog. */
+.sheet-shows { display: inline-flex; align-items: center; gap: 16px; }
+.sheet-shows .check { font-size: 0.86rem; gap: 7px; }
+.sheet-shows .check .box { width: 18px; height: 18px; border-radius: 5px; }
+.sheet-shows .check .box svg { width: 13px; height: 13px; }
+
 .sheet-empty { padding: 24px; }
 
 .sheet {
@@ -863,30 +1195,20 @@ select.input {
      across a row even if one style has a dozen colourways. */
   flex-shrink: 0;
 }
-.sheet-photo img { width: 100%; height: 100%; object-fit: cover; }
-/* Kept even when the style carries no badge, so the table below starts at
-   the same height on every card — the 38 F26 styles whose channel the
-   workbook never filled in would otherwise ride up a row. */
-.sheet-badges {
-  display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px;
-  min-height: 1.6em;
-}
+/* CONTAIN, not cover. A photo carrying the front and the back of a sweater
+   is twice as wide as this frame, and cropped to fill it the card showed the
+   middle of the pair — half of each garment, and neither of them whole. The
+   bars a contained photo leaves are the shape of the file, which is a fact
+   about the photo and not a fault in the card. Click it to see it bigger
+   (PhotoViewer). */
+.sheet-photo img { width: 100%; height: 100%; object-fit: contain; }
+/* White behind a contained photo: the shots are cut out on white, so the
+   bars disappear into them. The empty frame keeps its grey. */
+.sheet-photo:has(img) { background: #fff; }
 .sheet-ply, .sheet-rep {
   font-size: 6.5pt; font-weight: 800; letter-spacing: 0.05em;
   padding: 1.5px 4px; border-radius: 3px; border: 1px solid #1b1b1b;
 }
-/* Same pill as the PLY and NEW/REPEAT badges it sits beside. */
-.sheet-chan {
-  font-size: 6.5pt; font-weight: 800; letter-spacing: 0.05em;
-  padding: 1.5px 4px; border-radius: 3px; border: 1px solid #1b1b1b;
-  color: #1b1b1b;
-}
-.sheet-chan.whs  { background: var(--chan-000); }
-.sheet-chan.sy   { background: var(--chan-sy); }
-/* White, so the unrestricted case is present but quiet. The 1px dark border
-   the pill already has is what keeps it visible against the page. */
-.sheet-chan.both { background: #fff; }
-
 .sheet-key.chan-whs  { background: var(--chan-000); border: 1.5pt solid #a63cb0; }
 .sheet-key.chan-sy   { background: var(--chan-sy);  border: 1.5pt solid #9c1f14; }
 .sheet-key.chan-both { background: #fff;            border: 1.5pt solid #1b1b1b; }
@@ -918,11 +1240,19 @@ select.input {
    line to the bottom. Cards in a grid row are already the same height, so
    bottom-aligning them is what makes the blocks line up across a page —
    colourway counts run from one to a dozen, and anything that simply follows
-   the list starts at a different height on every card. */
+   the list starts at a different height on every card.
+
+   The slack belongs to ONE band. This was a single <ul> when the rule was
+   written; it is three now, and three growing flex children SHARE the free
+   space — which opened a gap under the sample colour and another under the
+   band between the rules, both of them in the middle of the list where they
+   read as a mistake. Only the last band grows, so the bands sit snug and
+   the space falls under all of them, where there is nothing to look at. */
 .sheet-colours {
   list-style: none; margin: 2px 0 0; padding: 0;
-  flex-grow: 1;
+  flex-grow: 0;
 }
+.sheet-colours:last-of-type { flex-grow: 1; }
 .sheet-colours li {
   font-size: 7pt; line-height: 1.35;
   /* Backstop for a single long word with no separator to break at: better a
@@ -942,7 +1272,7 @@ select.input {
 @media print {
   /* The page box is the sheet; everything around it goes. */
   @page { size: A4 landscape; margin: 0; }
-  .sheet-bar, .band, .home-foot { display: none !important; }
+  .sheet-bar, .band { display: none !important; }
   .sheet-root { background: #fff; padding: 0; }
   .sheet {
     width: auto; min-height: auto; margin: 0; box-shadow: none; border: 0;
@@ -966,6 +1296,11 @@ select.input {
   background: none; border: 0; padding: 0 0 8px; cursor: pointer;
   color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px;
   transition: color 0.14s var(--ease), border-color 0.14s var(--ease);
+  /* Some of these are links rather than buttons — a sheet that lives on
+     its own screen. The browser's underline would make it the odd one
+     out in a row where the underline already means "this is the one you
+     are on". */
+  text-decoration: none;
 }
 /* Tabs carry their own underline; the green accent bar that every plain
    card-title now wears would put a bar under the INACTIVE tab too. */
@@ -1153,8 +1488,8 @@ select.input {
 /* A printer drops background colour by default, and these ARE the message —
    a sheet printed without them says the opposite of what it means. */
 @media print {
-  .sheet-photo[class*="mark-"], .sheet-name[class*="mark-"], .sheet-chan,
-  .sheet-key {
+  .sheet-photo[class*="mark-"], .sheet-name[class*="mark-"],
+  .sheet-index[class*="idx-"], .sheet-key {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
 }
@@ -1368,9 +1703,6 @@ select.input {
 .sheet-grid.one-row .sheet-colours li {
   font-size: var(--body-pt, 4.5pt); line-height: 1.25;
 }
-.sheet-grid.one-row .sheet-chan {
-  font-size: var(--body-pt, 4.5pt); padding: 1px 2px;
-}
 /* One chip per line, the way the workbook stacks them. Two to a line fitted,
    but split "SEND TO PB" across the fold; a single column gives every code
    the full width of the card. */
@@ -1418,6 +1750,15 @@ select.input {
   margin-bottom: 12px;
 }
 .mx-layout-head .card-title { margin: 0; margin-right: auto; }
+/* The two controls that live in a block head — the way back to the Matrix
+   Master order and the undo beside it. A full 38px pill next to a count
+   reads as the point of the block rather than as a way out of a mistake,
+   so they are sized to the count they sit against. */
+.mx-layout-head .btn-chip {
+  min-height: 0; padding: 3px 10px;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+}
+@media print { .mx-layout-head .btn-chip { display: none; } }
 
 .mx-tiles {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
@@ -1752,6 +2093,17 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
   --pen-red:     #EA3323;
   --pen-purple:  #8C1AF5;
   --pen-magenta: #EA35F7;
+  /* The 000 pair. The workbook writes them FF00FF and FF99FF.
+     Magenta is the screen's slightly softer FF00FF; light pink is NOT the
+     workbook's FF99FF, deliberately. Against white at 8pt, FF99FF comes to
+     1.5:1 and the first try at it (#F6B3F0) to 1.66:1 — a name you have to
+     hunt for rather than read. This is 2.6:1, which leaves a clear step
+     down from magenta's 3.3:1 so the two pens still read as a pair with a
+     light one and a full one.
+     Never applied by hand: it is "repeat colour, 000 only", which penOf
+     reads off the channel. Change it here and in LegendKey.jsx — the test
+     compares the two. */
+  --pen-lightpink: #E27FD5;
   --pen-blue:    #2A64F6;
 }
 /* Named pen-, not mark-: mark-good / mark-add / mark-drop already mean the
@@ -1766,6 +2118,7 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
 .pen-red     { color: var(--pen-red); }
 .pen-purple  { color: var(--pen-purple); }
 .pen-magenta { color: var(--pen-magenta); }
+.pen-lightpink { color: var(--pen-lightpink); }
 .pen-blue    { color: var(--pen-blue); }
 [class*="pen-"] { font-weight: 700; }
 
@@ -1787,6 +2140,11 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
 
 /* The photo is what opens the style, so it says so. Only where it can. */
 .sheet-photo.can-open { cursor: zoom-in; }
+/* So does the name under it. A pointer rather than zoom-in: there is no
+   bigger version of a name, only the style behind it. */
+.sheet-name.can-open, .pmx-name.can-open, .sy-style.can-open {
+  cursor: pointer;
+}
 .mx-sheet .sheet-photo.can-open:hover { outline: 2px solid #1b1b1b; outline-offset: -2px; }
 
 /* ---- Where the garment is going ----
@@ -1944,6 +2302,31 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .sheet-next-hit:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
 /* The circles sit above the row's own target, so each keeps its own click. */
 .sheet-next-dot { position: relative; z-index: 1; }
+
+/* ---- The X inside a filled dot ----
+   The mark the Matrix Master workbook puts there, so a printed sheet and
+   the spreadsheet it replaces read the same.
+
+   Only on a FILLED circle. An empty one means the garment did not sell on
+   that channel, and there is nothing to mark.
+
+   Two bars rather than a glyph, sized in percentages, so the X scales with
+   the dot on its own: 9px on the printed sheet, 12px on the Matrix screen,
+   7px in a one-row block. A character would need a font-size for each.
+
+   Safe as a pseudo-element because the dot is already positioned — it sits
+   above the row's NEED NEW PHOTO target by design, and this changes
+   nothing about what a click does. */
+.sheet-next-dot.on::before,
+.sheet-next-dot.on::after {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 66%; height: 14%;
+  background: #1b1b1b;
+}
+.sheet-next-dot.on::before { transform: translate(-50%, -50%) rotate(45deg); }
+.sheet-next-dot.on::after  { transform: translate(-50%, -50%) rotate(-45deg); }
 
 .sheet-next.needs-photo {
   background: var(--chan-sy);
@@ -2121,6 +2504,54 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 /* Nothing to say: the space stays, the yellow does not. */
 .sheet-note.empty { background: transparent; border-color: transparent; }
+
+/* A paragraph of a note, folded to one line.
+   .........................................................................
+   Some notes are three sentences. Printed in full on a 160px card they
+   are three times the height of the photo above them, and every card
+   in the row grows to match. So: one line, clipped, and a "see more"
+   that opens the whole thing beside the card — the same place the
+   editor's note panel opens, because it is the same problem.
+
+   On PAPER nothing is folded. There is nothing to click on a printed
+   sheet, and a note cut off mid-sentence there is worse than a tall
+   card.
+   ......................................................................... */
+.sheet-note.is-long { display: flex; align-items: baseline; gap: 4px; }
+.sheet-note-line {
+  flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sheet-note-more {
+  flex: none;
+  padding: 0; border: 0; background: none;
+  font: inherit; font-weight: 700; text-decoration: underline;
+  color: #6b5d0f; cursor: pointer;
+}
+.sheet-note-more:hover { color: #1b1b1b; }
+
+/* Read, not written: the same panel as the editor's, without the box
+   to type in. */
+.sheet-note-panel.is-read { width: 260px; }
+/* The last column has no room to its right, so the panel opens the
+   other way. Which column a card is in is the browser's decision, so
+   the card is measured when the panel opens and says so with a class. */
+.sheet-card.note-left .sheet-note-panel {
+  left: auto; right: calc(100% + 8px);
+}
+.sheet-note-full {
+  margin: 0; text-align: left;
+  font-size: 0.78rem; line-height: 1.45; color: var(--text);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 50vh; overflow-y: auto;
+}
+
+@media print {
+  /* The whole note, and no button to open it with. */
+  .sheet-note.is-long { display: block; }
+  .sheet-note-line { white-space: normal; overflow: visible; }
+  .sheet-note-more, .sheet-note-panel { display: none; }
+}
 .mx-sheet .sheet-note { font-size: 0.68rem; }
 .sheet-grid.one-row .sheet-note { font-size: var(--body-pt, 4.5pt); }
 
@@ -2177,7 +2608,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   padding: 0.5rem 1rem;
   font-size: 0.8rem; letter-spacing: 0.06em; text-align: center;
 }
-.dev-banner strong { letter-spacing: 0.14em; margin-right: 0.6rem; }
+/* The gap is to the text that used to follow it. With the band down
+   to one phrase there is nothing to its right, and a trailing margin
+   on an only child shifts the centred line off centre. */
+.dev-banner strong { letter-spacing: 0.14em; }
+.dev-banner strong:not(:only-child) { margin-right: 0.6rem; }
 /* It says which site this is, not what is on the page. */
 @media print { .dev-banner { display: none !important; } }
 
@@ -2209,6 +2644,172 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .mx-del-gate .sheet-colour-no { width: 26px; height: 26px; border-radius: 6px; }
 
 /* Adding a season, beside the picker rather than inside it. */
+/* ===================== The Matrix bar =====================
+   One dark line holding everything that steers the sheet: the wordmark,
+   the six sheets, the two views, the search, the season, the collection
+   and Print. It replaced a 75px band, a 230px card of labelled pickers
+   and a tab row — about 300px of furniture above the first garment, on
+   a screen whose whole job is to show garments.
+
+   Sticky, not fixed: it scrolls with the page and then stays, so the
+   grid under it needs no top margin reserved for it. */
+.mx-bar, .home-bar {
+  position: sticky; top: 0; z-index: 45;
+  padding: 9px 16px;
+}
+/* The front door's own additions to the shared bar. */
+.home-bar-pick { display: flex; gap: 6px; align-items: center; }
+.home-bar-season { min-width: 150px; font-weight: 600; }
+.mx-bar .band-row, .home-bar .band-row { gap: 8px 16px; align-items: center; }
+/* The name, not the brand moment: on this screen it is a way home. */
+.mx-bar .logo-mark, .home-bar .logo-mark { font-size: 1.3rem; }
+.mx-bar .logo-expand { display: none; }
+/* The front door keeps the expansion: it is the one page that says what
+   the app is to somebody who has not met it. */
+.home-bar .logo-expand { font-size: 0.7rem; }
+
+.mx-bar .mx-sheets { gap: 15px; align-items: center; }
+.mx-bar .card-title.tab {
+  font-size: 0.92rem; padding-bottom: 3px;
+  color: rgba(240, 243, 238, 0.58);
+}
+.mx-bar .card-title.tab:hover { color: #fff; }
+/* White, not --text: --text is near-black and invisible on the band. The
+   underline stays the green accent, which reads against the dark. */
+.mx-bar .card-title.tab.on { color: #fff; border-bottom-color: var(--green-deep); }
+
+/* The bar's second line. The first holds the name and the tabs; this
+   one holds what the cards carry and what decides which cards. */
+.mx-bar-line { margin-top: 5px; }
+
+/* What the cards carry, at the left of that line — the space a wrapped
+   row left empty. Drawn for a dark bar: the box is white on the page
+   and would be a hole punched in the band at full strength. */
+.mx-bar-shows {
+  display: inline-flex; align-items: center; gap: 14px;
+}
+.mx-bar-shows .check {
+  font-size: 0.78rem; gap: 7px;
+  color: rgba(240, 243, 238, 0.72);
+}
+.mx-bar-shows .check:hover { color: #fff; }
+.mx-bar-shows .check .box {
+  width: 16px; height: 16px; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.mx-bar-shows .check .box svg { width: 12px; height: 12px; }
+
+/* One level down from the sheets, so a step quieter and set apart. */
+.mx-bar-views {
+  display: flex; gap: 13px; align-items: center;
+  padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+.mx-bar-views .card-title.tab { font-size: 0.82rem; }
+
+/* Narrow the sheet to one answer. Beside the two switches, because
+   all three are about what the cards in front of you show. */
+.mx-bar-filter {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+.mx-bar-filter { flex-wrap: wrap; }
+/* Nothing to its left on the sheets with no switches — SY-AV, 000-AV,
+   Shoot, Sales Historical — and a divider with nothing on the other
+   side of it is a line to nowhere. */
+.mx-bar-filter:first-child { padding-left: 0; border-left: 0; }
+/* One attribute and its answer, kept together when the row wraps. */
+.mx-bar-pair { display: inline-flex; align-items: center; gap: 6px; }
+.mx-bar-filter .sug { width: 148px; }
+/* Two words, so it is sized for the longer of them and no more. A
+   select, not a box to type at: the typeahead is for the lists long
+   enough to lose your place in. */
+.mx-bar-op { width: 102px; min-width: 0; }
+/* The values are the season's own words — "Jersey + Intarsia 1x1" —
+   and they are longer than the attribute names. */
+.mx-bar-filter .sug.mx-bar-value { width: 210px; }
+/* The box is drawn for the dark band; the list is not, because the
+   values are read and white on white is not reading. */
+/* .mx-bar .input is written later in this file and at the same weight,
+   so the box's own width and the room it keeps for the caret have to be
+   said again here or the caret sits on top of the text. */
+.mx-bar .sug .sug-input, .home-bar .sug .sug-input {
+  width: 100%; padding-right: 24px;
+}
+.mx-bar .sug-caret { color: rgba(240, 243, 238, 0.45); }
+.mx-bar .sug-clear { color: rgba(240, 243, 238, 0.6); }
+.mx-bar .sug-clear:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+/* Everything else goes right, and wraps as one block rather than
+   scattering the season to one line and the collection to the next. */
+.mx-bar-pick {
+  margin-left: auto;
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.mx-bar-find { display: inline-flex; gap: 8px; align-items: center; }
+.mx-bar-find .result-count, .mx-bar-pick > .result-count {
+  margin: 0; white-space: nowrap; color: rgba(240, 243, 238, 0.6);
+}
+
+/* The fields are on a dark band now, so they are drawn for one: a filled
+   white box here is a hole punched in the bar. min-height comes down
+   from the 44px touch target the page uses — this is a bar, and 44px of
+   select is half its height. */
+.mx-bar .input, .home-bar .input {
+  width: auto; min-height: 34px; padding: 5px 9px;
+  font-size: 0.86rem;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+.mx-bar .input:hover, .home-bar .input:hover { border-color: rgba(255, 255, 255, 0.45); }
+.mx-bar .input::placeholder, .home-bar .input::placeholder { color: rgba(240, 243, 238, 0.45); }
+/* The open list is drawn by the OS on its own white sheet, so its rows
+   have to go back to dark ink or they are white on white. */
+.mx-bar .input option, .home-bar .input option { color: #1b1b1b; }
+.mx-bar-season { min-width: 84px; }
+.mx-bar-coll { max-width: 230px; }
+.mx-bar-find .input { min-width: 150px; }
+.mx-bar .mx-season-add, .home-bar .mx-season-add {
+  width: 30px; height: 34px;
+  border-color: rgba(255, 255, 255, 0.24); color: rgba(240, 243, 238, 0.75);
+}
+.mx-bar .mx-season-add:hover, .home-bar .mx-season-add:hover { border-color: #fff; color: #fff; }
+.mx-bar .btn-chip, .home-bar .btn-chip {
+  background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.24);
+  color: #fff; min-height: 34px; padding: 4px 12px;
+}
+.mx-bar .btn-chip:hover, .home-bar .btn-chip:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* ---- Which yarn, on the bar ----
+   Three short words that are either on or off, sized down from the
+   bar's other chips: they are a way of reading the sheet, a step below
+   the season and the search beside them. */
+.mx-bar-yarns { display: inline-flex; align-items: center; gap: 6px; }
+.mx-bar-yarns .btn-chip {
+  min-height: 26px; padding: 3px 10px;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+}
+/* Lit, not merely hovered: filled rather than outlined, so a glance at
+   the bar says whether the sheet is showing everything. */
+.mx-bar .btn-chip.on {
+  background: #fff; border-color: #fff; color: var(--ink, #1b1b1b);
+}
+.mx-bar .btn-chip.on:hover { background: #fff; }
+
+/* And the page under it runs the full width of the glass. The 1440px cap
+   is right for a form or a report — a line of text past about 90
+   characters is hard to track back from — but this page is a grid of
+   160px cards, and every 160px the cap throws away is a garment the
+   team has to scroll for. */
+.page-wide { max-width: none; padding: 14px 16px 48px; }
+
+@media (max-width: 900px) {
+  /* The bar is four blocks that each want a line of their own down here;
+     stickiness would then eat half the screen it was meant to save. */
+  .mx-bar, .home-bar { position: static; }
+}
+
 .mx-season-pick { display: flex; gap: 6px; align-items: center; }
 .mx-season-pick .input { flex: 1; min-width: 0; }
 .mx-season-add {
@@ -2261,15 +2862,39 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   color: var(--muted);
 }
 
-/* ---- The TBD tray ----
-   Styles that exist but have no place on the sheet yet. Fixed to the viewport,
-   because the whole point is that the drop target is one short drag away
-   wherever you have scrolled to. */
-.tbd-tray {
+/* ---- The floating stack ----
+   The widgets that hover over the sheet — the TBD tray, and the Legend under
+   it. They are stacked by one container rather than each pinned to its own
+   top, because the tray's height changes as styles are parked: a second
+   widget with a top of its own would overlap it or leave a hole. Add another
+   widget by putting it in the stack; nothing needs measuring. */
+.float-stack {
   position: fixed;
   top: 84px;
   right: 18px;
   z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  /* The column is as tall as the viewport, so without this the gaps between
+     the widgets would swallow clicks meant for the sheet behind them. */
+  pointer-events: none;
+}
+.float-stack > * { pointer-events: auto; }
+
+/* Nothing floats here today: the TBD tray is hidden and the Legend sits
+   in the page above the sheet (1 Dec 2026). The stack's rules stay for
+   whenever the tray comes back — it is the one widget that has to be a
+   short drag from the cards. Dragging the stack by a grip went with the
+   panels that needed it; it is in the history if a floating widget ever
+   returns. */
+
+/* ---- The TBD tray ----
+   Styles that exist but have no place on the sheet yet. It hovers, because
+   the whole point is that the drop target is one short drag away wherever
+   you have scrolled to. */
+.tbd-tray {
   width: 236px;
   background: #fff;
   border: 1.5px solid var(--border);
@@ -2331,13 +2956,173 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 .tbd-bin:hover { color: #b91c1c; background: rgba(185, 28, 28, 0.08); }
 
-/* It is a working tool, not part of the sheet. */
-@media print { .tbd-tray { display: none; } }
+/* They are working tools, not part of the sheet. */
+@media print { .float-stack { display: none; } }
 
-/* Narrow screens have no room beside the grid, so it goes to the bottom
-   corner where it overlaps least. */
+/* Narrow screens have no room beside the grid, so the stack goes to the
+   bottom corner where it overlaps least. */
 @media (max-width: 900px) {
-  .tbd-tray { top: auto; bottom: 14px; right: 14px; width: 200px; }
+  .float-stack { top: auto; bottom: 14px; right: 14px; }
+  .tbd-tray { width: 200px; }
+  /* The legend keeps its width here: it is text, and narrowing it is what
+     made it hard to read in the first place. min() above keeps it on
+     screen. */
+}
+
+/* ---- The Legend ----
+   Says what the colours and marks on a card mean. It sits in the page
+   above the sheet; the width below is what it falls back to anywhere
+   that does not say otherwise, from the days when it floated. */
+.legend-key {
+  width: min(520px, calc(100vw - 28px));
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.13);
+  font-size: 0.82rem;
+  overflow: hidden;
+}
+.legend-key.shut { width: 150px; }
+
+/* In the page, above the sheet, rather than over it — and full width,
+   which is what lets each section be one line instead of a column. */
+.legend-key.in-flow {
+  width: 100%;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+/* Shut, it is a bar the width of its own title, like the floating one. */
+.legend-key.in-flow.shut { width: 170px; }
+/* Nothing above it is scrolling for it any more, so it need not scroll
+   for itself. */
+.legend-key.in-flow .legend-body { max-height: none; }
+
+
+.legend-head {
+  display: flex; align-items: center; gap: 7px;
+  width: 100%; padding: 9px 11px;
+  background: var(--band, #ece7e1); border: 0;
+  font: inherit; font-weight: 700; color: var(--text);
+  cursor: pointer; text-align: left;
+}
+.legend-head:hover { background: rgba(63, 67, 69, 0.1); }
+.legend-title { flex: 1; letter-spacing: 0.04em; }
+
+/* Capped and scrolled wherever it is not in the page — a floating panel
+   must not push itself off the screen, and nothing above it can scroll
+   for it. In the page the cap is lifted (`.in-flow` above), because the
+   page scrolls. */
+.legend-body {
+  padding: 6px 12px 9px;
+  max-height: max(260px, 52vh);
+  overflow-y: auto;
+}
+.legend-empty { margin: 0; font-size: 0.74rem; color: var(--muted); line-height: 1.45; }
+
+/* Poured into columns, not stacked down the page.
+   .........................................................................
+   Flat, every key was a line of its own: thirty keys, thirty lines, and
+   the page empty to the right of them. Heading-at-the-left fixed the
+   worst of it and left the short sections — three keys under a heading —
+   using a quarter of the row.
+
+   Columns use both directions at once. Multi-column rather than a grid,
+   because grid rows align: a tall section would hold every other column
+   open to its own height, which is the empty space again. The browser
+   balances multicol by itself.
+
+   `break-inside: avoid` keeps a section whole. A band heading stranded
+   at the top of the next column — "3 · BELOW THE RED RULE", under
+   nothing — names a part of a sheet the reader has lost track of, which
+   is why the bands are rendered inside their section rather than after
+   it.
+   ......................................................................... */
+.legend-list {
+  list-style: none; margin: 0; padding: 0;
+  columns: 400px 3;
+  column-gap: 26px;
+}
+.legend-block {
+  break-inside: avoid;
+  padding: 5px 0 7px;
+  border-top: 1px solid var(--border);
+}
+/* A column's first block has no block above it, but it does have the
+   column beside it, so the rule is what lines the three columns up. */
+.legend-list li:first-child { border-top: 0; }
+.legend-keys {
+  display: flex; flex-wrap: wrap;
+  column-gap: 16px; row-gap: 4px;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 7px; }
+/* A band under its section: indented, so the eye can see it is a part
+   of the thing above it and not the next thing. */
+.legend-band { display: block; margin-top: 5px; padding-left: 9px; }
+
+@media (max-width: 700px) {
+  .legend-list { columns: auto; }
+}
+
+/* The chip is a fixed size whether it holds a colour or a letter, so the
+   labels line up down the left edge. */
+.legend-swatch, .legend-mark {
+  flex: none;
+  width: 15px; height: 15px;
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+}
+.legend-mark {
+  display: flex; align-items: center; justify-content: center;
+  background: #faf8f5;
+  font-size: 0.68rem; font-weight: 700; line-height: 1;
+}
+/* A circle where the card draws a circle. The repeat dots are the only
+   round key, and squaring them here would be a legend for a different
+   sheet. */
+.legend-swatch.round { border-radius: 50%; }
+
+/* The same X the card draws, at the same proportions, so the key and the
+   thing it describes are the same picture. */
+.legend-swatch.crossed { position: relative; }
+.legend-swatch.crossed::before,
+.legend-swatch.crossed::after {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 66%; height: 14%;
+  background: #1b1b1b;
+}
+.legend-swatch.crossed::before { transform: translate(-50%, -50%) rotate(45deg); }
+.legend-swatch.crossed::after  { transform: translate(-50%, -50%) rotate(-45deg); }
+/* A ring is drawn outside the chip as a box-shadow, set inline per row. It
+   needs room, or the key beside it sits on top of the ring: the shadow
+   takes no space of its own in the layout. */
+.legend-item { padding-left: 2px; }
+
+/* A divider, not a row: it has no chip, so it does not line up with the
+   keys under it and should not pretend to.
+
+   A heading is a SECTION by default — dark, ruled off — because that is
+   what nearly all of them are, and a new one added later should look like
+   its neighbours without anyone remembering a flag. Only the three bands
+   under "Colourway font colour" are subordinate, and they say so with
+   `.sub` below. */
+.legend-group {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.64rem; font-weight: 700;
+  letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--text);
+  line-height: 1.3;
+}
+/* Under a section, not beside it: lighter, or the three bands would
+   each look like the start of a new section. */
+.legend-group.sub { color: var(--muted); font-weight: 700; }
+
+.legend-label { font-size: 0.75rem; font-weight: 600; }
+.legend-note {
+  display: block; margin-top: 1px;
+  font-size: 0.72rem; color: var(--muted); line-height: 1.4;
 }
 
 /* The tick/cross gate on a tray chip, the same shape the colourway rows and
@@ -2491,11 +3276,12 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   pointer-events: none;
 }
 
-/* ---- A colourway in the wrong band for its channel ----
-   Between the rules is WHS 000, below the red rule is SY. A style that sells
-   through one channel only cannot take a colour in the other band — but one
-   may already be there, from before the channel was set or from the workbook.
-   Faded, not hidden: it is really there, and someone has to see it to move it. */
+/* ---- A colourway in a band its style does not sell through ----
+   This used to be the normal sight on a one-channel card: the band was drawn
+   and its colours struck out. It is not any more — a hidden band hands its
+   colours to the one standing in its place (byZone), so nothing is drawn in
+   a band the style cannot sell through. Kept as the backstop for a card that
+   somehow draws one anyway: faded and struck, never silently ordinary. */
 .sheet-colours li.off-channel { opacity: 0.38; }
 .sheet-colours li.off-channel .sheet-colour-name { text-decoration: line-through; }
 
@@ -2522,12 +3308,13 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    Proportions come from the workbook's own rows: a 12-row photo under a
    30pt number, a 57.75pt name (two lines at 10pt), then 30pt rows. */
 .pmx-grid {
-  display: grid; grid-template-columns: repeat(12, 1fr);
-  gap: 6mm 2mm; align-content: start;
+  display: grid; gap: 6mm 2mm; align-content: start;
+  /* On screen, as many columns as fit at 150px or wider, never more than
+     twelve. Fixed counts at 1500 / 1100 / 760px made a 1501px window twelve
+     columns of 112px, too narrow for the price rows below to be read at a
+     size anyone asked for. Print sets twelve again, as the workbook has. */
+  grid-template-columns: repeat(auto-fill, minmax(max(150px, calc((100% - 11 * 2mm) / 12)), 1fr));
 }
-@media (max-width: 1500px) { .pmx-grid { grid-template-columns: repeat(8, 1fr); } }
-@media (max-width: 1100px) { .pmx-grid { grid-template-columns: repeat(6, 1fr); } }
-@media (max-width: 760px)  { .pmx-grid { grid-template-columns: repeat(3, 1fr); } }
 
 .pmx-card {
   display: flex; flex-direction: column; gap: 3px;
@@ -2542,7 +3329,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   background: #fafafa; color: #c4c4c4; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
 }
-.pmx-photo img { width: 100%; height: 100%; object-fit: cover; }
+.pmx-photo img { width: 100%; height: 100%; object-fit: contain; }
+.pmx-photo:has(img) { background: #fff; }
 /* Two lines of name, always — the workbook gives the row 57.75pt whatever
    the name is, so the rows below it start at one height across a block. */
 .pmx-name {
@@ -2574,6 +3362,30 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 .pmx-row.note dd { text-align: center; }
 
+/* FAF / FAH: both words printed, the side PB marked ringed — her circle. */
+.pmx-finish dd {
+  display: flex; align-items: center; justify-content: flex-end; gap: 1px;
+}
+.pmx-side {
+  padding: 0 3px; border: 1.5px solid transparent; border-radius: 999px;
+  background: transparent; font: inherit; font-size: 0.7rem; font-weight: 700;
+  color: #b9b9b9; line-height: 1.25; cursor: default;
+}
+button.pmx-side { cursor: pointer; }
+button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
+.pmx-side.on { color: #1b1b1b; border-color: currentColor; font-weight: 800; }
+.pmx-slash { color: #d0d0d0; font-size: 0.7rem; }
+
+/* NO X/L as a switch: shown when set, a faint offer on hover when not. */
+.pmx-note-toggle {
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+  font: inherit; color: inherit; letter-spacing: inherit;
+}
+.pmx-row.note.empty .pmx-note-toggle { color: transparent; }
+.pmx-row.note.empty .pmx-note-toggle:hover,
+.pmx-row.note.empty .pmx-note-toggle:focus-visible { color: #d9b3b4; }
+.pmx-input::placeholder { color: #b9b9b9; }
+
 /* Frameless, like the TAG field: a bordered box on every row of every column
    of a mostly-unpriced sheet reads as hundreds of things to fill in. */
 .pmx-input {
@@ -2589,6 +3401,67 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   .pmx-grid { grid-template-columns: repeat(12, 1fr); }
   .pmx-card { break-inside: avoid; }
   .pmx-input { background: transparent !important; }
+  .pmx-side:not(.on), .pmx-slash { color: #9a9a9a; }
+}
+
+/* ---- The price rows, readable at a glance (4 Dec 2026) ----
+   On screen the rows under the name were 10px grey type pushed to the right,
+   and an unmarked FAF / FAH was light grey on white: nothing said it could be
+   pressed until the pointer happened to land on it. Now the figures are bold,
+   larger and centred on the column, and an unmarked side is a dashed pill —
+   an empty slot to circle — that firms up under the pointer; the marked side
+   is filled.
+
+   Centred on the column, not on what the label leaves: each row is three
+   tracks, label | figure | nothing, with the outer two equal. A typed figure
+   spans the row (the whole width takes the click) and its label sits over
+   the left edge; on a narrow column a long label is cut, never the figure.
+
+   Sizes follow the column's width (cqi): twelve columns still fit a 1500px
+   window, and a 2560px one is not left with small type in wide columns.
+   Screen only — print keeps the workbook's sizes above. The card becomes a
+   size container for that; the photo viewer inside it is portalled to the
+   body, so the containment does not trap its fixed overlay. */
+@media screen {
+  .pmx-card { container-type: inline-size; }
+  .pmx-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center; column-gap: 2px; min-height: 28px; padding: 2px;
+  }
+  .pmx-row.big { min-height: 32px; }
+  .pmx-row.note { min-height: 18px; }
+  .pmx-row > dt {
+    grid-row: 1; grid-column: 1; justify-self: start; min-width: 0; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: clamp(0.58rem, 6.8cqi, 0.78rem); color: #6e6e6e;
+  }
+  .pmx-row.empty dt { color: #ababab; }
+  .pmx-row > dd { grid-row: 1; grid-column: 2; min-width: 0; }
+  .pmx-row:not(.pmx-finish) > dd { grid-column: 1 / -1; }
+  .pmx-row:not(.pmx-finish):not(.note) > dt { position: relative; z-index: 1; pointer-events: none; }
+  .pmx-row:not(.note) dd {
+    text-align: center; color: #1b1b1b; font-weight: 800;
+    font-size: clamp(0.82rem, 9.5cqi, 1.25rem);
+  }
+  .pmx-row.note { font-size: clamp(0.62rem, 7cqi, 0.84rem); }
+
+  .pmx-input { text-align: center; line-height: 1.3; padding: 1px 2px; border-radius: 5px; }
+  .pmx-input:hover { background: #f1f1f1; }
+  .pmx-input:focus { background: #fff8c5; }
+  .pmx-input::placeholder { color: #c4c4c4; }
+
+  .pmx-finish dd { justify-content: center; gap: 3px; }
+  .pmx-side, .pmx-slash { font-size: clamp(0.66rem, 8.4cqi, 1rem); }
+  .pmx-side { padding: 0.1em 0.42em; font-weight: 800; color: #a3a3a3; }
+  button.pmx-side { transition: background-color .12s, border-color .12s, color .12s; }
+  button.pmx-side:not(.on) { border: 1.5px dashed #c4c4c4; background: #fff; color: #6b6b6b; }
+  button.pmx-side:not(.on):hover {
+    border-style: solid; border-color: #1b1b1b; background: #f2f2f2; color: #1b1b1b;
+  }
+  button.pmx-side:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
+  .pmx-side.on { background: #1b1b1b; border-color: #1b1b1b; color: #fff; }
+  button.pmx-side.on:hover { background: #474747; border-color: #474747; }
+  .pmx-slash { color: #c8c8c8; font-weight: 700; }
 }
 
 /* ---- The design sheets ----
@@ -2761,13 +3634,49 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 
 /* ---- NEED NEW PHOTO, on the style editor ----
    The same flag the Matrix layout raises, in the same red, above the picture
-   it is about. A readout here: the Matrix sets and clears it, and Show in
-   Matrix sits directly below. */
-.ed-needs-photo {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
-  margin: 0 0 8px; padding: 7px 10px; border-radius: 6px;
-  background: var(--chan-sy); color: #fff;
-  font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em;
+   it is about — and here it is also where it is set, per colour.
+
+   One row in both states, same height and same place, so switching colours
+   does not shuffle the photo up and down the panel. Off it is a question in
+   grey; on it is the Matrix's red band, which is what the printed sheet
+   shows, so the two screens say it the same way. */
+.ed-shot {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 8px; padding: 5px 6px 5px 10px; border-radius: 6px;
+  background: var(--inset); border: 1px solid var(--border, #ddd);
+  min-height: 34px;
+}
+.ed-shot-text {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 0.78rem; font-weight: 700; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ed-shot.on {
+  background: var(--chan-sy); border-color: #9c1f14;
+}
+.ed-shot.on .ed-shot-text {
+  color: #fff; font-weight: 800; letter-spacing: 0.05em;
+}
+/* Pushed to the right edge, which is where every other action on this panel
+   ends up, and kept off the text when the colour name is long. */
+.ed-shot-btn {
+  margin-left: auto; flex: 0 0 auto; cursor: pointer;
+  padding: 4px 12px; border-radius: 5px;
+  border: 1px solid var(--border, #ddd); background: #fff; color: var(--text);
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em;
+}
+.ed-shot-btn:hover:not(:disabled) { border-color: #9c1f14; color: #9c1f14; }
+.ed-shot.on .ed-shot-btn { border-color: #fff; }
+.ed-shot.on .ed-shot-btn:hover:not(:disabled) { background: #fff; color: #9c1f14; }
+.ed-shot-btn:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
+/* Nothing to write to yet — the colour was typed in this sitting and the
+   save has not created its row. Dimmed rather than removed, so the control
+   does not appear and vanish as colours are picked. */
+.ed-shot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* It is handed to a photographer on paper as often as read on screen. */
+@media print {
+  .ed-shot.on { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* The last three of the style code, at the right of a linked-season row.
@@ -2900,13 +3809,205 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 .ct-addpal button:hover { color: var(--text); }
 
+/* Which file the kilos come from, said on the page. A board of stated
+   figures with no statement of where they were stated is a rumour. */
+.ct-source { margin: 9px 0 0; font-size: 0.78rem; color: var(--muted); }
+.ct-source b { color: var(--text); font-weight: 600; }
+.ct-source span + span::before { content: ''; }
+.ct-headacts { display: flex; align-items: center; gap: 12px; }
+/* Amber, not red: a row to check is a question, not a failure. */
+.ct-qbtn {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: #FBF4E6; border: 1px solid #E3CB9B; color: #7A5B1F;
+  border-radius: 999px; padding: 8px 15px;
+  font-size: 0.85rem; font-weight: 600;
+  transition: background 0.14s var(--ease);
+}
+.ct-qbtn:hover { background: #F6E9CE; }
+
+/* The file's own figures, in the panel but never as inputs. */
+.ct-stated dl { margin: 0; display: grid; gap: 9px; }
+.ct-stated dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.ct-stated dt { font-size: 0.8rem; color: var(--muted); }
+.ct-stated dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.ct-stated dd em {
+  font-style: normal; font-weight: 400; font-size: 0.72rem;
+  color: var(--muted); margin-left: 6px;
+}
+.ct-stated .ct-foot { margin: 13px 0 0; font-size: 0.72rem; color: var(--muted); }
+
+/* The review queue. Tall lists scroll the backdrop, not the dialog, so a
+   long queue reads as one page. */
+.dialog-backdrop.rev-back { align-items: flex-start; overflow-y: auto; padding: 40px 16px; }
+.rev-dialog { position: relative; max-width: 680px; }
+.rev-intro { margin: 0 0 18px; font-size: 0.9rem; }
+.rev-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rev-item {
+  border: 1px solid var(--border); border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm); padding: 12px 14px;
+}
+.rev-error { border-left-color: var(--danger); }
+.rev-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.rev-head b { font-size: 0.96rem; }
+.rev-why { font-size: 0.78rem; color: var(--muted); }
+.rev-loc {
+  margin-left: auto; font-size: 0.72rem; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rev-note { margin: 7px 0 0; font-size: 0.82rem; color: var(--muted); }
+.rev-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.btn-small { padding: 7px 13px; font-size: 0.84rem; }
+.rev-pick { margin-top: 11px; }
+.rev-pick ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.rev-pick li { border-bottom: 1px solid var(--border); }
+.rev-pick li button {
+  display: block; width: 100%; text-align: left; background: none; border: none;
+  padding: 8px 4px; font-size: 0.9rem; font-weight: 600;
+}
+.rev-pick li button:hover { color: var(--green-deep); }
+
+/* Three readings of one board. A segmented control, because they are
+   mutually exclusive views of the same colours, not filters that stack. */
+.ct-group { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.ct-group button {
+  background: var(--card); border: none; padding: 8px 14px;
+  font-size: 0.85rem; font-weight: 600; color: var(--muted);
+}
+.ct-group button + button { border-left: 1px solid var(--border); }
+.ct-group button:hover { background: var(--inset); color: var(--text); }
+.ct-group button.on { background: var(--green-deep); color: #fff; }
+.ct-season { width: auto; padding: 8px 10px; font-weight: 600; }
+.ct-chbtn {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: #EDF4F0; border: 1px solid #BBD4C7; color: var(--green-deep);
+  border-radius: 999px; padding: 8px 15px; font-size: 0.85rem; font-weight: 600;
+  transition: background 0.14s var(--ease);
+}
+.ct-chbtn:hover { background: #E2EEE8; }
+.ct-count {
+  font-family: var(--font); font-size: 0.72rem; font-weight: 600;
+  color: var(--muted); vertical-align: 3px; margin-left: 7px;
+}
+.ct-secnote { margin: -6px 0 12px; font-size: 0.78rem; color: var(--muted); }
+/* A colour an open change would move: a dashed ring, so it reads as
+   provisional rather than as a state of the yarn. */
+.ct-changed { outline: 2px dashed var(--green-deep); outline-offset: 2px; }
+
+.ct-after { margin: 12px 0 0; font-size: 0.82rem; }
+.ct-after em { font-style: normal; color: var(--muted); }
+.ct-subs label { display: grid; gap: 5px; font-size: 0.82rem; color: var(--muted); margin-bottom: 10px; }
+.ct-candlist, .ct-cwlist { list-style: none; margin: 0; padding: 0; }
+.ct-candlist li { border-bottom: 1px solid var(--border); }
+.ct-candlist li button {
+  display: flex; justify-content: space-between; gap: 10px; align-items: baseline;
+  width: 100%; background: none; border: none; padding: 9px 2px;
+  font-size: 0.9rem; font-weight: 600; text-align: left;
+}
+.ct-candlist li button:disabled { opacity: 0.45; }
+.ct-candlist li button:not(:disabled):hover { color: var(--green-deep); }
+.ct-candlist i, .ct-swap i {
+  font-style: normal; font-weight: 400; font-size: 0.78rem; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ct-cwlist li { border-bottom: 1px solid var(--border); padding: 8px 0; }
+.ct-cwrow { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+.ct-cwrow span { font-size: 0.86rem; }
+.ct-cwrow i { font-style: normal; color: var(--muted); font-size: 0.76rem; }
+.ct-proposed {
+  margin: 6px 0 0; font-size: 0.8rem; color: var(--green-deep);
+  display: flex; gap: 8px; align-items: baseline; justify-content: space-between;
+}
+.ct-swap { margin-top: 8px; }
+.ct-swap ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.ct-swap li button {
+  display: flex; justify-content: space-between; gap: 10px; width: 100%;
+  background: none; border: none; border-bottom: 1px solid var(--border);
+  padding: 7px 2px; font-size: 0.86rem; font-weight: 600; text-align: left;
+}
+.ct-swap li button:hover { color: var(--green-deep); }
+
+.chg-head {
+  margin: 18px 0 10px; font-size: 0.74rem; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--muted);
+}
+.chg-nums { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 14px; align-items: baseline; }
+.chg-av { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chg-av b { color: var(--text); }
+.chg-av b.short { color: var(--danger); }
+.chg-nums em { font-style: normal; font-size: 0.78rem; color: var(--green-deep); }
+.chg-nums em.chg-nokg { color: var(--muted); }
+.chg-foot { margin-top: 18px; }
+.chg-foot .btn { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+.chg-hist { list-style: none; margin: 14px 0 0; padding: 0; font-size: 0.82rem; }
+.chg-hist li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.chg-hist i { font-style: normal; color: var(--muted); }
+
+/* CSAT — the Color Sequence Adjustment Table. A desk, not a form: the
+   cards are moved with the pointer and the layout saves itself. */
+.ct-chbtn.on { background: var(--green-deep); border-color: var(--green-deep); color: #fff; }
+.csat { margin-top: 4px; }
+.csat-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.csat-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; }
+.csat-tabs button {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--inset); border: 1px solid var(--border);
+  border-radius: 999px; padding: 7px 14px; font-size: 0.85rem; font-weight: 600;
+  color: var(--muted);
+}
+.csat-tabs button:hover { color: var(--text); }
+.csat-tabs button.on { background: var(--card); color: var(--text); border-color: var(--primary); }
+.csat-tabs i { font-style: normal; font-size: 0.72rem; opacity: 0.7; }
+.csat-new { padding: 7px 10px !important; }
+.csat-title { max-width: 230px; }
+.csat-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.csat-add .input { width: 240px; }
+.csat-add ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.csat-add li button {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+  padding: 6px 12px; font-size: 0.82rem; font-weight: 600;
+}
+.csat-add li button:hover { border-color: var(--green-deep); color: var(--green-deep); }
+.csat-add li i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.12); }
+.csat-saved { margin-left: auto; font-size: 0.76rem; color: var(--muted); }
+.csat-area {
+  position: relative; min-height: 70vh;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--inset);
+  background-image: radial-gradient(rgba(42, 40, 34, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  overflow: hidden;
+  touch-action: none;           /* a drag is a drag, not a scroll */
+}
+.csat-hint { position: absolute; inset: 24px auto auto 24px; max-width: 420px; }
+.csat-card {
+  position: absolute; width: 120px; cursor: grab;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow);
+  padding: 8px; user-select: none;
+}
+.csat-card.dragging { cursor: grabbing; box-shadow: var(--shadow-lift); z-index: 5; }
+.csat-chip { display: block; height: 54px; border-radius: 7px; border: 1px solid rgba(0,0,0,0.1); }
+.csat-name { display: block; margin-top: 7px; font-size: 0.68rem; font-weight: 600; line-height: 1.25; }
+.csat-av {
+  display: block; margin-top: 3px; font-size: 0.68rem; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.csat-x {
+  position: absolute; top: 4px; right: 4px; width: 20px; height: 20px;
+  display: grid; place-items: center; border: none; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.86); color: var(--muted); opacity: 0;
+}
+.csat-card:hover .csat-x { opacity: 1; }
+.csat-x:hover { color: var(--danger); }
+
 .ct-split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
 .ct-section { margin-bottom: 30px; border-radius: var(--radius); }
 .ct-section h3 { margin: 0 0 12px; font-family: var(--display); font-size: 1.35rem; font-weight: 600; }
 /* A section lights up while a dragged swatch is over it. */
 .ct-section.ct-dropping {
-  background: rgba(47, 107, 92, 0.05);
-  outline: 2px dashed rgba(47, 107, 92, 0.5); outline-offset: 8px;
+  background: rgba(var(--accent-rgb), 0.05);
+  outline: 2px dashed rgba(var(--accent-rgb), 0.5); outline-offset: 8px;
 }
 .ct-section.ct-dropping h3 { color: var(--green-deep); }
 .ct-grid {
@@ -3016,3 +4117,1139 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   .ct-split { grid-template-columns: 1fr; }
   .ct-detail { order: -1; position: static; }
 }
+
+/* ============ The column filter on the Attributes grid ============
+   The spreadsheet's funnel: sort, search, tick what to keep. Shaped after
+   the workbook the Matrix replaces, because that is the one place the team
+   already knows how to narrow a column down. */
+.colf-head {
+  display: inline-flex; align-items: center; gap: 5px;
+  /* The header cell centres its text; the funnel rides with it rather than
+     being pinned to the cell's right edge, where a short label would leave
+     it floating a long way from the word it belongs to. */
+  max-width: 100%;
+}
+.chk-grid thead .chk-style .colf-head { justify-content: flex-start; }
+
+.colf { position: relative; display: inline-flex; flex: none; }
+.colf-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 19px; height: 19px; padding: 0;
+  border: 1px solid transparent; border-radius: 5px;
+  background: transparent; color: #a0a0a0; cursor: pointer;
+}
+.colf-btn:hover { color: var(--text); background: rgba(63, 67, 69, 0.09); }
+.colf-btn:focus-visible { outline: 2px solid var(--green-deep, #2f6b5c); outline-offset: 1px; }
+/* A column that is filtering, or sorting, says so without being opened —
+   a hidden filter is how a spreadsheet lies to you. */
+.colf-btn.on, .colf-btn.sorted { color: var(--green-deep, #2f6b5c); }
+.colf-btn.on { background: #e3ede5; border-color: #bcd4c2; }
+
+/* Fixed, not absolute: the grid scrolls sideways inside .chk-scroll, and
+   overflow-x:auto makes that a scroll box on both axes — a panel inside the
+   header would be clipped by it with no way out. Positioned from the
+   button's rect instead, and moved with it on scroll. */
+.colf-panel {
+  position: fixed; z-index: 60;
+  background: #fff; border: 1.5px solid var(--border); border-radius: 10px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.17);
+  padding: 8px; font-weight: 400; letter-spacing: 0;
+  text-align: left; text-transform: none; font-size: 0.82rem;
+}
+
+/* What the bar is matching this column on, when ticks cannot draw it:
+   "every yarn with cotton in it" is a question, not a set. Named at
+   the top of the panel, because a funnel that looked clean while the
+   grid was short would be the filter nobody can find. */
+.colf-held {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 7px 9px; margin-bottom: 6px;
+  border-radius: 7px; background: var(--inset);
+  font-size: 0.78rem; color: var(--text);
+}
+.colf-held span { overflow: hidden; text-overflow: ellipsis; }
+.colf-held .colf-link { margin-left: auto; white-space: nowrap; }
+.colf-sorts { display: flex; gap: 5px; }
+.colf-sort {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 5px 6px; border: 1.5px solid var(--border); border-radius: 7px;
+  background: #fff; font: inherit; font-size: 0.74rem; font-weight: 600;
+  color: var(--text); cursor: pointer; white-space: nowrap;
+}
+.colf-sort:hover { border-color: #9a9a9a; }
+.colf-sort.on { background: #e3ede5; border-color: var(--green-deep, #2f6b5c); color: var(--green-deep, #2f6b5c); }
+
+.colf-find {
+  display: flex; align-items: center; gap: 5px;
+  margin-top: 7px; padding: 4px 6px;
+  border: 1.5px solid var(--border); border-radius: 7px; color: var(--muted);
+}
+.colf-find:focus-within { border-color: var(--green-deep, #2f6b5c); }
+.colf-find-input {
+  flex: 1; min-width: 0; border: 0; background: transparent; outline: none;
+  font: inherit; font-size: 0.76rem; color: var(--text);
+}
+.colf-find-clear {
+  flex: none; display: inline-flex; padding: 2px; border: 0; border-radius: 4px;
+  background: none; color: var(--muted); cursor: pointer;
+}
+.colf-find-clear:hover { color: var(--text); background: rgba(63, 67, 69, 0.1); }
+
+.colf-bar {
+  display: flex; align-items: center; gap: 8px;
+  margin: 7px 2px 4px; font-size: 0.72rem; color: var(--muted);
+}
+.colf-link {
+  border: 0; background: none; padding: 0; font: inherit; font-size: 0.72rem;
+  font-weight: 700; color: var(--green-deep, #2f6b5c); cursor: pointer;
+}
+.colf-link:hover { text-decoration: underline; }
+.colf-link:disabled { color: #bbb; cursor: default; text-decoration: none; }
+.colf-n { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* Capped and scrolled — a yarn column has hundreds of values and the panel
+   still has to fit on the screen it opened over. */
+.colf-list {
+  list-style: none; margin: 0; padding: 0;
+  max-height: 232px; overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+.colf-row {
+  display: flex; align-items: flex-start; gap: 7px;
+  padding: 4px 3px; cursor: pointer; border-radius: 5px;
+}
+.colf-row:hover { background: rgba(63, 67, 69, 0.07); }
+.colf-tick {
+  flex: none; width: 15px; height: 15px; margin-top: 1px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid #CCC7BE; border-radius: 4px; background: #fff; color: #fff;
+}
+.colf-tick.on { background: var(--green-deep, #2f6b5c); border-color: var(--green-deep, #2f6b5c); }
+/* The real checkbox is kept in the DOM and only visually hidden, so the row
+   stays a checkbox to a screen reader and to the keyboard. */
+.colf-row:focus-within .colf-tick { outline: 2px solid var(--green-deep, #2f6b5c); outline-offset: 1px; }
+.colf-val { min-width: 0; font-size: 0.76rem; line-height: 1.35; overflow-wrap: anywhere; }
+.colf-val.blank { color: var(--muted); font-style: italic; }
+.colf-none { padding: 8px 3px; font-size: 0.74rem; color: var(--muted); }
+
+.colf-reset {
+  width: 100%; margin-top: 7px; padding: 5px;
+  border: 1.5px solid var(--border); border-radius: 7px; background: #fff;
+  font: inherit; font-size: 0.74rem; font-weight: 600; color: var(--text); cursor: pointer;
+}
+.colf-reset:hover { border-color: #9a9a9a; }
+
+/* Said above the grid as well as on each funnel: with thirteen columns
+   scrolling sideways, the one that is filtering can be off screen. */
+.colf-applied {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 10px; padding: 7px 10px;
+  background: #e3ede5; border: 1px solid #bcd4c2; border-radius: 8px;
+  font-size: 0.78rem; color: var(--green-deep, #2f6b5c);
+}
+.colf-applied .btn-chip { margin-left: auto; }
+.colf-empty { margin: 0 0 10px; }
+
+/* A working control, not part of the sheet. */
+@media print { .colf, .colf-panel, .colf-applied { display: none !important; } }
+
+/* ---- Sold through, in the channel's own colours ----
+   A filled circle rather than a ticked square: red is SY and pink is 000
+   everywhere else — the Matrix number cell, the two repeat circles above a
+   card's photo — and this is the screen where that fact is set, so it is
+   drawn the way it will be read. The tick is dropped because it only ever
+   said "on", which the label beside it already says.
+
+   Written with both classes so these beat `.check input:checked + .box`
+   whatever order the file ends up in; equal specificity would leave it to
+   source order. The two hexes are the same --chan-* the cards use. */
+.check.check-sy .box, .check.check-whs .box { border-radius: 50%; }
+.check.check-sy:hover .box  { border-color: #9c1f14; }
+.check.check-whs:hover .box { border-color: #a63cb0; }
+.check.check-sy input:checked + .box {
+  background: var(--chan-sy); border-color: #9c1f14;
+}
+.check.check-whs input:checked + .box {
+  background: var(--chan-000); border-color: #a63cb0;
+}
+
+/* A band heading carries two things — which band it is, and what that band
+   holds. Uppercasing both would make the second unreadable at this size, so
+   the sub-line is set plainly underneath. */
+.legend-group-note {
+  display: block; margin-top: 2px;
+  font-size: 0.7rem; font-weight: 400;
+  letter-spacing: 0; text-transform: none;
+  color: var(--muted); line-height: 1.4;
+}
+
+/* A section followed straight by its first sub-heading needs less air
+   between them than between a section and the one before it. */
+.legend-group + .legend-group.sub { margin-top: 7px; }
+
+/* Two band names sharing one set of keys. The "&" sits on its own line
+   between them so the pair reads as one heading rather than as a heading
+   with a stray character in it. Not --border: at #E6E2DA on a white panel
+   it reads as a smudge rather than a word. */
+.legend-group-amp {
+  display: block;
+  margin: 1px 0;
+  font-weight: 400; letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* ---- A colourway's own channel ----
+   Beside Remove on the colourway head. Smaller than the style-level Sold
+   through boxes on purpose: this is the exception to what the style says,
+   not a second place to say the same thing. */
+.cw-chan { display: flex; align-items: center; gap: 12px; margin-left: 6px; }
+.cw-chan-label {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;
+  text-transform: uppercase; color: var(--muted);
+}
+.cw-chan .check { font-size: 0.86rem; gap: 7px; }
+.cw-chan .check .box { width: 19px; height: 19px; }
+
+/* Shut, not merely dimmed: a colour cannot sell somewhere the garment does
+   not, so the box refuses the click as well as looking like it would. The
+   tick it already holds still shows — a style narrowed to one channel after
+   its colours were set should read as the contradiction it is, not quietly
+   lose what it said. */
+.check.is-off { cursor: default; opacity: 0.4; }
+/* A box that is disabled because it is SETTLED, not because it is barred.
+   A colour of a one-channel style sells on that channel and there is no
+   exception to record, so its box is ticked and fixed. Fading a TICKED box
+   to 0.4 reads as "off and unavailable", which is the opposite of what it
+   means, so a disabled box that is on keeps its weight and only loses the
+   pointer. (:has is the test for "this one is ticked"; where it is not
+   supported the box merely looks faded, which is cosmetic.) */
+.check.is-off:has(input:checked) { opacity: 1; }
+.check.is-off .box { border-color: #CCC7BE; }
+.check.is-off:hover .box { border-color: #CCC7BE; }
+
+/* ---- SY-AV: one picture per COLOUR ----
+   Columns are styles, in the Matrix sheet's own order and numbering, so a
+   column here is the same column there. Down each column are that style's
+   SY colours, one framed photo each.
+
+   Laid out as columns of fixed-height cells rather than as a table: the
+   columns have different numbers of colours, and every cell is the same
+   height, so the rows line up across the sheet without a single row having
+   to know about its neighbours. It scrolls sideways — a season runs to
+   sixty styles and no screen is sixty columns wide. */
+/* WRAPS, never scrolls sideways. It used to be one flex row with
+   overflow-x: auto, so a collection of 43 styles ran off the right of
+   the screen and had to be dragged — and a scrollbar inside a card is
+   a second thing to scroll on a page that already scrolls. Styles that
+   do not fit go on to the next row instead.
+
+   A GRID, not wrapping flex, because the rows have to be REAL. Wrapped
+   flex rows exist only as a result — nothing can be said about one, and
+   every style in it is a different height, so a rule under each would
+   come out as a row of ticks at nine different heights. Grid rows
+   stretch their items to a common height, so a line under each group
+   lands at the same place and reads as one line across the row. */
+.sy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 132px);
+  gap: 18px 10px;
+}
+/* One style: its number, and the column or columns its colours need.
+   It spans as many tracks as it has columns, which is what keeps a
+   two-column style sitting on the grid rather than beside it. */
+.sy-group {
+  grid-column: span var(--lanes, 1);
+  display: flex; flex-direction: column; gap: 8px;
+  /* The row's rule. Drawn per group, read as one line. */
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+/* Every row is ruled, the last one included. Taking the rule off the
+   LAST GROUP is not the same as taking it off the last ROW — how many
+   groups share that row depends on the window width — and it came out
+   as a line under all of the last row but its final column, which
+   reads as a bug rather than as a finished block. */
+.sy-lanes { display: flex; align-items: flex-start; gap: 10px; }
+.sy-col {
+  flex: 0 0 132px; display: flex; flex-direction: column; gap: 8px;
+  min-width: 0;
+}
+/* The sheet's own number for the style. Over the WHOLE group, so a
+   style whose colours run into a second column is read as one style
+   and not as two that happen to share a number. */
+.sy-num {
+  text-align: center; font-weight: 800; font-size: 0.9rem;
+  padding-bottom: 4px; border-bottom: 1px solid var(--border);
+}
+/* ---- Arranging the availability sheets ----
+   The number strip is the drag handle, and the only one. Everything under
+   it is a photograph that opens on a click and a style that opens on a
+   double-click; making the frame draggable would start a drag out of both
+   and hand the browser the picture as the thing being dragged.
+
+   Shoot gets none of this: it shows the Matrix Master's numbers, and a
+   card dragged into a place its number denies is a sheet arguing with
+   itself. No handle is rendered there, so there is nothing to style off. */
+.sy-num[draggable="true"] {
+  position: relative; cursor: grab; user-select: none;
+}
+.sy-grip {
+  position: absolute; top: 50%; right: 2px; transform: translateY(-60%);
+  color: #999;
+  opacity: 0; transition: opacity 120ms ease;
+  pointer-events: none;
+}
+.sy-num[draggable="true"]:hover .sy-grip { opacity: 1; }
+.sy-group.dragging { opacity: 0.4; }
+.sy-group.dragging .sy-num { cursor: grabbing; }
+/* The style the drop would land on. An outline, like the Home boards:
+   nothing in the row shifts a pixel as the pointer crosses it, which on a
+   grid of 132px columns would otherwise look like the sheet reflowing. */
+.sy-group.is-over {
+  outline: 2.5px dashed rgba(var(--accent-rgb), 0.6);
+  outline-offset: 3px;
+}
+@media print { .sy-grip { display: none; } }
+.sy-cell { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+/* A button, not a figure with a button in it: the whole frame is the hit
+   target, because an empty one is mostly empty space and a 20px camera in
+   the middle of it would be a worse thing to aim at than the frame. */
+/* The same frame as a Matrix card's photo, cell-sized. The frame opens the
+   style on a double-click; the button inside it takes the picture. Not one
+   control doing both — a single click on a photo throwing up a file dialog
+   is a dialog nobody asked for. */
+.sy-shot {
+  position: relative;
+  display: block; width: 100%; aspect-ratio: 3 / 3.4;
+  border: 1px solid #ccc; border-radius: 2px;
+  background: #fafafa; overflow: hidden;
+}
+.sy-shot.can-open { cursor: pointer; }
+/* A frame with a photo in it opens the photo, and says so. */
+.sy-shot.can-open:has(img), .pmx-photo.can-open:has(img) { cursor: zoom-in; }
+.sy-shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sy-shot:has(img) { background: #fff; }
+.sy-empty {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  color: #bbb;
+}
+.sy-cell figcaption {
+  display: flex; flex-direction: column; gap: 1px;
+  font-size: 0.64rem; line-height: 1.25; text-align: center;
+}
+.sy-style { font-weight: 800; text-transform: uppercase; }
+.sy-color { color: var(--muted); text-transform: uppercase; }
+/* A colour nobody has settled on. The SAME yellow as a colourway row
+   marked by hand on a Matrix card (--lit-yellow), because it is the
+   same thing being said — not final — and a second yellow would be a
+   second meaning to learn. Tunable with the rest of the palette.
+
+   Full black on it, not --muted: --muted on yellow is the one pairing
+   here that fails to carry, and the point of the mark is to be seen.
+   Drawn tight to the text rather than across the cell, so it reads as
+   a highlighter over the name and not as a filled row. */
+.sy-color.tbd {
+  background: var(--lit-yellow); color: #111; font-weight: 700;
+  padding: 0 4px; border-radius: 2px;
+  /* Hug the words. The caption is a flex column, so every child is
+     stretched to the full 132px of the cell unless told otherwise —
+     and `display: inline` cannot say it, because a flex item is
+     blockified whatever its display says. `align-self` is what a flex
+     item has instead, and it shrinks the box to its own content. */
+  align-self: center;
+}
+/* It is the sheet, so it prints — and a printer drops backgrounds
+   unless told not to, which would leave the name in plain black. */
+@media print {
+  .sy-color.tbd { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+/* Shown only when the colour's channel is blank, and never styled to look
+   like the channel badges — this is the absence of an answer, not one. */
+.sy-unsaid {
+  font-size: 0.58rem; font-style: italic; color: #a08a4a;
+}
+
+/* ---- What it is knitted in, over the foot of the photograph ----
+   The workbook has always written these across the bottom of the
+   picture, and they are read by scanning a row rather than by reading a
+   card, so they stay there instead of joining the caption underneath.
+
+   Inside the frame, not straddling its edge: the frame clips its
+   contents so the rounded corner holds, and a badge hanging out of it
+   would also hang over the caption of the colour below.
+
+   Stacked, yarn above weight, which is the order the sheet is read in —
+   what it is, then how heavy. */
+.sy-badges {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  max-width: calc(100% - 8px);
+  /* A label, not a control. The frame underneath opens the photo on a
+     click and the style on a double-click, and a badge that swallowed
+     either would be a dead spot in the middle of the target. */
+  pointer-events: none;
+}
+.sy-badge {
+  padding: 1px 6px; border-radius: 2px;
+  font-size: 0.55rem; font-weight: 800; letter-spacing: 0.04em;
+  line-height: 1.5; white-space: nowrap; text-transform: uppercase;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+/* MERCER and GRASSY. A white box over the picture, as the workbook
+   draws it — and COTTON is not drawn at all: it is a thousand of the
+   sixteen hundred styles, and a badge on nearly every photograph saying
+   what nearly every photograph already says would stop the other two
+   standing out, which is the only reason any of them is there. */
+.sy-badge.yarn { background: #fff; color: #111; border: 1px solid #111; }
+/* The two weights, in the workbook's own colours, because these are
+   compared down a column rather than read one at a time and the colour
+   is what carries that. */
+.sy-badge.chunky {
+  background: #29c5f6; color: #111; border: 1px solid rgba(0, 0, 0, 0.22);
+}
+.sy-badge.ply {
+  background: #c9a6e0; color: #111; border: 1px solid rgba(0, 0, 0, 0.22);
+}
+/* These ARE the sheet, so they go on paper with it — and a printer
+   drops background colour unless it is told not to, which would leave
+   CHUNKY and 1 PLY as two identical grey words. Fixed colours, not
+   theme ones, because the printed sheet is read beside the workbook it
+   replaces. */
+@media print {
+  .sy-badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ---- "Add photo", on hover ----
+   Three sheets draw the same control over a photo frame: the Matrix card
+   (.sheet-photo-add), the Pricing Matrix (.pmx-photo-add) and SY-AV
+   (.sy-add). Written once here for the two new ones so they cannot drift
+   from each other; the Matrix card keeps its own rule because its frame is
+   twice the size and the button is sized for it.
+
+   Hidden until the frame is hovered, and shown on keyboard focus as well —
+   a control that only exists under a pointer cannot be reached by tab. */
+.pmx-photo, .sy-shot { position: relative; }
+.pmx-photo-file { display: none; }
+.pmx-photo-add, .sy-add {
+  position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  /* The Pricing Matrix runs twelve cards across a page, so the narrowest
+     frame is about 118px. The pill clips inside the frame rather than
+     pushing out of it. */
+  max-width: calc(100% - 8px); overflow: hidden;
+  padding: 3px 8px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #1b1b1b; background: rgba(27, 27, 27, 0.88); color: #fff;
+  font: inherit; font-size: 0.62rem; font-weight: 700;
+  opacity: 0; transition: opacity 120ms ease;
+}
+/* Up at the top on the availability sheets, where the Pricing Matrix
+   keeps it at the foot: the foot of these frames carries the yarn and
+   weight badges, and the two drawn over each other would make the badge
+   unreadable exactly when the pointer is on the cell. */
+.sy-shot .sy-add { top: 6px; bottom: auto; }
+.pmx-photo:hover .pmx-photo-add, .pmx-photo-add:focus-visible,
+.sy-shot:hover .sy-add, .sy-add:focus-visible { opacity: 1; }
+.pmx-photo-add:hover, .sy-add:hover { background: #1b1b1b; }
+/* Full strength while uploading: it is reporting, not unavailable. */
+.pmx-photo-add:disabled, .sy-add:disabled {
+  opacity: 1; cursor: default; background: #6b6b6b;
+}
+
+/* Nothing here belongs on paper. */
+@media print {
+  .pmx-photo-add, .sy-add { display: none !important; }
+}
+
+/* ================= The photo, opened =================
+   Two stages, from PhotoViewer.jsx: the whole photo over the sheet, and then
+   the photo over everything. Above the toasts (z 100) on purpose — while
+   somebody is looking at a garment, nothing else on the glass matters. */
+.pv-back {
+  position: fixed; inset: 0; z-index: 110;
+  background: rgba(24, 22, 18, 0.62);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center; padding: 36px;
+}
+.pv-box {
+  margin: 0; position: relative;
+  display: flex; flex-direction: column; gap: 12px; align-items: center;
+  max-width: min(960px, 88vw);
+}
+/* max-height, not a shape: whatever the file is — a tall single shot or a
+   front-and-back pair twice as wide as it is high — all of it is on screen
+   and none of it is stretched. */
+.pv-shot {
+  display: block; max-width: 100%; max-height: 78vh;
+  width: auto; height: auto; object-fit: contain;
+  background: #fff; border-radius: 12px;
+  box-shadow: 0 30px 80px rgba(16, 14, 10, 0.45);
+  cursor: zoom-in;
+}
+.pv-box figcaption {
+  color: #fff; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.04em;
+  text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.pv-close {
+  position: absolute; top: -14px; right: -14px;
+  width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(24, 22, 18, 0.92); color: #fff;
+}
+.pv-close:hover { background: #1b1b1b; }
+
+/* ---- Filling the screen ----
+   Black rather than the backdrop's wash: at this size the screen is the
+   lightbox, and a garment is judged against nothing. */
+.pv-full { position: fixed; inset: 0; z-index: 120; background: #0d0c0b; }
+.pv-stage { position: absolute; inset: 0; overflow: auto; touch-action: none; }
+.pv-stage.is-zoomed { cursor: grab; }
+.pv-stage.is-dragging { cursor: grabbing; }
+/* Sized from the zoom in JS as a multiple of the stage, with the photo
+   contained inside it. At 100% that is the whole photo on the glass. */
+.pv-canvas { display: flex; align-items: center; justify-content: center; }
+.pv-canvas img {
+  width: 100%; height: 100%; object-fit: contain; user-select: none;
+}
+.pv-bar {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 6px;
+  border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 22, 18, 0.86);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.pv-btn, .pv-at {
+  display: flex; align-items: center; justify-content: center;
+  height: 30px; min-width: 30px; padding: 0 9px; border-radius: 999px;
+  border: 0; background: transparent; color: #fff; cursor: pointer;
+  font: inherit; font-size: 0.78rem; font-weight: 700;
+}
+.pv-btn:hover:not(:disabled), .pv-at:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.pv-btn:disabled, .pv-at:disabled { opacity: 0.4; cursor: default; }
+.pv-label {
+  max-width: 42vw; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; padding: 0 10px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em;
+}
+
+/* Nothing here belongs on paper. */
+@media print {
+  .pv-back, .pv-full { display: none !important; }
+}
+
+/* ---- Adjusting the key's colours ----
+   The gear turns the key into the list of colours it is a key TO: same
+   rows, same words, a picker where the chip was. The team tunes what the
+   workbook handed us — its light pink is 1.87:1 on white — without
+   waiting for a release (palette.js). */
+.legend-bar { display: flex; align-items: center; background: var(--band, #ece7e1); }
+.legend-bar .legend-head { flex: 1; }
+.legend-gear, .legend-shut {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; margin-right: 4px; border-radius: 8px;
+  border: 0; background: transparent; color: var(--text); cursor: pointer;
+}
+.legend-gear:hover, .legend-shut:hover { background: rgba(63, 67, 69, 0.14); }
+.legend-gear.on { background: var(--text); color: #fff; }
+/* Something has been moved off its default — said on the closed panel too,
+   because a tuning nobody can see is a tuning nobody can put back. */
+.legend-gear-dot {
+  position: absolute; top: 4px; right: 4px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--chan-sy, #EA3323);
+}
+.legend-gear.on .legend-gear-dot { box-shadow: 0 0 0 1.5px var(--text); }
+
+.legend-tune .legend-block { padding: 5px 0; }
+.legend-tune-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 2px 0 2px 9px; cursor: pointer;
+}
+/* The native picker, chip-shaped: the swatch it replaces is 12px, and a
+   control that looks like the thing it edits needs no label of its own. */
+.legend-tune-dab {
+  width: 26px; height: 18px; padding: 0; flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px;
+  background: none; cursor: pointer;
+}
+.legend-tune-dab::-webkit-color-swatch-wrapper { padding: 1px; }
+.legend-tune-dab::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.legend-tune-dab::-moz-color-swatch { border: 0; border-radius: 3px; }
+.legend-tune-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%; flex: none;
+  border: 1px solid var(--border); background: #fff; color: #6b6b6b;
+  cursor: pointer;
+}
+.legend-tune-back:hover { border-color: #6b6b6b; color: #1b1b1b; }
+.legend-tune-all { margin: 8px 0 2px 9px; }
+
+/* A key is read on paper; a picker is not. */
+@media print {
+  .legend-gear, .legend-shut, .legend-tune { display: none !important; }
+}
+
+/* ================= Release Plan (pages/ReleasePlan.jsx) ================= */
+.rp-source { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.rp-sheet { flex: 1 1 320px; min-width: 0; }
+.rp-source a.btn { text-decoration: none; }
+.rp-sources { list-style: none; margin: 0; padding: 0; flex: 1 1 320px; display: grid; gap: 4px; font-size: 0.92rem; color: var(--muted); }
+.rp-sources b { display: inline-block; min-width: 72px; color: var(--text); font-weight: 600; }
+.rp-sources a { color: var(--green-deep); }
+.rp-name-rel { font-weight: 600; font-size: 0.95rem; }
+.rp-from { color: var(--muted); font-size: 0.72rem; }
+.rp-status { margin: 12px 0 0; color: var(--muted); font-size: 0.92rem; }
+.rp-error { color: var(--danger); }
+.rp-spin { animation: rp-spin 0.9s linear infinite; }
+@keyframes rp-spin { to { transform: rotate(360deg); } }
+.rp-group { font-family: var(--display); font-weight: 500; font-size: 1.15rem; margin: 30px 4px 0; color: var(--muted); }
+.rp-release { margin-top: 18px; }
+/* One tab per release. The strip scrolls sideways on its own, so the page
+   never does, however many Saturdays a season has. */
+.rp-tabs { display: flex; gap: 8px; overflow-x: auto; margin-top: 18px; padding: 2px 2px 10px; scrollbar-width: thin; }
+.rp-tabbtn { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; row-gap: 2px; width: 168px; padding: 9px 12px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: inherit; cursor: pointer; transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease); }
+.rp-tabbtn:hover { border-color: var(--border-strong); }
+.rp-tabbtn:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rp-tabbtn.on { border-color: var(--green-deep); box-shadow: inset 0 -3px 0 var(--green-deep); }
+.rp-tabdate { white-space: nowrap; font-family: var(--display); font-size: 1.02rem; font-weight: 500; }
+.rp-tabcount { grid-column: 2; grid-row: 1; justify-self: end; font-size: 0.75rem; font-weight: 600; color: var(--muted); background: var(--inset); border-radius: 999px; padding: 1px 8px; }
+.rp-tabname { grid-column: 1 / -1; font-size: 0.74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-tabbtn.is-tbd .rp-tabdate::after { content: " TBD"; font-family: inherit; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
+.rp-tabbtn.is-cancelled { opacity: 0.55; }
+.rp-tabbtn.is-cancelled .rp-tabdate { text-decoration: line-through; }
+.rp-release.is-cancelled { opacity: 0.6; }
+.rp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin-bottom: 14px; }
+.rp-date { font-family: var(--display); font-size: 1.3rem; font-weight: 500; margin: 0; }
+.rp-tab { color: var(--muted); font-size: 0.9rem; }
+.rp-cal { color: var(--green-deep); font-size: 0.9rem; }
+.rp-count { margin-left: auto; color: var(--muted); font-size: 0.85rem; }
+.rp-badge { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; background: var(--inset); color: var(--muted); border: 1px solid var(--border); }
+.rp-badge-cancel { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 14px; }
+.rp-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease); }
+.rp-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
+.rp-card-link { display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; border-radius: 8px; }
+.rp-card-link:hover .rp-name { text-decoration: underline; }
+.rp-card-link:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rp-photo { aspect-ratio: 3 / 4; border-radius: 8px; background: var(--inset); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: 0.8rem; }
+.rp-photo img { width: 100%; height: 100%; object-fit: cover; }
+.rp-name { font-family: var(--display); font-size: 0.95rem; line-height: 1.25; }
+.rp-meta { display: flex; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 0.8rem; }
+.rp-slot { color: var(--tan); font-weight: 600; }
+.rp-colors li { display: contents; }
+.rp-colors { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.rp-color { border: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 2px; border-radius: 999px; background: var(--inset); font-size: 0.72rem; max-width: 100%; }
+.rp-color img, .rp-color i { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; background: var(--tile); }
+.rp-nosheet { margin-top: 18px; border-left: 4px solid var(--tan); line-height: 1.6; }
+.rp-nosheet code { font-size: 0.85em; background: var(--inset); padding: 1px 6px; border-radius: 6px; }
+.rp-nosy { margin: 2px 0 0; color: var(--muted); font-size: 0.78rem; font-style: italic; }
+
+/* Double photos (sections/DoublePhotos.jsx): marked D, the shoot's own mark. */
+.rp-d { display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 4px; background: #3D2E6B; color: #fff; font-size: 0.6rem; font-weight: 700; line-height: 1; }
+.rp-doubles { display: grid; gap: 4px; margin-top: 6px; }
+.rp-doubles-head { display: flex; align-items: center; gap: 5px; font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+.rp-doubles ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.rp-double { position: relative; display: block; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--inset); cursor: zoom-in; }
+.rp-double:hover, .rp-double:focus-visible { border-color: #3D2E6B; outline: none; box-shadow: 0 0 0 2px rgba(61, 46, 107, 0.25); }
+.rp-double img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rp-double .rp-d { position: absolute; right: 2px; bottom: 2px; }
+.rp-doubles-more { width: 44px; height: 44px; border: 1px dashed var(--border-strong); border-radius: 6px; background: transparent; color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.rp-doubles-more:hover { color: var(--text); border-color: var(--text); }
+.rpb-item .rp-double, .rpb-item .rp-doubles-more { width: 36px; height: 36px; }
+.rpb-legend .rp-d { vertical-align: 1px; }
+.rp-color:disabled { cursor: default; opacity: 0.7; }
+.rp-color:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rp-color.on { box-shadow: inset 0 0 0 1.5px var(--green-deep); }
+.rp-color span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-problems { margin-top: 24px; }
+.rp-problems-toggle { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--danger); cursor: pointer; }
+.rp-problems-toggle .rp-open { transform: rotate(180deg); }
+.rp-problem-list { margin: 12px 0 0; padding-left: 20px; color: var(--text); font-size: 0.9rem; line-height: 1.6; }
+
+/* Upload a photo from the release plan (sections/ReleasePhotoUpload.jsx). */
+.rp-upload { margin-top: 18px; }
+.rp-upload-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.rp-upload-head h3 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 1.15rem; }
+.rp-upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px 24px; align-items: start; }
+.rp-upload-field { display: grid; gap: 6px; font-size: 0.85rem; color: var(--muted); min-width: 0; }
+.rp-upload-field .combo, .rp-upload-field .input { width: 100%; }
+.rp-upload-go { display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
+.rp-upload-preview { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+.rp-upload-note { margin: 12px 0 0; font-size: 0.82rem; color: var(--muted); }
+.rp-notes { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; margin-top: auto; }
+.rp-sheetnote { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.03em; padding: 2px 8px; border-radius: 999px; background: #FFF4C2; color: #6B5600; }
+.rp-note { flex: 1 1 100%; text-align: left; border: 0; border-left: 3px solid var(--tan); background: var(--inset); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 0.8rem; color: var(--text); cursor: text; white-space: pre-wrap; }
+.rp-note-add { border: 1px dashed var(--border-strong); background: none; border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 0.75rem; color: var(--muted); cursor: pointer; }
+.rp-note-add:hover, .rp-note:hover { border-color: var(--green-deep); color: var(--text); }
+.rp-note-edit { flex: 1 1 100%; display: grid; gap: 6px; }
+.rp-note-edit textarea { font-size: 0.82rem; resize: vertical; }
+.rp-note-acts { display: flex; gap: 6px; justify-content: flex-end; }
+.rp-note-acts .btn { padding: 5px 12px; font-size: 0.8rem; }
+.rp-req { font-weight: 600; font-size: 0.7rem; color: var(--danger); margin-left: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.rp-upload-empty { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+.rp-tags { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.rp-tag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 200px) auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); }
+.rp-tag-name { font-size: 0.85rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-tag .input { padding: 5px 8px; font-size: 0.8rem; }
+.rp-tag-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 6px; }
+.rp-tag-x:hover { color: var(--danger); background: var(--danger-soft); }
+
+/* ---- Release Plan: Plan / Releases, and the board (sections/ReleaseBoard.jsx) ---- */
+.rp-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rp-modes { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; background: var(--inset); }
+.rp-modes button { border: 0; background: none; font: inherit; font-size: 0.85rem; padding: 5px 14px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.rp-modes button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); font-weight: 600; }
+.rp-collection { margin: 16px 0 10px; font-family: var(--display); font-weight: 500; font-size: 1.05rem; }
+.rp-collection small { color: var(--muted); font-family: inherit; font-size: 0.8rem; margin-left: 4px; }
+.rp-group-block:first-of-type .rp-collection { margin-top: 0; }
+
+.rpb { display: grid; grid-template-columns: var(--lib-w, 440px) 14px minmax(0, 1fr); column-gap: 4px; row-gap: 18px; align-items: start; margin-top: 18px; }
+/* The bar that widens the library: as tall as the screen, sticky like it. */
+.rpb-resize { position: sticky; top: 12px; height: calc(100vh - 24px); display: grid; place-items: center; cursor: col-resize; touch-action: none; border-radius: 6px; }
+.rpb-resize span { width: 4px; height: 56px; border-radius: 999px; background: var(--border-strong); transition: background 0.12s var(--ease), height 0.12s var(--ease); }
+.rpb-resize:hover span, .rpb-resize:focus-visible span, .rpb-resize:active span { background: var(--green-deep); height: 96px; }
+.rpb-resize:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rpb-lib { position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; padding: 14px; transition: box-shadow 0.15s var(--ease); }
+.rpb-lib.is-over { box-shadow: inset 0 0 0 2px var(--danger); }
+.rpb-lib-head { display: grid; gap: 8px; margin-bottom: 10px; }
+.rpb-lib-head h3 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 1.15rem; }
+.rpb-lib-head h3 small { font-family: inherit; color: var(--muted); font-size: 0.78rem; margin-left: 6px; }
+.rpb-search { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.rpb-search .input { flex: 1; }
+.rpb-free { font-size: 0.82rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.rpb-lib-list { list-style: none; margin: 0; padding: 0 2px 0 0; overflow-y: auto; display: grid; gap: 8px; }
+/* The style's photo grows with the library (the bar beside it widens it). */
+.rpb-item { display: grid; grid-template-columns: clamp(110px, 32%, 220px) minmax(0, 1fr); gap: 12px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); cursor: grab; }
+.rpb-item:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
+.rpb-item:active { cursor: grabbing; }
+.rpb-item.is-placed { background: var(--inset); }
+.rpb-item-photo .rpb-thumb { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: contain; background: #FFFFFF; border-radius: 6px; }
+.rpb-item-name { font-family: var(--display); font-size: 0.9rem; line-height: 1.25; }
+.rpb-item-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.rpb-tag { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.03em; padding: 1px 7px; border-radius: 999px; background: var(--inset); color: var(--muted); text-transform: uppercase; }
+.rpb-tag.is-repeat { background: #E3EEF9; color: #23527C; }
+.rpb-tag.is-new { background: #E6F4EA; color: #1E6B3A; }
+.rpb-tag.is-count { background: #FFF4C2; color: #6B5600; }
+.rpb-item-colours { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.rpb-item-colours li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 7px; align-items: center; font-size: 0.74rem; }
+.rpb-item-colours li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpb-item-colours .rpb-thumb { width: 28px; height: 28px; border-radius: 50%; }
+.rpb-item-colours b { font-size: 0.6rem; padding: 0 5px; border-radius: 4px; }
+.rpb-item-colours b.is-new { background: #E6F4EA; color: #1E6B3A; }
+.rpb-item-colours b.is-repeat { background: #E3EEF9; color: #23527C; }
+.rpb-thumb { display: block; object-fit: cover; background: var(--tile); }
+
+.rpb-releases { display: grid; gap: 14px; min-width: 0; }
+.rpb-release { padding: 12px 14px; }
+.rpb-release.is-cancelled { opacity: 0.55; }
+.rpb-release.is-unscheduled { border-style: dashed; }
+.rpb-release-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.rpb-date { font-family: var(--display); font-size: 1.1rem; font-weight: 500; white-space: nowrap; }
+.rpb-name { font-weight: 600; font-size: 0.88rem; }
+.rpb-count { margin-left: auto; font-size: 0.75rem; font-weight: 600; color: var(--muted); background: var(--inset); border-radius: 999px; padding: 1px 9px; }
+.rpb-zones { display: grid; gap: 10px; }
+/* No border of its own: the grid's lines are the frame. While a style is
+   dragged over it, the drop area shows itself. */
+.rpb-zone { border-radius: var(--radius-sm); padding: 4px 0 6px; min-height: 64px; outline: 2px dashed transparent; outline-offset: 2px; transition: background 0.12s var(--ease), outline-color 0.12s var(--ease); }
+.rpb-zone.is-over { outline-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); }
+.rpb-zone-name { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.rpb-drop { font-size: 0.75rem; color: var(--muted); text-align: center; padding: 14px 0; border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm); }
+
+/* A release as the sheet draws it: style columns side by side, colours down
+   each. The label boxes take the sheet's legend: REPEAT COLOR is its blue. */
+.rpb-tabs { margin-top: 0; }
+/* A release's collections: a second, lighter row of tabs inside it. */
+.rpb-ctabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--border); }
+.rpb-ctab { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px 8px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: none; color: var(--muted); font: inherit; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+.rpb-ctab:hover { color: var(--text); }
+.rpb-ctab:focus-visible { outline: 0; box-shadow: var(--focus); }
+.rpb-ctab.on { color: var(--green-deep); background: var(--card); border-color: var(--border); box-shadow: inset 0 2px 0 var(--green-deep); }
+.rpb-ctab.is-none { font-style: italic; }
+.rpb-ctab.is-over { color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); border-color: var(--green-deep); }
+.rpb-ctab-count { font-size: 0.7rem; font-weight: 600; letter-spacing: 0; color: var(--muted); background: var(--inset); border-radius: 999px; padding: 0 7px; }
+.rp-tabbtn.is-over { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.07); }
+.rpb-key { display: grid; gap: 8px; margin: 0; font-size: 0.74rem; color: var(--muted); }
+.rpb-key p { margin: 0; }
+.rpb-key-boxes { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid #1B1B1B; width: fit-content; max-width: 100%; }
+.rpb-key-box { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.03em; padding: 5px 9px; color: #111; border-right: 1px solid #1B1B1B; max-width: 220px; line-height: 1.25; }
+.rpb-key-box:last-child { border-right: 0; }
+/* A collection as the sheet lays it out: a block per style, side by side.
+   A block is its double photos across the top (two columns each), then its
+   colours left to right and down; gridlines on every cell. All cells one
+   height and the photo row one height, so blocks side by side line up. */
+.rpb-sblocks { --cell-h: 206px; --grid: #C9CED6; --col-w: 152px; --head-h: 230px; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 30px 26px; }
+/* A style: its grid — double photos over its colour cells — and its note under it. */
+.rpb-sblock { position: relative; display: flex; flex-direction: column; width: min-content; background: #FFFFFF; }
+.rpb-sblock-grid { display: grid; grid-template-columns: repeat(var(--n), var(--col-w)); grid-auto-rows: var(--cell-h); border-top: 1px solid var(--grid); border-left: 1px solid var(--grid); }
+.rpb-sblock-grid.has-head { grid-template-rows: var(--head-h); }
+.rpb-sblock-bar:active { cursor: grabbing; }
+.rpb-sblock:hover { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.25); }
+.rpb-sblock.is-gone { box-shadow: 0 0 0 2px var(--danger); }
+.rpb-sblock-grid > .rpb-sblock-dh, .rpb-sblock-grid > .rpb-cell { border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
+.rpb-sblock-dh { position: relative; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.rpb-sblock-dh .rpb-dh { flex: 1 1 auto; min-height: 0; height: auto; border: 0; }
+.rpb-sblock-bar { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 3px 0 4px; border: 1px solid var(--grid); border-bottom: 0; background: var(--inset); color: var(--muted); cursor: grab; }
+.rpb-sblock-bar > span { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text); }
+.rpb-sblock:hover .rpb-sblock-bar { background: rgba(var(--accent-rgb), 0.12); color: rgb(var(--accent-rgb)); }
+.rpb-sblock-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+.rpb-sblock-x:hover, .rpb-sblock-x:focus-visible { color: var(--danger); background: var(--danger-soft); outline: 0; }
+/* A colour cell is dragged to another place in its style: faint while it
+   moves, and a bar on the side it will land. */
+.rpb-cell[draggable="true"] { cursor: grab; }
+.rpb-cell.is-moving { opacity: 0.35; }
+.rpb-cell.is-drop-before { box-shadow: inset 4px 0 0 rgb(var(--accent-rgb)); }
+.rpb-cell.is-drop-after { box-shadow: inset -4px 0 0 rgb(var(--accent-rgb)); }
+/* Notes: a style's under its block, a double photo's under the photo. */
+.rpb-note { box-sizing: border-box; display: block; width: 100%; margin: 0; padding: 5px 8px; border: 0; background: #FFF8DC; color: #3A3320; font: inherit; font-size: 0.74rem; line-height: 1.35; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outline: 0; }
+.rpb-note.is-empty { background: transparent; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.rpb-note.is-empty:hover, .rpb-note.is-empty:focus-visible { background: var(--inset); color: var(--text); }
+.rpb-note.is-style { border: 1px solid var(--grid); border-top: 0; }
+.rpb-note.is-head { flex: none; height: 26px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--grid); }
+.rpb-note.is-head.is-empty { display: flex; }
+.rpb-note-edit { box-sizing: border-box; display: block; width: 100%; min-height: 54px; margin: 0; padding: 5px 8px; border: 2px solid rgb(var(--accent-rgb)); border-radius: 0; background: #FFFDF2; color: var(--text); font: inherit; font-size: 0.76rem; line-height: 1.35; resize: vertical; cursor: text; }
+.rpb-note-edit:focus { outline: 0; }
+.rpb-note-edit.is-head { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; }
+.rpb-dh { position: relative; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); background: #FFFFFF; overflow: hidden; }
+.rpb-dh-photo { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.rpb-dh-photo:disabled { cursor: default; }
+.rpb-dh-photo:focus-visible { outline: 2px solid #3D2E6B; outline-offset: -2px; }
+.rpb-dh-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rpb-dh-photo .rp-d { position: absolute; left: 6px; top: 6px; }
+.rpb-dh-bar { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none; }
+.rpb-dh-bar > * { pointer-events: auto; }
+.rpb-dh-pick { border: 0; border-radius: 999px; padding: 3px 9px; background: rgba(0, 0, 0, 0.6); color: #fff; font: inherit; font-size: 0.66rem; font-weight: 600; cursor: pointer; }
+.rpb-dh-pick:hover, .rpb-dh-pick:focus-visible { background: rgba(0, 0, 0, 0.8); outline: 0; }
+.rpb-dh-pick.on { background: var(--green-deep); }
+.rpb-dh-step { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 1px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 0.68rem; font-weight: 600; }
+.rpb-dh-step button { width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: #fff; font: inherit; font-size: 0.95rem; line-height: 1; cursor: pointer; }
+.rpb-dh-step button:hover, .rpb-dh-step button:focus-visible { background: rgba(255, 255, 255, 0.25); outline: 0; }
+.rpb-dh-step span { padding: 0 2px; font-variant-numeric: tabular-nums; }
+
+/* LAST UPDATE and PRINT DATE under a release's name, as on the sheet's tab. */
+.rpb-release-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: -4px 0 12px; font-size: 0.78rem; color: var(--muted); }
+.rpb-release-meta b { font-size: 0.7rem; letter-spacing: 0.04em; color: var(--text); margin-right: 4px; }
+.rpb-stale { font-size: 0.7rem; font-weight: 600; color: #8A5A00; background: #F6EBD3; border-radius: 999px; padding: 1px 8px; }
+.rpb-print { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+
+/* A release printed from the board: only it, every collection, legend colours kept. */
+.rp-print-root { display: none; }
+@media print {
+  body.rp-printing > *:not(.rp-print-root) { display: none !important; }
+  body.rp-printing .rp-print-root { display: block; padding: 8mm; background: #FFFFFF; color: #111; }
+  body.rp-printing .rp-print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rp-print-head { display: grid; gap: 4px; margin-bottom: 6mm; }
+  .rp-print-head h1 { margin: 0 0 4px; font-size: 15pt; font-weight: 800; letter-spacing: 0.01em; }
+  .rp-print-head p { margin: 0; font-size: 9pt; }
+  .rp-print-zone h2 { margin: 4mm 0 2mm; font-size: 10pt; letter-spacing: 0.06em; }
+  .rp-print-root .rpb-col { break-inside: avoid; background-color: transparent !important; }
+  .rp-print-root .rpb-sblocks { --col-w: 34mm; --head-h: 40mm; --cell-h: 42mm; gap: 6mm 5mm; }
+  .rp-print-root .rpb-note { font-size: 7pt; padding: 1mm 1.5mm; }
+  .rp-print-root .rpb-note.is-head { height: 5mm; }
+  .rp-print-root .rpb-sblock { break-inside: avoid; box-shadow: none !important; }
+  .rp-print-root .rpb-cell { grid-template-rows: minmax(0, 1fr) 15mm; padding: 1.5mm; }
+  .rp-print-root .rpb-cell-label { height: 15mm; }
+  .rp-print-zone h2 { break-after: avoid; }
+}
+/* The release as a grid, gridlines and all: a style per column, the columns
+   all one width, and every cell one height, so the second colour of each
+   style sits on one line across, as on the sheet. Empty cells under a short
+   column keep their lines (the repeating background, one line per cell). */
+.rpb-col-x { position: absolute; top: 4px; right: 4px; z-index: 1; border: 0; background: rgba(255, 255, 255, 0.92); color: var(--muted); cursor: pointer; padding: 3px; border-radius: 4px; opacity: 0; transition: opacity 0.12s var(--ease); }
+.rpb-col:hover .rpb-col-x, .rpb-col-x:focus-visible { opacity: 1; }
+.rpb-col-x:hover { color: var(--danger); background: var(--danger-soft); }
+.rpb-cell { box-sizing: border-box; height: var(--cell-h); padding: 6px 6px 7px; display: grid; grid-template-rows: minmax(0, 1fr) 74px; gap: 5px; }
+.rpb-cell-photo { min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.rpb-cell-photo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.rpb-cell-photo span { font-size: 0.68rem; color: var(--muted); }
+.rpb-cell-label { box-sizing: border-box; height: 74px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 5px; border: 1px solid #1B1B1B; background: var(--inset); color: #111; text-align: center; line-height: 1.2; overflow: hidden; }
+.rpb-cell-label b, .rpb-cell-label span { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; text-transform: uppercase; }
+.rpb-cell-label b { -webkit-line-clamp: 3; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.02em; }
+.rpb-cell-label span { -webkit-line-clamp: 2; font-size: 0.58rem; }
+.rpb-cell-legend { position: relative; display: grid; }
+.rpb-cell-label.is-pick { font: inherit; width: 100%; cursor: pointer; }
+.rpb-cell-label.is-pick:hover, .rpb-cell-label.is-pick:focus-visible { outline: 2px solid #1B1B1B; outline-offset: 1px; }
+.rpb-cell-label.is-marked { box-shadow: inset 0 0 0 1px #1B1B1B; }
+.rpb-legend-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; width: 248px; display: grid; padding: 4px; background: var(--card); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
+.rpb-legend-menu button { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 8px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; font-size: 0.7rem; font-weight: 600; text-align: left; cursor: pointer; }
+.rpb-legend-menu button:hover, .rpb-legend-menu button:focus-visible { background: var(--inset); outline: 0; }
+.rpb-legend-menu button.on { background: var(--inset); box-shadow: inset 3px 0 0 var(--green-deep); }
+.rpb-legend-menu i { width: 16px; height: 16px; border: 1px solid #1B1B1B; display: block; }
+.rpb-legend-menu .is-auto { font-weight: 500; color: var(--muted); border-top: 1px solid var(--border); border-radius: 0; margin-top: 2px; }
+.rpb-legend-menu .is-auto i { background: linear-gradient(135deg, #00B0F0 50%, #FFFFFF 50%); }
+.rpb-cell-doubles { display: block; overflow: auto; }
+.rpb-cell-doubles .rp-doubles { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .rpb-col-x { transition: none; } }
+@media (hover: none) { .rpb-col-x { opacity: 1; } }
+@media (max-width: 900px) {
+  .rpb { grid-template-columns: 1fr; }
+  .rpb-lib { position: static; max-height: 60vh; }
+  .rpb-resize { display: none; }
+}
+.rpb-legend { margin: 0; font-size: 0.72rem; color: var(--muted); }
+.rpb-legend b { font-size: 0.6rem; padding: 0 5px; border-radius: 4px; }
+.rpb-legend b.is-new { background: #E6F4EA; color: #1E6B3A; }
+.rpb-legend b.is-repeat { background: #E3EEF9; color: #23527C; }
+/* ================= Costing (read only, migration 0039) ================= */
+.costing-head {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.costing-recipe { font-size: 0.92rem; line-height: 1.5; }
+.costing-missing {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: var(--radius-sm);
+  background: var(--danger-soft); color: var(--danger); font-size: 0.9rem;
+}
+.costing-table { min-width: 640px; }
+.costing-table tr.costing-group td {
+  padding-top: 14px; font-size: 0.72rem; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--green-deep); border-bottom: 1px solid var(--border);
+}
+.costing-table tr.strong td { font-weight: 700; }
+.costing-table td:first-child { color: var(--muted); white-space: nowrap; }
+.costing-table tr.strong td:first-child { color: var(--text); }
+.est-mark {
+  margin-left: 3px; font-size: 0.62rem; font-weight: 700; letter-spacing: .03em;
+  color: var(--tan); cursor: help; text-transform: uppercase;
+}
+.xl-same { color: var(--success); }
+.xl-diff { color: var(--tan); cursor: help; }
+.costing-review { margin: 0; padding-left: 18px; font-size: 0.9rem; line-height: 1.6; }
+.costing-review .sev-error b, .mg-rules .sev-error b { color: var(--danger); }
+
+/* FAF | FAH switch */
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.seg-btn {
+  background: #fff; border: 0; padding: 6px 14px; font: inherit; font-size: 0.88rem;
+  font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.seg-btn + .seg-btn { border-left: 1px solid var(--border); }
+.seg-btn.on { background: var(--green-deep); color: #fff; }
+.seg-note { font-weight: 400; opacity: 0.85; }
+
+/* margin against the season's band */
+.m-low { color: var(--danger); font-weight: 700; }
+.m-ok { color: var(--success); font-weight: 600; }
+.m-high { color: var(--tan); font-weight: 600; }
+.calc-table td.m-low, .calc-table td.m-ok, .calc-table td.m-high { font-variant-numeric: tabular-nums; }
+.calc-table tr.dim td { opacity: 0.5; }
+.chan-tag {
+  margin-left: 6px; font-size: 0.64rem; font-weight: 700; letter-spacing: .04em;
+  color: var(--green-deep); border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 4px; padding: 0 4px;
+}
+
+/* ---- the Margins page ----
+   One channel at a time: a Wholesale | Retail switch, that channel's
+   target beside it, a row of quiet filter pills, then five figures a line.
+   Colour is kept for what needs a look — a margin out of its band — and
+   a margin in its band reads as plain text with a green dot on its meter. */
+.mg-toolbar { display: flex; align-items: center; gap: 12px 22px; flex-wrap: wrap; }
+/* Above the band gets its own colour here: the season's --tan is the
+   accent itself in fall and a green in spring, so it read as "in band"
+   in one season and nearly as "below" in the other. */
+.mg-toolbar, .mg-pills, .mg-scroll { --mg-above: #4A6F8A; }
+.mg-channel .seg-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 16px; font-size: 0.92rem;
+}
+.mg-channel-code {
+  font-size: 0.68rem; font-weight: 700; letter-spacing: .06em; opacity: 0.7;
+}
+.mg-channel-n {
+  min-width: 26px; padding: 1px 7px; border-radius: 999px; font-size: 0.74rem;
+  font-variant-numeric: tabular-nums; text-align: center;
+  background: var(--inset); color: var(--muted);
+}
+.mg-channel .seg-btn.on .mg-channel-n { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.mg-target {
+  display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap;
+  font-size: 0.88rem; color: var(--muted); flex: 1; min-width: 220px;
+}
+.mg-target b { color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.mg-target-band { font-variant-numeric: tabular-nums; }
+.mg-find { max-width: 240px; margin-left: auto; }
+
+.mg-pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 12px; }
+.mg-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 0.84rem; font-weight: 500;
+  background: transparent; color: var(--muted); border: 1px solid var(--border);
+  transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
+}
+.mg-pill:hover { color: var(--text); border-color: var(--border-strong); }
+.mg-pill:focus-visible { outline: 0; box-shadow: var(--focus); }
+.mg-pill.on { background: var(--inset); color: var(--text); border-color: var(--border-strong); font-weight: 600; }
+.mg-pill-n { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.mg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.mg-dot.low { background: var(--danger); }
+.mg-dot.ok { background: var(--success); }
+.mg-dot.high { background: var(--mg-above); }
+.mg-dot.miss { background: var(--danger); }
+
+/* Its own scroll, so the column heads stay in view down 300 styles. */
+.mg-scroll {
+  overflow: auto; max-height: calc(100vh - 290px); min-height: 280px;
+  border-top: 1px solid var(--border);
+}
+.mg-table { min-width: 760px; font-size: 0.9rem; }
+.mg-table th {
+  position: sticky; top: 0; z-index: 1; background: var(--card);
+  padding-top: 10px; border-bottom: 0; box-shadow: inset 0 -1px 0 var(--border);
+}
+.mg-table th, .mg-table td { white-space: nowrap; }
+.mg-table td { padding-top: 8px; padding-bottom: 8px; }
+.mg-table th:first-child, .mg-table td:first-child { padding-left: 4px; }
+.mg-table tbody tr { transition: background .12s var(--ease); }
+.mg-table tbody tr:hover td { background: var(--inset); }
+.mg-table .n { width: 1%; padding-left: 18px; }
+.mg-style { color: var(--text); font-weight: 600; text-decoration: none; }
+.mg-style:hover { text-decoration: underline; }
+.mg-empty { text-align: center; color: var(--muted); padding: 28px 0 !important; }
+
+.mg-fin-col { width: 1%; padding-left: 18px !important; }
+.mg-fin {
+  display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: .05em;
+  padding: 1px 6px; border-radius: 5px; color: var(--muted);
+  border: 1px solid var(--border); background: var(--card);
+}
+.mg-fin.undecided { color: var(--tan); border-style: dashed; border-color: var(--tan); cursor: help; }
+
+.mg-table .mg-margin-col { padding-left: 28px; text-align: left; }
+.mg-table th.mg-margin-col .th-sort { padding-left: 6px; }
+.mg-margin { display: inline-flex; cursor: default; }
+.mg-m {
+  min-width: 58px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 1px 6px; border-radius: 6px;
+}
+.mg-m.low { color: var(--danger); background: var(--danger-soft); font-weight: 700; }
+.mg-m.high { color: var(--mg-above); background: rgba(74, 111, 138, 0.1); }
+.mg-at { color: var(--muted); }
+
+.mg-flag {
+  display: inline-block; margin: 1px 4px 1px 0; font-size: 0.72rem; padding: 1px 6px;
+  border-radius: 5px; background: var(--inset); border: 1px solid var(--border); color: var(--muted);
+}
+.mg-style + .mg-flag { margin-left: 8px; }
+.mg-flag.miss { color: var(--danger); background: var(--danger-soft); border-color: #EAD4D1; }
+.th-sort {
+  background: none; border: 0; padding: 0; font: inherit; color: inherit;
+  text-transform: inherit; letter-spacing: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.th-sort:hover, .th-sort.on { color: var(--text); }
+.mg-score { font-size: 1rem; margin: 0 0 12px; }
+.mg-score b { font-size: 1.4rem; color: var(--green-deep); }
+.calc-table tr.mg-unexplained td { color: var(--danger); }
+.mg-rules { list-style: none; margin: 0; padding: 0; }
+.mg-rules > li { border-bottom: 1px solid var(--inset); padding: 6px 0; }
+.mg-rule {
+  background: none; border: 0; padding: 0; font: inherit; text-align: left;
+  cursor: pointer; color: var(--text); width: 100%;
+}
+.mg-count {
+  display: inline-block; min-width: 26px; text-align: center; font-size: 0.78rem; font-weight: 700;
+  background: var(--inset); border-radius: 10px; padding: 0 7px; margin-left: 4px;
+}
+.mg-items { margin: 6px 0 4px; padding-left: 18px; font-size: 0.88rem; line-height: 1.6; }
+
+/* ---- Costing input: the cost's few figures, under the section tiles ----
+   The tiles' column is shorter than the style card beside it, so the card
+   sits in space that was empty. Only on the Costing tab. */
+.editor-side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+
+/* A wide monitor: the section goes beside the style card and the tiles
+   rather than under them. Capped at 1440px the editor left two empty bands
+   either side on a 2560px screen, and the costing breakdown started below
+   the fold. Here the three sit side by side at about the widths they had —
+   the style card and the tiles column near 700 and 600, the section the
+   rest — and the tiles stay put whichever section is open. */
+@media (min-width: 2300px) {
+  .page.page-editor { max-width: none; }
+  .editor-layout {
+    display: grid; gap: 22px; align-items: start;
+    grid-template-columns: minmax(700px, 0.6fr) minmax(580px, 0.5fr) minmax(0, 1fr);
+  }
+  .editor-layout > .editor-grid { display: contents; }
+  .editor-layout > .section-card { margin-top: 0; }
+}
+.ci-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ci-state {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--muted); white-space: nowrap;
+}
+.ci-state.live { color: var(--tan); }
+.ci-intro { margin: 4px 0 10px; font-size: 0.84rem; color: var(--muted); line-height: 1.45; }
+.ci-line {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 14px; row-gap: 3px;
+  align-items: center; padding: 6px 0; border-top: 1px solid var(--border);
+}
+.ci-label { font-size: 0.88rem; font-weight: 600; line-height: 1.25; }
+.ci-hint { display: block; font-size: 0.72rem; font-weight: 500; color: var(--muted); margin-top: 1px; }
+.ci-box { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ci-box > .input, .ci-box > .combo { flex: 1 1 0; width: auto; min-width: 64px; }
+.ci-box .input { padding-top: 7px; padding-bottom: 7px; }
+.ci-box .input::placeholder { color: #A9A39A; font-style: italic; }
+.ci-box > select.ci-factor { flex: 0 0 116px; width: 116px; font-size: 0.82rem; padding-left: 10px; padding-right: 6px; }
+/* the estimate's factor, until the style has weights or one is picked */
+.ci-box > select.ci-factor.est { color: #8A8378; font-style: italic; }
+.ci-box3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex: 1 1 auto; min-width: 0; }
+.ci-note { grid-column: 2; font-size: 0.76rem; color: var(--muted); line-height: 1.35; min-width: 0; }
+.ci-est { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-est .est-mark { margin-left: 0; }
+.ci-warn { color: var(--tan); }
+.ci-ops { flex: 1 1 auto; min-width: 0; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-use, .ci-link {
+  flex: 0 0 auto; border-radius: 8px; padding: 6px 11px; font: inherit; font-size: 0.78rem;
+  font-weight: 700; cursor: pointer;
+}
+.ci-use { border: 1px solid var(--tan); background: #fff; color: var(--tan); }
+.ci-use:hover { background: var(--tan); color: #fff; }
+.ci-link { border: 1px solid var(--border); background: #fff; color: var(--muted); }
+.ci-link:hover { border-color: var(--border-strong); color: var(--text); }
+.ci-result { margin-top: 6px; padding-top: 12px; border-top: 1.5px solid var(--border-strong); }
+.ci-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ci-figs > div { display: flex; flex-direction: column; gap: 2px; }
+.ci-k { font-size: 0.72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.ci-figs b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.ci-m { font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.ci-foot { margin: 10px 0 0; font-size: 0.76rem; color: var(--muted); }
+.preview-note {
+  margin: 0 0 12px; padding: 7px 12px; border-radius: var(--radius-sm);
+  background: rgba(169, 126, 82, 0.12); color: #7A5A37; font-size: 0.86rem;
+}
+@media (max-width: 560px) {
+  .ci-line { grid-template-columns: 1fr; }
+  .ci-note { grid-column: 1; }
+}
+
+/* ===================== Spec & Pola (pages/Spec.jsx) =====================
+   The list of the season's sheets. The editor's own styles are in
+   spec/builder.css, every class there prefixed sb-. */
+.sp-head { display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.sp-head .card-sub { max-width: 640px; }
+.sp-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.sp-filters { display: flex; gap: 10px; margin: 16px 0 12px; flex-wrap: wrap; }
+.sp-find { max-width: 340px; }
+.sp-show { width: auto; }
+.sp-table td { vertical-align: middle; }
+.sp-table .sp-group td { background: var(--inset) !important; font-weight: 600; font-size: 0.85rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.sp-name { font-weight: 600; color: var(--text); text-decoration: none; }
+.sp-name:hover { text-decoration: underline; }
+.sp-code { font-variant-numeric: tabular-nums; color: var(--muted); }
+.sp-go { text-align: right; white-space: nowrap; }
+.sp-open { display: inline-block; padding: 4px 12px; font-size: 0.9rem; text-decoration: none; margin-left: 6px; }
+.sp-loose { margin-top: 20px; }
+.sp-error { color: var(--danger); }
+.sp-loading { padding: 24px 32px; }
+.sp-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 8px 16px; background: #FEF3C7; border-bottom: 1px solid #FCD34D; font-size: 0.92rem; }
+.sp-bar span { flex: 1; min-width: 240px; }
+.sp-bar-bad { background: var(--danger-soft); border-bottom-color: #EAD4D1; }
+.sp-bar .btn, .sp-bar .btn-ghost { padding: 5px 12px; font-size: 0.88rem; }

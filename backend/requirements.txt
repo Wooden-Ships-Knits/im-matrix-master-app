@@ -12,3 +12,6 @@ python-multipart==0.0.20
 simple-salesforce==1.12.6
 # Shrinks style photos on upload (routers/uploads.py)
 pillow==11.3.0
+# Style photos in Cloud Storage, with signed links (app/photos.py).
+# Unused — and never imported — on a machine with no GCS_BUCKET set.
+google-cloud-storage==2.19.0

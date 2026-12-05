@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Search, Camera, Shirt, Box, BadgeDollarSign, PackageOpen, Truck, Ruler, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, SwatchBook } from 'lucide-react';
+import { Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Ruler, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
+import { cascadeChannel, channelOf } from '../channel.js';
+import { readSeason } from '../season.js';
 import { roundFixed } from '../format.js';
 import {
   Field, TextInput, PriceInput, CheckBox, Combo, ConfirmDialog, useToast,
@@ -9,6 +11,8 @@ import {
 import BomSection from '../sections/BomSection.jsx';
 import YarnSection from '../sections/YarnSection.jsx';
 import PricingSection from '../sections/PricingSection.jsx';
+import CostingSection from '../sections/CostingSection.jsx';
+import CostingInput from '../sections/CostingInput.jsx';
 import PackagingSection from '../sections/PackagingSection.jsx';
 import ShippingSection from '../sections/ShippingSection.jsx';
 import MeasurementsSection from '../sections/MeasurementsSection.jsx';
@@ -18,15 +22,18 @@ import StyleJump from '../sections/StyleJump.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import NameHistory from '../sections/NameHistory.jsx';
 
+// In the order a cost is built: what the garment is, what it is made of,
+// how long it takes, how it is packed and shipped — then what it all costs,
+// and last the price, with the margin that cost leaves beside it.
 const SECTIONS = [
   { key: 'measurements', label: 'Matrix', icon: Ruler },
   { key: 'bom', label: 'BOM', icon: Box },
   { key: 'yarn', label: 'Yarn', icon: Shirt },
   { key: 'operations', label: 'Operations', icon: Timer },
-  { key: 'pricing', label: 'Pricing', icon: BadgeDollarSign },
   { key: 'packaging', label: 'Packaging', icon: PackageOpen },
   { key: 'shipping', label: 'Shipping', icon: Truck },
-  
+  { key: 'costing', label: 'Costing', icon: Calculator },
+  { key: 'pricing', label: 'Pricing', icon: BadgeDollarSign },
 ];
 
 // Yarn colours are named, never given a value: "YCA BREAKER WHITE - 658" says
@@ -64,12 +71,23 @@ function swatchFor(name) {
 const emptyForm = (season = '') => ({
   name: '', sku_code: '', status: 'active', content_code: '', style_number: '',
   gauge_code: '', material: '', admin_pct: '', knit_minutes_dev: '',
+  // The other cost inputs the Costing input card types: the PROD-line
+  // minutes (S25 is costed on them), and the take-home price of a style
+  // finished at home.
+  knit_minutes_prod: '', finishing_home_price_idr: '',
   xs_weight_factor: 0.9, whs_channel: '', finishing_location: '',
   // what the garment is — collected on the Matrix screen
   based_body: '', print_placement: '', bottom_type: '', bottom_rib: '',
   similar_style_past: '', distressed: '', sleeve_category: '',
   sleeve_length: '', length_category: '', yarn_type: '', ply: '',
   season, collection: '', sub_group: '',
+  // Where the garment sits on the web store, when that is not where
+  // it sits in the season. Locked shut unless the style sells on SY.
+  collection_sy: '',
+  // The name it is sold under on the web store, when that is not
+  // the one everything else matches on. Behind a tick box: the two
+  // names are the same on nearly every style.
+  style_name_sy: '',
   // Unticked until someone says where it sells. Both prices stay locked
   // until then, which is the point: a style with no channel has no price.
   sell_sy: false, sell_000: false,
@@ -104,9 +122,21 @@ function toForm(s) {
   f.sell_000 = !!s.sell_000;
   f.sizes = (s.sizes || []).map((x) => ({
     size: x.size, weight_kg: x.weight_kg ?? '', pcs_per_box: x.pcs_per_box ?? '',
+    // The weight the yarn is costed on (the IM's PRE COMPONENT WT). The
+    // finished weight above is the Matrix's; the two differ by a style's
+    // buttons and trims.
+    pre_wt_kg: x.pre_wt_kg ?? '',
   }));
   f.colorways = (s.colorways || []).map((cw) => ({
     name: cw.name,
+    // Kept as the stored string rather than two booleans: one field cannot
+    // fall out of step with itself, and the two tick boxes are read off it
+    // with channelParts() wherever they are drawn.
+    whs_channel: cw.whs_channel ?? '',
+    // This colour's own photo, for the SY-AV sheet. Read-only here: the
+    // upload route sets it and save_style carries it, so nothing the form
+    // sends can change it. It is in the form only so the pane can draw it.
+    photo_url: cw.photo_url ?? '',
     sub_to: cw.sub_to ?? '',
     sub_reason: cw.sub_reason ?? '',
     subbed_on: cw.subbed_on ?? '',
@@ -116,6 +146,7 @@ function toForm(s) {
   }));
   f.operations = (s.operations || []).map((o) => ({
     code: o.code, name: o.name, default_minutes: o.default_minutes,
+    applies_by_default: !!o.applies_by_default,
     minutes: o.minutes ?? '',
   }));
   f.measurements = (s.measurements || []).map((m) => ({
@@ -137,15 +168,44 @@ export default function StyleEditor() {
   // Where to go once the discard is confirmed, or false when not asking.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [costing, setCosting] = useState([]);
+  // v_style_costing for this style (migration 0039): undefined while it
+  // loads, null for a style not saved yet.
+  const [chain, setChain] = useState(undefined);
   const [preview, setPreview] = useState('');
 
-  // Raised on the Matrix layout, shown here. Kept out of `form` on purpose:
-  // the editor never writes it, and anything in `form` counts towards the
-  // unsaved-changes prompt, which this must not.
+  // NEED NEW PHOTO on the garment's own picture — raised here and on the
+  // Matrix layout. Kept out of `form` on purpose: it is written with its own
+  // request the moment it is pressed, and anything in `form` counts towards
+  // the unsaved-changes prompt, which a flag that is already stored must not.
   const [needsPhoto, setNeedsPhoto] = useState(false);
+  // The same flag for every OTHER colour, keyed by colour name — the first
+  // colourway's picture is the garment's, so its flag is the one above.
+  // Out of `form` for the same reason, and keyed by name for the reason
+  // pendingShots is: a save deletes and re-inserts the colourway rows, so
+  // an id held here would be stale by the time it was used.
+  //
+  // A colour is in this map only if the server has a row for it. That is
+  // what says whether it can be flagged yet: one typed in this sitting has
+  // nowhere to write to until the save creates it.
+  const [shotWanted, setShotWanted] = useState({});
+  const readShotWanted = (st) => setShotWanted(Object.fromEntries(
+    (st.colorways || []).map((cw) => [cw.name, !!cw.needs_photo])));
 
   const [serverImage, setServerImage] = useState(null);
   const [pendingImage, setPendingImage] = useState(null);
+  // Photos picked for individual COLOURS, keyed by colour name, waiting for
+  // the save. Not uploaded on pick: a colour typed in this sitting does not
+  // exist on the server until the save creates it, and the upload route
+  // keys on the name. Keyed by name rather than id for the same reason the
+  // route is — save_style deletes and re-inserts the colourway rows, so an
+  // id held here would be stale by the time it was used.
+  const [pendingShots, setPendingShots] = useState({});
+  // What the colourway channels were before the style was narrowed to one
+  // channel, and what the narrowing set them to — see setChannel, which is
+  // where this is explained. Declared here because hydrate() clears it.
+  // A ref, not state: nothing is drawn from it, and it must not count
+  // towards the unsaved-changes prompt.
+  const cascaded = useRef(null);   // { before: {name: channel}, set: channel }
   const previewUrl = useMemo(
     () => (pendingImage ? URL.createObjectURL(pendingImage) : null), [pendingImage]);
   const fileRef = useRef(null);
@@ -160,20 +220,32 @@ export default function StyleEditor() {
   };
 
   const snapshot = useRef('');
-  const dirty = JSON.stringify(form) !== snapshot.current || !!pendingImage;
+  const dirty = JSON.stringify(form) !== snapshot.current
+    || !!pendingImage || Object.keys(pendingShots).length > 0;
 
   function hydrate(f, image = null) {
     setForm(f);
     snapshot.current = JSON.stringify(f);
     setServerImage(image);
     setPendingImage(null);
+    setPendingShots({});
+    // Whatever the channel boxes were going to put back belongs to the
+    // style that has just been replaced. See setChannel.
+    cascaded.current = null;
   }
 
   useEffect(() => {
     api.meta().then((m) => {
       setMeta(m);
       if (!id) {
-        const f = emptyForm(m.seasons.at(-1)?.code || '');
+        // A new style lands in the season the app is pointed at. The newest
+        // season is only the fallback now — and the chosen one is checked
+        // against the list, because a code remembered from months ago may
+        // since have been deleted.
+        const codes = (m.seasons || []).map((x) => x.code);
+        const chosen = readSeason();
+        const f = emptyForm(codes.includes(chosen) ? chosen
+          : m.seasons.at(-1)?.code || '');
         f.sizes = m.sizes.map((size) => ({ size, weight_kg: '' })); // all sizes pre-ticked
         hydrate(f);
       }
@@ -181,7 +253,7 @@ export default function StyleEditor() {
   }, []); // eslint-disable-line
 
   useEffect(() => {
-    if (!id) return undefined;
+    if (!id) { setChain(null); return undefined; }
     setLoading(true);
     // Without this, jumping style-to-style can hydrate the form with the
     // PREVIOUS style's slower response — and Save would then write that
@@ -193,9 +265,12 @@ export default function StyleEditor() {
         if (!live) return;
         hydrate(toForm(s), s.image_path);
         setNeedsPhoto(!!s.needs_photo);
+        readShotWanted(s);
         setLoading(false);
         api.costing(id).then((c) => { if (live) setCosting(c); })
           .catch(() => { if (live) setCosting([]); });
+        api.costingStyle(id).then((c) => { if (live) setChain(c); })
+          .catch(() => { if (live) setChain(null); });
         loadNames(id);
       })
       .catch((e) => {
@@ -209,13 +284,39 @@ export default function StyleEditor() {
   const update = (patch) => setForm((f) => ({ ...f, ...patch }));
   const field = (k) => (v) => update({ [k]: v });
 
+  // While the form has unsaved changes and the costing is on screen, what
+  // Costing and Pricing show is a preview of those changes: the server runs
+  // the save and rolls it back (costing.preview), so the figures are the
+  // ones Save would leave. Asked for a moment after typing stops, and only
+  // the newest answer is drawn.
+  const [liveChain, setLiveChain] = useState(null);
+  const previewSeq = useRef(0);
+  const costingOnScreen = section === 'costing' || section === 'pricing';
+  // The input card is the Costing tab's; Pricing shows the margin it leads to.
+  const costingCard = section === 'costing';
+  useEffect(() => {
+    if (!id || !dirty || !costingOnScreen) {
+      previewSeq.current += 1;
+      setLiveChain(null);
+      return undefined;
+    }
+    const seq = ++previewSeq.current;
+    const t = setTimeout(() => {
+      api.costingPreview(id, form)
+        .then((c) => { if (seq === previewSeq.current) setLiveChain(c); })
+        .catch(() => {});   // a half-typed form can fail; the last good one stays
+    }, 400);
+    return () => clearTimeout(t);
+  }, [form, id, dirty, costingOnScreen]); // eslint-disable-line
+  const shownChain = liveChain || chain;
+
   /* ---- top-panel helpers ---- */
 
   const toggleSize = (size) => (checked) => {
     setForm((f) => {
       const order = meta?.sizes || [];
       const sizes = checked
-        ? [...f.sizes, { size, weight_kg: '', pcs_per_box: '' }]
+        ? [...f.sizes, { size, weight_kg: '', pcs_per_box: '', pre_wt_kg: '' }]
             .sort((a, b) => order.indexOf(a.size) - order.indexOf(b.size))
         : f.sizes.filter((x) => x.size !== size);
       return { ...f, sizes };
@@ -226,8 +327,92 @@ export default function StyleEditor() {
   // is the top of the BOM, and falls back to it if that colourway is renamed
   // or removed while it is selected.
   const colorNames = form.colorways.map((cw) => cw.name).filter(Boolean);
+  // The dropdown is a list of colours, and nothing else. There is no
+  // separate "main photo": the garment's photo IS the first colourway's,
+  // which is the colour the team shoots, so picking the first colour shows
+  // and sets `styles.photo_url` — the picture the Matrix card and the
+  // printed sheet draw. Every other colour has its own.
+  //
+  // A style with no colourways yet has nowhere to put a picture by colour,
+  // so it falls back to the garment's own and the select says so.
   const activeColor = colorNames.includes(preview) ? preview : (colorNames[0] || '');
   const activeCw = form.colorways.find((cw) => cw.name === activeColor);
+  // Whether the colour on screen is the one the main photo is of.
+  const isMainColor = !!activeColor && activeColor === colorNames[0];
+
+  /* ---- NEED NEW PHOTO, for the picture on screen ----
+   *
+   * The flag follows the photo. The upload button one pane down decides
+   * where a new picture goes with exactly this test — the garment's own
+   * photo_url when the first colour is showing or there are no colours
+   * yet, that colour's own otherwise — and the flag has to land on the
+   * same row, or a style would carry two flags about one picture and they
+   * would disagree.
+   */
+  const mainShot = !activeColor || isMainColor;
+  const wantsShot = mainShot ? needsPhoto : !!shotWanted[activeColor];
+  // Only once there is a row to write to. The style exists from the first
+  // save; a colour typed in this sitting does not until the save creates
+  // it, and asking the server to flag it would be a 404 the person cannot
+  // act on.
+  const canFlag = !!id && (mainShot
+    || Object.prototype.hasOwnProperty.call(shotWanted, activeColor));
+  const [flagging, setFlagging] = useState(false);
+
+  /** Raise or clear NEED NEW PHOTO on whichever picture is showing. */
+  async function flagPhoto(on) {
+    if (!canFlag || flagging) return;
+    setFlagging(true);
+    // Moved before the request, and put back if it fails: the button is
+    // the readout, so a press that looks like nothing happened reads as a
+    // broken button and gets pressed again.
+    const was = wantsShot;
+    const colour = activeColor;
+    if (mainShot) setNeedsPhoto(on);
+    else setShotWanted((m) => ({ ...m, [colour]: on }));
+    try {
+      if (mainShot) {
+        // The style's own flag, the one the Matrix card draws — written
+        // the same way the Matrix writes it, as the words rather than a
+        // boolean, because that is what update_style_field reads.
+        await api.updateMatrix(id, { needs_photo: on ? 'true' : 'false' });
+      } else {
+        await api.colorwayNeedsPhoto(id, colour, on);
+      }
+    } catch (e) {
+      if (mainShot) setNeedsPhoto(was);
+      else setShotWanted((m) => ({ ...m, [colour]: was }));
+      showToast(e.message, 'error');
+    } finally {
+      setFlagging(false);
+    }
+  }
+
+  // Is the Style-SY box open?
+  //
+  // Derived from the style, plus a tick the person just made. Derived so
+  // that loading ANOTHER style gets it right with no effect to keep in
+  // step — a style that has a store name shows it, one that has not
+  // does not. The tick only has to open a box that is empty.
+  //
+  // Unticking clears the name rather than hiding it. A name still stored
+  // but not on screen is a name nobody can see and nobody can remove,
+  // and "no different SY name" has to mean there is not one.
+  const [askedSyName, setAskedSyName] = useState(false);
+  const syNameOpen = !!form.style_name_sy || askedSyName;
+  const toggleSyName = (on) => {
+    setAskedSyName(on);
+    if (!on && form.style_name_sy) update({ style_name_sy: '' });
+  };
+  // Both store fields are shut on a style that is not on the store at
+  // all — there is no listing for a garment nobody can buy there. The
+  // tick box goes with the field it opens, or it would be a tick that
+  // reveals something already locked.
+  //
+  // Locked, never hidden: a name set before the channel was ticked off
+  // is still on screen, greyed, rather than silently kept somewhere
+  // nobody can see it.
+  const sellsSy = !!form.sell_sy;
 
   const primaryColor = form.colorways[0]?.name ?? '';
   const setPrimaryColor = (name) => {
@@ -262,12 +447,32 @@ export default function StyleEditor() {
         const r = await api.uploadImage(saved.id, pendingImage);
         image = r.image_path;
       }
-      hydrate(toForm(saved), image);
+
+      // After the style is saved, so a colour added in this sitting has a
+      // row to attach to. The save's own answer cannot carry these back —
+      // they are written after it — so the paths are folded into the form
+      // by hand rather than re-reading the style.
+      const shots = Object.entries(pendingShots);
+      const next = toForm(saved);
+      if (shots.length) {
+        const done = await Promise.all(shots.map(async ([colour, file]) => {
+          const r = await api.uploadColorwayImage(saved.id, colour, file);
+          return [colour, r.image_path];
+        }));
+        const paths = Object.fromEntries(done);
+        next.colorways = next.colorways.map((cw) => (
+          paths[cw.name] ? { ...cw, photo_url: paths[cw.name] } : cw));
+      }
+      hydrate(next, image);
       // The save answers with the stored row, so a flag raised on the Matrix
       // while this was open shows up rather than staying as it was on load.
       setNeedsPhoto(!!saved.needs_photo);
+      // And a colour added in this sitting now has a row, so it becomes
+      // flaggable without a reload.
+      readShotWanted(saved);
       loadNames(saved.id);
       api.costing(saved.id).then(setCosting).catch(() => setCosting([]));
+      api.costingStyle(saved.id).then(setChain).catch(() => setChain(null));
       showToast(asDraft ? 'Draft saved' : 'Style saved');
       if (!id) navigate(`/edit/${saved.id}`, { replace: true });
       return true;
@@ -322,24 +527,50 @@ export default function StyleEditor() {
     ? skuParts.join('')
     : '';
 
-  // The checkboxes and the channel say the same thing, so one edit writes
-  // both. Otherwise a style could claim SY ONLY with 000 ticked.
-  // What the IM calls a pair of tick boxes. The boxes are the fact; this is
-  // how it gets written down.
-  const channelOf = (sy, thousand) => (
-    sy && thousand ? 'BOTH' : sy ? 'SY ONLY' : thousand ? '000 ONLY' : '');
+  /**
+   * The style's channel, and the colourways that follow it down.
+   *
+   * The checkboxes and the channel say the same thing, so one edit writes
+   * both — otherwise a style could claim SY ONLY with 000 ticked.
+   *
+   * The colourways follow by cascadeChannel, which holds the rule and
+   * explains it. Called with this render's `form` rather than from inside
+   * the updater on purpose: it hands back a memo to keep, and a state
+   * updater that writes a ref runs twice under StrictMode — the second
+   * pass would see the memo already spent and hand back the UNrestored
+   * list, so widening would silently do nothing in development.
+   */
+  const setChannel = (sy, thousand) => {
+    const channel = channelOf(sy, thousand);
+    const { colorways, memo } = cascadeChannel(
+      form.colorways, channel, cascaded.current);
+    cascaded.current = memo;
+    update({
+      sell_sy: sy, sell_000: thousand, whs_channel: channel, colorways,
+    });
+  };
 
-  const setChannel = (sy, thousand) =>
-    update({ sell_sy: sy, sell_000: thousand, whs_channel: channelOf(sy, thousand) });
-
-  const sectionProps = { form, update, meta, costing };
+  const sectionProps = { form, update, meta, costing, chain: shownChain };
   const Body = {
     bom: BomSection, yarn: YarnSection, operations: OperationsSection,
-    pricing: PricingSection, packaging: PackagingSection,
+    pricing: PricingSection, costing: CostingSection, packaging: PackagingSection,
     shipping: ShippingSection, measurements: MeasurementsSection,
   }[section];
 
-  const imgSrc = previewUrl || serverImage;
+  // The file waiting for the save, for whichever colour is selected.
+  const pendingShot = activeColor ? pendingShots[activeColor] : null;
+  const shotUrl = useMemo(
+    () => (pendingShot ? URL.createObjectURL(pendingShot) : null), [pendingShot]);
+
+  // The first colour and the garment are the same picture, so picking it
+  // reads and writes styles.photo_url rather than a colourway photo. Any
+  // other colour has one of its own.
+  const imgSrc = (isMainColor || !activeColor)
+    ? (previewUrl || serverImage)
+    : (shotUrl || activeCw?.photo_url || null);
+  const hasShot = (isMainColor || !activeColor)
+    ? !!(previewUrl || serverImage)
+    : !!(shotUrl || activeCw?.photo_url);
 
   return (
     <>
@@ -348,11 +579,14 @@ export default function StyleEditor() {
         <div className="band-row">
           <Wordmark />
           <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
+          {/* Hidden with the rest (Home.jsx, 26 Nov 2026): this is where both
+              "Add new" and a style opened from Matrix land, so it is the
+              other screen she can reach. The routes are untouched.
           <Link to="/browse" className="band-link"><Search size={18} /> Browse / Edit</Link>
-          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link> 
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Report</Link>
+          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
+          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link> */}
 
           {/* Straight to another style without going back to Browse. It
               leaves through leaveTo, so unsaved work still prompts. */}
@@ -395,15 +629,19 @@ export default function StyleEditor() {
         </div>
       </header>
 
-      <main className="page">
+      <main className="page page-editor">
         {loading ? <div className="spinner" aria-label="Loading style" /> : (
-          <>
+          <div className="editor-layout">
             <div className="editor-grid">
               {/* ---------- Left: style identity ---------- */}
               <section className="card card-pad style-panel">
                 <div>
                   <div className="cw-pick">
-                    <select className="input" aria-label="Colourway preview"
+                    {/* Picks what the pane below is showing: the garment's
+                        own photo, or one colour's. Picking a colour also
+                        brings up its yarns, which is what this did before
+                        the photos arrived. */}
+                    <select className="input" aria-label="Which photo"
                       value={activeColor}
                       disabled={colorNames.length === 0}
                       onChange={(e) => setPreview(e.target.value)}>
@@ -431,33 +669,75 @@ export default function StyleEditor() {
                       </ul>
                     )}
                   </div>
-                  {/* Set on the Matrix layout, where the sheet being handed
-                      to the photographer is read. Shown here so somebody who
-                      opens the style knows a new picture is wanted before
-                      they look at the old one. Read-only: the Matrix raises
-                      and clears it, and the link below goes straight there. */}
-                  {needsPhoto && (
-                    <p className="ed-needs-photo" role="status">
-                      <Camera size={15} aria-hidden="true" /> NEED NEW PHOTO
-                    </p>
-                  )}
+                  {/* Above the picture it is about, and about THAT
+                      picture: the garment's own when the first colour is
+                      showing, that colour's otherwise — the same split the
+                      upload button below makes.
+
+                      Written the moment it is pressed, not on Save. It is
+                      one flag for the photographer, the Matrix raises and
+                      clears the garment's the same way, and a flag waiting
+                      on a Save is a flag nobody else can see yet. */}
+                  <div className={`ed-shot${wantsShot ? ' on' : ''}`}>
+                    <span className="ed-shot-text">
+                      {wantsShot
+                        ? <><Camera size={14} aria-hidden="true" /> NEED NEW PHOTO</>
+                        : 'Needs a new photo?'}
+                    </span>
+                    <button type="button" className="ed-shot-btn"
+                      disabled={!canFlag || flagging}
+                      title={!canFlag
+                        ? 'Save the style first — this colour has no row yet'
+                        : (wantsShot
+                          ? `Clear NEED NEW PHOTO on ${mainShot
+                            ? 'the garment\u2019s photo' : activeColor}`
+                          : `Flag ${mainShot
+                            ? 'the garment\u2019s photo' : activeColor}`
+                            + ' for the photographer')}
+                      onClick={() => flagPhoto(!wantsShot)}>
+                      {wantsShot ? 'Clear' : 'Mark'}
+                    </button>
+                  </div>
                   <div className="style-photo">
                     {imgSrc ? (
-                      <img src={imgSrc} alt={form.name || 'Style photo'} />
+                      <img src={imgSrc}
+                        alt={activeColor
+                          ? `${form.name || 'Style'} in ${activeColor}`
+                          : (form.name || 'Style photo')} />
                     ) : (
                       <div className="placeholder">
                         <Shirt size={56} strokeWidth={1.4} />
-                        No photo yet
+                        {activeColor && !isMainColor
+                          ? `No photo of ${activeColor} yet`
+                          : 'No photo yet'}
                       </div>
                     )}
+                    {/* The button says which photo it is about to replace.
+                        "Change photo" on a pane that might be showing the
+                        garment or one of fourteen colours is an invitation
+                        to overwrite the wrong one. */}
                     <button type="button" className="photo-btn"
                       onClick={() => fileRef.current?.click()}>
-                      <Camera size={16} /> {imgSrc ? 'Change photo' : 'Add photo'}
+                      <Camera size={16} />
+                      {/* Named by the colour on screen. The first colour is
+                          the garment's photo, so it says so rather than
+                          pretending to be a second picture. */}
+                      {' '}{hasShot ? 'Change' : 'Add'}
+                      {' '}{activeColor && !isMainColor
+                        ? `photo of ${activeColor}` : 'photo'}
                     </button>
                     <input ref={fileRef} type="file" accept="image/*" hidden
                       onChange={(e) => {
                         const f = e.target.files?.[0];
-                        if (f) setPendingImage(f);
+                        // The first colour and the garment are one picture,
+                        // so it goes to styles.photo_url — the one the
+                        // Matrix card and the printed sheet draw. Any other
+                        // colour gets its own.
+                        if (f && activeColor && !isMainColor) {
+                          setPendingShots((was) => ({ ...was, [activeColor]: f }));
+                        } else if (f) {
+                          setPendingImage(f);
+                        }
                         e.target.value = '';
                       }} />
                   </div>
@@ -492,9 +772,53 @@ export default function StyleEditor() {
                           || meta?.collections || []}
                         placeholder="Pick or type new" />
                     </Field>
+                    {/* The same garment is filed one way in the line sheet
+                        and can sit somewhere else on the store. Empty means
+                        nobody has said — not "the same as the one beside
+                        it", which is why it is not seeded from it.
+
+                        Shut on a style that is not sold on SY: there is no
+                        store page for a garment that is not on the store.
+                        Locked rather than hidden, the way the SY prices
+                        are, so a name typed before the channel was ticked
+                        comes straight back when it is. */}
+                    <Field label="Collection-SY">
+                      <Combo value={form.collection_sy}
+                        onChange={field('collection_sy')}
+                        disabled={!sellsSy}
+                        title={sellsSy
+                          ? 'The collection this style sits in on the web store'
+                          : 'Not sold on SY \u2014 tick SY to set this'}
+                        options={meta?.collections_by_season?.[form.season]
+                          || meta?.collections || []}
+                        placeholder="Pick or type new" />
+                    </Field>
                   </div>
 
-                  <Field label="Style">
+                  {/* The store writes for a shopper and the line sheet
+                      for a buyer, so the same garment can be listed under
+                      two names. Behind a tick box rather than an always
+                      open field: on nearly every style the two are the
+                      same, and an empty box inviting a second name is an
+                      invitation to create one that then has to be kept in
+                      step.
+
+                      On the label's own line, small: it is a switch that
+                      belongs to this field and to nothing else, and at
+                      full size it read as a second question.
+
+                      Nothing matches on it. style_name stays the key for
+                      sales, for linking a garment across seasons and for
+                      the SKU. */}
+                  <Field label="Style" aside={(
+                    <CheckBox small label="Different SY name"
+                      checked={syNameOpen} onChange={toggleSyName}
+                      disabled={!sellsSy}
+                      title={sellsSy
+                        ? 'The name this style is listed under on the web'
+                          + ' store, when it is not the one above'
+                        : 'Not sold on SY \u2014 tick SY to set this'} />
+                  )}>
                     {/* Upper-cased as it is typed, like the colourway names and
                         the Matrix page's add-a-style box. Style names are the
                         key sales data is matched on, so one typed in lower case
@@ -503,6 +827,20 @@ export default function StyleEditor() {
                       placeholder="e.g. MAUI CHUNKY CREW COTTON"
                       onChange={(e) => update({ name: e.target.value.toUpperCase() })} />
                   </Field>
+
+
+                  {syNameOpen && (
+                    <Field label="Style-SY">
+                      <input className="input" value={form.style_name_sy}
+                        placeholder={sellsSy ? 'e.g. MAUI CREW' : ''}
+                        disabled={!sellsSy}
+                        title={sellsSy ? undefined
+                          : 'Not sold on SY \u2014 tick SY to set this'}
+                        autoFocus={askedSyName && !form.style_name_sy}
+                        onChange={(e) => update(
+                          { style_name_sy: e.target.value.toUpperCase() })} />
+                    </Field>
+                  )}
                   {/* <Field label="Color" hint="First colorway — add more in the BOM section below">
                     <Combo value={primaryColor} onChange={setPrimaryColor}
                       options={meta?.colorNames || []} placeholder="e.g. BEAUJOLAIS" />
@@ -565,9 +903,13 @@ export default function StyleEditor() {
                   <div>
                     <div className="group-label">Sold through</div>
                     <div className="checks-row">
-                      <CheckBox label="SY" checked={form.sell_sy}
+                      {/* Drawn in the channel's own colour rather than as a
+                          tick: red is SY and pink is 000 on every card and
+                          every Matrix number, and this is where that fact is
+                          set. */}
+                      <CheckBox label="SY" tone="sy" checked={form.sell_sy}
                         onChange={(v) => setChannel(v, form.sell_000)} />
-                      <CheckBox label="000" checked={form.sell_000}
+                      <CheckBox label="000" tone="whs" checked={form.sell_000}
                         onChange={(v) => setChannel(form.sell_sy, v)} />
                     </div>
                     <div className="chan-row">
@@ -578,18 +920,22 @@ export default function StyleEditor() {
 
                           Derived at render rather than read from the stored
                           column, so it always matches the boxes on screen. */}
-                      <Field label="Channel" hint="From Sold through, above">
+                      <Field label="Channel">
                         <output className="chan-readout"
                           aria-live="polite">
                           {channelOf(form.sell_sy, form.sell_000) || 'Not set'}
                         </output>
                       </Field>
-                      <Field label="Finishing" hint="At factory or taken home">
+                      <Field label="Finishing">
                         <select className="input" value={form.finishing_location || ''}
                           onChange={(e) => update({ finishing_location: e.target.value })}>
                           <option value="">Not set</option>
-                          <option value="FAF">FAF — at factory</option>
-                          <option value="FAH">FAH — take home</option>
+                          {/* What the letters stand for, not a gloss on
+                              them: FAH is finishing AT HOME — homeworkers
+                              finishing the garment — which "take home"
+                              read as a perk rather than a place of work. */}
+                          <option value="FAF">FAF — finishing at factory</option>
+                          <option value="FAH">FAH — finishing at home</option>
                           <option value="BOTH">BOTH</option>
                         </select>
                       </Field>
@@ -608,7 +954,8 @@ export default function StyleEditor() {
                 </div>
               </section>
 
-              {/* ---------- Right: section picker ---------- */}
+              {/* ---------- Right: section picker, and the costing input ---------- */}
+              <div className="editor-side">
               <section className="card card-pad">
                 <h2 className="card-title">Select Section</h2>
                 <div className="tiles" style={{ marginTop: 16 }} role="tablist" aria-label="Style sections">
@@ -623,6 +970,15 @@ export default function StyleEditor() {
                   ))}
                 </div>
               </section>
+              {/* The few figures the cost is built from, under the tiles:
+                  typed here, the breakdown in the Costing section follows. */}
+              {costingCard && (
+                <section className="card card-pad costing-input-card">
+                  <CostingInput form={form} update={update} meta={meta} chain={shownChain}
+                    live={!!liveChain} dirty={dirty} onSection={setSection} />
+                </section>
+              )}
+              </div>
             </div>
 
             {/* ---------- Bottom: dynamic editor ---------- */}
@@ -637,7 +993,7 @@ export default function StyleEditor() {
                 <Body {...sectionProps} />
               </div>
             </section>
-          </>
+          </div>
         )}
       </main>
 

@@ -28,4 +28,19 @@ frontend/dist/
 .DS_Store
 *.xlsx
 
-notebooks/
+# The mockup record — the reference pictures and the walkthrough video.
+# Several megabytes of binaries, and a binary in git is in every clone
+# for ever. The folder sits in the Google Drive share, so the team has
+# it without the repo carrying it.
+#
+# docs/usage.md links into here. Those links work for anyone opening the
+# repo in Drive and are dead for anyone who only cloned it — which is
+# the trade being made.
+docs/mockups/
+
+# The scripts here are code and have to run on the VM too, so they
+# are tracked. What is ignored is what they PRODUCE: the extracted
+# workbook media is well over a gigabyte and is regenerable.
+notebooks/out/
+# Import artifacts — business data, regenerable from the source workbooks
+backend/import/

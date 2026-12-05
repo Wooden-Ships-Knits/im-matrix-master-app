@@ -43,10 +43,34 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-im_master}
       POSTGRES_USER: ${POSTGRES_USER:-im_master}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      # Style photos in Cloud Storage rather than the uploads volume.
+      # Empty and nothing changes — the app keeps them on disk and
+      # serves them itself (app/photos.py). Set, and /uploads/<name>
+      # redirects to a signed link, so the bytes come from Google and
+      # not through this machine.
+      #
+      # The credentials are a service account's own JSON, because
+      # signing a URL needs a private key and not merely permission to
+      # read. It lives in credentials/, which is gitignored.
+      GCS_BUCKET: ${GCS_BUCKET:-}
+      GCS_CREDENTIALS: ${GCS_CREDENTIALS:-}
     volumes:
+      # The signing key, read-only. An empty folder on a machine with
+      # no bucket, which is why nothing breaks without one.
+      - ./credentials:/app/credentials:ro
       # Style photos. A named volume, so it behaves the same on the VM as on a
       # laptop, and survives a rebuild. Back this up alongside pg_dump.
       - uploads:/app/data/uploads
+      # The team's workbooks, READ-ONLY, for the yarn import
+      # (docs/yarn-pipeline.md). Here and not only in the dev overlay,
+      # because the monthly import is run against whichever stack holds the
+      # live data. The default is the project folder; YARN_ANALYSIS_DIR
+      # points it at the Drive's YARN ANALYSIS folder on the VM.
+      - ${YARN_ANALYSIS_DIR:-.}:/app/source:ro
+      # Extract artifacts (jsonl + meta). A named volume: the production
+      # container has no bind-mounted source tree to write them into, and
+      # they are the audit trail of what was read.
+      - imports:/app/import
     ports:
       # For `npm run dev`: vite on :5173 proxies /api here (vite.config.js).
       # Host 8085 because 8080 is taken by ppic-order-export on this machine.
@@ -76,3 +100,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  imports:

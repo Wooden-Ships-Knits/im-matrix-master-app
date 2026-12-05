@@ -25,12 +25,21 @@ export default function DevBanner() {
   if (!info) return null;
 
   return (
-    <div className="dev-banner" role="status">
-      <strong>DEVELOPMENT</strong>
-      <span>
-        Not the live site — this database is {info.db_name || 'local'} and
-        anything here can be reset without notice.
-      </span>
+    <div className="dev-banner" role="status"
+      title={'Not the live site \u2014 this database can be reset'
+        + ' without notice'}>
+      {/* "DEVELOPMENT · Not the live site" until 4 Dec 2026. The second
+          half was a sub-line saying what the first half already said, so
+          it is the title now and the band is one phrase.
+
+          The database name and the reset warning came off the band on
+          26 Nov 2026, while the app was being walked through with the
+          team. Both are true, but read over someone's shoulder they
+          sound like a warning about the work being shown rather than
+          about the environment. They are in the title with the rest:
+          {' '}— this database is {info.db_name || 'local'} and
+          anything here can be reset without notice. */}
+      <strong>UNDER DEVELOPMENT</strong>
     </div>
   );
 }

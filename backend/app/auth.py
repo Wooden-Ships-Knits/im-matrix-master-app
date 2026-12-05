@@ -25,6 +25,11 @@ from .settings import settings
 
 OPERATOR = "operator"
 GUEST = "guest"
+# Not a role a person can have: a standing token issued to another system,
+# which may read and may not write. There is no password behind it and no
+# expiry on it, so it is kept in the environment rather than signed — see
+# settings.read_tokens.
+READER = "reader"
 
 # The methods that change something. A guest may do none of them.
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -60,6 +65,26 @@ def read(token: str | None) -> str | None:
     if int(expires) < time.time():
         return None
     return role if role in (OPERATOR, GUEST) else None
+
+
+def reader(token: str | None) -> str | None:
+    """The label of the standing read-only token sent, or None.
+
+    Every entry is compared rather than the label being looked up: a lookup
+    answers in a time that says whether that label exists, and the label is
+    the half of the token somebody is likely to guess.
+
+    Compared as bytes because compare_digest refuses a str with anything
+    outside ASCII in it — and a token arrives from the network, so what is
+    in it is not ours to assume.
+    """
+    if not token:
+        return None
+    sent = token.encode("utf-8", "replace")
+    for entry in settings.read_token_entries:
+        if hmac.compare_digest(sent, entry.encode()):
+            return entry.split(":", 1)[0] or READER
+    return None
 
 
 def require_operator(authorization: str | None = Header(default=None)) -> str:
