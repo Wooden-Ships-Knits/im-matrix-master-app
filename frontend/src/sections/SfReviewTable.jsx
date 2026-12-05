@@ -17,10 +17,15 @@ const SIZE = 100;
  * opens its product. The tick boxes choose products for Upload selected; a
  * product with a blocking finding has a lock instead, and Select all
  * filtered leaves those out.
+ *
+ * `part` is which rows: 'main', the main products (the Products and
+ * Swatches tabs, with the tick boxes and both upload buttons), or 'sample',
+ * the reps samples (the Reps samples tab: no tick boxes, they go per group
+ * with Upload samples on the card above).
  */
 export default function SfReviewTable({
   season, batch, reloadKey, selection, onSelect, focus, onClearFocus, uploadsEnabled, busy,
-  onOpen, onUpload,
+  onOpen, onUpload, part = 'main',
 }) {
   const showToast = useToast();
   const [step, setStep] = useState('step1');
@@ -50,7 +55,7 @@ export default function SfReviewTable({
   };
 
   const filters = filterParam(ticked, focus);
-  const query = { step, q: search, edited, filters };
+  const query = { step, q: search, edited, filters, part };
   useEffect(() => setPage(1), [search, edited, filters]);
 
   useEffect(() => {
@@ -61,7 +66,7 @@ export default function SfReviewTable({
       .catch((err) => { if (live) showToast(englishMessage(err.message), 'error'); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [season, batch.id, step, search, edited, filters, sort, page, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [season, batch.id, step, search, edited, filters, sort, page, reloadKey, part]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadValues = (column) => {
     api.sfValues(season, batch.id, { ...query, column })
@@ -74,7 +79,7 @@ export default function SfReviewTable({
     return ['_collection', ...(cols.includes('NAME') ? ['NAME'] : []), ...cols.filter((c) => c !== 'NAME')];
   }, [data?.columns]);
 
-  const selectable = batch.is_latest && !batch.wip;
+  const selectable = part === 'main' && batch.is_latest && !batch.wip;
   const items = data?.items || [];
   const pageKeys = [...new Set(items.filter((r) => r._key && !r._held).map((r) => r._key))];
   const pageAll = pageKeys.length > 0 && pageKeys.every((k) => selection.has(k));
@@ -144,14 +149,18 @@ export default function SfReviewTable({
             )}
           </>
         )}
-        <button type="button" className="btn btn-danger" disabled={!!blockedSelected}
-          title={blockedSelected || undefined} onClick={() => onUpload('selected')}>
-          Upload selected ({count(selection.size)})
-        </button>
-        <button type="button" className="btn btn-danger" disabled={!!blockedAll}
-          title={blockedAll || undefined} onClick={() => onUpload('main')}>
-          Upload all
-        </button>
+        {part === 'main' && (
+          <>
+            <button type="button" className="btn btn-danger" disabled={!!blockedSelected}
+              title={blockedSelected || undefined} onClick={() => onUpload('selected')}>
+              Upload selected ({count(selection.size)})
+            </button>
+            <button type="button" className="btn btn-danger" disabled={!!blockedAll}
+              title={blockedAll || undefined} onClick={() => onUpload('main')}>
+              Upload all
+            </button>
+          </>
+        )}
       </div>
 
       {focus && (

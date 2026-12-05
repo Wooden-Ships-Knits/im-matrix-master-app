@@ -3,8 +3,8 @@ import { Download } from 'lucide-react';
 import { api } from '../api.js';
 import { useToast } from '../components/ui.jsx';
 import {
-  EDIT_FIELDS, batchStatus, batchTitle, batchTone, count, editAction, englishMessage, fieldLabel, show,
-  when,
+  EDIT_FIELDS, attemptLabel, batchStatus, batchTitle, batchTone, count, editAction, englishMessage, fieldLabel,
+  show, when,
 } from '../sfupload.js';
 import { Pager, Pill } from './SfParts.jsx';
 
@@ -12,8 +12,9 @@ const LOG_SIZE = 50;
 
 /**
  * History: the season's batches, newest first, each with every upload
- * attempt it had and that attempt's log. Open puts a batch on the Review
- * tab (an older one can be looked at, not edited or uploaded).
+ * attempt it had and that attempt's log — Upload all, Upload selected and
+ * Upload samples (with its groups). Open puts a batch on the Review tab (an
+ * older one can be looked at, not edited or uploaded).
  */
 export default function SfHistory({ season, reloadKey, openId, onOpen, onDownload }) {
   const showToast = useToast();
@@ -51,7 +52,7 @@ export default function SfHistory({ season, reloadKey, openId, onOpen, onDownloa
                   <ul className="sfu-attempts">
                     {b.attempts.map((a) => (
                       <li key={`${a.part}-${a.attempt}`}>
-                        {a.part === 'selected' ? 'Selected' : 'All'} #{a.attempt}
+                        {attemptLabel(a)}
                         {' · '}{when(a.finished_at || a.started_at) || 'not finished'}
                         {a.failed != null && ` · ${count(a.failed)} failed`}
                         {a.error && <span className="sfu-bad"> · {englishMessage(a.error)}</span>}

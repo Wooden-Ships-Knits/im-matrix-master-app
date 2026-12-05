@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Download, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import {
-  JOB_RUNNING, JOB_STATUS, batchFiles, batchStatus, batchTitle, batchTone, count, dryRunTable,
+  JOB_RUNNING, JOB_STATUS, attemptLabel, batchFiles, batchStatus, batchTitle, batchTone, count, dryRunTable,
   englishMessage, fieldLabel, jobActive, jobLabel, jobProgress, show, when,
 } from '../sfupload.js';
 import { Pill } from './SfParts.jsx';
@@ -9,10 +9,11 @@ import { Pill } from './SfParts.jsx';
 /**
  * The batch card: what the batch is, what its dry-run found in Salesforce,
  * and the jobs that make or remake a batch — Upload IM, Process again,
- * Retry dry-run. `batch` null is a season with no batch yet.
+ * Retry dry-run. `batch` null is a season with no batch yet. `imLabel` names
+ * the IM button: "Upload IM", or "Upload IM swatch" on the Swatches tab.
  */
 export default function SfBatchCard({
-  batch, job, mine, onUploadIm, onProcessAgain, onRetryDryRun, onDownload, onOpenNewest,
+  batch, job, mine, onUploadIm, onProcessAgain, onRetryDryRun, onDownload, onOpenNewest, imLabel = 'Upload IM',
 }) {
   const input = useRef(null);
   const busy = jobActive(job);
@@ -28,7 +29,7 @@ export default function SfBatchCard({
         }} />
       <button type="button" className="btn btn-save" disabled={busy} title={busyTitle}
         onClick={() => input.current?.click()}>
-        <Upload size={17} /> Upload IM
+        <Upload size={17} /> {imLabel}
       </button>
     </>
   );
@@ -48,7 +49,8 @@ export default function SfBatchCard({
   }
 
   const dry = dryRunTable(batch.dry_run_steps);
-  const last = (batch.attempts || []).slice(-1)[0];
+  // The main products' last upload: the reps samples' are on their own tab.
+  const last = (batch.attempts || []).filter((a) => a.part !== 'sample').slice(-1)[0];
   const notInIm = batch.not_in_im || [];
 
   return (
@@ -118,8 +120,7 @@ export default function SfBatchCard({
 
       {last && (
         <p className={`sfu-attempt${last.error || last.failed ? ' bad' : ''}`}>
-          Last upload ({last.part === 'selected' ? 'selected products' : 'all products'},
-          attempt {last.attempt}): {when(last.finished_at || last.started_at) || 'not finished'}
+          Last upload ({attemptLabel(last)}): {when(last.finished_at || last.started_at) || 'not finished'}
           {last.failed != null && ` · ${count(last.failed)} failed`}
           {last.error && ` · ${englishMessage(last.error)}`}
         </p>
@@ -152,7 +153,7 @@ export default function SfBatchCard({
   );
 }
 
-function JobLine({ job, mine, batch }) {
+export function JobLine({ job, mine, batch }) {
   if (!job) return null;
   if (jobActive(job)) {
     const { text, value } = jobProgress(job);

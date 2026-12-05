@@ -574,6 +574,30 @@ is(['.sfu-parts .card-title.tab', '.sfu-list-info', '.sfu-groups', '.sfu-pick-di
 is(css2.indexOf('.sfu-picks {') > css2.indexOf('/* ================= Salesforce upload (sections/Sf*.jsx)')
   && css2.indexOf('.sfu-picks {') < css2.indexOf('/* ================= Browse: Styles · Salesforce upload'), true,
   'inside the section’s block of styles');
+console.log('\n-- Release 2: the table, findings, history and card by part --');
+const table2 = read('frontend/src/sections/SfReviewTable.jsx');
+is(/onOpen, onUpload, part = 'main',\n\}\) \{/.test(table2) && /const query = \{ step, q: search, edited, filters, part \};/.test(table2),
+  true, 'the table asks for one part’s rows, values and keys');
+is(/const selectable = part === 'main' && batch\.is_latest && !batch\.wip;/.test(table2), true,
+  'only the main products have tick boxes');
+is(/\{part === 'main' && \(\n\s*<>\n\s*<button type="button" className="btn btn-danger" disabled=\{!!blockedSelected\}/.test(table2), true,
+  'and Upload selected and Upload all: the reps samples go per group');
+const findings2 = read('frontend/src/sections/SfFindings.jsx');
+is(/setCounts\(sample \? onlyCodes\(r\.counts, SAMPLE_CODES\) : r\.counts \|\| \{\}\)/.test(findings2), true,
+  'the Reps samples tab lists the findings about the samples');
+is(/api\.sfSkipped\(season, batch\.id, \{ size: 1, part \}\)/.test(findings2)
+  && /api\.sfSkipped\(season, batch\.id, \{ page, size: LIST_SIZE, part \}\)/.test(findings2), true,
+  'and each tab the dry-run’s skipped rows of its own part');
+is(/\{!sample && \(\n\s*<button type="button"/.test(findings2), true,
+  'without Show: a sample finding names the main product, not a sample row');
+const history2 = read('frontend/src/sections/SfHistory.jsx');
+is(/\{attemptLabel\(a\)\}/.test(history2), true, 'History names every attempt, sample uploads with their groups');
+const card2 = read('frontend/src/sections/SfBatchCard.jsx');
+is(/<Upload size=\{17\} \/> \{imLabel\}/.test(card2) && /imLabel = 'Upload IM',/.test(card2), true,
+  'the IM button can be Upload IM swatch');
+is(/const last = \(batch\.attempts \|\| \[\]\)\.filter\(\(a\) => a\.part !== 'sample'\)\.slice\(-1\)\[0\];/.test(card2), true,
+  'the batch card’s last upload is the main products’');
+is(/export function JobLine\(/.test(card2), true, 'the job line is shared with the samples’ card');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
