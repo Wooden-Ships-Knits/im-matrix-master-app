@@ -4452,7 +4452,17 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rp-release { margin-top: 18px; }
 /* One tab per release. The strip scrolls sideways on its own, so the page
    never does, however many Saturdays a season has. */
-.rp-tabs { display: flex; gap: 8px; overflow-x: auto; margin-top: 18px; padding: 2px 2px 10px; scrollbar-width: thin; }
+/* The release tabs scroll sideways (components/ScrollTabs.jsx): ‹ › at the
+   ends while there is more that way, and the row fades into them. */
+.rp-tabs-wrap { display: flex; align-items: flex-start; gap: 6px; min-width: 0; margin-top: 18px; }
+.rp-tabs { position: relative; flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: thin; scroll-padding-inline: 24px; }
+.rp-tabs-wrap.more-right .rp-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.rp-tabs-wrap.more-left .rp-tabs { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+.rp-tabs-wrap.more-left.more-right .rp-tabs { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+.rp-tabs-step { flex: none; align-self: stretch; display: grid; place-items: center; width: 32px; margin: 2px 0 10px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--text); cursor: pointer; transition: border-color 0.15s var(--ease), opacity 0.15s var(--ease); }
+.rp-tabs-step:hover:not(:disabled) { border-color: var(--green-deep); color: var(--green-deep); }
+.rp-tabs-step:disabled { opacity: 0.3; cursor: default; }
+.rp-tabs-wrap:not(.more-left):not(.more-right) .rp-tabs-step { display: none; }
 .rp-tabbtn { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; row-gap: 2px; width: 168px; padding: 9px 12px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: inherit; cursor: pointer; transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease); }
 .rp-tabbtn:hover { border-color: var(--border-strong); }
 .rp-tabbtn:focus-visible { outline: 0; box-shadow: var(--focus); }
@@ -4603,7 +4613,7 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 
 /* A release as the sheet draws it: style columns side by side, colours down
    each. The label boxes take the sheet's legend: REPEAT COLOR is its blue. */
-.rpb-tabs { margin-top: 0; }
+.rpb-releases .rp-tabs-wrap { margin-top: 0; }
 /* A release's collections: a second, lighter row of tabs inside it. */
 .rpb-ctabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--border); }
 .rpb-ctab { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px 8px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: none; color: var(--muted); font: inherit; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }

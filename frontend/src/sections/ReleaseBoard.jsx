@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GripVertical, Printer, Search, StickyNote, X } from 'lucide-react';
 import { api } from '../api.js';
+import ScrollTabs from '../components/ScrollTabs.jsx';
 import { useToast } from '../components/ui.jsx';
 import {
   boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey, moveItem,
@@ -510,7 +511,7 @@ export default function ReleaseBoard({ season, onChanged }) {
             move it to another release or collection; × takes it off. Notes go under a style and under its double photo.
           </p>
         </div>
-        <nav className="rp-tabs rpb-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
+        <ScrollTabs className="rpb-tabs" label="Releases" activeKey={openKey} onKeyDown={onTabKey}>
           {releases.map((r) => (
             <button key={r.key} type="button" role="tab" id={`rpb-tab-${r.key}`}
               ref={(el) => { tabRefs.current[r.key] = el; }}
@@ -525,7 +526,7 @@ export default function ReleaseBoard({ season, onChanged }) {
               <span className="rp-tabcount">{countOf(r)}</span>
             </button>
           ))}
-        </nav>
+        </ScrollTabs>
         {[open].filter(Boolean).map((r) => {
           const zones = r.collections.length ? [...r.collections, ''] : [''];
           const releaseIds = new Set(zones.flatMap((c) => (inZone[zoneId(r.key, c)] || []).map((p) => p.style_id)));
