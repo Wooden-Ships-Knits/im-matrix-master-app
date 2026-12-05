@@ -27,7 +27,11 @@ async function request(url, options = {}) {
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try { msg = (await res.json()).error || msg; } catch { /* keep default */ }
-    throw new Error(msg);
+    // The status rides along for the callers that answer one differently:
+    // the spec editor treats 409 as "someone else saved", not as a failure.
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
   }
   // 204 has no body, and asking for one throws. Handled here so a route that
   // returns nothing cannot tempt the next caller into its own bare fetch.
@@ -59,6 +63,32 @@ export const api = {
   // Every name this style and its colourways have gone by.
   nameHistory: (id) => request(`/api/styles/${id}/names`),
   costing: (id) => request(`/api/styles/${id}/costing`),
+  // Read only (migration 0039): one style's chain per size and finishing, the
+  // season's margin board, and the app held against Excel.
+  costingStyle: (id) => request(`/api/costing/style/${id}`),
+  // The chain as it would be if the form were saved: the server runs the
+  // save and rolls it back, so nothing is kept.
+  costingPreview: (id, data) => request(`/api/costing/preview/${id}`, {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  costingSeason: (code) => request(`/api/costing/season/${encodeURIComponent(code)}`),
+  costingChecks: (season) =>
+    request(`/api/costing/checks${season ? `?season=${encodeURIComponent(season)}` : ''}`),
+  costingSeasons: () => request('/api/costing/seasons'),
+
+  // Spec & pola sheets (migration 0040): one per style, or loose ones
+  // started from scratch. A sheet is saved whole, naming the version it
+  // started from; a 409 means somebody else saved it in between.
+  specSheets: (season) =>
+    request(`/api/spec${season ? `?season=${encodeURIComponent(season)}` : ''}`),
+  specForStyle: (styleId) => request(`/api/spec/style/${styleId}`),
+  specSheet: (id) => request(`/api/spec/${id}`),
+  // `extra` is for { keepalive: true }: the last save of a tab being closed.
+  createSpec: (data, extra = {}) =>
+    request('/api/spec', { method: 'POST', body: JSON.stringify(data), ...extra }),
+  saveSpec: (id, data, extra = {}) =>
+    request(`/api/spec/${id}`, { method: 'PUT', body: JSON.stringify(data), ...extra }),
+  deleteSpec: (id) => request(`/api/spec/${id}`, { method: 'DELETE' }),
 
   // The same garment in other seasons, and the links that say so.
   related: (id) => request(`/api/styles/${id}/related`),
@@ -115,6 +145,13 @@ export const api = {
     request(`/api/matrix/${styleId}/colorway`, {
       method: 'PATCH', body: JSON.stringify({ color, highlight }),
     }),
+  // NEED NEW PHOTO on one COLOUR. The first colourway's picture is the
+  // garment's own, so that one is the style's flag — updateMatrix with
+  // needs_photo — and this is every other colour's.
+  colorwayNeedsPhoto: (styleId, color, needs_photo) =>
+    request(`/api/matrix/${styleId}/colorway`, {
+      method: 'PATCH', body: JSON.stringify({ color, needs_photo }),
+    }),
   updateMatrix: (styleId, fields) =>
     request(`/api/matrix/${styleId}`, {
       method: 'PATCH', body: JSON.stringify(fields),
@@ -124,6 +161,15 @@ export const api = {
   setMatrixOrder: (styleIds, clear = false) =>
     request('/api/matrix/order', {
       method: 'POST', body: JSON.stringify({ style_ids: styleIds, clear }),
+    }),
+
+  // The same, for one availability sheet's own running order. `sheet` is
+  // 'syav' or '000av'; clearing puts that sheet back to following the
+  // Matrix Master, which is where every block starts.
+  setAvOrder: (sheet, styleIds, clear = false) =>
+    request('/api/matrix/av-order', {
+      method: 'POST',
+      body: JSON.stringify({ sheet, style_ids: styleIds, clear }),
     }),
 
   // The Color Table: the yarn colours as a swatch board, grouped by palette.

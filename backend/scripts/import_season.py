@@ -13,6 +13,7 @@ where a name is ambiguous the choice is made structurally — see resolve_retail
 import argparse
 import collections
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -20,11 +21,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sheet import (Sheet, Ambiguous, channel_of, collection_at,  # noqa: E402
-                   finishing_of, minutes_from, rate_cells, split_description)
+                   finishing_by_channel, finishing_of, minutes_from,
+                   rate_cells, says_no_xl, split_description)
 
 ROOT = Path(__file__).resolve().parents[2]
-SEASONS = ["S25", "F25", "S26", "F26", "S27"]
-API = "http://localhost:8085"
+SEASONS = ["S25", "F25", "S26", "F26", "S27", "F27"]
+# The stack to write to. Defaults to the local dev stack; a second stack (a
+# worktree on its own ports) is reached with IM_MASTER_API=http://localhost:8086.
+API = os.environ.get("IM_MASTER_API", "http://localhost:8085")
 
 # Operation code -> header name. S25/F25/F26 call the column EMBRO/STAMP;
 # S26 and S27 renamed it to STAMP, so both names are offered.
@@ -64,6 +68,10 @@ NUM_FIELDS = (
     # F25 has no plain WHLS LINE PRICE, only USA and CANADA variants.
     ("wholesale_price", ("WHLS LINE PRICE", "WHLS LINE PRICE - USA")),
     ("sample_price", ("FINAL SAMPLE PRICE",)),
+    # The third number PB writes under F26 and F27 columns. The API calls
+    # final_sale_price_usd "sy_sale_price" (repo.ALIAS); it is FINAL SALE
+    # PRICE, the markdown from retail, whatever the alias suggests.
+    ("sy_sale_price", ("FINAL SALE PRICE",)),
 )
 
 
@@ -121,11 +129,48 @@ def labour_factor(sh):
         return None
 
 
+def _password():
+    """APP_PASSWORD the way the backend finds it: the environment, then the
+    project's .env, then the default in backend/app/settings.py."""
+    if os.environ.get("APP_PASSWORD"):
+        return os.environ["APP_PASSWORD"]
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == "APP_PASSWORD" and value.strip():
+                return value.strip().strip("'\"")
+    return "operator123"
+
+
+_token = None
+
+
+def _session():
+    """An operator token. Every write is refused without one (main.py,
+    guard_writes) — this script predates that guard and was 401 on every
+    POST until it signed in like the screens do."""
+    global _token
+    if _token is None:
+        req = urllib.request.Request(
+            API + "/api/auth/login", method="POST",
+            data=json.dumps({"password": _password()}).encode(),
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                _token = json.load(r)["token"]
+        except urllib.error.HTTPError as e:
+            raise SystemExit(
+                f"sign-in failed ({e.code}): set APP_PASSWORD to the team password")
+    return _token
+
+
 def call(method, path, payload=None):
     req = urllib.request.Request(
         API + path, method=method,
         data=json.dumps(payload).encode() if payload is not None else None,
-        headers={"Content-Type": "application/json"})
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {_session()}"})
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return json.load(r)
@@ -148,6 +193,24 @@ def collect(sh, season):
     factor = labour_factor(sh)
     collections_by_row = collection_at(sh)
 
+    # Each number's column, settled once. Where a header is repeated with
+    # data under both, the first is the record (Sheet.leftmost) — F27 is the
+    # season that does this to WHLS LINE PRICE - USA, and without it the
+    # import stopped on Ambiguous before reading a row.
+    num_cols = {}
+    for key, headers in NUM_FIELDS:
+        try:
+            num_cols[key] = sh.col(*headers)
+        except Ambiguous:
+            num_cols[key] = sh.leftmost(*headers)
+
+    # The Pricing Matrix's FAF / FAH rows and its NO X/L note.
+    try:
+        final_finishing = sh.col("FINAL FINISHING CATEGORY")
+    except Ambiguous:
+        final_finishing = sh.leftmost("FINAL FINISHING CATEGORY")
+    no_sell_cols = sh.starting("DO NOT SELL IN SY")
+
     styles = collections.OrderedDict()
     for ri, cells in sh.data_rows():
         name, size = split_description(sh.value(cells, "DESCRIPTION") or "")
@@ -158,6 +221,7 @@ def collect(sh, season):
             "sizes": [], "colorways": [], "operations": [],
             "_sizes_seen": set(), "_colors_seen": set(), "_ops": {},
             "_channel": collections.Counter(), "_finishing": collections.Counter(),
+            "_final_finishing": [],
         })
 
         # Channel and finishing come out of the DESCRIPTION suffix, counted
@@ -182,11 +246,21 @@ def collect(sh, season):
                 v = sh.value(cells, header)
                 if v:
                     s[key] = v
-        for key, headers in NUM_FIELDS:
-            if s.get(key) in (None, ""):
-                v = sh.number(cells, *headers)
-                if v is not None:
-                    s[key] = v
+        for key, letter in num_cols.items():
+            if letter and s.get(key) in (None, ""):
+                # N/A, X and #VALUE! are not numbers and are skipped, so the
+                # style takes the first row that holds one.
+                try:
+                    s[key] = float(cells.get(letter))
+                except (TypeError, ValueError):
+                    pass
+
+        # On the M/L summary rows, one per costed group, so every row is
+        # kept: F27 writes FAH-000 on one group and FAF-SY on the other.
+        if final_finishing and cells.get(final_finishing):
+            s["_final_finishing"].append(cells[final_finishing])
+        if any(says_no_xl(cells.get(l)) for l in no_sell_cols):
+            s["no_xl"] = True
         if retail and s.get("retail_price") in (None, ""):
             v = cells.get(retail)
             try:
@@ -253,6 +327,14 @@ def collect(sh, season):
         fin = s.pop("_finishing")
         if fin:
             s["finishing_location"] = "BOTH" if len(fin) > 1 else next(iter(fin))
+        # What PB decided, per row of the Pricing Matrix — beside the costing
+        # above, not instead of it. Absent rather than null when the IM says
+        # nothing, so a re-import does not clear a side typed on the sheet.
+        f000, fsy = finishing_by_channel(s.pop("_final_finishing"))
+        if f000:
+            s["finishing_000"] = f000
+        if fsy:
+            s["finishing_sy"] = fsy
 
         s.pop("_sizes_seen", None)
         s.pop("_colors_seen", None)

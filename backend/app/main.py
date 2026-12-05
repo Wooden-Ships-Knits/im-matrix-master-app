@@ -20,8 +20,8 @@ from . import photos
 from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import (checklist, colors, matrix, meta, release_plan, reports, sales, styles,
-                      uploads)
+from .routers import (checklist, colors, costing, matrix, meta, release_plan, reports, sales, spec,
+                      styles, uploads)
 from .settings import settings
 
 log = logging.getLogger("im_master")
@@ -81,6 +81,8 @@ app.include_router(matrix.router)
 app.include_router(colors.router)
 app.include_router(uploads.router)
 app.include_router(release_plan.router)
+app.include_router(costing.router)
+app.include_router(spec.router)
 
 
 # Two ways in, and only two. Signing in cannot need a token, or there would
@@ -159,15 +161,21 @@ async def guard_api(request: Request, call_next):
 if photos.on_gcs():
     @app.get("/uploads/{name:path}")
     def _photo(name: str):
-        # A name is a season folder and a file — "f27/voyage-crew_red.jpg" —
-        # since the imported photos are named for what they are and two
-        # seasons can hold the same garment in the same colour. One more
-        # level for the colour photos, "s27/colours/beach-v-cotton_khaki.jpg",
-        # which the release plan finds by name. Checked rather than
-        # trusted: no dot-dot, no leading slash, nothing but the characters
-        # a slug is made of — and "+", which joins the styles of a photo of
-        # several (s27/doubles/kate-…+mini-daisy-…-m0117-….jpg).
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*(/[a-z0-9][a-z0-9._+-]*){0,2}",
+        # A name carries folders — "f27/voyage-crew_red.jpg" for a
+        # garment, "s27/colours/maui-v_khaki.jpg" for one colour of one
+        # — since the imported photos are named for what they are and
+        # two seasons can hold the same garment in the same colour.
+        #
+        # ANY DEPTH of them. It allowed exactly one folder, which was
+        # every name there was until the SY-AV variant photos arrived a
+        # folder deeper and every one of them 404ed: the bytes were in
+        # the bucket, the row pointed at them, and this said no.
+        #
+        # Checked rather than trusted: no dot-dot, no leading slash,
+        # nothing but the characters a slug is made of — and "+", which
+        # joins the styles of a photo of several, the release plan's
+        # doubles (s27/doubles/kate-…+mini-daisy-…-m0117-….jpg).
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*(/[a-z0-9][a-z0-9._+-]*)*",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")
         return RedirectResponse(photos.link(name), status_code=307)
