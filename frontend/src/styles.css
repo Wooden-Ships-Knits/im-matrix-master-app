@@ -4310,6 +4310,27 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 .cw-chan .check { font-size: 0.86rem; gap: 7px; }
 .cw-chan .check .box { width: 19px; height: 19px; }
 
+/* ---- Rep Sample ----
+   Marks the colour the garment is shown in: the one above the thin black
+   rule on the Matrix card. The editor lists the colours flat, with no
+   rules in it, so without this nothing on the screen says which.
+
+   Pushed to the far end of the head row and faded. It is a note, not a
+   control — the band is changed by dragging the row on the card — and a
+   note that competed with the colourway name beside it would be read as
+   something to press. Top-aligned, so it sits level with the field's
+   label rather than dropping to the baseline of the box under it. */
+.cw-rep {
+  margin-left: auto;
+  align-self: flex-start;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
 /* Shut, not merely dimmed: a colour cannot sell somewhere the garment does
    not, so the box refuses the click as well as looking like it would. The
    tick it already holds still shows — a style narrowed to one channel after
@@ -4440,6 +4461,16 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 }
 .sy-style { font-weight: 800; text-transform: uppercase; }
 .sy-color { color: var(--muted); text-transform: uppercase; }
+/* Discontinued for SY (blue) and held for SY (red). Only ever on screen
+   when the sheet has been asked to show them — they are off it otherwise
+   — and then the pen is the only thing saying which of the two it is.
+
+   Two classes deep on purpose: `.pen-blue` alone is one class, the same
+   as `.sy-color`, and the later rule in the file would win. Which of the
+   two is later is not something a colour meaning "do not sell this"
+   should depend on. */
+.sy-color.pen-blue { color: var(--pen-blue); font-weight: 700; }
+.sy-color.pen-red  { color: var(--pen-red);  font-weight: 700; }
 /* A colour nobody has settled on. The SAME yellow as a colourway row
    marked by hand on a Matrix card (--lit-yellow), because it is the
    same thing being said — not final — and a second yellow would be a
@@ -4481,6 +4512,32 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 
    Stacked, yarn above weight, which is the order the sheet is read in —
    what it is, then how heavy. */
+/* ---- NEED NEW PHOTO, on an availability sheet ----
+   The Matrix card's band, over the picture it is about. Full width across
+   the head of the frame rather than a badge like the two below it: those
+   say what the garment IS and are compared down a column, this one asks
+   somebody to go and do something, and it has to win the glance.
+
+   The same red as the Matrix card and the style editor — one flag, three
+   screens, one colour. */
+.sy-wanted {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 1;
+  padding: 2px 4px;
+  background: var(--chan-sy); color: #fff;
+  font-size: 0.55rem; font-weight: 800; letter-spacing: 0.04em;
+  line-height: 1.5; text-align: center; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  /* A label, not a control — see .sy-badges. The frame underneath opens
+     the photo on a click and the style on a double-click. */
+  pointer-events: none;
+}
+/* It is the sheet handed to the photographer, so it prints — and a
+   printer drops backgrounds unless told not to, which would leave the
+   one urgent thing on the page as small grey text. */
+@media print {
+  .sy-wanted { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 .sy-badges {
   position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
   z-index: 1;
@@ -4695,6 +4752,136 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   .legend-gear, .legend-shut, .legend-tune { display: none !important; }
 }
 
+/* ================= The playground =================
+   A scratch board beside the sheets: search a style, drop it on, push the
+   cards around. Nothing on it writes to a style, which is why the cards
+   can be moved freely — see playground.js.
+
+   Shut, it is one line. The TBD tray was taken off this screen on 1 Dec
+   2026 for sitting on top of the sheet; this sits in the flow above it
+   and, closed, costs the sheet about 44px. */
+.pg { margin-bottom: 14px; }
+.pg-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 7px 12px;
+}
+.pg.is-open .pg-head { border-bottom: 1px solid var(--border, #e6e3dc); }
+/* The whole title is the switch, so there is no small chevron to hit. */
+.pg-toggle {
+  display: flex; align-items: center; gap: 7px;
+  padding: 3px 4px; margin-left: -4px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text); cursor: pointer;
+}
+.pg-toggle:hover { background: var(--inset); }
+.pg-toggle:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
+.pg-title { font-weight: 800; font-size: 0.86rem; letter-spacing: 0.02em; }
+
+/* Find a style to put on. Any season, not only the one on screen: the
+   board is where last season's garment goes beside this season's. */
+.pg-find { position: relative; flex: 1 1 240px; max-width: 340px; }
+.pg-find-icon {
+  position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none;
+}
+.pg-find .input { padding-left: 30px; min-height: 34px; font-size: 0.84rem; }
+.pg-hits {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0;
+  list-style: none; margin: 0; padding: 4px;
+  background: #fff; border: 1px solid var(--border, #ddd);
+  border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  max-height: 280px; overflow: auto;
+}
+.pg-hit {
+  display: flex; align-items: baseline; gap: 8px; width: 100%;
+  padding: 6px 8px; border: 0; border-radius: 5px; cursor: pointer;
+  background: transparent; text-align: left; color: var(--text);
+}
+.pg-hit:hover:not(:disabled) { background: var(--inset); }
+/* Already on the board. Shown rather than dropped from the list: a name
+   that is missing from a search reads as a name that does not exist. */
+.pg-hit:disabled { opacity: 0.45; cursor: default; }
+.pg-hit.none { color: var(--muted); font-size: 0.8rem; cursor: default; }
+.pg-hit-name {
+  font-size: 0.82rem; font-weight: 700; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pg-hit-where {
+  margin-left: auto; flex: 0 0 auto;
+  font-size: 0.72rem; color: var(--muted);
+}
+
+.pg-sizes { display: flex; gap: 4px; margin-left: auto; }
+.pg-sizes .btn-chip.on {
+  background: var(--text); color: #fff; border-color: var(--text);
+}
+
+/* One track width for the whole board, set from the size buttons. */
+.pg-board {
+  display: grid; gap: 10px; padding: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--pg-card, 165px), 1fr));
+}
+.pg-empty {
+  grid-column: 1 / -1; margin: 0; padding: 14px 2px;
+  color: var(--muted); font-size: 0.84rem;
+}
+
+.pg-card {
+  margin: 0; cursor: grab;
+  border: 1px solid var(--border, #ddd); border-radius: 6px;
+  background: #fff; overflow: hidden;
+  transition: box-shadow 0.12s var(--ease), transform 0.12s var(--ease);
+}
+.pg-card:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
+.pg-card.dragging { opacity: 0.4; cursor: grabbing; }
+/* Where it would land. A line on the leading edge rather than a filled
+   card: the card under the pointer is not the one being moved, and
+   colouring it in reads as if it were. */
+.pg-card.is-over { box-shadow: inset 3px 0 0 0 rgb(var(--accent-rgb)); }  /* rgb(--accent-rgb), not --accent: the themes define the parts and
+     not the colour, and var(--accent) would silently fall back to a
+     fixed near-black that follows no theme. */
+
+.pg-shot {
+  position: relative; display: block; width: 100%; aspect-ratio: 3 / 3.4;
+  background: #fafafa; border-bottom: 1px solid var(--border, #eee);
+}
+.pg-shot img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+}
+.pg-none {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center; color: #c4c4c4;
+}
+/* An affordance, not a target: the whole card is the handle. */
+.pg-grip {
+  position: absolute; left: 3px; top: 3px; color: #b0b0b0;
+  pointer-events: none;
+}
+.pg-off {
+  position: absolute; right: 3px; top: 3px;
+  width: 20px; height: 20px; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border, #ddd); border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92); color: #8a8a8a;
+  opacity: 0; transition: opacity 0.12s var(--ease);
+}
+/* Out of the way until the card is aimed at: a cross on every card reads
+   as a board asking to be emptied. Always there for the keyboard. */
+.pg-card:hover .pg-off, .pg-off:focus-visible { opacity: 1; }
+.pg-off:hover { border-color: #b4383c; color: #b4383c; background: #fff6f6; }
+.pg-off:focus-visible { outline: 2px solid #b4383c; outline-offset: 1px; }
+
+.pg-card figcaption {
+  display: flex; flex-direction: column; gap: 1px; padding: 5px 6px 6px;
+  font-size: 0.64rem; line-height: 1.25; text-align: center;
+}
+.pg-name {
+  font-weight: 800; text-transform: uppercase;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pg-where { color: var(--muted); }
+
+/* It is a working board, not the sheet. The sheets are what print. */
+@media print { .pg { display: none; } }
 /* ================= Release Plan (pages/ReleasePlan.jsx) ================= */
 .rp-source { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
 .rp-sheet { flex: 1 1 320px; min-width: 0; }

@@ -819,7 +819,65 @@ state what PPIC's file says; this is what the team wants to do about it.
   positions only, x stored as a share of the page width, saved by itself
   700ms after a drag. Page 1 is cleared, never deleted.
 
-## 20. Open
+## 20. The band a colourway sits in
+
+The card's three bands — sample above the thin black rule, the 000 list
+between the rules, the SY list below the red one — are stored as
+`style_colorways.zone`, and they are the channel, not a layout. So dragging
+a row across the red rule writes `whs_channel` with it (`channel_for_zone`),
+in the same statement, because a band and a channel that disagree is the one
+state the card cannot draw.
+
+- **Only crossings are written.** The whole list arrives on every drag, so
+  applying the rule to all of it would rewrite every colour on the card the
+  first time one moved — and of the colours above the rule, 2,281 are
+  000 ONLY and 783 are BOTH. Sliding between the sample band and the list
+  below it is not a crossing.
+- **Down is read off the data, up is a decision.** Every one of the 1,347
+  colourways below the rule is SY ONLY, so downward is not a guess. Upward,
+  a 000-only garment has nowhere else to put the colour; a garment sold both
+  ways gets `OUT_OF_SY`, which is BOTH. Widening rather than narrowing,
+  because a row vanishing off SY-AV after somebody moved it on the Matrix
+  reads as a deletion, not a move.
+- **`save_style` used to flatten all three bands.** The band was read into
+  the `kept` map and never written back, so the re-insert took the column
+  default and one press of Save in the editor put every colour of the style
+  in 'main' — no sample colour, no SY list. Fixed 5 Dec 2026, and pinned.
+  Nothing in the editor displayed the band, which is why it survived this
+  long; the editor now shows **Rep Sample** against the sample colour, and
+  `load_style` sends the band so it can.
+- **The sample band holds one colour on the card, and more in the data.**
+  `ZONE_LIMIT` stops a second being dropped there, but it was never
+  enforced in the database and the import did not honour it: 163 styles
+  have two or more, and 493 have none. Both read correctly — the label
+  appears on each one, or on none.
+
+## 21. Two names for one garment
+
+`styles.style_name` is the line sheet's name and the key everything is
+matched on — sales, season links, the SKU. `styles.style_name_sy`
+(migration 0035) is what the web store lists it under, and is null for all
+but one of the 1,674 styles today.
+
+- **The API sends both and swaps neither.** Every row of
+  `/api/styles/matrix` carries `name` (always `style_name`) and `name_sy`
+  (the store's, or null). A response whose `name` quietly meant something
+  different on `?channel=sy` would break a syncing system in a way nothing
+  on screen would show, so the choice is the reader's to make. The rule is
+  `nameOn` in `SheetCard.jsx`: on SY, the store name where there is one.
+- **A system syncing this endpoint should read `name_sy` and fall back to
+  `name`.** Blast is the one that matters and this repo cannot see it —
+  `blast-planner` is a standing read token that may GET any `/api/` path,
+  so which endpoint it reads is not recorded anywhere here.
+- **Only SY-AV swaps on screen.** 000-AV is wholesale and Shoot is a
+  photographer's list; both want the name the rest of the company uses.
+  The line-sheet name stays in the tooltip on all three.
+- **The AV sheets are not drawn by `SheetCard`.** They are Matrix.jsx's
+  own `.sy-cell` layout, and `SheetCard` draws only Matrix Master and
+  Pricing — both of which are the line sheet. A change meant for an AV
+  sheet that is made on the card changes nothing; this one was, at first.
+
+## 22. Open
 
 - No cutover date, no data owner (§2). Both are `strategy.md` parallel-track items.
 - The Phase 0 checklist (`logic.md` §6) — eleven unconfirmed rules.

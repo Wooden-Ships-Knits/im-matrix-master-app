@@ -175,6 +175,33 @@ export const nextColorwayHighlight = (current) => (
 // means "this colour is new this season", which the app works out from the
 // earlier seasons of the same garment, so it is not something to choose.
 // Black — no pen at all — means the colour was carried over.
+/**
+ * The name to print on a card, for the sheet it is being printed on.
+ *
+ * A garment can be listed on the web store under a name of its own — the
+ * store writes for a shopper and the line sheet for a buyer — and the
+ * editor asks for it with a tick box, so a style either has one or has
+ * nothing (migration 0035). On SY-AV, where the sheet is the store's own
+ * window, the store's name is the right one to show.
+ *
+ * Everywhere else `style_name` stands. It is the key that sales matching,
+ * season links and the SKU all read, and a sheet showing one name while
+ * the system matched on another would be two answers to "which garment is
+ * this". For the same reason the API sends both and swaps neither: this is
+ * the one place the choice is made, and anything else reading the endpoint
+ * makes it the same way.
+ *
+ * `channel` is the AV sheet's own — 'sy', '000', or 'all' for Shoot — and
+ * null on Matrix Master and Pricing. Only 'sy' swaps.
+ *
+ * Lives here with the card's other worked-out facts, but the card itself
+ * does not call it: the three AV sheets are drawn by Matrix.jsx's own
+ * `.sy-cell` layout, not by SheetCard, and SheetCard only ever draws
+ * Matrix Master and Pricing — both of which are the line sheet.
+ */
+export const nameOn = (style, channel = null) => (
+  channel === 'sy' && style?.name_sy ? style.name_sy : style?.name);
+
 // The three bands of the colourway list, top to bottom. Matches
 // COLORWAY_ZONES in backend/app/repo.py.
 export const COLORWAY_ZONES = ['sample', 'main', 'extra'];
@@ -846,8 +873,18 @@ function SheetCard({
               fact about the links — so there is nothing to set, and no way for
               a hand-applied ring to disagree with the data under it.
 
-              Both circles take the same ring: running two seasons back is a
-              property of the garment, not of one channel.
+              ONLY ON A FILLED CIRCLE. Until 5 Dec 2026 both circles took it,
+              on the reasoning that running two seasons back is a property of
+              the garment rather than of one channel. On screen that came out
+              as an orange ring round an empty circle, which reads as a mark
+              on the thing the empty circle is saying: that the garment did
+              NOT sell on that channel. A ring round nothing looks like a
+              ring round something.
+
+              Nothing is lost by it. Of the 81 ringed styles, 39 have both
+              circles filled and 42 have one; not one has both empty, so no
+              garment loses its ring. The row's own tooltip carries the fact
+              either way.
 
               Yellow is not drawn. It is meant to mean "ran before, but that
               past season is not confirmed", and what makes a season confirmed
@@ -856,10 +893,14 @@ function SheetCard({
             ['sy', s.prev_sells_sy, 'SY'],
             ['whs', s.prev_sells_000, 'WHS 000'],
           ].map(([channel, on, label]) => {
+            const ringed = !!(s.repeats_two_past && on);
             const className = `sheet-next-dot ${channel}${on ? ' on' : ''}`
-              + (s.repeats_two_past ? ' ring-orange' : '');
+              + (ringed ? ' ring-orange' : '');
+            // Said where the ring is drawn, and nowhere else — a tooltip
+            // describing a ring that is not there is the same mistake in
+            // words. The row above still says how many seasons it ran in.
             const title = `Last season, ${label}: ${on ? 'yes' : 'no'}`
-              + (s.repeats_two_past ? ' — ran in the two previous seasons' : '');
+              + (ringed ? ' — ran in the two previous seasons' : '');
             return <i key={channel} className={className} title={title} />;
           })}
         </div>

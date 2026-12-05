@@ -4,7 +4,7 @@ import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, 
 import { CheckBox, Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
-import { effectiveChannel } from '../channel.js';
+import { channelCrossings, effectiveChannel } from '../channel.js';
 // What a cell says, how two cells order, and which rows a set of
 // answers keeps. Out of this page since the bar went on all six
 // sheets and Sales Historical started asking the same questions.
@@ -22,15 +22,24 @@ import { YARN_KINDS, YARN_LABEL, yarnBadge, yarnKept, plyBadge } from '../yarn.j
 // A colour the team has not settled on. Written into the colour's own
 // name, in three different shapes — see tbd.js.
 import { isTbd } from '../tbd.js';
+// The two pens that take a colour off SY — kept in step with
+// SY_STOPPED_PENS in backend/app/repo.py, which is what drops them
+// from the sheet in the first place.
+import { SY_STOPPED_PENS } from '../systop.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
-import SheetCard, { numberCards, rowMainRows } from '../sections/SheetCard.jsx';
+import SheetCard, { nameOn, numberCards, rowMainRows }
+  from '../sections/SheetCard.jsx';
 import AddStyle from '../sections/AddStyle.jsx';
 import ImportStyle from '../sections/ImportStyle.jsx';
 import PriceCard from '../sections/PriceCard.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import TbdTray from '../sections/TbdTray.jsx';
 import LegendKey from '../sections/LegendKey.jsx';
+// A scratch board to work an arrangement out ON, beside the sheets
+// that hold the one the team agreed. Kept in the browser, not the
+// database — see playground.js.
+import Playground from '../sections/Playground.jsx';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import AttrFilter from '../components/AttrFilter.jsx';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
@@ -293,6 +302,11 @@ export default function Matrix() {
   // the imported colourways is in that state until somebody fills them in,
   // and an empty sheet looks broken rather than unfilled.
   const [syUnset, setSyUnset] = useState(false);
+  // SY-AV only. A colour pencilled blue (discontinued for SY) or red (held
+  // for SY) is not for sale, so it is off the availability sheet — which is
+  // the whole point of the mark. Shown when this asks, because a hold that
+  // cannot be seen cannot be released.
+  const [syStopped, setSyStopped] = useState(false);
   // Which yarns the sheet is showing. Empty is all of them — see
   // yarnKept. Not kept in the URL and not saved: it is a way of
   // reading the season you are already on, like the search box,
@@ -395,7 +409,9 @@ export default function Matrix() {
       collection,
       include_parked: true,
       ...(AV_OF[sheet] && AV_OF[sheet] !== 'all'
-        ? { channel: AV_OF[sheet], ...(syUnset ? { with_unset: true } : {}) }
+        ? { channel: AV_OF[sheet],
+            ...(syUnset ? { with_unset: true } : {}),
+            ...(syStopped ? { with_stopped: true } : {}) }
         : {}),
     })
       .then((r) => { if (seq === loadSeq.current) setRows(r); })
@@ -416,7 +432,8 @@ export default function Matrix() {
   // Blanking rather than refreshing in place: a different sheet is
   // different content, and showing the old one underneath while the new
   // one loads would be showing the wrong colours.
-  useEffect(() => { load(); }, [season, collection, sheet, syUnset]); // eslint-disable-line
+  useEffect(() => { load(); },
+    [season, collection, sheet, syUnset, syStopped]); // eslint-disable-line
 
   // Only this season's blocks. A collection carried over from the previous
   // season would silently match nothing, so it is dropped when the season
@@ -854,18 +871,38 @@ export default function Matrix() {
   // Moving a colourway between the bands, or within one. Shown straight away
   // and confirmed after — the row is rebuilt from what was dropped, so the
   // card does not blink while the server agrees.
+  //
+  // A colour carried across the red rule changes channel with it: the band
+  // under the rule IS the SY-only list, so a colour sitting there and a pen
+  // saying it goes to 000 would be the card contradicting itself. The rule
+  // is the server's (repo.channel_for_zone) and so is the answer that is
+  // kept — it is worked out here as well only so the pen changes as the
+  // row lands instead of a round trip later.
   const arrangeColours = async (style, items) => {
     const before = {
       colorways: style.colorways,
       colorway_zones: style.colorway_zones,
+      colorway_channels: style.colorway_channels,
     };
+    const crossed = channelCrossings(
+      items, style.colorway_zones, style.whs_channel);
     patchRow(style.id, (r) => ({
       ...r,
       colorways: items.map((x) => x.color),
       colorway_zones: Object.fromEntries(items.map((x) => [x.color, x.zone])),
+      colorway_channels: { ...(r.colorway_channels || {}), ...crossed },
     }));
     try {
-      await api.arrangeColorways(style.id, items);
+      const said = await api.arrangeColorways(style.id, items);
+      // The server is the one that decided; where it disagrees with the
+      // guess above, it wins. Nothing crossed means nothing to reconcile.
+      const channels = said?.channels;
+      if (channels && Object.keys(channels).length) {
+        patchRow(style.id, (r) => ({
+          ...r,
+          colorway_channels: { ...(r.colorway_channels || {}), ...channels },
+        }));
+      }
     } catch (err) {
       patchRow(style.id, (r) => ({ ...r, ...before }));
       toast?.(err.message || 'Could not move that colourway', 'error');
@@ -1301,11 +1338,24 @@ export default function Matrix() {
                   + ' colour of a style counts the style photo as its own,'
                   + ' because that is the one the team shoots.'} />
             ) : (
-              <CheckBox label="Show colours with no channel recorded"
-                checked={syUnset} onChange={setSyUnset}
-                title={'A colour with no channel has not been said to sell on'
-                  + ` ${AV_LABEL[av]}. Every imported colourway is in that`
-                  + ' state until the channels are filled in.'} />
+              <>
+                <CheckBox label="Show colours with no channel recorded"
+                  checked={syUnset} onChange={setSyUnset}
+                  title={'A colour with no channel has not been said to sell on'
+                    + ` ${AV_LABEL[av]}. Every imported colourway is in that`
+                    + ' state until the channels are filled in.'} />
+                {/* SY only. The two pens are about SY, and a colour
+                    stopped for SY may still be selling on 000 — so
+                    000-AV never hides anything and has no box to tick. */}
+                {av === 'sy' && (
+                  <CheckBox label="Show held and discontinued"
+                    checked={syStopped} onChange={setSyStopped}
+                    title={'Colours pencilled blue (discontinued for SY) or'
+                      + ' red (held for SY). Off this sheet by default —'
+                      + ' they are not for sale. Shown here so a hold can'
+                      + ' be released.'} />
+                )}
+              </>
             )}
           </div>
           )}
@@ -1444,6 +1494,19 @@ export default function Matrix() {
       </header>
 
       <main className="page page-wide">
+        {/* Above the sheet and in the flow, not over it: the TBD tray was
+            taken off this screen on 1 Dec 2026 for hovering, and closed
+            this is one line. On every sheet, because the arrangement
+            being worked out is the same arrangement whichever sheet is
+            being read at the time.
+
+            Only once there is a season. The board is per season, and an
+            empty page has nothing to put on one. */}
+        {season && (
+          <Playground season={season} rows={rows}
+            onOpen={(c) => navigate(`/edit/${c.id}`)} />
+        )}
+
         {sheet === 'master' && tab === 'grid' && shown.length > 0 && (
           <section className="card card-pad mx-empty" style={{ marginTop: 18 }}>
             <AddStyle season={season} collections={collections}
@@ -1801,6 +1864,8 @@ export default function Matrix() {
                   {!shoot && !syUnset
                     && ' Tick the box above to show the colours whose'
                     + ' channel nobody has filled in yet.'}
+                  {!shoot && av === 'sy' && !syStopped
+                    && ' Held and discontinued colours are hidden too.'}
                 </p>
               ) : (
                 <div className="sy-grid">
@@ -1866,17 +1931,39 @@ export default function Matrix() {
                               // photo — see colorwayPhoto. First in the style's
                               // list, not first on this sheet: the SY filter can
                               // drop the real first colour off the top.
+                              const firstColour = c === (r.colorways || [])[0];
                               const src = colorwayPhoto(
-                                r.colorway_photos?.[c],
-                                c === (r.colorways || [])[0],
+                                r.colorway_photos?.[c], firstColour,
                                 r.image_path);
                               const ownShot = !!r.colorway_photos?.[c];
+                              // Flagged for the photographer. The flag
+                              // follows the photo, so the first colour's is
+                              // the style's own — the same split the editor
+                              // makes, and the reason there is one flag per
+                              // picture rather than two per colour.
+                              const wantsShot = firstColour
+                                ? !!r.needs_photo
+                                : !!r.colorway_needs_photo?.[c];
+                              // Blue is discontinued for SY, red is held
+                              // for SY. Both are off this sheet unless the
+                              // box above asks for them — and when it does,
+                              // the name is written in the pen, which is
+                              // the only thing saying WHICH of the two it
+                              // is. Any other pen means something about the
+                              // colour rather than about selling it, and is
+                              // the Matrix card's business, not this sheet's.
+                              const stopPen = SY_STOPPED_PENS.includes(
+                                r.colorway_marks?.[c]) ? r.colorway_marks[c] : '';
                               // Said by the colour, or said by the style on its
                               // behalf — a colour of a one-channel garment has
                               // nowhere else to go. Only a colour nobody has
                               // placed at all is marked unrecorded.
                               const said = effectiveChannel(
                                 r.colorway_channels?.[c], r.whs_channel);
+                              // SY-AV shows the name the store lists the
+                              // garment under, where it has one. On 000-AV
+                              // and Shoot this is r.name — see nameOn.
+                              const avName = nameOn(r, av);
                               return (
                                 <figure className="sy-cell" key={c}>
                                   {/* The Matrix card's frame, cell-sized: a
@@ -1901,6 +1988,21 @@ export default function Matrix() {
                                           <Shirt size={28} strokeWidth={1.3} />
                                         </span>
                                       )}
+                                    {/* Across the head of the photograph,
+                                        not the foot: the foot is where the
+                                        yarn and weight badges sit, and the
+                                        two would cover each other on the
+                                        cells that carry both.
+
+                                        Not on Shoot. Shoot is the list of
+                                        colours with no photograph at all,
+                                        so a band saying one is wanted is
+                                        the sheet repeating itself. */}
+                                    {!shoot && wantsShot && (
+                                      <span className="sy-wanted">
+                                        NEED NEW PHOTO
+                                      </span>
+                                    )}
                                     {/* Over the foot of the photograph, the
                                         way the workbook has always drawn
                                         them. Not down in the caption: the
@@ -1942,18 +2044,37 @@ export default function Matrix() {
                                   <figcaption>
                                     {/* Opens the style, like the frame above
                                         it. The colour below is not a link to
-                                        anything. */}
+                                        anything.
+
+                                        On SY-AV this is the name the garment
+                                        is listed under on the store, where it
+                                        has one of its own — the sheet IS the
+                                        store's window. 000-AV and Shoot keep
+                                        the line-sheet name, and so does the
+                                        tooltip on all three: it is the key
+                                        the workbook and the sales report are
+                                        both read by, so there has to be a way
+                                        back to it from the name that replaced
+                                        it. See nameOn. */}
                                     <span className="sy-style can-open"
-                                      title={`Double-click to open ${r.name}`}
+                                      title={[
+                                        avName !== r.name && `Line sheet: ${r.name}`,
+                                        `Double-click to open ${r.name}`,
+                                      ].filter(Boolean).join(' · ')}
                                       onDoubleClick={() => proxies.onOpen(r)}>
-                                      {r.name}
+                                      {avName}
                                     </span>
                                     {/* Marked where it is read. A colour
                                         called TBD is a decision somebody
                                         still owes, and on a sheet of forty
                                         names in grey it is invisible. */}
                                     <span className={`sy-color${
-                                      isTbd(c) ? ' tbd' : ''}`}>{c}</span>
+                                      isTbd(c) ? ' tbd' : ''}${
+                                      stopPen ? ` pen-${stopPen}` : ''}`}
+                                      title={stopPen === 'blue'
+                                        ? 'Discontinued for SY'
+                                        : (stopPen === 'red'
+                                          ? 'Held for SY' : undefined)}>{c}</span>
                                     {/* Said so, or merely not ruled out. The
                                         sheet never passes the second off as the
                                         first. */}

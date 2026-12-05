@@ -100,9 +100,14 @@ export const LEGEND = [
   // The ring is read off the season links, not applied by hand.
   // A RING, not a fill. On the card the ring is drawn outside the dot as a
   // box-shadow and the dot keeps its own channel colour underneath, so the
-  // key has to be a ring too — shown round a plain dot, because the ring
-  // means the same thing whichever colour it encircles.
-  { swatch: '#fff', round: true, ringToken: 'ring-orange',
+  // key has to be a ring too.
+  //
+  // Round a FILLED dot, because that is the only kind the card rings — an
+  // empty circle says the garment did not sell on that channel, and a ring
+  // round it reads as a mark on that. Drawn here in the 000 colour for want
+  // of a third option; the ring means the same on either channel, which the
+  // label says and the colour cannot.
+  { token: 'chan-000', round: true, cross: true, ringToken: 'ring-orange',
     label: 'Ran in the two previous seasons' },
   // Reserved, and NOT DRAWN YET. --ring-yellow and .sheet-next-dot.ring-yellow
   // exist in styles.css, but nothing sets the class: what makes a past season
