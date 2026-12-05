@@ -567,6 +567,13 @@ const SAMPLE_MESSAGES = [
 for (const [indonesian, english] of SAMPLE_MESSAGES) is(sf.englishMessage(indonesian), english, indonesian);
 is(SAMPLE_MESSAGES.map(([m]) => sf.englishMessage(m)).filter((e) => INDONESIAN.test(e)), [],
   'no reps sample message reaches the page in Indonesian');
+console.log('\n-- Release 2: the styles --');
+const css2 = read('frontend/src/styles.css');
+is(['.sfu-parts .card-title.tab', '.sfu-list-info', '.sfu-groups', '.sfu-pick-dialog', '.sfu-picks label']
+  .every((rule) => css2.includes(`${rule} {`)), true, 'the three tabs, the samples’ card and the groups dialog are styled');
+is(css2.indexOf('.sfu-picks {') > css2.indexOf('/* ================= Salesforce upload (sections/Sf*.jsx)')
+  && css2.indexOf('.sfu-picks {') < css2.indexOf('/* ================= Browse: Styles · Salesforce upload'), true,
+  'inside the section’s block of styles');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

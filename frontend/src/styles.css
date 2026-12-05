@@ -4785,6 +4785,20 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .sfu-line { display: block; }
 .sfu-undo { margin-top: 10px; color: var(--danger); font-weight: 600; }
 
+/* Release 2: Products · Reps samples · Swatches above the season's own tabs,
+   a size up so the two rows read as two levels; the reps samples' card and
+   the Upload samples dialog with a tick box per sample group. */
+.sfu-parts .card-title.tab { font-size: 1.1rem; }
+.sfu-list-info { margin: 12px 0 0; font-size: 0.92rem; }
+.sfu-groups { margin-top: 16px; }
+.sfu-groups td:last-child { text-align: left; }
+.sfu-pick-dialog { max-width: 580px; }
+.sfu-pick-dialog p.sfu-line { margin-bottom: 8px; }
+.sfu-picks { list-style: none; margin: 8px 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sfu-picks label { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+.sfu-picks input:disabled ~ strong { color: var(--muted); }
+.sfu-picks .muted { font-size: 0.88rem; }
+
 /* ================= Browse: Styles · Salesforce upload =================
    The two views of Browse, in the band. The band is dark, so the tabs wear
    the Matrix bar's light-on-dark (.mx-bar .card-title.tab) rather than the
