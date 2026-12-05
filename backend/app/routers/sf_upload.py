@@ -13,6 +13,12 @@ The upload hold, layer 1 (spec §6): POST …/upload answers 403 uploads_off unl
 read on every call (im2sf.hold), before anything else. The worker (layer 2) and the engine (layer 3) refuse on
 their own.
 
+Release 2 (2026-12-05): the reps samples — the "<COLLECTION> SAMPLE" groups, uploaded apart from the main products,
+per group — and the season's reps sample list (app/sf_samples.py). The tables, keys, values and skipped rows take
+?part=main|sample (the engine's UTAMA and SAMPLE, as UPLOADS FALL's ?part= did); Upload selected takes main products
+only, and Upload samples is part sample with the groups chosen. Swatches are their own season (F27-SWATCH) and use
+the same routes.
+
 Engine messages (BatchError, EditError) and status words pass through as the engine wrote them; their English is
 the page's (spec §7, Plan D). Routes are plain `def`: the engine blocks on file locks, so they run in FastAPI's
 threadpool.
@@ -56,6 +62,8 @@ LINKED_CELLS = {
 # The UPLOAD column of the tables: the last upload of each product (status_produk.json).
 UPLOAD_COLUMN = "UPLOAD"
 UPLOAD_LABEL = {"diupload": "sudah", "gagal": "gagal", "dilewati": "dilewati", "terputus": "terputus"}
+# ?part= of the tables: the main products or the reps samples (UPLOADS FALL's utama / sample).
+TABLE_PARTS = ("main", "sample")
 UPLOADS_OFF = {"error": sf_jobs.UPLOADS_OFF, "code": "uploads_off"}
 JOB_RUNNING = {"error": sf_jobs.JOB_RUNNING, "code": "job_running"}
 CACHE_SIZE = 32
@@ -131,24 +139,45 @@ def attempts(meta):
     return sorted(out, key=lambda a: a["started_at"] or "")
 
 
-def dry_run_steps(d):
-    """The dry-run's counts per step and action (its log's Ringkasan sheet)."""
+def dry_run_steps(d, part="main"):
+    """The dry-run's counts per step and action of one part, the main products or the reps samples: its log's Log
+    sheet counted the way its Ringkasan sheet counts every row (an action without its reason). Each part is uploaded
+    on its own, so each confirm counts its own rows."""
     path = d / "dryrun_upload_log.xlsx"
 
     def compute():
-        if not path.exists():
+        log = pd.read_excel(path, sheet_name="Log") if path.exists() else pd.DataFrame()
+        if log.empty:
             return []
-        df = pd.read_excel(path, sheet_name="Ringkasan")
-        return [{k: clean(v) for k, v in r.items()} for r in df.to_dict("records")]
-    return cached(d, "dry-run-steps", [path], compute)
+        log = log[[in_part(c, part) for c in log["COLLECTION"]]]
+        log = log.assign(AKSI=log["AKSI"].astype(str).str.replace(r" \(.*", "", regex=True))
+        counts = log.groupby(["STEP", "AKSI"]).size().reset_index(name="JUMLAH")
+        return [{k: clean(v) for k, v in r.items()} for r in counts.to_dict("records")]
+    return cached(d, f"dry-run-steps-{part}", [path], compute)
 
 
 def products_of(d):
-    """The batch's collections and how many products it has."""
+    """The batch's collections and how many products it has (main products and reps samples)."""
     def compute():
         templates = B.load_templates(d)
         return {"collections": list(templates), "products": B.count_products(templates)}
     return cached(d, "products", [d / "templates.pkl"], compute)
+
+
+def sample_info(d):
+    """The batch's reps samples (the engine's sample_preview): total, held, held_list (each held sample with its
+    product's blocking codes) and collections (per group: samples, held, dry-run inserts and updates, its last
+    upload). Raises ValueError for a blocking finding not tied to a product (then every sample is suspect)."""
+    return cached(d, "sample-preview", [d / "templates.pkl", d / "laporan_validasi.xlsx", d / "batch.json",
+                                        d / "dryrun_upload_log.xlsx"], lambda: B.sample_preview(d))
+
+
+def ready_groups(d):
+    """The sample groups without a held sample: they can be uploaded (per group; user, 19 Nov 2026)."""
+    try:
+        return [g["collection"] for g in sample_info(d)["collections"] if not g["held"]]
+    except ValueError:   # a blocking finding not tied to a product holds every group
+        return []
 
 
 # ---- who, which seasons -----------------------------------------------------------------------------------------
@@ -201,13 +230,24 @@ def detail(season: str, batch_id: str):
     dry_run_clean = (not meta.get("error") and not meta.get("dry_run_failed")
                      and "PRICEBOOK" not in (meta.get("blocking") or []))
     on = hold.uploads_enabled()
-    return {**meta, **products_of(d), "id": d.name, "status": status, "is_latest": is_latest,
+    products = products_of(d)
+    has_samples = any(B.is_sample(c) for c in products["collections"])
+    edits = B.load_edits(d)
+    _, keys, _ = view(d)
+    sample_keys = {key for (c, _, _), key in keys.items() if B.is_sample(c)}
+    edits_sample = sum(e["key"] in sample_keys for e in edits)
+    return {**meta, **products, "id": d.name, "status": status, "is_latest": is_latest,
             "source": meta.get("source", sf_sources.IM), "im_name": im_name(meta), "kind": s.kind, "wip": s.wip,
-            "edits": len(B.load_edits(d)), "dry_run_steps": dry_run_steps(d), "attempts": attempts(meta),
+            "edits": len(edits), "edits_main": len(edits) - edits_sample, "edits_sample": edits_sample,
+            "dry_run_steps": dry_run_steps(d), "dry_run_steps_sample": dry_run_steps(d, "sample"),
+            "attempts": attempts(meta),
+            "sample": B.sample_record(meta), "has_samples": has_samples,
             "uploads_enabled": on,
             "can_edit": is_latest and status in B.EDITABLE,
             "can_upload": on and is_latest and status in B.UPLOADABLE and not s.wip,
             "can_upload_selected": on and is_latest and not s.wip and B.running_part(meta) is None and dry_run_clean,
+            "can_upload_sample": (on and is_latest and not s.wip and has_samples and B.running_part(meta) is None
+                                  and dry_run_clean and bool(ready_groups(d))),
             "upload_running": B.upload_running(d.parent),
             "not_in_im": B.edits_not_in_im(d.parent) if is_latest else []}
 
@@ -217,6 +257,16 @@ def detail(season: str, batch_id: str):
 def check_step(step):
     if step not in STEPS:
         raise HTTPException(422, "step must be step1, step2, step3 or step4")
+
+
+def check_part(part):
+    if part and part not in TABLE_PARTS:
+        raise HTTPException(422, "part must be main or sample")
+
+
+def in_part(collection, part):
+    """Is a row of this collection in the part asked for ("": both)?"""
+    return not part or B.is_sample(collection) == (part == "sample")
 
 
 def view(d):
@@ -283,10 +333,13 @@ def upload_statuses(d):
     return cached(d, "upload-statuses", [d / B.PRODUCT_STATUS_FILE], lambda: B.product_statuses(d))
 
 
-def selected_rows(d, step, q, edited, filters, skip=None):
-    """The rows a search and the column filters leave, each with UPLOAD (the last upload of its product),
-    ``_upload`` (that upload's record) and ``_held`` (its product has a blocking finding)."""
+def selected_rows(d, step, q, edited, filters, skip=None, part=""):
+    """The rows of ``part`` ("main", "sample", "": both) a search and the column filters leave, each with UPLOAD (the
+    last upload of its product), ``_upload`` (that upload's record) and ``_held`` (its product has a blocking
+    finding; a sample: its main product)."""
     columns, items, kinds = step_rows(d, step)
+    if part:
+        items = [r for r in items if in_part(r["_collection"], part)]
     held, statuses = held_of(d), upload_statuses(d)
     items = [{**r, UPLOAD_COLUMN: UPLOAD_LABEL.get((statuses.get(r["_key"]) or {}).get("status"), "belum"),
               "_upload": statuses.get(r["_key"]), "_held": held is None or r["_key"] in held} for r in items]
@@ -302,10 +355,11 @@ def selected_rows(d, step, q, edited, filters, skip=None):
 
 @router.get("/{season}/batches/{batch_id}/rows")
 def rows(season: str, batch_id: str, step: str = "step1", q: str = "", edited: bool = False, filters: str = "",
-         sort: str = "", page: int = 1, size: int = 50):
+         sort: str = "", page: int = 1, size: int = 50, part: str = ""):
     check_step(step)
+    check_part(part)
     d = batch_dir(season, batch_id)
-    columns, items, kinds = selected_rows(d, step, q, edited, F.parse(filters))
+    columns, items, kinds = selected_rows(d, step, q, edited, F.parse(filters), part=part)
     items = F.sort(items, sort, lambda col: kinds.get(col, "text"))
     editable = [col for col in columns if col not in NOT_EDITABLE and col != UPLOAD_COLUMN]
     return {"columns": columns, "editable": editable, "kinds": kinds, **page_of(items, page, size)}
@@ -313,12 +367,13 @@ def rows(season: str, batch_id: str, step: str = "step1", q: str = "", edited: b
 
 @router.get("/{season}/batches/{batch_id}/values")
 def values(season: str, batch_id: str, column: str, step: str = "step1", q: str = "", edited: bool = False,
-           filters: str = ""):
-    """A column's values for its filter's tick list: under the other filters, and all of them."""
+           filters: str = "", part: str = ""):
+    """A column's values for its filter's tick list: under the other filters, and all of them (of the part)."""
     check_step(step)
+    check_part(part)
     d = batch_dir(season, batch_id)
-    _, all_items, kinds = selected_rows(d, step, "", False, {})
-    _, items, _ = selected_rows(d, step, q, edited, F.parse(filters), skip=column)
+    _, all_items, kinds = selected_rows(d, step, "", False, {}, part=part)
+    _, items, _ = selected_rows(d, step, q, edited, F.parse(filters), skip=column, part=part)
     kind = kinds.get(column, "text")
 
     def distinct(found):
@@ -330,12 +385,14 @@ def values(season: str, batch_id: str, column: str, step: str = "step1", q: str 
 
 
 @router.get("/{season}/batches/{batch_id}/keys")
-def keys(season: str, batch_id: str, step: str = "step1", q: str = "", edited: bool = False, filters: str = ""):
+def keys(season: str, batch_id: str, step: str = "step1", q: str = "", edited: bool = False, filters: str = "",
+         part: str = ""):
     """The products of the rows a search and the filters show ("Select all filtered"): their keys, the held ones
     left out and counted."""
     check_step(step)
+    check_part(part)
     d = batch_dir(season, batch_id)
-    _, items, _ = selected_rows(d, step, q, edited, F.parse(filters))
+    _, items, _ = selected_rows(d, step, q, edited, F.parse(filters), part=part)
     found = {r["_key"]: r["_held"] for r in items if r["_key"]}
     return {"keys": [k for k, held in found.items() if not held], "held": sum(found.values())}
 
@@ -370,8 +427,9 @@ def issues(season: str, batch_id: str, level: str = "", code: str = "", q: str =
 
 
 @router.get("/{season}/batches/{batch_id}/skipped")
-def skipped(season: str, batch_id: str, q: str = "", page: int = 1, size: int = 50):
-    """The dry-run's skipped rows (dilewati …)."""
+def skipped(season: str, batch_id: str, q: str = "", page: int = 1, size: int = 50, part: str = ""):
+    """The dry-run's skipped rows (dilewati …), of the part asked for."""
+    check_part(part)
     d = batch_dir(season, batch_id)
     path = d / "dryrun_upload_log.xlsx"
     log = cached(d, "skipped", [path],
@@ -380,9 +438,20 @@ def skipped(season: str, batch_id: str, q: str = "", page: int = 1, size: int = 
         return page_of([], page, size)
     found = log[log["AKSI"].astype(str).str.startswith("dilewati")]
     items = [{k: clean(v) for k, v in r.items()} for r in found.to_dict("records")]
+    items = [r for r in items if in_part(r.get("COLLECTION"), part)]
     if q:
         items = [r for r in items if q.lower() in str(r.get("KUNCI", "")).lower()]
     return page_of(items, page, size)
+
+
+@router.get("/{season}/batches/{batch_id}/sample-preview")
+def sample_preview(season: str, batch_id: str):
+    """The batch's reps samples: per group, and the ones held by their main product's blocking finding."""
+    d = batch_dir(season, batch_id)
+    try:
+        return sample_info(d)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 # ---- downloads and edits ----------------------------------------------------------------------------------------
