@@ -138,12 +138,18 @@ export function batchFiles(batch) {
     }
   }
   for (const a of batch.attempts || []) {
-    if (a.files) {
-      files.push({ label: `Upload log · ${a.part === 'selected' ? 'selected' : 'all'} #${a.attempt}`,
-        name: `${a.files}/upload_log.xlsx` });
-    }
+    if (a.files) files.push({ label: `Upload log · ${attemptLabel(a)}`, name: `${a.files}/upload_log.xlsx` });
   }
   return files;
+}
+
+// An upload attempt, by the button that made it; a sample upload with its groups.
+const ATTEMPT_PART = { main: 'All', selected: 'Selected', sample: 'Samples' };
+
+export function attemptLabel(a) {
+  const groups = a.part === 'sample' && a.collections?.length
+    ? ` (${a.collections.map(groupName).join(', ')})` : '';
+  return `${ATTEMPT_PART[a.part] || a.part} #${a.attempt}${groups}`;
 }
 
 /** The name a downloaded file is saved under: the batch first, as the server names it. */
@@ -168,8 +174,12 @@ export function saveBlob(blob, filename) {
 
 export const POLL_MS = 2000;
 
-const JOB_KIND = { create: 'Upload IM', rebuild: 'Process again', retry_dry_run: 'Retry dry-run' };
+const JOB_KIND = {
+  create: 'Upload IM', rebuild: 'Process again', retry_dry_run: 'Retry dry-run', sample_list: 'Upload sample list',
+};
+const UPLOAD_JOB = { main: 'Upload all', selected: 'Upload selected', sample: 'Upload samples' };
 const JOB_PHASE = {
+  sample_list: 'Storing the sample list',
   building: 'Building the batch from the IM',
   dry_run: 'Dry-run against Salesforce (read only)',
   uploading: 'Uploading to Salesforce',
@@ -182,7 +192,7 @@ export const jobActive = (job) => !!job && (job.status === 'queued' || job.statu
 
 export function jobLabel(job) {
   if (!job) return '';
-  if (job.kind === 'upload') return job.part === 'selected' ? 'Upload selected' : 'Upload all';
+  if (job.kind === 'upload') return UPLOAD_JOB[job.part] || 'Upload';
   return JOB_KIND[job.kind] || job.kind;
 }
 
@@ -210,15 +220,24 @@ export const JOB_RUNNING = 'Another job is running';
 
 /**
  * Why an upload button is off, or '' when it may be pressed. `part` is
- * 'main' (Upload all) or 'selected' (Upload selected, `selected` products
- * ticked). Uploads switched off comes first and overrides everything: the
- * page never offers an upload the server would refuse with uploads_off.
+ * 'main' (Upload all), 'selected' (Upload selected, `selected` products
+ * ticked) or 'sample' (Upload samples). Uploads switched off comes first and
+ * overrides everything: the page never offers an upload the server would
+ * refuse with uploads_off.
  */
 export function uploadBlocked({ batch, uploadsEnabled, busy, part, selected = 0 }) {
   if (!uploadsEnabled || !batch || !batch.uploads_enabled) return UPLOADS_OFF;
   if (busy) return JOB_RUNNING;
   if (!batch.is_latest) return 'Only the newest batch can be uploaded';
   if (batch.wip) return 'Uploads are not open for this season yet (work in progress)';
+  if (part === 'sample') {
+    if (!batch.has_samples) return 'This batch has no reps samples: upload the sample list first';
+    if (batch.can_upload_sample) return '';
+    if (batch.sample?.status === 'ditahan') {
+      return 'Held: every sample group has a sample whose product has a blocking finding';
+    }
+    return 'The reps samples cannot be uploaded now (see the card)';
+  }
   if (part === 'selected') {
     if (!batch.can_upload_selected) return 'The selected products cannot be uploaded now (see the batch card)';
     return selected ? '' : 'Tick the products to upload first';
@@ -236,6 +255,62 @@ export function editBlocked(batch) {
   if (batch.can_edit) return '';
   if (!batch.is_latest) return 'Only the newest batch can be edited';
   return `The batch is ${batchStatus(batch.status).toLowerCase()}: it cannot be edited`;
+}
+
+// ---- what to upload: the section's three tabs (Release 2) ----
+
+export const SECTIONS = [
+  { id: 'products', label: 'Products' },
+  { id: 'samples', label: 'Reps samples' },
+  { id: 'swatches', label: 'Swatches' },
+];
+
+/**
+ * The swatch season of PDM's season, from /api/sf/me: F27 has F27-SWATCH
+ * when the server has settings for it as a swatch season (or a broken file
+ * by that name, to show its error); null otherwise. It is never one of PDM's
+ * own seasons, so the page must never pick it for the app.
+ */
+export function swatchSeason(me, season) {
+  if (!me || !season) return null;
+  const found = (me.seasons || []).find((s) => s.season === `${season}-SWATCH`);
+  return found && (found.error || found.kind === 'swatch') ? found : null;
+}
+
+/** A sample group without its " SAMPLE": "FALL SAMPLE" is FALL. */
+export const groupName = (group) => String(group ?? '').replace(/ SAMPLE$/, '');
+
+/** The status of the reps samples, or of one group; 'belum' is not uploaded yet. */
+export const sampleStatus = (word) => (word === 'belum' ? 'Not yet' : batchStatus(word));
+
+// The IM check's findings about the reps samples: the Reps samples tab lists these.
+export const SAMPLE_CODES = [
+  'DAFTAR_SAMPLE_BELUM_ADA', 'DAFTAR_SAMPLE_RUSAK', 'REPS_SHOPIFY_ONLY', 'SAMPLE_DARI_BARIS_DAFTAR',
+  'SAMPLE_GANDA', 'SAMPLE_TIDAK_KETEMU',
+];
+
+/** The counts of these codes only, from …/issues `counts` ({BERAT: {CODE: n}, …}). */
+export function onlyCodes(counts = {}, codes = []) {
+  const out = {};
+  for (const [level, byCode] of Object.entries(counts)) {
+    const kept = Object.entries(byCode).filter(([code]) => codes.includes(code));
+    if (kept.length) out[level] = Object.fromEntries(kept);
+  }
+  return out;
+}
+
+/**
+ * The groups the Upload samples dialog ticks first: those that can go (no
+ * held sample) and were not uploaded yet, as UPLOADS FALL did.
+ */
+export const defaultGroups = (groups = []) =>
+  groups.filter((g) => !g.held && g.status !== 'diupload').map((g) => g.collection);
+
+/** What the chosen groups would send: samples, and the dry-run's new and changed products. */
+export function groupTotals(groups = [], chosen = []) {
+  const picked = groups.filter((g) => chosen.includes(g.collection));
+  const sum = (k) => picked.reduce((n, g) => n + (Number(g[k]) || 0), 0);
+  return { groups: picked.length, samples: sum('total'), insert: sum('insert'), update: sum('update') };
 }
 
 // ---- the review table's filters ----
@@ -471,7 +546,7 @@ const RULES = [
     (m) => `The selected products cannot be uploaded: ${englishMessage(m[1])}`],
   [/^Pilih minimal satu produk$/, () => 'Select at least one product'],
   [/^(\d+) produk tidak ada di batch ini: (.+)$/, (m) => `${m[1]} products are not in this batch: ${m[2]}`],
-  [/^Upload terpilih ditahan: (.+)$/, (m) => `The selected upload is held: ${m[1]}`],
+  [/^Upload terpilih ditahan: (.+)$/, (m) => `The selected upload is held: ${englishMessage(m[1])}`],
   [/^(\d+) produk terpilih bermasalah berat \((.+)\); hapus dari pilihan atau perbaiki di IM$/,
     (m) => `${m[1]} selected products have a blocking finding (${m[2]}); untick them or fix them in the IM`],
   [/^File IM di batch tidak ada; buat batch baru$/, () => "The batch's IM file is missing; make a new batch"],
@@ -490,6 +565,25 @@ const RULES = [
     (m) => `The upload finished, but its log could not be saved: ${m[1]}`],
   [/^Upload terputus di tengah jalan \(proses berhenti\)$/,
     () => 'The upload was interrupted (the process stopped)'],
+  // the reps samples (Release 2): the sample list, and Upload samples
+  [/^Daftar sample tidak bisa dibaca: (.+)$/s, (m) => `The sample list cannot be read: ${m[1]}`],
+  [/^Daftar sample tidak berisi 'styles' \(format F27 MATRIX MASTER\)$/,
+    () => "The sample list has no 'styles' (the F27 MATRIX MASTER format)"],
+  [/^Style ke-(\d+) di daftar sample tidak lengkap \(perlu style, sheet, color_above_black_line\)$/,
+    (m) => `Style ${m[1]} of the sample list is incomplete (it needs style, sheet and color_above_black_line)`],
+  [/^Warna di style '(.+)' tidak berformat colorway\/yarns$/,
+    (m) => `A colour of style '${m[1]}' is not in the colorway / yarns form`],
+  [/^Reps sample tidak bisa di-upload: (.+)$/, (m) => `The reps samples cannot be uploaded: ${englishMessage(m[1])}`],
+  [/^Reps sample ditahan: (\d+) sample produk utamanya bermasalah berat \((.+)\); perbaiki di IM lalu buat batch baru, atau pilih collection lain$/,
+    (m) => `Reps samples held: the main product of ${m[1]} samples has a blocking finding (${m[2]}); fix it in the IM and make a new batch, or choose other groups`],
+  [/^Reps sample ditahan: (.+)$/, (m) => `Reps samples held: ${englishMessage(m[1])}`],
+  [/^kesalahan berat yang tidak terikat ke produk: (.+)$/,
+    (m) => `blocking findings not tied to a product: ${m[1]}`],
+  [/^Collection (.+) tidak ada di reps sample batch ini$/, (m) => `This batch has no reps samples in ${m[1]}`],
+  [/^Pilih minimal satu collection reps sample$/, () => 'Choose at least one sample group'],
+  [/^Tidak ada reps sample di batch ini \(daftar sample belum ada atau tidak cocok\)$/,
+    () => 'This batch has no reps samples (there is no sample list yet, or it matches no product)'],
+  [/^Pilihan collection hanya untuk reps sample$/, () => 'Sample groups go with Upload samples only'],
 ];
 
 /**

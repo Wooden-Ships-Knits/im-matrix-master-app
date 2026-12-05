@@ -494,6 +494,79 @@ await api.sfSamplePreview('F27', 'B1');
 is(last().url, '/api/sf/F27/batches/B1/sample-preview', 'the batch’s reps samples, per group');
 await api.sfRows('F27', 'B1', { step: 'step1', part: 'sample' });
 is(last().url, '/api/sf/F27/batches/B1/rows?step=step1&part=sample', 'a table of one part');
+console.log('\n-- Release 2: the rules --');
+is(sf.SECTIONS.map((x) => x.label), ['Products', 'Reps samples', 'Swatches'], 'the section’s three tabs');
+const me27 = { seasons: [{ season: 'F27', kind: 'product' }, { season: 'F27-SWATCH', name: 'F27 SWATCH', kind: 'swatch' }] };
+is(sf.swatchSeason(me27, 'F27')?.season, 'F27-SWATCH', 'PDM’s F27 has the swatch season F27-SWATCH');
+is([sf.swatchSeason(me27, 'S28'), sf.swatchSeason({ seasons: [{ season: 'F27-SWATCH', kind: 'product' }] }, 'F27'),
+  sf.swatchSeason(null, 'F27')], [null, null, null], 'and no other: none for S28, nor a file that is not a swatch season');
+is(sf.swatchSeason({ seasons: [{ season: 'F27-SWATCH', error: 'broken' }] }, 'F27')?.error, 'broken',
+  'a broken swatch file is found, to show its error');
+is([sf.groupName('FALL SAMPLE'), sf.groupName('ESSENTIALS COTTON SAMPLE')], ['FALL', 'ESSENTIALS COTTON'],
+  'a sample group by its collection');
+is(['belum', 'diupload', 'sebagian_gagal', 'ditahan'].map(sf.sampleStatus),
+  ['Not yet', 'Uploaded', 'Partly failed', 'Held'], 'the samples’ status words');
+is(sf.onlyCodes({ BERAT: { SKU_GANDA: 2, DAFTAR_SAMPLE_RUSAK: 1 }, PERINGATAN: { SAMPLE_GANDA: 3, FINISHING_KOSONG: 9 } },
+  sf.SAMPLE_CODES), { BERAT: { DAFTAR_SAMPLE_RUSAK: 1 }, PERINGATAN: { SAMPLE_GANDA: 3 } },
+  'the Reps samples tab lists the findings about the samples only');
+is(sf.SAMPLE_CODES.filter((c) => !(c in sf.FINDINGS)), [], 'each of them explained');
+const sampleGroups = [
+  { collection: 'ESSENTIALS SAMPLE', total: 4, held: 1, insert: 4, update: 0, status: 'belum' },
+  { collection: 'FALL SAMPLE', total: 3, held: 0, insert: 1, update: 2, status: 'belum' },
+  { collection: 'LUXE SAMPLE', total: 2, held: 0, insert: 0, update: 2, status: 'diupload' },
+];
+is(sf.defaultGroups(sampleGroups), ['FALL SAMPLE'], 'the dialog ticks the groups that can go and have not gone');
+is(sf.groupTotals(sampleGroups, ['FALL SAMPLE', 'LUXE SAMPLE']), { groups: 2, samples: 5, insert: 1, update: 4 },
+  'and counts what the ticked ones send');
+is([sf.attemptLabel({ part: 'main', attempt: 2 }), sf.attemptLabel({ part: 'selected', attempt: 1 }),
+  sf.attemptLabel({ part: 'sample', attempt: 3, collections: ['FALL SAMPLE', 'LUXE SAMPLE'] })],
+  ['All #2', 'Selected #1', 'Samples #3 (FALL, LUXE)'], 'an upload attempt by its button, samples with their groups');
+is(sf.batchFiles({ collections: [], attempts: [{ part: 'sample', attempt: 1, files: 'upload_sample_1', collections: ['FALL SAMPLE'] }] })
+  .slice(-1)[0], { label: 'Upload log · Samples #1 (FALL)', name: 'upload_sample_1/upload_log.xlsx' },
+  'a sample upload’s log is a download too');
+is([sf.jobLabel({ kind: 'upload', part: 'sample' }), sf.jobLabel({ kind: 'sample_list' })],
+  ['Upload samples', 'Upload sample list'], 'the two new jobs by their buttons');
+is(sf.jobProgress({ kind: 'sample_list', status: 'running', progress: { phase: 'sample_list' } }),
+  { text: 'Storing the sample list', value: null }, 'storing the list, then building the batch again');
+is(sf.jobProgress({ kind: 'upload', part: 'sample', status: 'running', progress: { phase: 'uploading' }, step: '1 Product2' }),
+  { text: 'Uploading to Salesforce: Step 1 products', value: 0.2 }, 'a sample upload counts its steps');
+const samplesReady = { ...ready, has_samples: true, can_upload_sample: true, sample: { status: 'belum' } };
+is(sf.uploadBlocked({ batch: samplesReady, uploadsEnabled: false, busy: false, part: 'sample' }),
+  'Uploads to Salesforce are switched off', 'Upload samples: off while uploads are switched off');
+is(sf.uploadBlocked({ batch: { ...samplesReady, uploads_enabled: false }, uploadsEnabled: true, busy: false, part: 'sample' }),
+  'Uploads to Salesforce are switched off', 'and when the batch says so');
+is(sf.uploadBlocked({ batch: samplesReady, uploadsEnabled: true, busy: true, part: 'sample' }), 'Another job is running',
+  'and while a job runs');
+is(sf.uploadBlocked({ batch: samplesReady, uploadsEnabled: true, busy: false, part: 'sample' }), '',
+  'it goes when a group can');
+is(sf.uploadBlocked({ batch: { ...samplesReady, has_samples: false, can_upload_sample: false }, uploadsEnabled: true,
+  busy: false, part: 'sample' }), 'This batch has no reps samples: upload the sample list first', 'not without samples');
+is(sf.uploadBlocked({ batch: { ...samplesReady, can_upload_sample: false, sample: { status: 'ditahan' } },
+  uploadsEnabled: true, busy: false, part: 'sample' }),
+  'Held: every sample group has a sample whose product has a blocking finding', 'nor while every group is held');
+const SAMPLE_MESSAGES = [
+  ['Daftar sample tidak bisa dibaca: Expecting value: line 1 column 1 (char 0)',
+    'The sample list cannot be read: Expecting value: line 1 column 1 (char 0)'],
+  ["Daftar sample tidak berisi 'styles' (format F27 MATRIX MASTER)",
+    "The sample list has no 'styles' (the F27 MATRIX MASTER format)"],
+  ['Style ke-3 di daftar sample tidak lengkap (perlu style, sheet, color_above_black_line)',
+    'Style 3 of the sample list is incomplete (it needs style, sheet and color_above_black_line)'],
+  ["Warna di style 'BOO CREW' tidak berformat colorway/yarns", "A colour of style 'BOO CREW' is not in the colorway / yarns form"],
+  ['Reps sample ditahan: 2 sample produk utamanya bermasalah berat (ESSENTIALS SAMPLE); perbaiki di IM lalu buat batch baru, atau pilih collection lain',
+    'Reps samples held: the main product of 2 samples has a blocking finding (ESSENTIALS SAMPLE); fix it in the IM and make a new batch, or choose other groups'],
+  ['Reps sample ditahan: kesalahan berat yang tidak terikat ke produk: KOLOM_GANDA',
+    'Reps samples held: blocking findings not tied to a product: KOLOM_GANDA'],
+  ['Reps sample tidak bisa di-upload: pricebook belum siap', 'The reps samples cannot be uploaded: the pricebooks are not ready'],
+  ['Collection LUXE SAMPLE tidak ada di reps sample batch ini', 'This batch has no reps samples in LUXE SAMPLE'],
+  ['Pilih minimal satu collection reps sample', 'Choose at least one sample group'],
+  ['Upload berhenti: Tidak ada reps sample di batch ini (daftar sample belum ada atau tidak cocok)',
+    'The upload stopped: This batch has no reps samples (there is no sample list yet, or it matches no product)'],
+  ['Upload terpilih ditahan: kesalahan berat yang tidak terikat ke produk: KOLOM_GANDA',
+    'The selected upload is held: blocking findings not tied to a product: KOLOM_GANDA'],
+];
+for (const [indonesian, english] of SAMPLE_MESSAGES) is(sf.englishMessage(indonesian), english, indonesian);
+is(SAMPLE_MESSAGES.map(([m]) => sf.englishMessage(m)).filter((e) => INDONESIAN.test(e)), [],
+  'no reps sample message reaches the page in Indonesian');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
