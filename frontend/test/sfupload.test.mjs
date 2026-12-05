@@ -420,9 +420,10 @@ is(/showToast\(englishMessage\(err\.message\), 'error'\)/.test(detail), true, 'a
 console.log('\n-- the section --');
 const section = read('frontend/src/sections/SfUpload.jsx');
 // The hold, as the page keeps it (spec §6): off means off.
-is((section.match(/api\.sfUpload\(/g) || []).length, 2, 'two ways to upload, Upload all and Upload selected');
+is((section.match(/api\.sfUpload\(/g) || []).length, 3,
+  'three ways to upload: Upload all, Upload selected and (Release 2) Upload samples');
 is((section.match(/run: \(\) => start\(\(\) => api\.sfUpload\(/g) || []).length, 2,
-  'and both only from the confirm dialog');
+  'the first two only from the confirm dialog (Upload samples from its own, below)');
 is(/const reason = uploadBlocked\(\{ batch, uploadsEnabled, busy, part, selected: selection\.size \}\);\n\s*if \(reason\) \{ showToast\(reason, 'error'\); return; \}/
   .test(section), true, 'which is not even offered while uploadBlocked says no');
 is(/err\.code === 'uploads_off'\) \{[\s\S]{0,160}onUploadsOff\(\);\n\s*showToast\(UPLOADS_OFF, 'error'\);\n\s*\}/
@@ -621,6 +622,32 @@ is(/onClick=\{\(\) => onConfirm\(chosen\)\}/.test(samplesSrc) && /disabled=\{!to
 is(/An upload cannot be undone: the old Salesforce values survive only in the upload log\./.test(samplesSrc), true,
   'saying an upload cannot be undone');
 is(/api\.sfUpload/.test(samplesSrc), false, 'the samples’ screens never upload by themselves');
+console.log('\n-- Release 2: the section --');
+const section2 = read('frontend/src/sections/SfUpload.jsx');
+is(/SECTIONS\.map\(\(s\) => \(/.test(section2) && /onClick=\{\(\) => setSection\(s\.id\)\}>\{s\.label\}<\/button>/.test(section2),
+  true, 'Products · Reps samples · Swatches');
+is(/const swatch = swatchSeason\(me, season\);/.test(section2) && /No swatch settings for \{season\} yet/.test(section2), true,
+  'Swatches is the swatch season of PDM’s season, or says it has none');
+is((section2.match(/writeSeason\(/g) || []).length, 1, 'the season picker is still the one place that picks the app’s season');
+is(/<SfSeason key=\{swatch\.season\} season=\{swatch\.season\} section="swatches"/.test(section2)
+  && /imLabel=\{section === 'swatches' \? 'Upload IM swatch' : 'Upload IM'\}/.test(section2), true,
+  'so the swatch season is only ever this tab’s, with Upload IM swatch');
+is(/section="samples"/.test(section2) && /<SfSampleCard season=\{season\}/.test(section2) && /part=\{rows\}/.test(section2),
+  true, 'Reps samples: the same season, the samples’ card and the samples’ table');
+is(/if \(part === 'sample'\) \{ setSampleAsk\(true\); return; \}/.test(section2)
+  && section2.indexOf("if (part === 'sample') { setSampleAsk(true); return; }")
+    > section2.indexOf('const reason = uploadBlocked({ batch, uploadsEnabled, busy, part, selected: selection.size });'),
+  true, 'Upload samples opens its dialog only after uploadBlocked said yes');
+is(/onConfirm=\{\(groups\) => \{ setSampleAsk\(false\); start\(\(\) => api\.sfUpload\(season, batch\.id, 'sample', groups\)\); \}\}/
+  .test(section2), true, 'and sends from there only, as a job');
+is(/run: \(\) => start\(\(\) => api\.sfUploadSampleList\(season, file\)\),/.test(section2)
+  && /becomes the season's reps sample list/.test(section2), true,
+  'a new sample list is confirmed first, then a job stores it and makes the batch again');
+is(/\['create', 'rebuild', 'sample_list'\]\.includes\(next\.kind\)/.test(section2), true,
+  'after which the newest batch is the one on screen');
+is(/\{count\(batch\.edits_main\)\} edits of this batch go with them\./.test(section2)
+  && /The reps samples do not: they go from the Reps samples tab\./.test(section2), true,
+  'Upload all counts the main products’ edits and says the samples stay');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
