@@ -177,6 +177,24 @@ def update_style(style_id: int, payload: dict = Body(...)):
     return repo.load_style(style_id)
 
 
+@router.put("/{style_id}/operations")
+def update_operations(style_id: int, payload: dict = Body(...)):
+    """Replace one style's operation minutes and nothing else.
+
+    `{"operations": [{"code": "LINK", "minutes": 30}, ...]}` — the same rows
+    the whole-style PUT takes. For the IM backfill, which must not send a
+    style's sizes and colourways back through a save to change its minutes.
+    """
+    rows = payload.get("operations")
+    if not isinstance(rows, list):
+        raise HTTPException(status_code=400, detail="operations must be a list")
+    try:
+        stored = repo.set_style_operations(style_id, rows)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"id": style_id, "stored": stored}
+
+
 @router.delete("/{style_id}")
 def delete_style(style_id: int):
     gone = repo.delete_style(style_id)
