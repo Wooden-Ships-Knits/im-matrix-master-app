@@ -4,6 +4,10 @@ The API only inserts a row (enqueue) and answers at once; the worker (app/im2sf_
 row (claim), runs it with the im2sf engine and writes back progress and the outcome (finish). One job per season at
 a time: the table's partial unique index refuses a second queued or running row for a season (JobRunning).
 
+Kinds: create, rebuild, retry_dry_run, upload and (Release 2) sample_list, a new reps sample list stored and the
+newest batch processed again with it. An upload names its part: main (every main product), selected (the products
+in params "keys") or (Release 2) sample (the reps sample groups in params "collections").
+
 PDM has no accounts, so every job is requested by the word "operator" (spec §4.5).
 """
 from psycopg import errors
@@ -13,7 +17,7 @@ from psycopg.types.json import Jsonb
 from . import db
 
 OPERATOR = "operator"
-PARTS = ("main", "selected")
+PARTS = ("main", "selected", "sample")
 UPLOADS_OFF = "Uploads to Salesforce are switched off"
 JOB_RUNNING = "Another job is running"
 COLUMNS = ("id, season, kind, part, batch_id, params, status, requested_by, error, progress,"

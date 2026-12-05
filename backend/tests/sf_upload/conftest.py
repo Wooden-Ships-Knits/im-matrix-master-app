@@ -2,7 +2,7 @@
 
 Nothing here may reach Salesforce or PDM's own data:
 - a real Salesforce login fails the test; batches are made and dry-run against the engine tests' fake org;
-- the jobs live in a scratch schema (im2sf_test) made from migration 0038's own statements, so the real
+- the jobs live in a scratch schema (im2sf_test) made from migrations 0038 and 0039's own statements, so the real
   im2sf_jobs is never read or written, and a worker under test can never pick up a real job;
 - the batch store and the season files are in the test's tmp_path;
 - uploads are switched off (IM2SF_UPLOADS_ENABLED unset) unless a test switches them on.
@@ -28,20 +28,25 @@ from app import db  # noqa: E402
 from app.settings import settings  # noqa: E402
 
 SCHEMA = "im2sf_test"
-MIGRATION = Path(__file__).resolve().parents[2] / "migrations" / "versions" / "0038_im2sf_jobs.py"
+MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations" / "versions"
+# im2sf_jobs as the database has it: 0038 made it, 0039 widened its CHECKs for the reps samples.
+JOBS_MIGRATIONS = ("0038_im2sf_jobs", "0039_im2sf_sample_part")
 
 
 @pytest.fixture(scope="session")
 def jobs_pool():
     """A pool on PDM's database whose search_path is the scratch schema, holding only im2sf_jobs."""
-    spec = importlib.util.spec_from_file_location("migration_0038_im2sf_jobs", MIGRATION)
-    migration = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(migration)
+    statements = []
+    for name in JOBS_MIGRATIONS:
+        spec = importlib.util.spec_from_file_location(f"migration_{name}", MIGRATIONS / f"{name}.py")
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        statements += migration.STATEMENTS
     with psycopg.connect(**settings.conninfo, autocommit=True) as conn:
         conn.execute(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE")
         conn.execute(f"CREATE SCHEMA {SCHEMA}")
         conn.execute(f"SET search_path TO {SCHEMA}")
-        for statement in migration.STATEMENTS:
+        for statement in statements:
             conn.execute(statement)
     pool = ConnectionPool(kwargs={**settings.conninfo, "options": f"-c search_path={SCHEMA}"},
                           min_size=1, max_size=4, open=True)

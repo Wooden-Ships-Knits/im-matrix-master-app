@@ -61,3 +61,17 @@ def test_the_table_refuses_what_is_not_a_job():
         sf_jobs.enqueue("F27", "create", part="main")         # and only an upload has one
     with pytest.raises(psycopg.errors.CheckViolation):
         sf_jobs.enqueue("F27", "delete_everything")
+
+
+def test_a_sample_upload_and_a_sample_list_are_jobs_too():
+    upload = sf_jobs.enqueue("F27", "upload", batch_id="2026-01-02_100000", part="sample",
+                             params={"collections": ["FALL SAMPLE"]})
+    assert (upload["part"], upload["params"]) == ("sample", {"collections": ["FALL SAMPLE"]})
+    sf_jobs.finish(upload["id"], "done")
+    stored = sf_jobs.enqueue("F27", "sample_list", params={"upload": "u1", "name": "raw.json"})
+    assert (stored["kind"], stored["part"]) == ("sample_list", None)
+    sf_jobs.finish(stored["id"], "done")
+    with pytest.raises(psycopg.errors.CheckViolation):
+        sf_jobs.enqueue("F27", "sample_list", part="sample")    # only an upload has a part
+    with pytest.raises(psycopg.errors.CheckViolation):
+        sf_jobs.enqueue("F27", "upload", part="swatch")
