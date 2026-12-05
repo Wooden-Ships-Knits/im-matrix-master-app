@@ -5,7 +5,7 @@ from im2sf import batch as B
 from im2sf import salesforce as S
 
 from app import im2sf_worker as W
-from app import sf_jobs
+from app import sf_jobs, sf_samples
 
 
 def stage(store, upload):
@@ -103,3 +103,43 @@ def test_an_engine_refusal_fails_the_job_with_its_message(store, make_batch, mon
     job = W.run_once()
     assert job["status"] == "failed" and "usang" in job["error"]
     assert store.sf.writes == []
+
+
+def test_a_sample_list_job_stores_the_list_and_makes_the_newest_batch_again(store, make_batch, samples):
+    first = make_batch(0)
+    assert B.read_meta(first)["samples_file"] is None   # no list yet: no reps samples
+    listed = samples()   # written where the API stages it, then moved
+    folder = store.root / ".uploads" / "s1"
+    folder.mkdir(parents=True)
+    listed.rename(folder / "daftar_sample.json")
+    sf_jobs.enqueue("F27", "sample_list", params={"upload": "s1", "name": "raw-F27.json"})
+    done = W.run_once()
+    assert (done["status"], done["error"], done["progress"]) == ("done", None, {"phase": "building"})
+    assert done["batch_id"] != first.name and B.latest_batch(store.root).name == done["batch_id"]
+    meta = B.read_meta(store.root / done["batch_id"])
+    assert meta["samples_file"] == "daftar_sample.json" and meta["dry_run_sample"]["insert"] == 1
+    assert meta["input_sha256"] == B.read_meta(first)["input_sha256"]   # the same IM, made again
+    info = sf_samples.info(store.root)
+    assert (info["name"], info["by"], info["colours"], info["styles"]) == ("raw-F27.json", "operator", 1, 1)
+    assert not folder.exists() and store.sf.writes == []
+
+
+def test_a_sample_list_without_a_batch_is_kept_for_the_next_im(store, samples):
+    folder = store.root / ".uploads" / "s1"
+    folder.mkdir(parents=True)
+    samples().rename(folder / "daftar_sample.json")
+    sf_jobs.enqueue("F27", "sample_list", params={"upload": "s1", "name": "raw.json"})
+    done = W.run_once()
+    assert (done["status"], done["batch_id"], done["progress"]) == ("done", None, {"phase": "sample_list"})
+    assert sf_samples.info(store.root)["colours"] == 1 and B.latest_batch(store.root) is None
+
+
+def test_a_broken_sample_list_fails_the_job_and_changes_nothing(store, make_batch):
+    d = make_batch(0)
+    folder = store.root / ".uploads" / "s1"
+    folder.mkdir(parents=True)
+    (folder / "daftar_sample.json").write_text('{"styles": "no"}')
+    sf_jobs.enqueue("F27", "sample_list", params={"upload": "s1", "name": "bad.json"})
+    failed = W.run_once()
+    assert failed["status"] == "failed" and "tidak berisi 'styles'" in failed["error"]
+    assert sf_samples.info(store.root) is None and B.latest_batch(store.root) == d and not folder.exists()

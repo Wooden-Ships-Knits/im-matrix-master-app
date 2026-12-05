@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "im2sf"))   # th
 from im2sf import batch as B  # noqa: E402
 from im2sf import salesforce as S  # noqa: E402
 from test_batch import BatchSF  # noqa: E402
-from test_build import sample_rows, season_file, write_im  # noqa: E402
+from test_build import sample_list, sample_rows, season_file, write_im  # noqa: E402
 
 from app import db  # noqa: E402
 from app.settings import settings  # noqa: E402
@@ -106,6 +106,16 @@ def make_batch(store):
                               output_root=settings.im2sf_data_dir, now=datetime(2026, 1, 2, 10, minute),
                               created_by="operator")
     return make
+
+
+@pytest.fixture
+def samples(store):
+    """samples(colours): the season's reps sample list in the batch store, where the sample_list job puts it
+    (default: one sample, BOO CREW CHUNKY BLACK, in FALL SAMPLE). Batches made after it have reps samples."""
+    def write(colours=(("FALL", "BOO CREW CHUNKY", "YST BLACK", ["YST BLACK"]),)):
+        store.root.mkdir(parents=True, exist_ok=True)
+        return sample_list(store.root, list(colours), "daftar_sample.json")
+    return write
 
 
 def bearer(role):

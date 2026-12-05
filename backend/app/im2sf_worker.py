@@ -23,7 +23,7 @@ from im2sf import batch as B
 from im2sf import hold, salesforce
 from im2sf.season import load_season
 
-from . import db, sf_jobs, sf_sources
+from . import db, sf_jobs, sf_samples, sf_sources
 from .settings import settings
 
 log = logging.getLogger("im2sf-worker")
@@ -31,7 +31,7 @@ log = logging.getLogger("im2sf-worker")
 POLL_SECONDS = 2
 INTERRUPTED = "The worker stopped while this job ran (PDM restarted); run it again"
 STORED_PREFIX = "input - "   # the engine keeps the IM in the batch as "input - <name>"
-PARTS = {"main": B.UTAMA, "selected": B.PILIHAN}
+PARTS = {"main": B.UTAMA, "selected": B.PILIHAN, "sample": B.SAMPLE}
 
 
 def season_root(season):
@@ -58,23 +58,33 @@ def recover():
 def run_job(job, connect):
     """Run one claimed job with the engine. Returns (status, error, batch_id)."""
     season, root = job["season"], season_root(job["season"])
+    params = job["params"]
     if job["kind"] == "upload":
         if not hold.uploads_enabled():   # the hold, layer 2
             return "failed", sf_jobs.UPLOADS_OFF, job["batch_id"]
         sf_jobs.set_progress(job["id"], {"phase": "uploading"})
-        keys = job["params"].get("keys") if job["part"] == "selected" else None
-        B.upload_batch(root / job["batch_id"], sf_jobs.OPERATOR, connect, part=PARTS[job["part"]], keys=keys)
+        B.upload_batch(root / job["batch_id"], sf_jobs.OPERATOR, connect, part=PARTS[job["part"]],
+                       keys=params.get("keys") if job["part"] == "selected" else None,
+                       collections=params.get("collections") if job["part"] == "sample" else None)
         return "done", None, job["batch_id"]
     if job["kind"] == "retry_dry_run":
         sf_jobs.set_progress(job["id"], {"phase": "dry_run"})
         meta = B.retry_dry_run(root / job["batch_id"], connect)
         return ("failed" if meta.get("error") else "done"), meta.get("error"), job["batch_id"]
-    # create, rebuild: a new batch from an IM staged in <season>/.uploads/<upload>/
-    sf_jobs.set_progress(job["id"], {"phase": "building"})
-    params = job["params"]
+    # create, rebuild, sample_list: a new batch from an IM staged in <season>/.uploads/<upload>/
     folder = root / ".uploads" / params["upload"]
     try:
-        if job["kind"] == "rebuild":
+        if job["kind"] == "sample_list":
+            # the staged list becomes the season's list, then the newest batch is made again with it
+            sf_jobs.set_progress(job["id"], {"phase": "sample_list"})
+            sf_samples.store(folder / sf_samples.STAGED, root, params["name"], sf_jobs.OPERATOR)
+            newest = B.latest_batch(root)
+            stored = B.read_meta(newest).get("input_file") if newest else None
+            if not stored or not (newest / stored).is_file():
+                return "done", None, None   # no batch to process again: the next IM is built with the list
+            params = {**params, "from_batch": newest.name, "im_name": stored.removeprefix(STORED_PREFIX)}
+        sf_jobs.set_progress(job["id"], {"phase": "building"})
+        if job["kind"] != "create":
             folder.mkdir(parents=True, exist_ok=True)
             shutil.copy2(root / params["from_batch"] / (STORED_PREFIX + params["im_name"]),
                          folder / params["im_name"])
