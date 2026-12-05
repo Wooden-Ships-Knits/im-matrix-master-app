@@ -288,14 +288,20 @@ def plan_season(cur, P, season, head, lines):
                           box_height_cm, pcs_per_box, distribution_wt_add_kg, declared_value_usd,
                           vendor_extra_idr, raw_extra_idr, knit_minutes_basis, xs_weight_factor,
                           (SELECT name FROM materials m WHERE m.id = styles.material_id) AS material_name
-                     FROM styles WHERE season_id = %s""", (season_id,))
+                     FROM styles WHERE season_id = %s ORDER BY id""", (season_id,))
     cols = [d.name for d in cur.description]
     app = [dict(zip(cols, r)) for r in cur.fetchall()]
-    by_name = {}
+    # A season can list one garment under several collections (FALL and SALE,
+    # ESSENTIALS and LUXE), one style row each: the VM's MATRIX MASTER load
+    # does, with one product behind them. The IM has one row for it, so every
+    # row of that name gets it. The style's own name is matched first; its SY
+    # name only when no style has that name, so an SY name never pulls in a
+    # different garment.
+    by_name, by_sy = collections.defaultdict(list), collections.defaultdict(list)
     for s in app:
-        by_name.setdefault(norm(s["style_name"]), s)
+        by_name[norm(s["style_name"])].append(s)
         if s.get("style_name_sy"):
-            by_name.setdefault(norm(s["style_name_sy"]), s)
+            by_sy[norm(s["style_name_sy"])].append(s)
     cur.execute("SELECT id, code FROM sizes")
     size_id = {c: i for i, c in cur.fetchall()}
     cur.execute("SELECT id, code, applies_by_default FROM operations")
@@ -327,17 +333,21 @@ def plan_season(cur, P, season, head, lines):
         groups[norm(L["name"])].append(L)
     matched, missing, uncosted = {}, [], []
     for key, ls in sorted(groups.items()):
-        s = by_name.get(key)
-        if s is None:
+        same = by_name.get(key) or by_sy.get(key)
+        if not same:
             missing.append(ls[0]["name"])
             continue
-        matched[s["id"]] = ls
+        # Excel's checks are kept against the first row; the others carry the
+        # same inputs, so they cost the same.
+        matched[same[0]["id"]] = ls
         cl = [L for L in ls if L["costed"]]
         if not cl:
             uncosted.append(ls[0]["name"])
             continue
-        plan_style(P, season, s, cl, cat_declared, mat_name, size_id, op_id, have_sz,
-                   have_ops.get(s["id"], {}), s["id"] in has_trims, want["knit_minutes_basis"], th_cols)
+        for s in same:
+            plan_style(P, season, s, cl, cat_declared, mat_name, size_id, op_id, have_sz,
+                       have_ops.get(s["id"], {}), s["id"] in has_trims, want["knit_minutes_basis"],
+                       th_cols)
     return season_id, matched, missing, uncosted
 
 
