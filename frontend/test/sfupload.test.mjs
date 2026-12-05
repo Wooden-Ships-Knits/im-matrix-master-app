@@ -598,6 +598,29 @@ is(/<Upload size=\{17\} \/> \{imLabel\}/.test(card2) && /imLabel = 'Upload IM',/
 is(/const last = \(batch\.attempts \|\| \[\]\)\.filter\(\(a\) => a\.part !== 'sample'\)\.slice\(-1\)\[0\];/.test(card2), true,
   'the batch card’s last upload is the main products’');
 is(/export function JobLine\(/.test(card2), true, 'the job line is shared with the samples’ card');
+console.log('\n-- Release 2: the reps samples --');
+const samplesSrc = read('frontend/src/sections/SfSamples.jsx');
+is(/api\.sfSampleList\(season\)/.test(samplesSrc) && /Sample list <strong>\{list\.name\}<\/strong> · \{count\(list\.colours\)\} colours · \{count\(list\.styles\)\} styles/.test(samplesSrc),
+  true, 'the sample list in use: name, colours, styles');
+is(/uploaded \{when\(list\.at\)\}/.test(samplesSrc) && /No sample list yet\./.test(samplesSrc), true,
+  'when it was uploaded, or that there is none yet');
+is(/<input ref=\{input\} type="file" accept="\.json,application\/json" hidden/.test(samplesSrc)
+  && /Upload sample list \(\.json\)/.test(samplesSrc) && /onUploadList\(file\)/.test(samplesSrc), true,
+  'Upload sample list takes a .json and only asks: the section confirms and sends');
+is(/api\.sfSamplePreview\(season, batch\.id\)/.test(samplesSrc) && /<caption>Status per group<\/caption>/.test(samplesSrc),
+  true, 'the status of each sample group');
+is(/samples held: their main product has a blocking finding/.test(samplesSrc) && /<code>\{h\.KESALAHAN\}<\/code>/.test(samplesSrc),
+  true, 'the held samples, each with its product’s blocking codes');
+is(/const blocked = uploadBlocked\(\{ batch, uploadsEnabled, busy, part: 'sample' \}\);/.test(samplesSrc)
+  && /disabled=\{!!blocked\}/.test(samplesSrc) && /onClick=\{onUpload\}>\s*Upload samples\s*</.test(samplesSrc), true,
+  'Upload samples is off by the same rule as every upload button');
+is(/<input type="checkbox" disabled=\{g\.held > 0\} checked=\{chosen\.includes\(g\.collection\)\}/.test(samplesSrc), true,
+  'the dialog has a tick box per group, none for a held one');
+is(/onClick=\{\(\) => onConfirm\(chosen\)\}/.test(samplesSrc) && /disabled=\{!totals\.groups\}/.test(samplesSrc), true,
+  'and sends the ticked groups, at least one');
+is(/An upload cannot be undone: the old Salesforce values survive only in the upload log\./.test(samplesSrc), true,
+  'saying an upload cannot be undone');
+is(/api\.sfUpload/.test(samplesSrc), false, 'the samples’ screens never upload by themselves');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
