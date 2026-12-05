@@ -4613,6 +4613,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    Spec docs/superpowers/specs/2026-12-02-sf-upload-in-pdm-design.md §7.
    Built from the tokens like every other screen, so it follows the season. */
 .sfu { display: flex; flex-direction: column; gap: 16px; }
+/* Full width like Matrix, with a little more room at the edges than page-wide gives. */
+.sfu.page-wide { padding: 22px 32px 56px; }
 .sfu .card-title { margin: 0; }
 .sfu-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .sfu-season { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; font-weight: 600; }
