@@ -1,6 +1,8 @@
 # Salesforce upload in PDM (UPLOADS FALL → Browse)
 
-Date: 2026-12-02. Status: design agreed in conversation, awaiting review of this document.
+Date: 2026-12-02. Status: design agreed in conversation, awaiting review of this document. Release 2 (reps samples
+and swatches) brought into scope 2026-12-05: D10–D14, §3, plans `2026-12-05-sf-upload-plan-e1-backend.md` and
+`-e2-ui.md`.
 
 ## 1. Why
 
@@ -21,8 +23,13 @@ to PDM's own database (§12).
 | D5 | **No Salesforce writes** (sandbox or production) until the user lifts the hold. Uploads ship switched off. **Reading is allowed**: dry-runs may log in to production and query. |
 | D6 | The F27 main products (~2,871, never uploaded) wait until the PDM version is ready. The old dashboard is frozen. |
 | D7 | Screens in **English**, like the rest of PDM. IM finding codes (BERAT, PRODUK_GANDA_BEDA_NILAI …) are shown as they are, with an English explanation. |
-| D8 | Release 1 = the main-products path. Release 2 = reps samples and swatches (both already in production). |
+| D8 | Release 1 = the main-products path. Release 2 = reps samples and swatches (both already in production). *2026-12-05 (user): Release 2 is in scope now, D10–D14.* |
 | D9 | The heavy work runs in a **worker process inside the backend container** (no new container): API and worker are two processes, sharing the code, the database and the batch volume. |
+| D10 | *2026-12-05 (user).* Browse → Salesforce upload has three tabs: **Products · Reps samples · Swatches**. *Products* is Release 1's page, but its Step 1–4 tables, keys, values, skipped rows and *Upload selected* cover the **main products only** (the engine's `utama` part, as the old uploader's `?part=`); *Upload selected* refuses a reps sample. |
+| D11 | *2026-12-05 (user).* **Reps samples**, on the same batch as Products: *Upload sample list (.json)* and the list in use (name, uploaded at, colours, styles). Storing a new list is a **job** (`sample_list`) that stores it, then makes the newest batch again with it, as the old `save_sample_list` + rebuild did; one job per season holds (409 `job_running`). The tab shows each group's status (`<FAMILY> SAMPLE`), the held samples (the old `sample-preview`), the Step 1–4 tables of the samples (`part=sample`), and *Upload samples* with a tick box per group in its confirm dialog (`part=sample`, `collections`). A sample is held while its main product has a BERAT finding (engine rule), and holds its own group only. History lists the sample attempts (`upload_sample_<n>`); a running sample upload shows its step. |
+| D12 | *2026-12-05 (user chose B).* **The sample list starts empty**: nothing is seeded and the old uploader's `raw-23-Nov.json` is not copied. Until an operator uploads a list, a batch has no reps samples (warning `DAFTAR_SAMPLE_BELUM_ADA`). |
+| D13 | *2026-12-05 (user).* **Swatches**: the upload season is PDM's season + `-SWATCH` (F27 → `F27-SWATCH`) when `/api/sf/me` lists it with `kind: swatch`; otherwise the tab says "No swatch settings for F27 yet". The swatch season is the server's and is **never written to PDM's season** (`writeSeason`). Same screens as Products (batch card with *Upload IM swatch*, findings incl. `BOM_SWATCH_TANPA_QTY`, review, History, Edit log), its own batch folder (`F27 SWATCH/`), engine messages in English like the rest. |
+| D14 | *2026-12-05 (user).* **No sandbox trial** (H5 stays closed). `wip` follows the season file (false today for F27 and F27-SWATCH). Samples and swatches follow the same upload switch and the same three-layer hold as products (§6). Product and swatch jobs may run **at the same time** (separate seasons, as in the old uploader): the worker runs up to two jobs at once, never two of one season. |
 
 ## 3. Scope
 
@@ -34,7 +41,15 @@ to PDM's own database (§12).
 - The jobs table and the worker. Access is PDM's operator sign-in (D3); no separate sign-in.
 - Two engine fixes (§10).
 
-**Release 2**: Reps samples (sample-list JSON upload, sample upload per group) and Swatches (`F27-SWATCH`, WIP rules).
+**Release 2** (in scope since 2026-12-05; D10–D14; plans E1 backend, E2 UI)
+- Three tabs in the section: Products · Reps samples · Swatches. Products covers the main products only (D10).
+- Reps samples (D11, D12): the season's sample list (upload a `.json`, see the list in use; none until one is
+  uploaded), a `sample_list` job that stores it and makes the newest batch again, status per sample group, held
+  samples, Step 1–4 tables of the samples, *Upload samples* per group, sample attempts in History.
+- Swatches (D13): `F27-SWATCH` derived from PDM's season, the same screens as Products on its own batches.
+- The jobs table takes `kind = sample_list` and `part = sample` (migration `0039_im2sf_sample_part`, on top of 0038);
+  the worker runs jobs of two seasons side by side (D14).
+- No sandbox trial (H5); no seeded sample list; no Salesforce write while uploads are off, as in Release 1.
 
 **Not in scope**: deploying to reports-vm, any Salesforce write, PDM as the source (§12), CI.
 
@@ -86,8 +101,8 @@ Changes to the engine, kept to what the move needs:
 New table (migration `0034_im2sf_jobs`, after `0033_colorway_photo`):
 
 ```
-im2sf_jobs(id bigint identity, season text, kind text   -- create | rebuild | retry_dry_run | upload
-           part text null                              -- main | selected   (Release 2: sample)
+im2sf_jobs(id bigint identity, season text, kind text   -- create | rebuild | retry_dry_run | upload | sample_list (R2)
+           part text null                              -- main | selected | sample (R2; migration 0039)
            batch_id text null, params jsonb, status text -- queued | running | done | failed | interrupted
            requested_by text, error text null, progress jsonb,
            created_at, started_at, finished_at timestamptz)
@@ -97,7 +112,8 @@ im2sf_jobs(id bigint identity, season text, kind text   -- create | rebuild | re
 - The worker (`python -m app.im2sf_worker`) takes the oldest queued job with `FOR UPDATE SKIP LOCKED`, runs it with
   the engine (`batch.create_batch`, `rebuild`, `retry_dry_run`, `upload_batch`), and stores status, error and
   progress. The engine's own file locks (`create.lock`, `upload.lock`, `batch.lock`) still guard every batch.
-- One job per season at a time; a second request gets `409 Another job is running`.
+- One job per season at a time; a second request gets `409 Another job is running`. Jobs of different seasons may
+  run side by side (Release 2, D14): the worker runs up to two at once, each in its own thread.
 - On worker start, any job left `running` becomes `interrupted`, and the engine's `mark_interrupted` runs for its
   batch. An interrupted upload can be run again safely: records are matched (SKU + Family, product + pricebook,
   product → APD) and only what is missing or different is sent.
@@ -154,7 +170,10 @@ The old dashboard's 25 routes, as PDM routers, per season (`{season}` = `F27`):
 | POST | `…/selected-preview` | operator | what "Upload selected" would send (total, held, insert, update, already uploaded, edits) |
 | POST | `/api/sf/{season}/im` | operator | multipart IM upload (≤ `IM2SF_MAX_IM_MB`) → `create` job |
 | POST | `/api/sf/{season}/rebuild`, `…/batches/{id}/retry-dry-run` | operator | jobs |
-| POST | `…/batches/{id}/upload` `{part: main|selected, keys?, confirm}` | operator | upload job — **403 while uploads are off** |
+| POST | `…/batches/{id}/upload` `{part: main|selected|sample, keys?, collections?, confirm}` | operator | upload job — **403 while uploads are off**; `selected` takes main products only, `sample` the chosen sample groups (Release 2) |
+| GET | `…/rows`, `…/values`, `…/keys`, `…/skipped` `?part=main|sample` | operator | Release 2: one part's rows (none: both) |
+| GET | `…/batches/{id}/sample-preview` | operator | Release 2: the reps samples per group, the held ones with their product's codes |
+| GET/POST | `/api/sf/{season}/samples` | operator | Release 2: the sample list in use (`{list}` or `{list: null}`); a new `.json` → `sample_list` job |
 | GET | `/api/sf/jobs/{id}`, `/api/sf/{season}/jobs` | operator | job status, progress, error |
 
 Errors keep PDM's shape (`{error}`, plus a `code` where the page acts on it: `uploads_off`,
@@ -200,6 +219,10 @@ user's go-ahead. The page shows "Uploads to Salesforce are switched off" and dis
 - Downloads use `fetch` with the token and a blob (plain links get 401 since c6d808b).
 - Styling with PDM's tokens and existing patterns (tabs as in Matrix, tables and column filters as in
   Checklist/Matrix, ConfirmDialog, toasts, status pills).
+- **Release 2** (D10–D14): *Products · Reps samples · Swatches* above the Review/History/Edit log tabs. Reps samples:
+  a card with the sample list in use, *Upload sample list (.json)*, the samples' dry-run, status per group, the held
+  samples and *Upload samples* (its dialog has a tick box per group, held ones off); the samples' findings and their
+  Step 1–4 table without tick boxes. Swatches: the Products screens on `F27-SWATCH`, *Upload IM swatch*.
 
 ## 8. Who may do what
 
@@ -239,6 +262,8 @@ user's go-ahead. The page shows "Uploads to Salesforce are switched off" and dis
 
 ## 12. Later: PDM as the source
 
+Release 2 (reps samples and swatches) is not "later" any more: it is in scope since 2026-12-05 (§2 D10–D14, §3).
+
 | Release | What |
 |---|---|
 | 3 | **IM vs PDM comparison**: every IM batch is also compared, per product and field, with what PDM holds; the differences are listed (information only). |
@@ -256,5 +281,5 @@ Also later: deploy to reports-vm (single host, volume backed up with the databas
 | H2 | ~~Who creates the read-only warehouse role for `auth.users`?~~ | Dropped 2026-12-04 with D3: no warehouse sign-in, the role was never created. |
 | H3 | Which is authoritative for price, channel/status and name: PDM's Matrix or batch edits? | Batch edits change only that batch's upload, as today; PDM's values do not reach Salesforce (shown in Release 3). |
 | H4 | Who writes and approves `seasons/*.json` (pricebooks, families, BOM slots, hang tag), and which season after F27? | F27 and F27-SWATCH only. |
-| H5 | Sandbox trials from PDM: a per-batch target, or a "try on sandbox" action? | Target from `IM2SF_TARGET`; no trial button in Release 1 (writes are off). |
+| H5 | Sandbox trials from PDM: a per-batch target, or a "try on sandbox" action? | Target from `IM2SF_TARGET`; no trial button in Release 1 (writes are off), nor in Release 2 (2026-12-05, D14): still no trial. |
 | H6 | Does the old Output store (95 batches, 2.4 GB) need importing? | No: F27 starts with a fresh batch from the newest IM; the old store stays on the Mac as an archive. |
