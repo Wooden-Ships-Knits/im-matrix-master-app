@@ -137,6 +137,10 @@ function toForm(s) {
     // upload route sets it and save_style carries it, so nothing the form
     // sends can change it. It is in the form only so the pane can draw it.
     photo_url: cw.photo_url ?? '',
+    // Which band of the Matrix card this colour sits in. Read-only too:
+    // the band is set by dragging the row on the card, and save_style
+    // carries it over. Here so the BOM section can mark the sample colour.
+    zone: cw.zone ?? 'main',
     sub_to: cw.sub_to ?? '',
     sub_reason: cw.sub_reason ?? '',
     subbed_on: cw.subbed_on ?? '',
