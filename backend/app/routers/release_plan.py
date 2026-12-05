@@ -127,8 +127,10 @@ def _board_target(payload):
 
 @router.post("/api/release-plan/board/place")
 def board_place(payload: dict = Body(...)):
-    """{season, release, collection, style_id, from_release?}: put a style on
-    a release under one of its collections — or move it there."""
+    """{season, release, collection, style_id, from_release?, order?}: put a
+    style on a release under one of its collections — or move it there. With
+    `order`, the collection's style ids as they should read after it (the
+    style among them), it lands where it was dropped, not at the end."""
     se, key, style_id = _board_target(payload)
     collections = store.placeable(se["id"], key)
     if collections is None:
@@ -136,8 +138,17 @@ def board_place(payload: dict = Body(...)):
     collection = str(payload.get("collection") or "")
     if collection and collection not in collections:
         raise HTTPException(400, f"{collection} is not a collection of this release")
-    store.place(se["id"], key, collection, style_id, payload.get("from_release") or None)
+    order = payload.get("order")
+    if order is not None:
+        if (not isinstance(order, list) or len(order) > ORDER_STYLES_MAX
+                or not all(isinstance(i, int) and not isinstance(i, bool) for i in order)
+                or len(set(order)) != len(order) or style_id not in order):
+            raise HTTPException(400, "order is the collection's style ids, each once, the style among them")
+    store.place(se["id"], key, collection, style_id, payload.get("from_release") or None, order or None)
     return {"release": key, "collection": collection, "style_id": style_id}
+
+
+ORDER_STYLES_MAX = 500      # styles in one collection's order; a season has a few hundred
 
 
 @router.post("/api/release-plan/board/remove")

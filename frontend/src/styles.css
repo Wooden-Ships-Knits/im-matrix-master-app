@@ -4634,6 +4634,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .rpb-sblock-grid > .rpb-sblock-dh, .rpb-sblock-grid > .rpb-cell { border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
 .rpb-sblock-dh { position: relative; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
 .rpb-sblock-dh .rpb-dh { flex: 1 1 auto; min-height: 0; height: auto; border: 0; }
+/* A style dragged onto another lands on the side the bar shows, in the gap. */
+.rpb-sblock.is-drop-before::before, .rpb-sblock.is-drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; z-index: 4; width: 4px; border-radius: 2px; background: rgb(var(--accent-rgb)); pointer-events: none; }
+.rpb-sblock.is-drop-before::before { left: -15px; }
+.rpb-sblock.is-drop-after::after { right: -15px; }
+.rpb-sblock-bar:focus-visible { outline: 2px solid rgb(var(--accent-rgb)); outline-offset: -2px; }
 .rpb-sblock-bar { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 3px 0 4px; border: 1px solid var(--grid); border-bottom: 0; background: var(--inset); color: var(--muted); cursor: grab; }
 .rpb-sblock-bar > span { flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text); }
 .rpb-sblock:hover .rpb-sblock-bar { background: rgba(var(--accent-rgb), 0.12); color: rgb(var(--accent-rgb)); }

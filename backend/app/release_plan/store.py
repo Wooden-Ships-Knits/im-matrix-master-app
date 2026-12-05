@@ -663,9 +663,12 @@ def placeable(season_id, key) -> list[str] | None:
         return None if row is None else list(row[0] or [])
 
 
-def place(season_id, key, collection, style_id, from_key=None) -> None:
+def place(season_id, key, collection, style_id, from_key=None, order=None) -> None:
     """Put a style on a release, under a collection; moved, if it came from
-    another release. It goes to the end of the collection."""
+    another release. It goes to the end of the collection — or, given
+    `order` (style ids, the collection as it should read), where that puts
+    it, and the rest of the collection with it; a style of the collection
+    left out of `order` goes after those in it."""
     with transaction() as conn, conn.cursor() as cur:
         _touch(cur, season_id, key, from_key)
         if from_key and from_key != key:
@@ -683,6 +686,16 @@ def place(season_id, key, collection, style_id, from_key=None) -> None:
                        DO UPDATE SET collection = EXCLUDED.collection,
                                      sort_order = EXCLUDED.sort_order, placed_at = now()""",
                     (season_id, key, style_id, collection, last))
+        if order:
+            cur.execute("""UPDATE release_plan_assignments a SET sort_order = o.n - 1
+                           FROM unnest(%s::bigint[]) WITH ORDINALITY AS o(style_id, n)
+                           WHERE a.season_id = %s AND a.release_key = %s AND a.collection = %s
+                             AND a.style_id = o.style_id""",
+                        (list(order), season_id, key, collection))
+            cur.execute("""UPDATE release_plan_assignments SET sort_order = sort_order + %s
+                           WHERE season_id = %s AND release_key = %s AND collection = %s
+                             AND NOT (style_id = ANY(%s::bigint[]))""",
+                        (len(order), season_id, key, collection, list(order)))
 
 
 def unplace(season_id, key, style_id) -> None:

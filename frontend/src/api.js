@@ -247,10 +247,15 @@ export const api = {
   // operator-only.
   releaseBoard: (season) =>
     request(`/api/release-plan/board?season=${encodeURIComponent(season)}`),
-  placeStyle: (season, release, collection, styleId, fromRelease = null) =>
+  // `order`: the collection's style ids as they should read after the drop,
+  // to land the style where it was dropped instead of at the end.
+  placeStyle: (season, release, collection, styleId, fromRelease = null, order = null) =>
     request('/api/release-plan/board/place', {
       method: 'POST',
-      body: JSON.stringify({ season, release, collection, style_id: styleId, from_release: fromRelease }),
+      body: JSON.stringify({
+        season, release, collection, style_id: styleId, from_release: fromRelease,
+        ...(order ? { order } : {}),
+      }),
     }),
   unplaceStyle: (season, release, styleId) =>
     request('/api/release-plan/board/remove', {
