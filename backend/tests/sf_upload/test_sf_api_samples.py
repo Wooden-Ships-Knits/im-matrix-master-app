@@ -86,3 +86,47 @@ def test_the_sample_preview_and_the_card(store, operator, make_batch, samples, m
     card = operator.get(url(d)).json()
     assert card["can_upload_sample"] and not card["can_upload"]   # the samples go while the main products wait
     assert operator.get("/api/sf/F27/batches/2026-01-02_235959/sample-preview").status_code == 404
+
+
+def test_a_sample_list_is_checked_then_a_job_stores_it_and_makes_the_batch_again(store, operator, make_batch):
+    first = make_batch(0)
+    card = operator.get(url(first)).json()
+    assert (card["has_samples"], card["sample"]["status"], card["can_upload_sample"]) == (False, "belum", False)
+    assert operator.get("/api/sf/F27/samples").json() == {"list": None}   # nothing is seeded
+    assert post_list(operator, "raw.txt", list_json([BOO])).status_code == 422
+    r = post_list(operator, "raw.json", b"{not json")
+    assert r.status_code == 422 and r.json()["error"].startswith("Daftar sample tidak bisa dibaca")
+    r = post_list(operator, "raw.json", list_json([]))
+    assert (r.status_code, r.json()) == (422, {"error": "The sample list has no colours above the black line"})
+    assert sf_jobs.for_season("F27") == [] and not any((store.root / ".uploads").iterdir())
+
+    r = post_list(operator, "raw-23-Nov.json", list_json([BOO]))
+    assert r.status_code == 202
+    job, found = r.json()["job"], r.json()["list"]
+    assert (job["kind"], job["part"], job["params"]["name"]) == ("sample_list", None, "raw-23-Nov.json")
+    assert found == {"name": "raw-23-Nov.json", "colours": 1, "styles": 1}
+    assert operator.get("/api/sf/F27/samples").json() == {"list": None}   # stored by the job, not yet
+    again = post_list(operator, "raw.json", list_json([BOO]))
+    assert again.status_code == 409 and again.json()["code"] == "job_running"
+    assert operator.post("/api/sf/F27/rebuild").json()["code"] == "job_running"
+
+    done = W.run_once()
+    assert (done["status"], done["error"]) == ("done", None) and done["batch_id"] != first.name
+    used = operator.get("/api/sf/F27/samples").json()["list"]
+    assert (used["name"], used["by"], used["colours"], used["styles"]) == ("raw-23-Nov.json", "operator", 1, 1)
+    card = operator.get("/api/sf/F27/batches/latest").json()
+    assert (card["id"], card["has_samples"], card["dry_run_sample"]["insert"]) == (done["batch_id"], True, 1)
+    assert (card["products"], card["dry_run"]["insert"]) == (17, 16)
+    # each part's confirm counts its own rows: Upload all sends no sample
+    assert (inserts(card["dry_run_steps"]), inserts(card["dry_run_steps_sample"])) == (16, 1)
+    assert not any((store.root / ".uploads").iterdir()) and store.sf.writes == []
+
+
+def test_swatches_have_no_sample_list(store, operator):
+    folder = store.tmp / "swatch"
+    folder.mkdir()
+    season_file(folder, season="F27 SWATCH", kind="swatch").rename(store.tmp / "seasons" / "F27-SWATCH.json")
+    r = operator.post("/api/sf/F27-SWATCH/samples", files={"file": ("raw.json", list_json([BOO]), "application/json")})
+    assert (r.status_code, r.json()) == (409, {"error": "F27 SWATCH has no reps samples"})
+    assert operator.get("/api/sf/F27-SWATCH/samples").json() == {"list": None}
+    assert sf_jobs.for_season("F27-SWATCH") == []

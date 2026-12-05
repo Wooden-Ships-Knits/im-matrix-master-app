@@ -44,7 +44,7 @@ from im2sf.season import SeasonError, load_season, seasons_dir
 from im2sf.upload import py
 
 from .. import sf_filters as F
-from .. import sf_jobs, sf_sources
+from .. import sf_jobs, sf_samples, sf_sources
 from ..auth import require_operator
 from ..settings import settings
 
@@ -620,6 +620,34 @@ def retry_dry_run(season: str, batch_id: str):
     if not B.is_latest(d) or not B.read_meta(d).get("dry_run_failed"):
         raise HTTPException(409, "Only the newest batch, after its dry-run failed, can retry it")
     return {"job": enqueue(season, "retry_dry_run", batch_id=batch_id)}
+
+
+@router.get("/{season}/samples")
+def sample_list(season: str):
+    """The season's reps sample list in use: {list: {name, by, at, colours, styles}}, or {list: null} while it has
+    none (nothing is seeded: user, 2026-12-05)."""
+    season_of(season)
+    return {"list": sf_samples.info(root_of(season))}
+
+
+@router.post("/{season}/samples", status_code=202)
+def upload_sample_list(season: str, file: UploadFile = File(...)):
+    """Upload sample list: the JSON is checked and staged, and a sample_list job makes it the season's list, then
+    makes the newest batch again with it (UPLOADS FALL's save_sample_list + rebuild, as one job)."""
+    s = season_of(season)
+    if s.kind != "product":
+        raise HTTPException(409, f"{s.season} has no reps samples")
+    root = root_of(season)
+    if sf_jobs.active(season):
+        raise HTTPException(409, JOB_RUNNING)
+    staged = uuid.uuid4().hex
+    folder = root / ".uploads" / staged
+    try:
+        found = sf_samples.check(file.file, file.filename, folder)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    job = enqueue(season, "sample_list", cleanup=folder, params={"upload": staged, "name": found["name"]})
+    return {"job": job, "list": found}
 
 
 @router.get("/jobs/{job_id}")
