@@ -129,12 +129,14 @@ def im_name(meta):
 
 
 def attempts(meta):
-    """Every upload attempt of a batch, oldest first: all products (upload_<n>/), selected (upload_pilihan_<n>/)."""
-    chosen = B.pilihan_record(meta)
+    """Every upload attempt of a batch, oldest first: all products (upload_<n>/), selected (upload_pilihan_<n>/) and
+    reps samples (upload_sample_<n>/, with the groups it sent)."""
+    chosen, sample = B.pilihan_record(meta), B.sample_record(meta)
     records = (("main", [*(meta.get("upload_history") or []), meta.get("upload") or {}]),
-               ("selected", [*(chosen.get("history") or []), chosen.get("upload") or {}]))
+               ("selected", [*(chosen.get("history") or []), chosen.get("upload") or {}]),
+               ("sample", [*(sample.get("history") or []), sample.get("upload") or {}]))
     out = [{"part": part, **{k: a.get(k) for k in ("attempt", "files", "by", "started_at", "finished_at", "step",
-                                                   "failed", "error", "sent")}}
+                                                   "failed", "error", "sent", "collections")}}
            for part, found in records for a in found if a]
     return sorted(out, key=lambda a: a["started_at"] or "")
 
@@ -571,7 +573,12 @@ def job_out(job):
     if job["kind"] == "upload" and job["status"] == "running" and job["batch_id"]:
         try:
             meta = B.read_meta(root_of(job["season"]) / job["batch_id"])
-            record = B.pilihan_record(meta)["upload"] if job["part"] == "selected" else meta.get("upload") or {}
+            if job["part"] == "selected":
+                record = B.pilihan_record(meta)["upload"]
+            elif job["part"] == "sample":
+                record = B.sample_record(meta).get("upload") or {}
+            else:
+                record = meta.get("upload") or {}
             out["step"] = record.get("step")
         except (OSError, ValueError, HTTPException):
             out["step"] = None
@@ -673,8 +680,9 @@ class KeysIn(BaseModel):
 
 
 class UploadIn(BaseModel):
-    part: str = "main"              # "main": every main product; "selected": the products in keys
-    keys: list[str] | None = None
+    part: str = "main"              # "main": every main product; "selected": the main products in keys;
+    keys: list[str] | None = None   # "sample": the reps samples of the groups in collections (None: every group)
+    collections: list[str] | None = None
     confirm: bool = False
 
 
@@ -711,28 +719,37 @@ def selected_preview(season: str, batch_id: str, body: KeysIn):
 
 @router.post("/{season}/batches/{batch_id}/upload", status_code=202)
 def upload(season: str, batch_id: str, body: UploadIn | None = None):
-    """Upload all (part main) or the selected products (part selected, keys) to Salesforce, as a job."""
+    """Upload all (part main), the selected main products (part selected, keys) or the reps samples (part sample,
+    collections) to Salesforce, as a job."""
     if not hold.uploads_enabled():   # the hold, layer 1: before anything else
         raise HTTPException(403, UPLOADS_OFF)
     body = body or UploadIn()
     s = season_of(season)
     d = batch_dir(season, batch_id)
     if body.part not in sf_jobs.PARTS:
-        raise HTTPException(422, "part must be main or selected")
+        raise HTTPException(422, "part must be main, selected or sample")
     if body.keys is not None and body.part != "selected":
         raise HTTPException(422, "keys go with part selected only")
+    if body.collections is not None and body.part != "sample":
+        raise HTTPException(422, "collections go with part sample only")
     if not body.confirm:
         raise HTTPException(422, "Confirm that this batch was reviewed first")
     if s.wip:
         raise HTTPException(409, f"{s.season} is work in progress: uploads to Salesforce are not open yet")
     meta = B.read_meta(d)
+    params = {}
     try:
         if body.part == "selected":
-            chosen = B.check_pilihan_uploadable(d, meta, body.keys)
+            params["keys"] = B.check_pilihan_uploadable(d, meta, body.keys)
+            index = index_products(B.load_templates(d))
+            if any(B.is_sample(index[k]["collection"]) for k in params["keys"]):
+                raise HTTPException(422, "Reps samples go with Upload samples, not Upload selected")
+        elif body.part == "sample":
+            params["collections"] = B.check_sample_uploadable(d, meta, body.collections)
+            if not params["collections"]:
+                raise HTTPException(409, "This batch has no reps samples")
         else:
             B.check_uploadable(d, meta, wip=s.wip)
-            chosen = None
     except B.BatchError as exc:
         raise HTTPException(409, str(exc)) from None
-    return {"job": enqueue(season, "upload", batch_id=batch_id, part=body.part,
-                           params={"keys": chosen} if chosen else {})}
+    return {"job": enqueue(season, "upload", batch_id=batch_id, part=body.part, params=params)}

@@ -130,3 +130,78 @@ def test_swatches_have_no_sample_list(store, operator):
     assert (r.status_code, r.json()) == (409, {"error": "F27 SWATCH has no reps samples"})
     assert operator.get("/api/sf/F27-SWATCH/samples").json() == {"list": None}
     assert sf_jobs.for_season("F27-SWATCH") == []
+
+
+def test_uploads_off_upload_samples_is_refused_first(store, operator, make_batch, samples):
+    samples()
+    d = make_batch(0)
+    r = operator.post(f"{url(d)}/upload", json={"part": "sample", "collections": ["FALL"], "confirm": True})
+    assert (r.status_code, r.json()) == (403, OFF)
+    assert sf_jobs.for_season("F27") == [] and store.sf.writes == []
+
+
+def test_upload_samples_per_group_as_a_job(store, operator, make_batch, samples, monkeypatch):
+    monkeypatch.setenv("IM2SF_UPLOADS_ENABLED", "true")
+    d = two_groups(store, make_batch, samples, held=True)
+    u = f"{url(d)}/upload"
+    assert operator.post(u, json={"part": "main", "collections": ["FALL"], "confirm": True}).status_code == 422
+    assert operator.post(u, json={"part": "sample", "keys": ["x"], "confirm": True}).status_code == 422
+    held = operator.post(u, json={"part": "sample", "confirm": True})   # every group: ESSENTIALS is held
+    assert held.status_code == 409 and held.json()["error"].startswith("Reps sample ditahan: 1 sample")
+    r = operator.post(u, json={"part": "sample", "collections": ["ESSENTIALS"], "confirm": True})
+    assert r.status_code == 409 and "ESSENTIALS SAMPLE" in r.json()["error"]
+    r = operator.post(u, json={"part": "sample", "collections": ["fall"], "confirm": True})
+    assert r.status_code == 202
+    job = r.json()["job"]
+    assert (job["kind"], job["part"], job["params"]) == ("upload", "sample", {"collections": ["FALL SAMPLE"]})
+    done = W.run_once()
+    assert (done["status"], done["error"], done["progress"]) == ("done", None, {"phase": "uploading"})
+    meta = B.read_meta(d)
+    assert meta["status"] == B.DITAHAN and meta["sample"]["collections"]["FALL SAMPLE"]["status"] == B.DIUPLOAD
+    skus = [w[2].get("SKU__c") for w in store.sf.writes if w[1] == "Product2" and w[0] == "POST"]
+    assert skus == [BOO_SAMPLE]   # the sample of FALL, and nothing else
+    attempt = operator.get(url(d)).json()["attempts"][-1]
+    assert (attempt["part"], attempt["files"], attempt["collections"], attempt["by"]) == (
+        "sample", "upload_sample_1", ["FALL SAMPLE"], "operator")
+    preview = operator.get(f"{url(d)}/sample-preview").json()
+    assert [g["status"] for g in preview["collections"]] == ["belum", "diupload"]
+    flt = '{"UPLOAD": {"rules": [], "join": "and", "included": ["sudah"]}}'
+    sent = operator.get(f"{url(d)}/rows", params={"part": "sample", "filters": flt}).json()["items"]
+    assert [r["SKU__C"] for r in sent] == [BOO_SAMPLE]
+
+
+def test_a_running_sample_upload_shows_its_step(store, operator, make_batch, samples):
+    samples()
+    d = make_batch(0)
+    meta = B.read_meta(d)
+    meta["sample"] = {**meta["sample"], "status": B.SEDANG, "upload": {"attempt": 1, "step": "2 Harga standard"}}
+    B.write_meta(d, meta)
+    job = sf_jobs.enqueue("F27", "upload", batch_id=d.name, part="sample", params={"collections": ["FALL SAMPLE"]})
+    sf_jobs.claim()
+    seen = operator.get(f"/api/sf/jobs/{job['id']}").json()
+    assert (seen["status"], seen["step"], seen["params"]) == ("running", "2 Harga standard",
+                                                              {"collections": ["FALL SAMPLE"]})
+
+
+def test_upload_selected_takes_main_products_only(store, operator, make_batch, samples, monkeypatch):
+    monkeypatch.setenv("IM2SF_UPLOADS_ENABLED", "true")
+    samples()
+    d = make_batch(0)
+    sample_key = operator.get(f"{url(d)}/rows", params={"part": "sample"}).json()["items"][0]["_key"]
+    main_key = operator.get(f"{url(d)}/rows", params={"part": "main"}).json()["items"][0]["_key"]
+    r = operator.post(f"{url(d)}/upload", json={"part": "selected", "keys": [main_key, sample_key], "confirm": True})
+    assert (r.status_code, r.json()) == (422, {"error": "Reps samples go with Upload samples, not Upload selected"})
+    assert operator.post(f"{url(d)}/upload", json={"part": "selected", "keys": [main_key],
+                                                   "confirm": True}).status_code == 202
+    assert sf_jobs.for_season("F27")[0]["params"] == {"keys": [main_key]}
+
+
+def test_a_batch_without_samples_has_none_to_upload(store, operator, make_batch, monkeypatch):
+    monkeypatch.setenv("IM2SF_UPLOADS_ENABLED", "true")
+    d = make_batch(0)   # no sample list
+    card = operator.get(url(d)).json()
+    assert (card["has_samples"], card["can_upload_sample"], card["can_upload"]) == (False, False, True)
+    assert operator.get(f"{url(d)}/sample-preview").json()["total"] == 0
+    r = operator.post(f"{url(d)}/upload", json={"part": "sample", "confirm": True})
+    assert (r.status_code, r.json()) == (409, {"error": "This batch has no reps samples"})
+    assert sf_jobs.for_season("F27") == []
