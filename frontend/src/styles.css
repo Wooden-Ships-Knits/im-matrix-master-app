@@ -4788,7 +4788,38 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 /* Release 2: Products · Reps samples · Swatches above the season's own tabs,
    a size up so the two rows read as two levels; the reps samples' card and
    the Upload samples dialog with a tick box per sample group. */
-.sfu-parts .card-title.tab { font-size: 1.1rem; }
+
+/* Products · Reps samples · Swatches as a sidebar beside the season's work. */
+.sfu-layout { display: flex; flex-direction: column; gap: 16px; }
+.sfu-layout.with-side {
+  display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 22px; align-items: start;
+}
+.sfu-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sfu-side {
+  position: sticky; top: 16px;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.sfu-side-item {
+  text-align: left; padding: 11px 14px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--muted); cursor: pointer;
+  font-family: var(--display); font-size: 1.05rem; font-weight: 600;
+  border-left: 3px solid transparent;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.sfu-side-item:hover { background: var(--inset); color: var(--text); }
+.sfu-side-item.on {
+  background: rgba(var(--accent-rgb), 0.1); color: rgb(var(--accent-rgb));
+  border-left-color: rgb(var(--accent-rgb));
+}
+.sfu-side-item:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (max-width: 860px) {
+  .sfu-layout.with-side { grid-template-columns: 1fr; }
+  .sfu-side { position: static; flex-direction: row; overflow-x: auto; }
+  .sfu-side-item { border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }
+  .sfu-side-item.on { border-bottom-color: rgb(var(--accent-rgb)); }
+}
 .sfu-list-info { margin: 12px 0 0; font-size: 0.92rem; }
 .sfu-groups { margin-top: 16px; }
 .sfu-groups td:last-child { text-align: left; }

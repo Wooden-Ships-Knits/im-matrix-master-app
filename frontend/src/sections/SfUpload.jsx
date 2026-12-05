@@ -85,15 +85,20 @@ export default function SfUpload({ seasons = [] }) {
       {me && !season && (
         <p className="result-count">No season chosen. Pick the season to upload above.</p>
       )}
+      {/* What to upload sits in a sidebar beside the season's work, not in a
+          row of tabs above it: three kinds of upload, each with its own
+          Review · History · Edit log tabs inside. */}
+      <div className={`sfu-layout${me && season ? ' with-side' : ''}`}>
       {me && season && (
-        <div className="sfu-tabs sfu-parts" role="tablist" aria-label="What to upload">
+        <nav className="sfu-side" role="tablist" aria-label="What to upload" aria-orientation="vertical">
           {SECTIONS.map((s) => (
             <button key={s.id} type="button" role="tab" aria-selected={section === s.id}
-              className={`card-title tab${section === s.id ? ' on' : ''}`}
+              className={`sfu-side-item${section === s.id ? ' on' : ''}`}
               onClick={() => setSection(s.id)}>{s.label}</button>
           ))}
-        </div>
+        </nav>
       )}
+      <div className="sfu-main">
       {me && season && section !== 'swatches' && !settings && (
         <section className="card card-pad sfu-card">
           <h3 className="sfu-card-title">No upload settings for {season} yet</h3>
@@ -132,6 +137,8 @@ export default function SfUpload({ seasons = [] }) {
         <SfSeason key={swatch.season} season={swatch.season} section="swatches" uploadsEnabled={uploadsEnabled}
           onUploadsOff={onUploadsOff} />
       )}
+      </div>
+      </div>
     </main>
   );
 }
