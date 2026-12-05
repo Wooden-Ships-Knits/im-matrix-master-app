@@ -40,7 +40,7 @@ export default function SfUpload({ seasons = [] }) {
   const uploadsEnabled = !!me?.uploads_enabled;
 
   return (
-    <main className="page sfu">
+    <main className="page page-wide sfu">
       <section className="card card-pad sfu-head">
         <h2 className="card-title">Salesforce upload</h2>
         <label className="sfu-season">
