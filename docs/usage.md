@@ -138,6 +138,33 @@ A colour sold on SY and nowhere else lives **below the red rule**, where the
 band it sits in already says so — which is why there is no SY pen. A pen you
 apply by hand still wins, because you meant it.
 
+**Dragging a colourway across the red rule changes what it sells on.** The
+three bands are not just a layout — they are the channel:
+
+| | |
+|---|---|
+| above the black rule | the sample colour | sells on 000 |
+| between the two rules | the 000 list | sells on 000 |
+| **below the red rule** | the SY-only list | SY, and nothing else |
+
+So carry a colour **down** under the red rule and it becomes **SY only** —
+it leaves 000-AV and appears on SY-AV. Carry one **up** and it stops being
+SY-only: on a garment sold on 000 alone it becomes **000 only**, and on a
+garment sold both ways it becomes **both**, so it stays on SY-AV as well as
+joining 000-AV. Widening rather than narrowing is deliberate — a colour
+quietly disappearing off a sheet because somebody moved a row on a
+different sheet would read as a deletion. Narrow it afterwards in the style
+editor if that is what you meant.
+
+Moving a colour **between the sample band and the list below it** changes
+nothing: both are above the red rule, so the colour has not changed sides.
+Nothing else on the card moves either — only the colour you dragged.
+
+The style editor's **BOM** section lists the colours flat, with no rules in
+it, so the one above the black rule is marked **Rep Sample** at the end of
+its row. It is a note, not a control: the band is set by dragging the row
+on the Matrix card, and that is the only place it is set.
+
 **To add a style**, use the empty slot at the end of a block. It belongs to
 that collection and that season by virtue of where it was added, so neither
 is asked for. Or **Import an existing style** — use this for a repeat.
@@ -200,6 +227,15 @@ already the list of colours with no photograph at all.
 **blue** on its Matrix Master card and it is discontinued for SY; **red**
 and it is on hold for SY. Either one takes it off this sheet, and off what
 any other system pulls from PDM for SY — which is the point of the mark.
+**The name on SY-AV is the store's.** Tick **Different SY name** in the
+style editor and type the name the garment is listed under on the web
+store, and SY-AV shows that instead of the line-sheet name. **000-AV,
+Shoot and Matrix Master keep the line-sheet name** — and so does the
+tooltip on every sheet, because that name is the key the workbook and
+the sales report are both read by, and there has to be a way back to it.
+Leave the box unticked and nothing changes, which is all but one style
+today.
+
 **Show held and discontinued** brings them back, written in their own pen,
 so a hold can be released. SY only: a colour stopped for SY may still sell
 on 000, so **000-AV keeps it** and so does **Shoot**, because it still has
@@ -319,6 +355,14 @@ fault in the drawing. They answer different questions:
 
 So a style that ran in F26 but not S26 is a repeat with nothing to draw.
 Across S27 that is 23 styles of 223.
+
+**The orange ring** round a circle says the garment ran in **both** of the
+two previous same-half seasons — F26 wants F25 and F24. It is drawn on a
+**filled** circle only. An empty circle says the garment did not sell on
+that channel, and a ring round it would read as a mark on that. Nothing is
+hidden by this: of the 81 ringed styles, 39 have both circles filled and 42
+have one, and none has both empty. Hover the row to see how many earlier
+seasons it ran in either way.
 
 **This is under review** — see `mockups/README.md`. Nothing has been changed
 pending a decision on which rule the circles should follow.

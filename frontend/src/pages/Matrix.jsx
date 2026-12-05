@@ -4,7 +4,7 @@ import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, 
 import { CheckBox, Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
-import { effectiveChannel } from '../channel.js';
+import { channelCrossings, effectiveChannel } from '../channel.js';
 // What a cell says, how two cells order, and which rows a set of
 // answers keeps. Out of this page since the bar went on all six
 // sheets and Sales Historical started asking the same questions.
@@ -28,7 +28,8 @@ import { isTbd } from '../tbd.js';
 import { SY_STOPPED_PENS } from '../systop.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
-import SheetCard, { numberCards, rowMainRows } from '../sections/SheetCard.jsx';
+import SheetCard, { nameOn, numberCards, rowMainRows }
+  from '../sections/SheetCard.jsx';
 import AddStyle from '../sections/AddStyle.jsx';
 import ImportStyle from '../sections/ImportStyle.jsx';
 import PriceCard from '../sections/PriceCard.jsx';
@@ -870,18 +871,38 @@ export default function Matrix() {
   // Moving a colourway between the bands, or within one. Shown straight away
   // and confirmed after — the row is rebuilt from what was dropped, so the
   // card does not blink while the server agrees.
+  //
+  // A colour carried across the red rule changes channel with it: the band
+  // under the rule IS the SY-only list, so a colour sitting there and a pen
+  // saying it goes to 000 would be the card contradicting itself. The rule
+  // is the server's (repo.channel_for_zone) and so is the answer that is
+  // kept — it is worked out here as well only so the pen changes as the
+  // row lands instead of a round trip later.
   const arrangeColours = async (style, items) => {
     const before = {
       colorways: style.colorways,
       colorway_zones: style.colorway_zones,
+      colorway_channels: style.colorway_channels,
     };
+    const crossed = channelCrossings(
+      items, style.colorway_zones, style.whs_channel);
     patchRow(style.id, (r) => ({
       ...r,
       colorways: items.map((x) => x.color),
       colorway_zones: Object.fromEntries(items.map((x) => [x.color, x.zone])),
+      colorway_channels: { ...(r.colorway_channels || {}), ...crossed },
     }));
     try {
-      await api.arrangeColorways(style.id, items);
+      const said = await api.arrangeColorways(style.id, items);
+      // The server is the one that decided; where it disagrees with the
+      // guess above, it wins. Nothing crossed means nothing to reconcile.
+      const channels = said?.channels;
+      if (channels && Object.keys(channels).length) {
+        patchRow(style.id, (r) => ({
+          ...r,
+          colorway_channels: { ...(r.colorway_channels || {}), ...channels },
+        }));
+      }
     } catch (err) {
       patchRow(style.id, (r) => ({ ...r, ...before }));
       toast?.(err.message || 'Could not move that colourway', 'error');
@@ -1939,6 +1960,10 @@ export default function Matrix() {
                               // placed at all is marked unrecorded.
                               const said = effectiveChannel(
                                 r.colorway_channels?.[c], r.whs_channel);
+                              // SY-AV shows the name the store lists the
+                              // garment under, where it has one. On 000-AV
+                              // and Shoot this is r.name — see nameOn.
+                              const avName = nameOn(r, av);
                               return (
                                 <figure className="sy-cell" key={c}>
                                   {/* The Matrix card's frame, cell-sized: a
@@ -2019,11 +2044,25 @@ export default function Matrix() {
                                   <figcaption>
                                     {/* Opens the style, like the frame above
                                         it. The colour below is not a link to
-                                        anything. */}
+                                        anything.
+
+                                        On SY-AV this is the name the garment
+                                        is listed under on the store, where it
+                                        has one of its own — the sheet IS the
+                                        store's window. 000-AV and Shoot keep
+                                        the line-sheet name, and so does the
+                                        tooltip on all three: it is the key
+                                        the workbook and the sales report are
+                                        both read by, so there has to be a way
+                                        back to it from the name that replaced
+                                        it. See nameOn. */}
                                     <span className="sy-style can-open"
-                                      title={`Double-click to open ${r.name}`}
+                                      title={[
+                                        avName !== r.name && `Line sheet: ${r.name}`,
+                                        `Double-click to open ${r.name}`,
+                                      ].filter(Boolean).join(' · ')}
                                       onDoubleClick={() => proxies.onOpen(r)}>
-                                      {r.name}
+                                      {avName}
                                     </span>
                                     {/* Marked where it is read. A colour
                                         called TBD is a decision somebody

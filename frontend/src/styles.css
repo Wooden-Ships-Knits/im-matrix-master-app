@@ -4224,6 +4224,27 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .cw-chan .check { font-size: 0.86rem; gap: 7px; }
 .cw-chan .check .box { width: 19px; height: 19px; }
 
+/* ---- Rep Sample ----
+   Marks the colour the garment is shown in: the one above the thin black
+   rule on the Matrix card. The editor lists the colours flat, with no
+   rules in it, so without this nothing on the screen says which.
+
+   Pushed to the far end of the head row and faded. It is a note, not a
+   control — the band is changed by dragging the row on the card — and a
+   note that competed with the colourway name beside it would be read as
+   something to press. Top-aligned, so it sits level with the field's
+   label rather than dropping to the baseline of the box under it. */
+.cw-rep {
+  margin-left: auto;
+  align-self: flex-start;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
 /* Shut, not merely dimmed: a colour cannot sell somewhere the garment does
    not, so the box refuses the click as well as looking like it would. The
    tick it already holds still shows — a style narrowed to one channel after

@@ -68,6 +68,71 @@ export const sellsOnSy = (channel) => channel === 'SY ONLY' || channel === 'BOTH
 /** And the other way: whether it goes to wholesale at all. */
 export const sellsOn000 = (channel) => channel === '000 ONLY' || channel === 'BOTH';
 
+/**
+ * What a colour becomes when it is dragged OUT of the SY band and the
+ * garment sells both ways. See channelForZone.
+ *
+ * Kept in step with OUT_OF_SY in backend/app/repo.py, which is what
+ * actually writes it; frontend/test/sheet.test.mjs fails if the two drift.
+ */
+export const OUT_OF_SY = 'BOTH';
+
+/**
+ * The channel a colourway sells on, read off the band it has been put in.
+ *
+ * The card's three bands ARE the channel question — see the numbered
+ * headings in LegendKey.jsx:
+ *
+ *   above the black rule    sample   the sample colour  | sells on 000
+ *   between the two rules   main     the 000 list       |
+ *   below the red rule      extra    headed "SY-ONLY"   | SY, nothing else
+ *
+ * So a band answers one question, does this colour go to 000, and crossing
+ * the red rule is the only move that answers it differently.
+ *
+ * Downward is certain: all 1,347 colourways stored below the rule are
+ * SY ONLY. Upward is two channels and the band cannot tell them apart —
+ * 2,281 colours above the rule are 000 ONLY and 783 are BOTH — so the
+ * STYLE answers what it can and OUT_OF_SY answers the rest.
+ *
+ * This is the SAME rule the server applies; it is mirrored here only so the
+ * pen on the name changes as the row is dropped rather than a round trip
+ * later. The server's answer is what is kept.
+ */
+export const channelForZone = (zone, styleChannel) => {
+  if (zone === 'extra') return 'SY ONLY';
+  if (styleChannel === '000 ONLY' || styleChannel === 'SY ONLY') return styleChannel;
+  return OUT_OF_SY;
+};
+
+/**
+ * The colours of an arrangement that cross the red rule, and what each one
+ * sells on afterwards. Everything that stayed one side of the rule is
+ * absent — sliding a colour between the sample band and the list below it
+ * is not a change of channel, and treating it as one would flatten the
+ * 000-ONLY and BOTH colours above the rule into a single answer.
+ *
+ * `zones` is the bands AS STORED (style.colorway_zones), not as the card
+ * draws them: a one-channel style folds a hidden band into the one left
+ * standing, and that folding is a way of showing the data, not a move.
+ */
+export const channelCrossings = (items, zones, styleChannel) => {
+  const out = {};
+  for (const { color, zone } of items || []) {
+    // A colour the style does not hold yet is being added, not moved — the
+    // server says the same (`was is not None` in repo.arrange_colorways).
+    // Every stored colourway is in this map; matrix_rows aggregates the
+    // bands without a FILTER, so an absent key means an absent colour.
+    if (!zones || !Object.hasOwn(zones, color)) continue;
+    // A stored colour with no band recorded reads as 'main', the same
+    // default zoneOf applies when the card draws it.
+    const was = zones[color] || 'main';
+    if ((was === 'extra') === (zone === 'extra')) continue;
+    out[color] = channelForZone(zone, styleChannel);
+  }
+  return out;
+};
+
 /** The channels the availability sheets ask about. 'all' is not one —
     it is the shoot sheet, which asks about none of them. */
 export const AV_CHANNELS = ['sy', '000'];

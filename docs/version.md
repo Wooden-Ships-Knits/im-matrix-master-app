@@ -13,6 +13,209 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
+## v1.3c — the bands mean something, and the sheets become a worklist
+
+**2026-12-05** · base `10e17f6` · working tree, not yet committed
+
+> **This entry absorbs v1.3a and v1.3b.** Neither was written up here.
+> `149a353` (the AV sheets' own order, the yarn and weight badges) and
+> `10e17f6` (which calls itself v1.3a in its own message — TBD highlighting
+> and NEED NEW PHOTO) are both recorded below, alongside the uncommitted
+> work. There is no v1.3b anywhere in the repo and none is invented here.
+
+One thread runs through all of it: **the Matrix card's three bands stopped
+being a layout and became the data.** The sheets have always drawn a thin
+black rule under the sample colour and a red rule above the SY-only list,
+and the app has always read those positions — but nothing ever wrote them.
+A colour could sit under the red rule, which is headed SY-ONLY, while its
+channel said it sold to wholesale, and the card would draw the
+contradiction without comment.
+
+Three things came out of fixing that. Dragging a row across the red rule
+now sets what it sells on. The SY-only sheet stopped listing colours the
+team had marked as stopped. And **a bug that had been flattening all three
+bands on every save** turned up, which is the single most important line in
+this entry.
+
+Around it, the availability sheets picked up the things that make them
+usable as a day's work rather than a printout: their own running order, a
+flag for the photographer, highlighting for colours nobody has settled, and
+a scratch board to arrange cards on.
+
+### Added
+
+**The band a colourway sits in is the channel it sells on.** Carry a row
+under the red rule and it becomes **SY ONLY**; carry one up and it stops
+being SY-only. Downward is read straight off the data — all 1,347
+colourways stored below the rule are SY ONLY, without one exception.
+Upward the band cannot say on its own: 2,281 colours above the rule are
+000 ONLY and 783 are BOTH. So the style answers what it can (a 000-only
+garment has nowhere else to put it) and `OUT_OF_SY` answers the rest,
+which is **BOTH** — widening rather than narrowing, because a row
+disappearing off SY-AV after somebody moved it on the Matrix reads as a
+deletion and not as a move. One word to flip, in `repo.py` and
+`channel.js`, pinned so the two cannot drift.
+
+Only colours that actually **cross** the rule are touched. The whole list
+arrives on every drag, so applying the rule to all of it would have
+rewritten every colour on the card the first time one moved. Band and
+channel are written in the same statement, because a band and a channel
+that disagree is the one state the card cannot draw.
+
+**Discontinued and held colours come off SY-AV.** The workbook's blue pen
+means "discontinued colour for SY" and the red "hold colour for SY", and
+until now both were decoration: the card wrote the name in that colour and
+nothing else happened. The SY sheet now drops them, and so does anything
+reading `/api/styles/matrix?channel=sy` — which is the point, since the
+availability list is where another system learns what is available.
+**000-AV and Shoot keep them**, because a colour stopped for SY may still
+sell on 000 and still has to be photographed. A **Show held and
+discontinued** box brings them back, written in their own pen, so a hold
+can be released; without it the colour vanishes from the only sheet that
+would have shown it. No new column — `style_colorways.mark` already held
+exactly these two words.
+
+**NEED NEW PHOTO, per colour** (migration `0037`). A small button above the
+picture in the style editor, and a red band across the top of the frame on
+SY-AV and 000-AV. The flag follows the picture: the first colourway's photo
+*is* the style's, so its flag is `styles.needs_photo` and every other
+colour's is `style_colorways.needs_photo`. One flag per picture, never two.
+
+**TBD highlighting on the AV sheets** (`tbd.js`). A colour nobody has
+settled on is written into the *name* in the workbook, in three shapes —
+`TBD`, `DARKEST INDIGO TBD`, `TBD YELLOW/BREAKER WHITE` — so it is matched
+as a word, not as a whole name. The same test the colour table already
+applies to a yarn status, deliberately in step.
+
+**The AV sheets arrange themselves** (migration `0036`, `avorder.js`). They
+still open in the Matrix Master's order, which is the running order the
+team agreed on, but the cards can be dragged per sheet. A block is either
+wholly placed or wholly inherited — sorting three placed cards against
+sixty-five unplaced ones puts the three on top and calls the rest "last",
+which is not what dragging one card meant.
+
+**Yarn and weight badges, read off the name** (`yarn.js`). "MATEO MOCK NECK
+CHUNKY COTTON" is a chunky cotton and the only place that fact lives is in
+those words, so the sheet reads them rather than asking for a column
+nobody would fill in twice.
+
+**A playground on the Matrix** (`playground.js`, `Playground.jsx`). A
+collapsible scratch board above the sheets: search any season, drop a style
+on, push the cards around. Kept in `localStorage`, one board per season,
+private to the browser, and it does not print. All the storage is in one
+file, so moving it to a shared table later is that file plus an API call.
+
+**Rep Sample in the style editor.** The editor lists colours flat, with no
+rules in it, so the one above the black rule is now marked at the end of
+its row — faded, and a note rather than a control. 493 styles have no
+sample colour and 163 have two or more (the card caps it at one; the
+database never did), and both read correctly.
+
+**SY-AV shows the name the store sells it under.** `style_name_sy` has
+been stored and editable since v1.3 and nothing read it. Tick **Different
+SY name** and SY-AV now draws that name; 000-AV, Shoot and Matrix Master
+keep the line-sheet name, and so does the tooltip everywhere, because
+that name is the key the workbook and the sales report are read by.
+
+The API **sends both and swaps neither** — every matrix row carries `name`
+and `name_sy`. A response whose `name` meant something different on
+`?channel=sy` would break a syncing system with nothing on screen to show
+it, so the choice is the reader's: `name_sy` where there is one, `name`
+otherwise. Blast gets the field; whether it uses it is on Blast's side,
+and this repo still cannot see which endpoint it reads.
+
+### Changed
+
+**The orange ring goes on a filled circle only.** It says the garment ran
+in both of the two previous same-half seasons, and it used to be drawn on
+both circles on the reasoning that this is a property of the garment rather
+than of one channel. On screen that came out as a ring round an *empty*
+circle — and an empty circle is the card saying the garment did not sell on
+that channel, so a ring round it reads as a mark on that. Nothing is lost:
+of the 81 ringed styles, 39 have both circles filled and 42 have one, and
+**none has both empty**. The tooltip and the legend key followed it; the key
+had been drawing a ring round a white dot the sheet will now never produce.
+
+### Fixed
+
+**Pressing Save in the editor was flattening all three bands.** This is the
+important one. `save_style` deletes every colourway row and re-inserts it,
+restoring from a `kept` map what the editor never had. `zone` was read into
+that map and **never written back**, so the insert took the column default
+and every colour landed in `main`. Proved on style 13 before fixing: a
+style with a sample colour, two main colours and two under the red rule
+came back from one Save with all five in `main` — no sample colour, no SY
+list, and the channels that are now wired to those bands silently detached
+from them. Nothing in the editor displayed the band, which is why it had
+survived this long. `load_style` now sends the band, the form carries it
+read-only, and the restore writes it back.
+
+**`NULL NOT IN (...)` is NULL**, which a `WHERE` reads as false. The SY
+filter had to be `coalesce(cw.mark, '') NOT IN (...)` or the sheet came
+back empty, because every one of the 4,601 colourways is unmarked.
+
+**A miscount in four comments.** The figure for "colours above the red rule
+that are 000 ONLY" was written as 1,701 in `repo.py`, `channel.js`,
+`caveats.md` and the test suite. 1,701 is the count on 000-only *styles*;
+the figure above the rule is **2,281**. Corrected everywhere. The rule
+itself never read either number — they are there to say why it is shaped
+as it is — so no behaviour changed.
+
+### Tests
+
+**1,314 assertions, all passing.** Every new rule was mutation-tested: 14/14
+caught on the band-to-channel work, 12/12 on Rep Sample and the save fix,
+5/5 on the ring, 15/15 on the SY-stopped filter, 18/18 on the playground.
+Mutants are reverted from an in-memory copy of the file, never from git.
+
+Three things the mutation runs turned up that the assertions had not:
+
+1. **`JSON.stringify(-Infinity)` is the string `"null"`**, so the `is()`
+   helper passed an assertion that wanted `null` and got `-Infinity` —
+   exactly what a divide-by-zero guard exists to prevent. Fixed with a
+   `shown()` helper that stringifies the non-finite numbers as themselves.
+2. **A mutant can hit the wrong line.** `margin-left: auto;` appears 21
+   times in `styles.css`; the one aimed at `.cw-rep` edited the first
+   occurrence instead and reported a false gap. Anchored to the block.
+3. **A pin that cannot fail.** A check that `window.localStorage` appeared
+   in the playground widget was satisfied by two unrelated switches.
+   Replaced with a count of which keys are allowed.
+
+### Still open
+
+1. **Which endpoint does Blast pull?** `blast-planner` is a standing read
+   token that may GET any `/api/` path, so there is nothing in this repo
+   that says which one it reads. If it is `/api/styles/matrix?channel=sy`
+   the held-and-discontinued filter already covers it, and `name_sy` is
+   already on every row it receives — but it has to be told to prefer it,
+   which is a change on Blast's side, not here. If it reads something
+   else, that endpoint needs both.
+2. **Dragging a colour up out of the SY band gives it BOTH.** Deliberate
+   and argued above, but it is a judgement rather than a reading of the
+   data, and it is one word to change.
+3. **Styles saved in the editor before 5 Dec have had their bands
+   flattened.** The fix stops it happening again; it does not restore what
+   was lost. Anything with every colour in `main` and no sample colour is a
+   candidate, and the workbook is the only place to check it against.
+4. **Open decisions on the sheets:** should the NEED NEW PHOTO band and the
+   TBD highlight also show on Shoot; should the GRASSY badge be white as
+   asked or dark as the workbook draws it; should the badges appear on
+   Matrix Master as well as the AV sheets; should the playground hold full
+   Matrix cards rather than photo and name, and is 60 the right cap.
+5. **The VM has none of this**, and needs `git pull` plus
+   `alembic upgrade head` for migrations `0036` and `0037`.
+6. **The exposed read token still needs rotating** — carried from v1.3 and
+   unchanged.
+7. **Prices and season rates have never been loaded.** All 1,674 styles have
+   null for every price and `season_rates` has zero rows, so nothing can be
+   costed. A price comparison and a margin block were built against this
+   and then reverted on 5 Dec, because there is no data for them to show.
+8. Carried from v1.3 and unchanged: **no sales and no BOM data**, **S25 and
+   F25 have no attributes**, **68 styles have no colourways**, and **there
+   is no production site** — only `dev-plm-master`.
+
+---
+
 ## v1.3 — the store's own names, and a sheet that fits the screen
 
 **2026-12-03** · base `0a3d469` (v1.2c) · `c6d808b`, `f6d89b8`, `05d886c`

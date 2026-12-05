@@ -235,8 +235,22 @@ is(RING_MARKS, ['yellow', 'orange'], 'two rings');
 // The ring stopped being something you click. Orange is read off the season
 // links; a circle that could also be clicked would let a hand-set ring sit
 // under a derived one with nothing to say which was showing.
-is(/repeats_two_past \? ' ring-orange' : ''/.test(card), true,
+is(/const ringed = !!\(s\.repeats_two_past && on\);/.test(card), true,
    'orange is derived from the links');
+is(/ringed \? ' ring-orange' : ''/.test(card), true,
+   'and only a FILLED circle takes it');
+// An empty circle says the garment did not sell on that channel. A ring
+// round it reads as a mark on that, which is the opposite of what the ring
+// means. The tooltip follows the ring for the same reason — words
+// describing a ring that is not drawn are the same mistake said aloud.
+is(/\(ringed \? ' \u2014 ran in the two previous seasons' : ''\)/.test(card), true,
+   'and the tooltip says it only where the ring is');
+// The key cannot show a ring the sheet never draws.
+const ringLegend = fs.readFileSync('frontend/src/sections/LegendKey.jsx', 'utf8');
+is(/\{ token: 'chan-000', round: true, cross: true, ringToken: 'ring-orange',/
+   .test(ringLegend), true, 'and the legend rings a filled dot too');
+is(/\{ swatch: '#fff', round: true, ringToken: 'ring-orange'/.test(ringLegend),
+   false, 'not the empty one it used to draw');
 is(/nextRingMark/.test(card), false, 'nothing cycles a ring any more');
 is(/sheet-next-dot[\s\S]{0,400}?<button/.test(card), false,
    'the circles are not buttons');
@@ -2748,7 +2762,9 @@ is(/sheet-name\$\{nameMark[\s\S]{0,140}onDoubleClick=\{open\}/.test(pfCard),
    true, "the Matrix card's name opens the style on a double-click");
 is(/pmx-name\$\{open[\s\S]{0,100}onDoubleClick=\{open\}/.test(pfPrice), true,
    "the Pricing Matrix card's name does too");
-is(/className="sy-style can-open"[\s\S]{0,140}onDoubleClick=\{\(\) => proxies\.onOpen\(r\)\}/
+// Wider window than the two above: this one's title grew when SY-AV
+// started showing the store's name and naming the line-sheet one beside it.
+is(/className="sy-style can-open"[\s\S]{0,400}onDoubleClick=\{\(\) => proxies\.onOpen\(r\)\}/
   .test(pfMx), true, 'and the name under an SY-AV cell');
 is(/\.sheet-name\.can-open, \.pmx-name\.can-open, \.sy-style\.can-open \{\n\s*cursor: pointer/
   .test(cssSrcEarly), true, 'each of them says so under the pointer');
@@ -4729,6 +4745,209 @@ is(/\.sy-color\.pen-red  \{ color: var\(--pen-red\)/.test(css), true,
 is(/\.sy-color\.pen-blue/.test(css) && !/^\.pen-blue \{ color: var\(--pen-blue\); \}$/m
    .test(css.split('.sy-color.pen-blue')[1] || ''), true,
    'and they beat the grey the name is normally written in');
+
+// ---- the band a colour sits in is the channel it sells on ----
+// Three bands, one question: does this colour go to 000. Above the red
+// rule it does, below it it does not — so carrying a row across the rule
+// has to carry its channel with it, or the band says SY while the pen on
+// the name says 000 and the card contradicts itself.
+console.log('\n-- moving a colour across the red rule --');
+// channel.js exports these itself, so it is imported rather than spliced.
+const zoneChan = await import('../src/channel.js');
+const { channelForZone: chanFor, channelCrossings: crossings } = zoneChan;
+const zoneRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const zoneArrange = cut(zoneRepo, 'def arrange_colorways(', 'def rename_colorway(');
+const zoneMatrix = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+
+// Downward is not a guess: every one of the 1,347 colourways stored below
+// the rule is SY ONLY, whatever the garment sells through.
+is(chanFor('extra', 'BOTH'), 'SY ONLY', 'under the red rule is SY and nothing else');
+is(chanFor('extra', '000 ONLY'), 'SY ONLY', 'whatever the style sells through');
+is(chanFor('extra', null), 'SY ONLY', 'and whether or not the style has said');
+
+// Upward the band cannot say on its own — 2,281 colours above the rule are
+// 000 ONLY and 783 are BOTH — so the style answers what it can.
+is(chanFor('main', '000 ONLY'), '000 ONLY',
+   'a 000-only garment has nowhere else to put the colour');
+is(chanFor('sample', '000 ONLY'), '000 ONLY', 'in either band above the rule');
+is(chanFor('main', 'BOTH'), zoneChan.OUT_OF_SY,
+   'and a garment sold both ways widens rather than narrows');
+is(zoneChan.OUT_OF_SY, 'BOTH',
+   'because taking a row OFF SY-AV is not what a move between bands means');
+is(chanFor('main', null), 'BOTH', 'a style that has not said narrows nothing');
+
+// The whole list arrives on every drag. Applying the rule to all of it
+// would rewrite every colour on the card the first time one was moved.
+const zones = { RED: 'main', BLUE: 'main', PINK: 'extra', GOLD: 'sample' };
+const all = (z) => Object.keys(zones).map((color) => ({ color, zone: z[color] }));
+is(crossings(all(zones), zones, 'BOTH'), {},
+   'a drag that moved nothing changes no channel');
+is(crossings(all({ ...zones, RED: 'extra' }), zones, 'BOTH'), { RED: 'SY ONLY' },
+   'only the colour that crossed the rule');
+is(crossings(all({ ...zones, PINK: 'main' }), zones, 'BOTH'), { PINK: 'BOTH' },
+   'and the same coming back up');
+// The two bands above the rule are one side of it. Sliding between them is
+// not a change of channel, and treating it as one would flatten the
+// 000-ONLY and BOTH colours up there into a single answer.
+is(crossings(all({ ...zones, RED: 'sample', GOLD: 'main' }), zones, 'BOTH'), {},
+   'sample to main and back is not a crossing');
+// A colour the style does not have yet is being added, not moved.
+is(crossings([{ color: 'NEW', zone: 'extra' }], zones, 'BOTH'), {},
+   'and a colour with no band stored is not crossing anything');
+
+// The server decides. The browser works the same rule out only so the pen
+// changes as the row lands, so the two have to say the same thing.
+const pyOut = /OUT_OF_SY = "([^"]+)"/.exec(zoneRepo)[1];
+is(pyOut, zoneChan.OUT_OF_SY, 'repo.py and channel.js agree on the wider answer');
+is(/if zone == "extra":\n        return "SY ONLY"/.test(zoneRepo), true,
+   'and agree that under the rule is SY ONLY');
+
+// Written in the same statement as the band, so the two cannot be left
+// disagreeing by a request that half failed.
+is(/SET zone = %s, sort_order = %s, whs_channel = %s/.test(zoneArrange), true,
+   'band and channel are written together');
+is(/\(was == "extra"\) != \(zone == "extra"\)/.test(zoneArrange), true,
+   'and only for the colours that crossed');
+// Compared against what is STORED: the request carries the whole list
+// either way, so it cannot say by itself what moved.
+is(/SELECT upper\(btrim\(ws_tag_color\)\) AS key, zone/.test(zoneArrange), true,
+   'measured against the bands already in the database');
+is(/return \{"moved": moved, "channels": channels\}/.test(zoneArrange), true,
+   'and the caller is told what it cost each colour');
+
+// The card draws the pen off colorway_channels, so a move that does not
+// patch it leaves the old pen on screen until the next fetch.
+const arrangeFn = cut(zoneMatrix, 'const arrangeColours = async',
+                      'const highlightColour = async');
+is(/colorway_channels: \{ \.\.\.\(r\.colorway_channels \|\| \{\}\), \.\.\.crossed \}/
+   .test(arrangeFn), true, 'the pen changes as the row is dropped');
+is(/colorway_channels: style\.colorway_channels/.test(arrangeFn), true,
+   'and a refused move puts the old channel back');
+// The guess is thrown away in favour of what came back, so the name has to
+// be bound to the call itself — not to anything the reconcile could read
+// as empty and skip.
+is(/const said = await api\.arrangeColorways\(style\.id, items\);/.test(arrangeFn),
+   true, "and the server's answer overrides the guess");
+
+// ---- the sample colour says so in the editor ----
+// The card draws three bands with rules between them; the editor draws the
+// colours as a flat list. So the one thing the flat list cannot show \u2014
+// which colour the garment is shown in \u2014 is said in words instead.
+console.log('\n-- Rep Sample --');
+const repRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const repBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
+const repEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const repCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const repSave = cut(repRepo, 'def save_style(', 'def delete_style(');
+const repGet = cut(repRepo, 'def load_style(', 'def list_styles(');
+
+// THE BUG THIS BLOCK EXISTS FOR. save_style deletes every colourway row and
+// re-inserts it, restoring from `kept` what the editor never had. `zone` was
+// read into that map and never written back, so the INSERT took the column
+// default and one Save flattened all three bands into 'main' \u2014 a style
+// lost its sample colour and its whole SY list, and nothing on the editor
+// showed the band, so nothing looked wrong until the card was opened.
+is(/SELECT ws_tag_color, mark, highlight, zone,/.test(repSave), true,
+   'the band is read before the colourways are deleted');
+is(/needs_photo = %s, zone = %s, reps_color = %s/.test(repSave), true,
+   'and written back \u2014 without this a plain Save flattens every band');
+is(/prior\["needs_photo"\],\n\s*prior\["zone"\], prior\["reps_color"\]/.test(repSave),
+   true, 'from the row as it was, not from the form');
+// The form never carries it, so a save cannot be the thing that sets it.
+is(/zone/.test(cut(repBom, 'const emptyColorway', 'export default function')),
+   false, 'a colour added in the editor does not pick its own band');
+
+// Read-only the whole way through: get_style sends it, toForm keeps it,
+// and the only thing that writes it is dragging the row on the card.
+is(/cw\.zone,\n\s*t\.ws_tag_color AS sub_to/.test(repGet), true,
+   'load_style tells the editor which band a colour is in');
+is(/zone: cw\.zone \?\? 'main',/.test(repEd), true,
+   "and the form keeps it, defaulting to the card's own default band");
+
+// One band, one label. The sample band is the colour the garment is shown
+// in; the other two are the 000 list and the SY list and are not samples.
+is(/\{cw\.zone === 'sample' && \(/.test(repBom), true,
+   'only the colour above the black rule is marked');
+is(/>\s*Rep Sample\s*</.test(repBom), true, 'and it is marked Rep Sample');
+// A note, not a control \u2014 there is one place to change a band and it is
+// the card. A button here would be a second.
+is(/<span className="cw-rep"/.test(repBom), true,
+   'said in a span, not offered as a button');
+
+// Faded, as asked: it is there to be found, not to compete with the
+// colourway name beside it.
+const repRule = cut(repCss, '.cw-rep {', '.check.is-off {');
+is(/color: var\(--muted\);/.test(repRule), true, 'written in the muted ink');
+is(/opacity: 0\.6;/.test(repRule), true, 'and faded further still');
+is(/margin-left: auto;/.test(repRule), true,
+   'at the far end of the head row, where the card has nothing else');
+
+// ---- the name the store sells it under ----
+// A garment can be listed on SY under a name of its own. SY-AV is the
+// store's own window, so that is the name it shows \u2014 and the line-sheet
+// name stays the key everything else matches on.
+console.log('\n-- the SY name on SY-AV --');
+const syNameMod = await import('data:text/javascript,' + encodeURIComponent(
+  cut(card, 'export const nameOn =', 'export const COLORWAY_ZONES')
+    .replace('export const', 'const')
+  + '\nexport { nameOn };'));
+const { nameOn } = syNameMod;
+const syRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const storeCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+const syMatrix = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const withSy = { name: 'MARLED CRAB V COTTON', name_sy: 'CRAB CREW' };
+const plain = { name: 'MARLED CRAB V COTTON', name_sy: null };
+
+is(nameOn(withSy, 'sy'), 'CRAB CREW', 'SY-AV shows the name the store uses');
+is(nameOn(plain, 'sy'), 'MARLED CRAB V COTTON',
+   'and the line name where the box was never ticked');
+// Only SY. 000-AV is wholesale and Shoot is a photographer's list; both
+// want the name the rest of the company says.
+is(nameOn(withSy, '000'), 'MARLED CRAB V COTTON', '000-AV does not swap');
+is(nameOn(withSy, 'all'), 'MARLED CRAB V COTTON', 'nor does Shoot');
+is(nameOn(withSy, null), 'MARLED CRAB V COTTON',
+   'nor Matrix Master, which is the line sheet');
+// An empty string is the box ticked and nothing typed, which is not a name.
+is(nameOn({ name: 'A', name_sy: '' }, 'sy'), 'A', 'and a blank is not a name');
+
+// The server sends both and swaps neither. style_name is what sales,
+// season links and the SKU match on, so a response whose `name` meant a
+// different thing on one channel would break a sync with nothing on
+// screen to show it.
+// Pinned on the two lines TOGETHER. `s.style_name AS name,` on its own
+// appears three times between these two functions \u2014 matrix_rows and two
+// siblings \u2014 so a looser pin passed while the matrix query itself was
+// swapped, which is exactly the mutation this is here to catch.
+const syQuery = cut(syRepo, 'def matrix_rows(', 'def set_matrix_order(');
+is(/SELECT s\.id, s\.style_name AS name,\n\s+--[\s\S]{0,900}?s\.style_name_sy AS name_sy,/
+   .test(syQuery), true,
+   'the row carries the line-sheet name and the store name beside it');
+// Nowhere does `name` get built out of the store name. style_name is what
+// sales matching, season links and the SKU all read, and a response whose
+// `name` meant a different thing on one channel would break a syncing
+// system with nothing on screen to show it.
+is(/coalesce\([^)]*style_name_sy[^)]*\)\s+AS name\b/.test(syRepo), false,
+   'and the server never swaps one for the other');
+// One rule, written once.
+is(/channel === 'sy' && style\?\.name_sy \? style\.name_sy : style\?\.name/
+   .test(storeCard), true, 'the choice is made in one place');
+// And it is called where the AV sheets are actually drawn. SheetCard draws
+// Matrix Master and Pricing, which are the line sheet; the three AV sheets
+// are Matrix.jsx's own `.sy-cell` layout, so putting the swap on the card
+// would have changed nothing on the only sheet that wanted it.
+is(/\.sheet-name/.test(cut(syMatrix, 'const avName = nameOn', 'sy-color')),
+   false, 'on the AV sheet, which is not drawn by SheetCard');
+is(/const avName = nameOn\(r, av\);/.test(syMatrix), true,
+   'the AV cell asks for the name its own sheet wants');
+is(/^\s*\{avName\}$/m.test(syMatrix), true, 'and prints what it gets back');
+// The line name is the key the workbook and the sales report are read by,
+// so the sheet that replaced it has to offer a way back.
+is(/avName !== r\.name && `Line sheet: \$\{r\.name\}`/.test(syMatrix), true,
+   'with the line-sheet name in the tooltip, not dropped');
+// SheetCard never gained a channel prop: it would have been dead on both
+// of the sheets it draws.
+is(/channel = null,/.test(storeCard), false,
+   'and the card it does not apply to was left alone');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
