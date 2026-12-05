@@ -41,6 +41,14 @@ export const INDEXES = [
     find: 'browse edit look up lookup list index styles numbers name' },
   { page: '/release-plan', label: 'Release Plan',
     find: 'release plan dates launch drop calendar blast schedule when' },
+  // Read only: every style's margin against the season's band, and the
+  // costing held against the IM MASTER's own figures.
+  { page: '/margins', label: 'Margins',
+    find: 'margin margins costing cost landed target excel check checks estimate review' },
+  // The paper spec and the pola, drawn in the app: measurements graded
+  // X/S-X/L, notes, revisions, and pola pieces built from scratch.
+  { page: '/spec', label: 'Spec & Pola',
+    find: 'spec specs pola pattern patterns measurement measurements ukuran grading size sizes gauge jarum baris panel pieces' },
 ];
 
 /**

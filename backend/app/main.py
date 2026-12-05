@@ -20,8 +20,8 @@ from . import photos
 from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import (checklist, colors, matrix, meta, release_plan, reports, sales, styles,
-                      uploads)
+from .routers import (checklist, colors, costing, matrix, meta, release_plan, reports, sales, spec,
+                      styles, uploads)
 from .settings import settings
 
 log = logging.getLogger("im_master")
@@ -81,6 +81,8 @@ app.include_router(matrix.router)
 app.include_router(colors.router)
 app.include_router(uploads.router)
 app.include_router(release_plan.router)
+app.include_router(costing.router)
+app.include_router(spec.router)
 
 
 # Two ways in, and only two. Signing in cannot need a token, or there would
@@ -171,8 +173,8 @@ if photos.on_gcs():
         #
         # Checked rather than trusted: no dot-dot, no leading slash,
         # nothing but the characters a slug is made of — and "+", which
-        # joins the styles of a photo of several
-        # (s27/doubles/kate-…+mini-daisy-…-m0117-….jpg).
+        # joins the styles of a photo of several, the release plan's
+        # doubles (s27/doubles/kate-…+mini-daisy-…-m0117-….jpg).
         if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*(/[a-z0-9][a-z0-9._+-]*)*",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")

@@ -319,5 +319,10 @@ Authorization: Bearer blast-planner:<secret>
 - **Remote**: pushed as `feat/release-plan-dev`, the same commits on top of `feat/dev-environment` (2026-12-03).
 - **Migration number**: `0036`, after dev-environment's `0034_collection_sy` and `0035_style_name_sy`. It was
   `0034` on `feat/release-plan`.
+- **Branch**: `feat/release-plan`, cut from `c6d808b`, the last app commit before the im2sf work, so it does not
+  depend on `feat/sf-upload`. It is a worktree at `../im-matrix-master-app-release-plan`.
+- **Remote**: local only; no push or PR until asked.
+- **Migration number**: `0034`. If `feat/sf-upload` also adds a `0034`, the branch merged second renumbers its
+  migration.
 - **Dev stack**: the worktree's stack uses the same ports as the main checkout, so only one of the two runs at a
   time.

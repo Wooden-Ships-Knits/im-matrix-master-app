@@ -183,6 +183,7 @@ export default function ReleasePlan() {
 
         {mode === 'releases' && releases.length > 0 && (
           <ScrollTabs label="Releases" activeKey={openId} onKeyDown={onTabKey}>
+          <nav className="rp-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
             {releases.map((r) => (
               <button key={r.id} type="button" role="tab" id={`rp-tab-${r.id}`}
                 ref={(el) => { tabRefs.current[r.id] = el; }}
@@ -197,6 +198,7 @@ export default function ReleasePlan() {
               </button>
             ))}
           </ScrollTabs>
+          </nav>
         )}
 
         {mode === 'releases' && open && (

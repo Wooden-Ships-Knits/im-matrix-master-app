@@ -27,6 +27,7 @@ import DoublePhotos, { DoubleHead } from './DoublePhotos.jsx';
  * to stand before or after it — among the styles with a double photo if it
  * has one, among the rest if not, as those always come first. A colour's
  * cell is dragged to another place in its style's block, the way
+ * A colour's cell is dragged to another place in its style's block, the way
  * a cell was moved on the sheet; the block keeps that order on that
  * release. A style takes a note under its block, and each double photo over
  * it a note under the photo.
@@ -647,6 +648,7 @@ const blockColumns = (n) => (n <= 2 ? Math.max(n, 1) : n <= 6 ? 2 : 3);
 function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDragStart, onRemove,
   release, heads, picks, onPickDouble, order, onReorder, note, onNote, headNotes, onHeadNote,
   dropProps, dropSide, onNudge, printOnly = false }) {
+  printOnly = false }) {
   const ordered = orderColours(s.colors, order);
   const cells = ordered.length
     ? ordered
