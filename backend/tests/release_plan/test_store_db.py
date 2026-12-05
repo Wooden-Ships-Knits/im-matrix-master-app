@@ -220,3 +220,24 @@ def test_colour_order_and_notes_on_a_style_and_its_double_photo(s99):
     store.set_head_note(sid, "cal-77", a, 1, "")
     store.set_note(sid, "unscheduled", a, "")
     assert store.colour_orders(sid) == [] and store.head_notes(sid) == [] and store.style_notes(sid) == []
+
+
+def test_a_style_dropped_between_two_lands_there(s99):
+    sid, ((a, _, _), (b, _, _)) = s99
+    store.save_plan(sid, build.build(None, "S99", [], calendar=[
+        {"id": "77", "type": "release", "date": "2099-01-02", "name": "R", "collections": ["X"]},
+        {"id": "78", "type": "release", "date": "2099-02-02", "name": "S"}]))
+    store.place(sid, "cal-77", "X", a)
+    store.place(sid, "cal-78", "", b)
+    zone = lambda: [p["style_id"] for p in store.board("S99")["placed"]          # noqa: E731
+                    if p["release_key"] == "cal-77" and p["collection"] == "X"]
+    assert zone() == [a]
+    # B comes over from the other release and is dropped before A.
+    store.place(sid, "cal-77", "X", b, "cal-78", [b, a])
+    assert zone() == [b, a]
+    # A is dragged back in front, in the same collection.
+    store.place(sid, "cal-77", "X", a, "cal-77", [a, b])
+    assert zone() == [a, b]
+    # An order that leaves a style out puts it after the rest.
+    store.place(sid, "cal-77", "X", b, "cal-77", [b])
+    assert zone() == [b, a]

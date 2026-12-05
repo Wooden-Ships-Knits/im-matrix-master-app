@@ -193,7 +193,7 @@ def test_a_style_is_placed_on_a_release_and_collection(client, monkeypatch, boar
         "season": "S27", "release": "cal-4685", "collection": "EASTER", "style_id": 668,
         "from_release": "unscheduled"})
     assert r.status_code == 200, r.text
-    assert board_store["place"] == (3, "cal-4685", "EASTER", 668, "unscheduled")
+    assert board_store["place"] == (3, "cal-4685", "EASTER", 668, "unscheduled", None)
 
 
 def test_a_placement_must_name_a_real_release_collection_and_style(client, monkeypatch, board_store):
@@ -328,3 +328,13 @@ def test_a_style_colour_cells_are_put_in_order(client, monkeypatch, board_store)
         assert client.post("/api/release-plan/board/order", json=body, headers=h).status_code == status, body
     assert client.post("/api/release-plan/board/order", json={**ok, "colours": []},
                        headers=AUTH).status_code == 403
+
+
+def test_a_style_lands_where_it_was_dropped(client, monkeypatch, board_store):
+    h = operator(monkeypatch)
+    ok = {"season": "S27", "release": "cal-4685", "collection": "EASTER", "style_id": 668}
+    r = client.post("/api/release-plan/board/place", headers=h, json={**ok, "order": [734, 668, 12]})
+    assert r.status_code == 200 and board_store["place"] == (3, "cal-4685", "EASTER", 668, None, [734, 668, 12])
+    for order in ([734, 12], [668, 668], "668", [668, "12"], [True, 668], list(range(501)) + [668]):
+        r = client.post("/api/release-plan/board/place", headers=h, json={**ok, "order": order})
+        assert r.status_code == 400, order

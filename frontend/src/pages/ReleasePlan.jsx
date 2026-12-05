@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { RefreshCw, TriangleAlert, ChevronDown, ImagePlus } from 'lucide-react';
 import { api } from '../api.js';
 import Wordmark from '../components/Wordmark.jsx';
+import ScrollTabs from '../components/ScrollTabs.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import { useToast } from '../components/ui.jsx';
 import { useSeason } from '../season.js';
@@ -181,6 +182,7 @@ export default function ReleasePlan() {
         )}
 
         {mode === 'releases' && releases.length > 0 && (
+          <ScrollTabs label="Releases" activeKey={openId} onKeyDown={onTabKey}>
           <nav className="rp-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
             {releases.map((r) => (
               <button key={r.id} type="button" role="tab" id={`rp-tab-${r.id}`}
@@ -195,6 +197,7 @@ export default function ReleasePlan() {
                 <span className="rp-tabcount">{r.styles.length}</span>
               </button>
             ))}
+          </ScrollTabs>
           </nav>
         )}
 

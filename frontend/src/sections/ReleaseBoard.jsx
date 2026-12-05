@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GripVertical, Printer, Search, StickyNote, X } from 'lucide-react';
 import { api } from '../api.js';
+import ScrollTabs from '../components/ScrollTabs.jsx';
 import { useToast } from '../components/ui.jsx';
 import {
   boxLegend, cardPhoto, firstTab, fmtRelease, fmtSheetDate, fmtTab, LEGEND, legendByKey, moveItem,
@@ -22,6 +23,10 @@ import DoublePhotos, { DoubleHead } from './DoublePhotos.jsx';
  * on a collection tab it goes under that collection, on a release tab under
  * the release's only collection or none.
  *
+ * A style's card is dragged by its bar onto another card of its collection
+ * to stand before or after it — among the styles with a double photo if it
+ * has one, among the rest if not, as those always come first. A colour's
+ * cell is dragged to another place in its style's block, the way
  * A colour's cell is dragged to another place in its style's block, the way
  * a cell was moved on the sheet; the block keeps that order on that
  * release. A style takes a note under its block, and each double photo over
@@ -102,6 +107,8 @@ export default function ReleaseBoard({ season, onChanged }) {
   const openZoneOf = (key, c) => setZoneTab((z) => ({ ...z, [key]: c }));
   const tabRefs = useRef({});
   const opening = useRef(null);                 // {key, timer} while a drag rests on a tab
+  const dragging = useRef(null);                // {styleId, from}: the style on the move
+  const [dropAt, setDropAt] = useState(null);   // {styleId, side}: the card it would land beside
   const stopOpening = () => { clearTimeout(opening.current?.timer); opening.current = null; };
   useEffect(() => stopOpening, []);
 
@@ -165,6 +172,20 @@ export default function ReleaseBoard({ season, onChanged }) {
       { release_key: key, style_id: styleId, collection, sort_order: 1e9, gone: false }],
     }));
     api.placeStyle(season, key, collection, styleId, from).then(saved, failed);
+  };
+  // A style dropped beside a card: on that release and collection, the
+  // collection reading as `order` (style ids) after it.
+  const arrange = (styleId, from, key, collection, order) => {
+    const at = new Map(order.map((id, i) => [id, i]));
+    setBoard((b) => ({
+      ...b,
+      placed: [...b.placed.filter((p) => !(p.style_id === styleId
+        && (p.release_key === key || p.release_key === from))),
+      { release_key: key, style_id: styleId, collection, sort_order: 0, gone: false }]
+        .map((p) => (p.release_key === key && p.collection === collection && at.has(p.style_id)
+          ? { ...p, sort_order: at.get(p.style_id) } : p)),
+    }));
+    api.placeStyle(season, key, collection, styleId, from, order).then(saved, failed);
   };
   const remove = (styleId, key) => {
     setBoard((b) => ({
@@ -263,6 +284,56 @@ export default function ReleaseBoard({ season, onChanged }) {
   const startDrag = (e, styleId, from) => {
     e.dataTransfer.setData(DRAG, JSON.stringify({ styleId, from }));
     e.dataTransfer.effectAllowed = 'move';
+    dragging.current = { styleId, from };
+  };
+  const endDrag = () => { stopOpening(); setOver(null); setDropAt(null); dragging.current = null; };
+  const hasDouble = (id) => !!byId[id]?.double_photos?.length;
+  // A card under a dragged style: the style lands before or after it (by
+  // which half the pointer is on), if both have a double photo or neither
+  // has. Otherwise the drag goes on to the collection, which puts it last
+  // in its own group.
+  const cardDrop = (p, items, key, collection) => {
+    const fits = (e) => {
+      const d = dragging.current;
+      return isStyleDrag(e) && d && d.styleId !== p.style_id && hasDouble(d.styleId) === hasDouble(p.style_id);
+    };
+    const sideOf = (e) => {
+      const box = e.currentTarget.getBoundingClientRect();
+      return e.clientX < box.left + box.width / 2 ? 'before' : 'after';
+    };
+    return {
+      onDragOver: (e) => {
+        if (!fits(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        const side = sideOf(e);
+        if (dropAt?.styleId !== p.style_id || dropAt?.side !== side) setDropAt({ styleId: p.style_id, side });
+        if (over) setOver(null);
+      },
+      onDragLeave: (e) => {
+        if (!e.currentTarget.contains(e.relatedTarget) && dropAt?.styleId === p.style_id) setDropAt(null);
+      },
+      onDrop: (e) => {
+        if (!fits(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const d = dragging.current;
+        const ids = zoneOrder(items, byId).map((x) => x.style_id).filter((id) => id !== d.styleId);
+        ids.splice(ids.indexOf(p.style_id) + (sideOf(e) === 'after' ? 1 : 0), 0, d.styleId);
+        endDrag();
+        arrange(d.styleId, d.from, key, collection, ids);
+      },
+    };
+  };
+  // Alt + an arrow key on a card's bar: one place on or back, in its group.
+  const nudge = (p, items, step) => {
+    if (p.gone) return;
+    const ids = zoneOrder(items, byId).map((x) => x.style_id);
+    const at = ids.indexOf(p.style_id);
+    const to = at + step;
+    if (to < 0 || to >= ids.length || hasDouble(ids[to]) !== hasDouble(p.style_id)) return;
+    arrange(p.style_id, p.release_key, p.release_key, p.collection, moveItem(ids, at, to));
   };
   const dragged = (e) => {
     try { return JSON.parse(e.dataTransfer.getData(DRAG)); } catch { return null; }
@@ -276,6 +347,7 @@ export default function ReleaseBoard({ season, onChanged }) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
         if (over !== id) setOver(id);
+        if (dropAt) setDropAt(null);
       },
       onDragLeave: () => { if (over === id) setOver(null); },
       onDrop: (e) => {
@@ -371,8 +443,7 @@ export default function ReleaseBoard({ season, onChanged }) {
   };
 
   return (
-    <div className="rpb" style={{ '--lib-w': `${libWidth}px` }}
-      onDragEnd={() => { stopOpening(); setOver(null); }}>
+    <div className="rpb" style={{ '--lib-w': `${libWidth}px` }} onDragEnd={endDrag}>
       {/* ---- the library ---- */}
       <aside className={`card rpb-lib${over === 'library' ? ' is-over' : ''}`}
         aria-label="Style library"
@@ -436,11 +507,12 @@ export default function ReleaseBoard({ season, onChanged }) {
           </div>
           <p>
             Each style is a block with its SY colours in it. Click a colour&rsquo;s box to set its legend;
-            drag a colour&rsquo;s cell to another place in its style (or Alt + arrow keys); drag a style&rsquo;s bar
-            to move it; × takes it off. Notes go under a style and under its double photo.
+            drag a colour&rsquo;s cell to another place in its style (or Alt + arrow keys); drag a style by its
+            bar onto another style to put it there — styles with a double photo stay first — or onto a tab to
+            move it to another release or collection; × takes it off. Notes go under a style and under its double photo.
           </p>
         </div>
-        <nav className="rp-tabs rpb-tabs" role="tablist" aria-label="Releases" onKeyDown={onTabKey}>
+        <ScrollTabs className="rpb-tabs" label="Releases" activeKey={openKey} onKeyDown={onTabKey}>
           {releases.map((r) => (
             <button key={r.key} type="button" role="tab" id={`rpb-tab-${r.key}`}
               ref={(el) => { tabRefs.current[r.key] = el; }}
@@ -455,7 +527,7 @@ export default function ReleaseBoard({ season, onChanged }) {
               <span className="rp-tabcount">{countOf(r)}</span>
             </button>
           ))}
-        </nav>
+        </ScrollTabs>
         {[open].filter(Boolean).map((r) => {
           const zones = r.collections.length ? [...r.collections, ''] : [''];
           const releaseIds = new Set(zones.flatMap((c) => (inZone[zoneId(r.key, c)] || []).map((p) => p.style_id)));
@@ -535,6 +607,9 @@ export default function ReleaseBoard({ season, onChanged }) {
                                 ? { release: p.release_key, styleId: p.style_id, colour } : null)}
                               onLegend={(colour, legend) => setLegend(p.release_key, p.style_id, colour, legend)}
                               onDragStart={(e) => startDrag(e, p.style_id, p.release_key)}
+                              dropProps={cardDrop(p, items, r.key, c)}
+                              dropSide={dropAt?.styleId === p.style_id ? dropAt.side : null}
+                              onNudge={(step) => nudge(p, items, step)}
                               onRemove={() => remove(p.style_id, p.release_key)} />
                           );
                         }} />
@@ -572,6 +647,7 @@ const blockColumns = (n) => (n <= 2 ? Math.max(n, 1) : n <= 6 ? 2 : 3);
 
 function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDragStart, onRemove,
   release, heads, picks, onPickDouble, order, onReorder, note, onNote, headNotes, onHeadNote,
+  dropProps, dropSide, onNudge, printOnly = false }) {
   printOnly = false }) {
   const ordered = orderColours(s.colors, order);
   const cells = ordered.length
@@ -668,20 +744,28 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
       </div>
     );
   };
-  const dropSide = (i) => {
+  const cellSide = (i) => {
     if (target !== i || from < 0 || i === from) return '';
     return i < from ? ' is-drop-before' : ' is-drop-after';
   };
   return (
-    <li className={`rpb-sblock${gone ? ' is-gone' : ''}`}
+    <li className={`rpb-sblock${gone ? ' is-gone' : ''}${dropSide ? ` is-drop-${dropSide}` : ''}`}
       data-style={s.style_id} data-double={s.double_photos?.length ? '1' : '0'}
       style={{ '--n': cols }} draggable={!printOnly && !writing}
-      onDragStart={printOnly ? undefined : onDragStart}>
+      onDragStart={printOnly ? undefined : onDragStart} {...(printOnly ? {} : dropProps)}>
       {/* The handle: the style moves by its bar, now that its cells move on their own. */}
       {!printOnly && (
-        <div className="rpb-sblock-bar"
+        <div className="rpb-sblock-bar" tabIndex={onNudge ? 0 : undefined}
           title={gone ? 'Its release is no longer in the calendar'
-            : `Drag ${s.name} to another release or collection`}>
+            : `Drag ${s.name} onto another style to put it there, or onto a tab to move it;`
+              + ' Alt + arrow keys move it one place'}
+          onKeyDown={(e) => {
+            if (!onNudge || !e.altKey) return;
+            const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+            if (step === undefined) return;
+            e.preventDefault();
+            onNudge(step);
+          }}>
           <GripVertical size={14} aria-hidden="true" />
           <span>{s.name}</span>
           <button type="button" className="rpb-sblock-x" aria-label={`Take ${s.name} off`}
@@ -703,7 +787,7 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
             style={{ gridColumn: slots.length ? `span ${left}` : '1 / -1' }} />
         )}
         {cells.map((c, i) => (
-          <div key={c.name} className={`rpb-cell${moving === c.name ? ' is-moving' : ''}${dropSide(i)}`}
+          <div key={c.name} className={`rpb-cell${moving === c.name ? ' is-moving' : ''}${cellSide(i)}`}
             title={canMove ? `Drag ${c.name} to another place in ${s.name}` : undefined} {...cellDrag(c, i)}>
             <div className="rpb-cell-photo">
               {c.photo_url
@@ -771,11 +855,15 @@ function NoteField({ value, kind, label, onSave, onWriting, printOnly = false })
 // in the board's order, left to right and down. The photo row is kept on a
 // line of blocks where one of them has a photo (so the colours line up
 // across it) and left off a line where none has.
+const zoneOrder = (items, byId) => {
+  const placed = (items || []).filter((p) => byId[p.style_id]);
+  const has = (p) => !!byId[p.style_id].double_photos?.length;
+  return [...placed.filter(has), ...placed.filter((p) => !has(p))];
+};
+
 function ZoneSheet({ items, byId, block }) {
-  const has = (p) => (byId[p.style_id].double_photos?.length ? 1 : 0);
-  const placed = items.filter((p) => byId[p.style_id]);
-  const ordered = [...placed.filter(has), ...placed.filter((p) => !has(p))];
-  const heads = ordered.some(has);
+  const ordered = zoneOrder(items, byId);
+  const heads = ordered.some((p) => byId[p.style_id].double_photos?.length);
   const ref = useRef(null);
   const [bare, setBare] = useState(() => new Set());     // styles on a line with no photo
   const order = ordered.map((p) => p.style_id).join(',');

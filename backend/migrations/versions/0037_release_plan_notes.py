@@ -13,13 +13,13 @@ are its own, with the release plan at 0036), it keeps its place; here it
 follows 0034_release_plan.
 
 Revision ID: 0037_release_plan_notes
-Revises: 0034_release_plan
+Revises: 0036_release_plan
 Create Date: 2026-12-03
 """
 from alembic import op
 
 revision = "0037_release_plan_notes"
-down_revision = "0034_release_plan"
+down_revision = "0036_release_plan"
 branch_labels = None
 depends_on = None
 

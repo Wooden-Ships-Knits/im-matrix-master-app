@@ -28,6 +28,7 @@ through a read-only API.
 | D11 | **The sheet's legend on every colour box** (user, 2026-12-04). The release tabs fill each colour box with a legend colour: ALREADY RELEASED #1EFF00, FUTURE RELEASE #FFC000, SAME RELEASE DATE BUT DIFFERENT COLLECTION #B379FF, O4 STYLES/COLORS (#PCS OF POSSIBLE) #00FDFF, REPEAT COLOR #00B0F0, white for new. The board shows the six, and each box in its legend colour: set by clicking it, else SY-AV's repeat / new. S27's sheet boxes were copied in once on 4 Dec 2026 (179: 88 REPEAT COLOR, 91 new, read from the workbook's shapes); the copy itself was then taken out, because the board replaces the sheet (user, same day). `release_plan_colour_marks`, migration 0041. |
 | D12 | **LAST UPDATE and PRINT DATE per release** (user, 2026-12-04), as the sheet's tabs had them. LAST UPDATE: the last time a style was placed on or taken off the release, or a colour box's legend or a note on it changed (before the first logged change, the latest of what the release holds). PRINT DATE: the last time it was printed from the board's Print button, which prints the release whole — title, legend, both dates, every collection — on A4 landscape. A release changed since it was printed says so. `release_plan_release_log`, migration 0042. |
 | D13 | **Colour cells move, and notes on a style and its double photo** (user, 2026-12-04). Style blocks stand apart with a gap; each has a bar on top (its name, ×) by which the style is dragged to another release or collection. A colour's cell is dragged onto another cell of its own style, or moved with Alt + an arrow key, to take that place; it stays in the release — moving one colour to another release was not asked for (user's choice: position only). The order is kept per style per release, by colour name; a colour new on SY-AV since goes after the rest (`release_plan_colour_orders`). A style's note sits under its block and is the same note the Releases view shows (`release_plan_notes`, now also on No date yet); each double photo slot over it takes its own note (`release_plan_head_notes`). Both print when they say something, and both count for LAST UPDATE. Migration 0044. |
+| D14 | **Style cards are moved within a collection** (user, 2026-12-04). A card dragged by its bar onto another card of the collection stands before or after it (the half the pointer is on; Alt + an arrow key on the bar moves it one place). Styles with a double photo still come first: a card lands among its own group only, and dropped on a card of the other group it goes to the collection as before. A style from the library or another release dropped on a card lands there too. Kept in `release_plan_assignments.sort_order` (`place` takes the collection's order after the drop); no migration. |
 | D5 | The sheet is read as **PDM's own service account**, `pdm-photos@ppic-tools.iam.gserviceaccount.com`, whose key is already in `credentials/` for the photos. There is no new key to fetch. (First proposed: `dialy-report-bot@dialy-report-automation…`; changed the same day because that key is not here.) |
 
 ## 3. The sheet as found (2026-12-03)
@@ -137,7 +138,7 @@ Each sync stores a list of problems, shown under "Needs checking" on the page:
 
 The compose file passes `.env` to the backend already (`env_file`), so it needs no change.
 
-## 5. Data model (migration `0034_release_plan`)
+## 5. Data model (migration `0036_release_plan`)
 
 ```
 release_plan_sources
@@ -313,6 +314,11 @@ Authorization: Bearer blast-planner:<secret>
 
 ## 12. Working arrangement
 
+- **Branch**: built on `feat/release-plan`, cut from `c6d808b`, the last app commit before the im2sf work, so it
+  does not depend on `feat/sf-upload`. It is a worktree at `../im-matrix-master-app-release-plan`.
+- **Remote**: pushed as `feat/release-plan-dev`, the same commits on top of `feat/dev-environment` (2026-12-03).
+- **Migration number**: `0036`, after dev-environment's `0034_collection_sy` and `0035_style_name_sy`. It was
+  `0034` on `feat/release-plan`.
 - **Branch**: `feat/release-plan`, cut from `c6d808b`, the last app commit before the im2sf work, so it does not
   depend on `feat/sf-upload`. It is a worktree at `../im-matrix-master-app-release-plan`.
 - **Remote**: local only; no push or PR until asked.
