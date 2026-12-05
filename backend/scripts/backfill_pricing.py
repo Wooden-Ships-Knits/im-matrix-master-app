@@ -14,6 +14,14 @@ somebody typed on the sheet survives a backfill from a workbook that does not
 have it yet. Where the IM has a figure and the app holds a different one, the
 IM's is written — it is the record the sheet is filled from.
 
+Except the four prices, which this only fills where the app has none. Their
+owner is load_costing.py, whose reader takes the column the season's margin
+uses (F25's "+ $2 surcharge" one) and the price most of a style's rows carry,
+leaving out +1 ladders. This reader takes the plain WHLS column and whichever
+row it meets, so on 2026-12-05 it disagreed on 209 F25 prices and 8 others —
+the IM's own two prices for one style (docs/go-live-costing.md). Writing them
+here would undo the costing load every time this ran after it.
+
 A style the IM has and the app does not is listed, not created. Bring the
 season in with import_season.py first.
 """
@@ -37,6 +45,11 @@ PRICING = {
 }
 
 
+# Filled where empty only: load_costing.py owns them (see the docstring).
+FILL_ONLY = {"whls_line_price_usd", "whls_retail_price_usd", "final_sale_price_usd",
+             "final_sample_price_usd"}
+
+
 def _same(column, ours, theirs):
     if ours is None:
         return False
@@ -58,34 +71,41 @@ def backfill(season, dry_run=False):
     styles = collect(Sheet(str(path), season), season)
 
     rows = call("GET", f"/api/matrix?season={quote(season)}&include_parked=true")
-    app = {r["name"].upper(): r for r in rows}
+    # One garment can be listed under several collections, one row each (the
+    # VM's MATRIX MASTER load does): the IM's one row prices all of them.
+    app = {}
+    for r in rows:
+        app.setdefault(r["name"].upper(), []).append(r)
 
     changed = unchanged = 0
     filled = {c: 0 for c in PRICING.values()}
     missing = []
     for name, s in styles.items():
-        row = app.get(name.upper())
-        if row is None:
+        same = app.get(name.upper())
+        if not same:
             missing.append(name)
             continue
-        patch = {}
+        wanted = {}
         for key, column in PRICING.items():
             value = s.get(key)
             if value in (None, "") or (column == "no_xl" and not value):
                 continue
             filled[column] += 1
-            if not _same(column, row.get(column), value):
-                patch[column] = value
-        if not patch:
-            unchanged += 1
-            continue
-        changed += 1
-        if not dry_run:
-            call("PATCH", f"/api/matrix/{row['id']}", patch)
+            wanted[column] = value
+        for row in same:
+            patch = {c: v for c, v in wanted.items()
+                     if not _same(c, row.get(c), v)
+                     and not (c in FILL_ONLY and row.get(c) is not None)}
+            if not patch:
+                unchanged += 1
+                continue
+            changed += 1
+            if not dry_run:
+                call("PATCH", f"/api/matrix/{row['id']}", patch)
 
     verb = "would update" if dry_run else "updated"
-    print(f"{season}: {len(styles)} styles in IM, {len(app)} in the app — "
-          f"{verb} {changed}, already right {unchanged}")
+    print(f"{season}: {len(styles)} styles in IM, {len(rows)} rows in the app "
+          f"({len(app)} names) — {verb} {changed} rows, already right {unchanged}")
     print("    from IM: " + ", ".join(f"{c} {n}" for c, n in filled.items()))
     if missing:
         shown = ", ".join(missing[:8]) + (" …" if len(missing) > 8 else "")
