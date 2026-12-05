@@ -477,6 +477,23 @@ is([(app.match(/lazyPage\(\(\) => import\(/g) || []).length, (app.match(/<ChunkB
 
 is(/\.browse-views \.card-title\.tab\.on \{ color: #fff; border-bottom-color: var\(--green-deep\); \}/
   .test(read('frontend/src/styles.css')), true, 'drawn light on the dark band, like the Matrix bar\u2019s tabs');
+console.log('\n-- Release 2: the requests --');
+reply = json(200, {});
+await api.sfUpload('F27', 'B1', 'sample', ['FALL SAMPLE', 'ESSENTIALS SAMPLE']);
+is([last().url, last().method, JSON.parse(last().body)],
+  ['/api/sf/F27/batches/B1/upload', 'POST', { part: 'sample', collections: ['FALL SAMPLE', 'ESSENTIALS SAMPLE'], confirm: true }],
+  'Upload samples: part sample with the groups ticked, confirmed');
+await api.sfUpload('F27', 'B1', 'selected', ['A | F']);
+is(JSON.parse(last().body), { part: 'selected', keys: ['A | F'], confirm: true }, 'Upload selected still sends its keys');
+await api.sfSampleList('F27');
+is([last().url, last().method], ['/api/sf/F27/samples', 'GET'], 'the season’s sample list in use');
+await api.sfUploadSampleList('F27', new Blob(['{"styles": []}']));
+is([last().url, last().method, last().body instanceof FormData, last().body.has('file')],
+  ['/api/sf/F27/samples', 'POST', true, true], 'Upload sample list posts the JSON as the form field "file"');
+await api.sfSamplePreview('F27', 'B1');
+is(last().url, '/api/sf/F27/batches/B1/sample-preview', 'the batch’s reps samples, per group');
+await api.sfRows('F27', 'B1', { step: 'step1', part: 'sample' });
+is(last().url, '/api/sf/F27/batches/B1/rows?step=step1&part=sample', 'a table of one part');
 // (new sections go above this line)
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

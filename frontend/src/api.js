@@ -320,12 +320,24 @@ export const api = {
   sfRetryDryRun: (season, id) =>
     request(`${sfBatchUrl(season, id)}/retry-dry-run`, { method: 'POST' }),
   // `confirm` is the operator's yes in the confirm dialog; the server refuses
-  // an upload without it. `keys` go with part "selected" only.
-  sfUpload: (season, id, part, keys) =>
+  // an upload without it. `chosen` is the keys of part "selected" (main
+  // products) or the sample groups of part "sample"; part "main" has none.
+  sfUpload: (season, id, part, chosen) =>
     request(`${sfBatchUrl(season, id)}/upload`, {
       method: 'POST',
-      body: JSON.stringify(part === 'selected' ? { part, keys, confirm: true } : { part, confirm: true }),
+      body: JSON.stringify(part === 'selected' ? { part, keys: chosen, confirm: true }
+        : part === 'sample' ? { part, collections: chosen, confirm: true } : { part, confirm: true }),
     }),
+  // Release 2: the reps samples. The season's sample list in use is {list}
+  // ({list: null} while there is none); a new one is checked, then a job
+  // (sample_list) stores it and makes the newest batch again with it.
+  sfSampleList: (season) => request(`${sfRoot(season)}/samples`),
+  sfUploadSampleList: (season, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request(`${sfRoot(season)}/samples`, { method: 'POST', body: form });
+  },
+  sfSamplePreview: (season, id) => request(`${sfBatchUrl(season, id)}/sample-preview`),
   sfJob: (jobId) => request(`/api/sf/jobs/${encodeURIComponent(jobId)}`),
   sfJobs: (season) => request(`${sfRoot(season)}/jobs`),
 };
