@@ -192,10 +192,43 @@ in the dropdown first — the first colour is the garment's own photograph,
 and marking that one is the same **NEED NEW PHOTO** flag the Matrix Master
 card shows. It is written the moment you press it; there is no Save.
 
+A flagged colour then carries a red **NEED NEW PHOTO** band across the top
+of its picture here and on **000-AV**. Not on **Shoot** — that sheet is
+already the list of colours with no photograph at all.
+
+**Discontinued and held colours are not on SY-AV.** Pencil a colourway
+**blue** on its Matrix Master card and it is discontinued for SY; **red**
+and it is on hold for SY. Either one takes it off this sheet, and off what
+any other system pulls from PDM for SY — which is the point of the mark.
+**Show held and discontinued** brings them back, written in their own pen,
+so a hold can be released. SY only: a colour stopped for SY may still sell
+on 000, so **000-AV keeps it** and so does **Shoot**, because it still has
+to be photographed.
+
 **Show colours with no channel recorded** lets in the colours nobody has
 said sell here. Every imported colourway is in that state until the
 channels are filled in, so a sheet that looks empty is usually unfilled
 rather than broken.
+
+### The playground
+
+A scratch board above the sheets, on every Matrix screen. Closed it is one
+line; click **Playground** to open it.
+
+Search a style — any season, not just the one you are in — and click it to
+put a card on the board. Drag the cards into whatever arrangement you want.
+**S / M / L** sets how big they are drawn. The **×** on a card takes it off
+the board, and **Clear** empties it.
+
+**Nothing on the board changes anything.** Moving a card here does not move
+it on a sheet, does not renumber anything and does not touch the style. That
+is the point — it is where an arrangement gets worked out before it goes on
+a sheet.
+
+**It is kept in your browser, not on the server.** It is still there after a
+reload and after closing the laptop. It is **yours alone** — a colleague
+opening the playground sees their own empty board, and clearing your browser
+data clears it. One board per season. It does not print.
 
 ### Shoot
 

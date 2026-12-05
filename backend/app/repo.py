@@ -1292,13 +1292,37 @@ AV_CHANNEL_SQL = {
 }
 
 
-def _colour_filter(channel: str | None, with_unset: bool) -> str:
-    """The WHERE clause that puts a colourway on one AV sheet."""
+# The two pens that take a colour OFF SY.
+#
+# From the workbook's legend, where they are the only two marks that say a
+# colour is not to be sold rather than describing it: blue is "discontinued
+# colour for SY", red is "hold colour for SY" (LegendKey.jsx, Misc). Purple
+# — "year round colour" — says the opposite and is not here.
+#
+# They were decoration until now: the card wrote the name in that colour and
+# nothing else happened. A mark that means "do not sell this" and leaves the
+# colour on the sheet of what is for sale is a mark nobody can trust, so the
+# sheet acts on it — and so does anything reading this endpoint, which is
+# the point: the availability list is where another system learns what is
+# available.
+#
+# SY only. A colour stopped for SY can still be sold on 000, so 000-AV is
+# untouched, and Shoot keeps it too — it still has to be photographed.
+SY_STOPPED_PENS = ("blue", "red")
+
+
+def _colour_filter(channel: str | None, with_unset: bool,
+                   with_stopped: bool = False) -> str:
+    """The WHERE clause that puts a colourway on one AV sheet.
+
+    `with_stopped` puts the discontinued and held colours back on SY-AV.
+    Without a way to see them there is no way to release a hold: the colour
+    is gone from the only sheet that would have shown it.
+    """
     if channel not in AV_CHANNEL_SQL:
         return "TRUE"
     wanted = AV_CHANNEL_SQL[channel]
-    style_says = "s.whs_channel" if not with_unset else "NULL"
-    return f"""(
+    on_channel = f"""(
         CASE
           WHEN cw.whs_channel IS NOT NULL THEN cw.whs_channel IN {wanted}
           -- The colour is silent: the style answers for it, but only
@@ -1308,12 +1332,21 @@ def _colour_filter(channel: str | None, with_unset: bool) -> str:
                THEN s.whs_channel IN {wanted}
           ELSE {'TRUE' if with_unset else 'FALSE'}
         END)"""
+    if channel != "sy" or with_stopped:
+        return on_channel
+    # coalesce, not `mark NOT IN (...)`: NULL is the state of every
+    # colourway that nobody has marked, and NULL NOT IN (...) is NULL, which
+    # a WHERE reads as false. Without this the sheet would come back empty.
+    pens = ", ".join(f"'{p}'" for p in SY_STOPPED_PENS)
+    return f"""({on_channel}
+        AND coalesce(cw.mark, '') NOT IN ({pens}))"""
 
 
 def matrix_rows(season=None, collection=None, q=None,
                 start_date=None, end_date=None,
                 include_parked=False,
-                channel=None, with_unset=False) -> list[dict]:
+                channel=None, with_unset=False,
+                with_stopped=False) -> list[dict]:
     """One row per style, with what a printed review sheet shows.
 
     `channel` is which availability sheet is asking — "sy" for SY-AV,
@@ -1417,6 +1450,7 @@ def matrix_rows(season=None, collection=None, q=None,
                cwagg.lits  AS colorway_highlights,
                cwagg.photos AS colorway_photos,
                cwagg.chans AS colorway_channels,
+               cwagg.shots AS colorway_needs_photo,
                -- The attribute block the workbook prints under each photo.
                -- Most of these columns exist but were never imported, so they
                -- come back null today and the sheet prints the row blank.
@@ -1571,12 +1605,23 @@ def matrix_rows(season=None, collection=None, q=None,
                    -- Unset rows are left out: absent means "nobody has
                    -- said", which is not the same as any of the three words.
                    coalesce(jsonb_object_agg(cw.ws_tag_color, cw.whs_channel)
-                        FILTER (WHERE cw.whs_channel IS NOT NULL), '{}'::jsonb) AS chans
+                        FILTER (WHERE cw.whs_channel IS NOT NULL), '{}'::jsonb) AS chans,
+                   -- Which colours have been flagged for the photographer.
+                   -- Only the ones that HAVE been, like photos above: false
+                   -- is the state of all but a handful, and a key per colour
+                   -- would be most of the payload saying nothing.
+                   --
+                   -- The FIRST colourway is not in here even when flagged:
+                   -- its picture is the garment's own, so its flag is
+                   -- s.needs_photo, selected above. One flag per picture.
+                   coalesce(jsonb_object_agg(cw.ws_tag_color, cw.needs_photo)
+                        FILTER (WHERE cw.needs_photo), '{}'::jsonb) AS shots
               FROM style_colorways cw
              WHERE cw.style_id = s.id AND {COLOUR_FILTER}) cwagg ON true
         WHERE s.status <> 'draft'
     """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE) \
-        .replace("{COLOUR_FILTER}", _colour_filter(channel, with_unset))
+        .replace("{COLOUR_FILTER}",
+                 _colour_filter(channel, with_unset, with_stopped))
     # Placeholders bind in the order they appear, and all five are in the
     # SELECT: the checklist's AUTO_STEPS, then the four sales dates.
     args: list = [AUTO_STEPS, start_date, start_date, end_date, end_date]
