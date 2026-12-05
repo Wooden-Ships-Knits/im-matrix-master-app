@@ -1,5 +1,8 @@
 """The worker (spec §4.3, §6 layer 2, §9): jobs run with the engine, against the fake org."""
+import threading
+
 import pytest
+from test_build import season_file
 
 from im2sf import batch as B
 from im2sf import salesforce as S
@@ -143,3 +146,29 @@ def test_a_broken_sample_list_fails_the_job_and_changes_nothing(store, make_batc
     failed = W.run_once()
     assert failed["status"] == "failed" and "tidak berisi 'styles'" in failed["error"]
     assert sf_samples.info(store.root) is None and B.latest_batch(store.root) == d and not folder.exists()
+
+
+def test_jobs_of_two_seasons_run_side_by_side(store, monkeypatch):
+    """Product and swatch jobs may run at the same time (Release 2): one job per season, PARALLEL at once."""
+    other = store.tmp / "other"
+    other.mkdir()
+    season_file(other, season="F28").rename(store.tmp / "seasons" / "F28.json")
+    stage(store, "u1")
+    staged = store.tmp / "data" / "F28" / ".uploads" / "u2"
+    staged.mkdir(parents=True)
+    (staged / store.im.name).write_bytes(store.im.read_bytes())
+    both = threading.Barrier(2, timeout=30)
+
+    def connect(target):   # each dry-run waits here for the other: only two jobs running together get past
+        both.wait()
+        return store.connect(target)
+    monkeypatch.setattr(S, "connect", connect)
+    a = sf_jobs.enqueue("F27", "create", params={"upload": "u1", "im_name": store.im.name})
+    b = sf_jobs.enqueue("F28", "create", params={"upload": "u2", "im_name": store.im.name})
+    threads = W.start_more([])
+    assert len(threads) == W.PARALLEL == 2
+    for t in threads:
+        t.join(60)
+    assert [(sf_jobs.get(j["id"])["status"], sf_jobs.get(j["id"])["error"]) for j in (a, b)] == [
+        ("done", None), ("done", None)]
+    assert W.start_more([]) == []   # nothing else waits

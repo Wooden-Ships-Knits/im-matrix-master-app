@@ -3,7 +3,9 @@
     python -m app.im2sf_worker
 
 Spec docs/superpowers/specs/2026-12-02-sf-upload-in-pdm-design.md §4.3. It takes the oldest queued job
-(sf_jobs.claim), runs it with the im2sf engine and stores the outcome, one job at a time; the engine's own file
+(sf_jobs.claim), runs it with the im2sf engine and stores the outcome. Up to PARALLEL jobs run at once, each in its
+own thread; the jobs table never holds two of one season, so they are of different seasons (F27 and F27-SWATCH:
+product and swatch uploads may run side by side, as in UPLOADS FALL; Release 2, 2026-12-05). The engine's own file
 locks (create.lock, upload.lock, batch.lock) still guard every batch. backend/start.sh starts it in a restart loop.
 In development uvicorn reloads on an edit and this does not: after changing it, `docker compose restart backend`.
 
@@ -16,6 +18,7 @@ API let through. The engine (layer 3, im2sf/hold.py) refuses on its own as well.
 """
 import logging
 import shutil
+import threading
 import time
 from pathlib import Path
 
@@ -29,6 +32,7 @@ from .settings import settings
 log = logging.getLogger("im2sf-worker")
 
 POLL_SECONDS = 2
+PARALLEL = 2   # jobs at once, never two of one season (the jobs table's index)
 INTERRUPTED = "The worker stopped while this job ran (PDM restarted); run it again"
 STORED_PREFIX = "input - "   # the engine keeps the IM in the batch as "input - <name>"
 PARTS = {"main": B.UTAMA, "selected": B.PILIHAN, "sample": B.SAMPLE}
@@ -98,11 +102,8 @@ def run_job(job, connect):
     return ("failed" if meta.get("error") else "done"), meta.get("error"), batch_dir.name
 
 
-def run_once(connect=None):
-    """Claim and run the oldest queued job; the job as it ended, or None when nothing waits."""
-    job = sf_jobs.claim()
-    if job is None:
-        return None
+def run_claimed(job, connect=None):
+    """Run a claimed job and store how it ended; the job as it ended."""
     log.info("job %s: %s %s", job["id"], job["kind"], job["season"])
     try:
         status, error, batch_id = run_job(job, connect or salesforce.connect)
@@ -113,18 +114,40 @@ def run_once(connect=None):
     return sf_jobs.get(job["id"])
 
 
+def run_once(connect=None):
+    """Claim and run the oldest queued job; the job as it ended, or None when nothing waits."""
+    job = sf_jobs.claim()
+    return None if job is None else run_claimed(job, connect)
+
+
+def start_more(running):
+    """Claim queued jobs, each into a thread of its own, while fewer than PARALLEL run. Returns the threads still
+    running."""
+    running = [t for t in running if t.is_alive()]
+    while len(running) < PARALLEL:
+        job = sf_jobs.claim()
+        if job is None:
+            break
+        thread = threading.Thread(target=run_claimed, args=(job,), name=f"im2sf-job-{job['id']}", daemon=True)
+        thread.start()
+        running.append(thread)
+    return running
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     db.pool.open(wait=True)
     recover()
     log.info("waiting for jobs")
+    running = []
     while True:
         try:
-            if run_once() is None:
-                time.sleep(POLL_SECONDS)
+            running = start_more(running)
         except Exception:   # the database went away: wait, then carry on
             log.exception("worker loop")
             time.sleep(POLL_SECONDS * 5)
+            continue
+        time.sleep(POLL_SECONDS)
 
 
 if __name__ == "__main__":
