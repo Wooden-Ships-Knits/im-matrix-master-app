@@ -274,6 +274,72 @@ export const api = {
   // than a missing token.
   deleteReport: (id) => request(`/api/reports/${id}`, { method: 'DELETE' }),
 
+  // The season's release plan: the Marketing Calendar's releases with the
+  // styles its sheet puts in them (routers/release_plan.py). Sync is
+  // operator-only; the sheet is set on the server, not here.
+  releasePlan: (season) =>
+    request(`/api/release-plan?season=${encodeURIComponent(season)}`),
+  // One photo for the release plan, tagged with every style in it (at least
+  // one): tags is [{ style_id, colour }], the colour optional.
+  uploadReleasePhoto: (season, tags, file) => {
+    const form = new FormData();
+    form.append('season', season);
+    form.append('tags', JSON.stringify(tags));
+    form.append('image', file);
+    return request('/api/release-plan/photos', { method: 'POST', body: form });
+  },
+  // The planning board (routers/release_plan.py): releases × collections,
+  // what is placed where, and the SY-AV library. Placing and removing are
+  // operator-only.
+  releaseBoard: (season) =>
+    request(`/api/release-plan/board?season=${encodeURIComponent(season)}`),
+  placeStyle: (season, release, collection, styleId, fromRelease = null) =>
+    request('/api/release-plan/board/place', {
+      method: 'POST',
+      body: JSON.stringify({ season, release, collection, style_id: styleId, from_release: fromRelease }),
+    }),
+  unplaceStyle: (season, release, styleId) =>
+    request('/api/release-plan/board/remove', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId }),
+    }),
+  seedBoard: (season) =>
+    request('/api/release-plan/board/seed', { method: 'POST', body: JSON.stringify({ season }) }),
+  // What a colour box on a release means (release_plan/legend.py); null goes
+  // back to SY-AV's repeat / new.
+  setColourLegend: (season, release, styleId, colour, legend) =>
+    request('/api/release-plan/board/legend', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, colour, legend }),
+    }),
+  // The double photo over a style's colours on a release, in slot 0 or 1;
+  // null lets the slot fill itself again.
+  pickDouble: (season, release, styleId, slot, photoUrl) =>
+    request('/api/release-plan/board/double', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, slot, photo_url: photoUrl }),
+    }),
+  // The note on a double photo slot (0, 1) over a style on a release; empty removes it.
+  setHeadNote: (season, release, styleId, slot, note) =>
+    request('/api/release-plan/board/head-note', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, slot, note }),
+    }),
+  // A style's colour cells on a release, in the order they were dragged
+  // into; [] goes back to SY-AV's.
+  setColourOrder: (season, release, styleId, colours) =>
+    request('/api/release-plan/board/order', {
+      method: 'POST', body: JSON.stringify({ season, release, style_id: styleId, colours }),
+    }),
+  // A release printed from the board: its PRINT DATE.
+  releasePrinted: (season, release) =>
+    request('/api/release-plan/board/printed', { method: 'POST', body: JSON.stringify({ season, release }) }),
+  // The team's note on a style in a release; an empty note removes it.
+  setReleaseNote: (season, release, styleId, note) =>
+    request('/api/release-plan/note', {
+      method: 'PUT', body: JSON.stringify({ season, release, style_id: styleId, note }),
+    }),
+  syncReleasePlan: (season) =>
+    request('/api/release-plan/sync', {
+      method: 'POST', body: JSON.stringify({ season }),
+    }),
+
   uploadImage: (id, file) => {
     const form = new FormData();
     form.append('image', file);

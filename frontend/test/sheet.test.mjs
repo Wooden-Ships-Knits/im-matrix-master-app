@@ -1173,6 +1173,8 @@ const PAGE_ROUTE = {
   // panel became a line: the wordmark, the season, the search, the way
   // out. It links to no page — the cards under it are the links.
   'Home.jsx': '/',
+  // 3 Dec 2026: the season's release plan, off the Indexes section.
+  'ReleasePlan.jsx': '/release-plan',
   // Margins (4 Dec): the season's margins and the checks against Excel,
   // reached from its card on the front door like every other board.
   'Margins.jsx': '/margins',
@@ -1190,6 +1192,7 @@ is(banded.filter((f) => !(f in PAGE_ROUTE)), [],
 // read as links to a regex, so the comments come out first.
 const BARE_BAND = {
   'Matrix.jsx': [], 'Browse.jsx': [], 'Report.jsx': [], 'Home.jsx': [],
+  'ReleasePlan.jsx': [],
   // The editor keeps its one way back to the sheet the style sits in.
   'StyleEditor.jsx': ['/matrix'],
   // Its band holds its own two tabs (Margins | Data checks), not links.
@@ -2144,7 +2147,9 @@ is(/placeholder=\{disabled \? '' : placeholder\}/.test(csUi), true,
 // until the SY-AV variant photos landed a folder deeper — 179 rows
 // pointing at bytes that were really in the bucket, every one 404.
 const mainPy = fs.readFileSync('backend/app/main.py', 'utf8');
-const guard = /re\.fullmatch\(r"(\[a-z0-9\]\[a-z0-9\._-\]\*\(\/\[a-z0-9\]\[a-z0-9\._-\]\*\)\*)"/
+// "+" too: it joins the styles of a release plan double photo
+// (s27/doubles/kate-…+mini-daisy-….jpg).
+const guard = /re\.fullmatch\(r"(\[a-z0-9\]\[a-z0-9\._\+-\]\*\(\/\[a-z0-9\]\[a-z0-9\._\+-\]\*\)\*)"/
   .exec(mainPy);
 is(Boolean(guard), true, 'a photo name may be any depth of folders');
 // Run, not just read: this one is a regex and the only way to know
@@ -2156,6 +2161,7 @@ if (guard) {
     ['anapolis.jpg', true],
     ['s27/anapolis.jpg', true],
     ['s27/colours/anapolis_breaker-white.jpg', true],
+    ['s27/doubles/kate-cardi+mini-daisy-crew-m0117.jpg', true],
     // Checked rather than trusted, and still is.
     ['s27/../s26/x.jpg', false],
     ['../etc/passwd', false],
@@ -2580,7 +2586,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 11, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 12, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3433,7 +3439,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(COLOURS, q),
                      ...matchBoards(INDEX_BOARDS, q)].map((b) => b.label);
 
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
-              'Sales Historical', 'Color Board', 'Browse', 'Margins',
+              'Sales Historical', 'Color Board', 'Browse', 'Release Plan', 'Margins',
               'Spec & Pola'],
    'an empty box shows every board, in its own order');
 is(hits('pola'), ['Spec & Pola'], 'and "pola" finds the spec sheets');

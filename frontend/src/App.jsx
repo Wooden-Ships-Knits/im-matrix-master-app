@@ -53,6 +53,7 @@ const Matrix = lazyPage(() => import('./pages/Matrix.jsx'));
 const Design = lazyPage(() => import('./pages/Design.jsx'));
 const ColorTable = lazyPage(() => import('./pages/ColorTable.jsx'));
 const PrintSheet = lazyPage(() => import('./pages/PrintSheet.jsx'));
+const ReleasePlan = lazyPage(() => import('./pages/ReleasePlan.jsx'));
 const Margins = lazyPage(() => import('./pages/Margins.jsx'));
 const Spec = lazyPage(() => import('./pages/Spec.jsx'));
 
@@ -157,6 +158,7 @@ export default function App() {
             <Route path="/design" element={<Design />} />
             <Route path="/colors" element={<ColorTable />} />
             <Route path="/print" element={<PrintSheet />} />
+            <Route path="/release-plan" element={<ReleasePlan />} />
             <Route path="/edit/:id" element={<StyleEditor />} />
             <Route path="/margins" element={<Margins />} />
             <Route path="/spec" element={<Spec />} />

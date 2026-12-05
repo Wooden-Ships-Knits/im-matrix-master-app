@@ -1,0 +1,639 @@
+{
+ "title": "S27 RELEASE PLAN",
+ "tabs": [
+  {
+   "gid": 1683751118,
+   "title": "INDEX"
+  },
+  {
+   "gid": 910823523,
+   "title": "TBD-ESS NEW"
+  },
+  {
+   "gid": 1701329994,
+   "title": "JAN 2-NH REPEATS"
+  },
+  {
+   "gid": 429862976,
+   "title": "JAN 9-VAL&AM REPEAT "
+  },
+  {
+   "gid": 307397389,
+   "title": "TBD JAN 9-VAL NEW"
+  },
+  {
+   "gid": 2133764508,
+   "title": "JAN 9&10-TBD"
+  },
+  {
+   "gid": 31376959,
+   "title": "TBD JAN 16-EARLY BIRD"
+  },
+  {
+   "gid": 1274506124,
+   "title": "JAN 16&17"
+  },
+  {
+   "gid": 1112191271,
+   "title": "JAN 23&24"
+  },
+  {
+   "gid": 1475792773,
+   "title": "JAN 30&31"
+  },
+  {
+   "gid": 552648139,
+   "title": "TBD FEB 6 - BL"
+  },
+  {
+   "gid": 1435757986,
+   "title": "FEB 6&7"
+  },
+  {
+   "gid": 1454360515,
+   "title": "TBD FEB 13-LUC "
+  },
+  {
+   "gid": 1441234730,
+   "title": "FEB 13&14"
+  },
+  {
+   "gid": 989793674,
+   "title": "FEB 20&21-SALE"
+  },
+  {
+   "gid": 271582132,
+   "title": "TBD FEB 27-EAS"
+  },
+  {
+   "gid": 122338308,
+   "title": "FEB 27&28"
+  },
+  {
+   "gid": 1829344941,
+   "title": "MAR 1-GD"
+  },
+  {
+   "gid": 151719495,
+   "title": "MAR 6&7"
+  },
+  {
+   "gid": 1460223595,
+   "title": "MAR 13&14"
+  },
+  {
+   "gid": 2060224182,
+   "title": "MAR 20&21"
+  },
+  {
+   "gid": 1268785003,
+   "title": "TBD MAR 27-AM NEW"
+  },
+  {
+   "gid": 1840721239,
+   "title": "TBD MAR 27 - BC NEW"
+  },
+  {
+   "gid": 1836258765,
+   "title": "MAR 27&28"
+  },
+  {
+   "gid": 1627141352,
+   "title": "APR 3&4"
+  },
+  {
+   "gid": 850163483,
+   "title": "APR 10&11"
+  },
+  {
+   "gid": 1418064359,
+   "title": "APR 17&18"
+  },
+  {
+   "gid": 119101113,
+   "title": "APR 24&25"
+  },
+  {
+   "gid": 1499325618,
+   "title": "MAY 1&2"
+  },
+  {
+   "gid": 1054951359,
+   "title": "MAY 8&9"
+  },
+  {
+   "gid": 580428946,
+   "title": "MAY 15&16"
+  },
+  {
+   "gid": 329809138,
+   "title": "MAY 22&23"
+  },
+  {
+   "gid": 972483035,
+   "title": "MAY 29&30&31"
+  },
+  {
+   "gid": 1764475436,
+   "title": "JUN 5&6-SALE"
+  },
+  {
+   "gid": 2128801358,
+   "title": "JUN 12&13"
+  },
+  {
+   "gid": 712535721,
+   "title": "CXL"
+  }
+ ],
+ "index": [
+  [
+   "STYLE",
+   "RELEASE 1",
+   "RELEASE 2",
+   "TBD COLORS",
+   "PB"
+  ],
+  [
+   "ALI SLOUCHY TOP COTTON",
+   "TBD-ESS NEW",
+   "",
+   "TBD COLOR"
+  ],
+  [
+   "ALIANA MARLED BUTTON V CARDI CHUNKY COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "AMERICAN DREAM CREW CHUNKY COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "AMERICANA V COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "ANAPOLIS CREW COTTON",
+   "TBD MAR 27-AM NEW"
+  ],
+  [
+   "ANCHOR BACK V COTTON",
+   "TBD MAR 27-BC NEW",
+   "",
+   "TBD STYLE & COLOR"
+  ],
+  [
+   "ANNA TEE CHUNKY TOP COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "ARDEN CROPPED CREW COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "AVALON TOP COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "BALLET 3/4 SLEEVE TOP COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "BEACH BUM PRINTED CREW CHUNKY COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "BEACH BUM PRINTED DISTRESSED CREW COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "BEACH RAGLAN CREW CHUNKY COTTON",
+   "TBD MAR 27 - BC NEW"
+  ],
+  [
+   "BEACH V COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "BELLA HENLEY TOP COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "BOYFRIEND RAGLAN CREW CHUNKY COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "BUMBLE BEE CREW CHUNKY COTTON",
+   "TBD FEB 6-BL"
+  ],
+  [
+   "BUNNY CREW COTTON",
+   "TBD FEB 27-EAS"
+  ],
+  [
+   "CASSIS CREW CHUNKY COTTON",
+   "TBD FEB 6-BL"
+  ],
+  [
+   "CHARLOTTE CREW COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "CHUNKY FLAG V COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "COAST ZIP HOODIE COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "COCOON WRAP CARDI COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "CRAB RAGLAN CREW CHUNKY COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "CROCHET FLAG V COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "CROP BOYFRIEND CREW COTTON",
+   "JAN 2-NH REPEATS",
+   "TBD-ESS NEW"
+  ],
+  [
+   "CUSTOMIZABLE NUMBER JERSEY COTTON",
+   "MAR 1-GD"
+  ],
+  [
+   "CUSTOMIZABLE NUMBER JERSEY LIGHTWEIGHT",
+   "MAR 1-GD"
+  ],
+  [
+   "CYNTHIA HALF SLEEVE TOP COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "DUNESCAPE CREW COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "DYLAN TOP COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "ERYN CARDIGAN COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "EVEN KEEL CREW CHUNKY COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "FLAG BACK BUTTON CARDI CHUNKY COTTON",
+   "TBD MAR 27-AM NEW"
+  ],
+  [
+   "FLAG CREW COTTON",
+   "JAN 9-VAL&AM REPEAT",
+   "",
+   "TBD SY"
+  ],
+  [
+   "FLAG HALF SLEEVE TOP COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "FLAG RAGLAN CHUNKY COTTON",
+   "TBD MAR 27-AM NEW"
+  ],
+  [
+   "FLAG ROLL NECK COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "FLAG SHELL CHUNKY COTTON",
+   "TBD MAR 27-AM NEW"
+  ],
+  [
+   "FLAG V COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "FLAG V TEE COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "FOUR LEAF CLOVER CREW COTTON",
+   "TBD JAN 16-EARLY BIRD"
+  ],
+  [
+   "FRENCH BUNNY 3/4 SLEEVE V COTTON",
+   "TBD JAN 16-EARLY BIRD"
+  ],
+  [
+   "FULL OF HEART CREW CHUNKY COTTON",
+   "TBD JAN 9-VAL NEW"
+  ],
+  [
+   "HARBOUR HOODIE COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "HAYES RAGLAN ROLLNECK COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "HEART BACK CARDI CHUNKY COTTON",
+   "JAN 9-VAL&AM REPEAT",
+   "TBD JAN 9-VAL NEW"
+  ],
+  [
+   "HEART CREW LIGHTWEIGHT",
+   "JAN 9-VAL&AM REPEAT",
+   "",
+   "TBD COLOR"
+  ],
+  [
+   "HEART TEE COTTON",
+   "JAN 9-VAL&AM REPEAT",
+   "TBD JAN 9-VAL NEW"
+  ],
+  [
+   "HEIDI CREW CHUNKY COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "HIP HARE PRINTED CREW COTTON",
+   "TBD JAN 16-EARLY BIRD"
+  ],
+  [
+   "HUDSON STRIPED TEE COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "INEZ STRIPED RAGLAN CREW CHUNKY COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "JULIA CREW LIGHTWEIGHT",
+   "JAN 2-NH REPEATS",
+   "TBD-ESS NEW"
+  ],
+  [
+   "KEY WEST ANCHOR CREW CHUNKY COTTON",
+   "JAN 2-NH REPEATS",
+   "TBD MAR 27-BC NEW",
+   "TBD COLOR"
+  ],
+  [
+   "KEY WEST TEE CHUNKY COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "KEY WEST CLOVER CREW CHUNKY COTTON",
+   "TBD JAN 16-EARLY BIRD",
+   "TBD FEB 13-LUC"
+  ],
+  [
+   "KEY WEST CREW CHUNKY COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "LEOPARD BUTTON CARDI LIGHTWEIGHT",
+   "TBD-ESS NEW"
+  ],
+  [
+   "LOBSTER BACK CARDI CHUNKY COTTON",
+   "TBD MAR 27-AM NEW"
+  ],
+  [
+   "LOBSTER ROLL CREW COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "LOBSTER STRIPED CREW CHUNKY COTTON",
+   "TBD MAR 27-AM NEW"
+  ],
+  [
+   "LOVE CREW CHUNKY COTTON",
+   "TBD JAN 9-VAL NEW"
+  ],
+  [
+   "LOVE FLAG HEART CREW COTTON",
+   "JAN 9-VAL&AM REPEAT"
+  ],
+  [
+   "LUCIE V COTTON",
+   "TBD-ESS NEW",
+   "",
+   "TBD COLOR"
+  ],
+  [
+   "LUCKY CREW CHUNKY COTTON",
+   "TBD FEB 13-LUC"
+  ],
+  [
+   "MARILYN RAGLAN CREW CHUNKY COTTON",
+   "TBD JAN 9-VAL NEW"
+  ],
+  [
+   "MARINA CREW MERCER",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "MARLED LOBSTER TOP COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "MARLED CRAB V COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "MAUI CROPPED V CHUNKY COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "MAUI V CHUNKY COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "MAUI V TEE CHUNKY COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "MAYA V BUTTON CARDI CHUNKY COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "MIA CARDI COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "MINI DAISY V COTTON",
+   "TBD FEB 6-BL"
+  ],
+  [
+   "MINI STARFISH PRINTED TOP COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "NEWPORT 3/4 SLEEVE TOP CHUNKY COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "OH CRAB! CREW COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "OH CRAB! SHIRT TAIL CREW COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "PALM CREW CHUNKY COTTON",
+   "JAN 2-NH REPEATS",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "PARK BUTTON CARDI CHUNKY COTTON",
+   "JAN 2-NH REPEATS",
+   "TBD-ESS NEW"
+  ],
+  [
+   "PEBBLE STITCH MARLED CREW COTTON",
+   "TBD MAR 27 - BC NEW"
+  ],
+  [
+   "PERFECT TEE COTTON",
+   "DARKEST INDIGO\r\n"
+  ],
+  [
+   "PERSONALIZED NUMBER JERSEY LIGHTWEIGHT",
+   "MAR 1-GD"
+  ],
+  [
+   "REMY CREW COTTON",
+   "TBD FEB 6-BL"
+  ],
+  [
+   "RENEE CARDIGAN COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "RIHANNA CARDI CHUNKY COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "ROWLEY HEART CREW CHUNKY COTTON",
+   "TBD JAN 9-VAL NEW"
+  ],
+  [
+   "RYE SLOUCHY CREW CHUNKY COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "SAG HARBOR CREW COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "SAILING CARDI CHUNKY COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "SAILING CREW CHUNKY COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "SAILING RUGBY CREW COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "SAILING ZIP HOODIE COTTON",
+   "JAN 2-NH REPEATS",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "SALTY RAGLAN COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "SALTY RIBBED CREW COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "SHAKER SLEEVELESS CREW MERCER",
+   "TBD-ESS NEW"
+  ],
+  [
+   "SHAMROCK STRIPED CREW COTTON",
+   "TBD JAN 16-EARLY BIRD"
+  ],
+  [
+   "SHAWN TOP COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "SHIRT TAIL V CHUNKY COTTON",
+   "JAN 2-NH REPEATS",
+   "TBD-ESS NEW"
+  ],
+  [
+   "SHIRT TAIL V COTTON",
+   "JAN 2-NH REPEATS",
+   "TBD-ESS NEW",
+   "TBD COLOR"
+  ],
+  [
+   "STITCHED CLOVER CREW CHUNKY COTTON",
+   "TBD FEB 13-LUC"
+  ],
+  [
+   "STITCHED HEART CREW COTTON",
+   "TBD JAN 9-VAL NEW"
+  ],
+  [
+   "SUNRISE CARDI CHUNKY COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "SUNRISE CREW COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "SUNRISE ZIP HOODIE COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "SUNSHINE CREW CHUNKY COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "SURF TRIP CREW COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "THREE SARDINES CREW COTTON",
+   "TBD MAR 27-BC NEW"
+  ],
+  [
+   "VALENTINES FAIR ISLE CREW COTTON",
+   "TBD JAN 9-VAL NEW"
+  ],
+  [
+   "WAFFLEKNIT CREW COTTON",
+   "TBD-ESS NEW"
+  ],
+  [
+   "WRAP CARDIGAN COTTON",
+   "JAN 2-NH REPEATS"
+  ],
+  [
+   "XAVIER BUTTON CARDI CHUNKY COTTON",
+   "TBD MAR 27-BC NEW",
+   "",
+   "TBD STYLE & COLOR"
+  ]
+ ]
+}
