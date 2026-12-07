@@ -102,7 +102,7 @@ have flat columns, say so and I will expand them instead — it is §8.2.
 styles                 one row per style per season       ~95 columns
 ├── style_sizes        one row per size (4 typical)       ~25 columns
 ├── style_colorways    one row per colorway (1-11)         ~5 columns
-│   └── colorway_yarns one row per yarn line (1-21)        ~5 columns
+│   └── colorway_yarns one row per yarn line (1-40)        ~5 columns
 └── style_prices       one row per market                  ~6 columns
 ```
 
@@ -342,13 +342,14 @@ cost, so the whole cost chain is per-size.
 
 `UNIQUE (style_id, ws_tag_color)`
 
-### 6.2 `colorway_yarns` — 1 to 21 per colorway
+### 6.2 `colorway_yarns` — 1 to 40 per colorway
 
-Replaces 63 spreadsheet columns (§3).
+Replaces 63 spreadsheet columns (§3). The IM has 21 slots; Salesforce has 40
+(BOM1..BOM40), and the table holds all 40 since migration 0046.
 
 | # | DB column | Type | Source | Notes |
 |---|---|---|---|---|
-| 1 | `slot` | smallint NOT NULL | position | 1–21 |
+| 1 | `slot` | smallint NOT NULL | position | 1–40 |
 | 2 | `color` | text NOT NULL | `COLOR{n}` | `YCA BREAKER WHITE - 658` |
 | 3 | `percent` | numeric(7,4) | `C{n}Y%` | ⚠️ Stored as a **fraction** (`0.8677`) — §8.6 |
 | 4 | `ends` | numeric(5,2) | `C{n} ENDS` | |
@@ -498,7 +499,7 @@ list, or free text?
 | `styles` | ~95 | 1 |
 | `style_sizes` | ~33 + key | 4 typical |
 | `style_colorways` | ~3 + key | 1–11 |
-| `colorway_yarns` | ~4 + key | 1–21 per colorway |
+| `colorway_yarns` | ~4 + key | 1–40 per colorway |
 | `style_prices` | ~8 + key | 2–3 |
 
 **~143 kept columns** out of 288 in the union. The rest are labels, worker names,
