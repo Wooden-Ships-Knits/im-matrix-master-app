@@ -877,7 +877,37 @@ but one of the 1,674 styles today.
   Pricing — both of which are the line sheet. A change meant for an AV
   sheet that is made on the card changes nothing; this one was, at first.
 
-## 22. Open
+## 22. One home for an attribute
+
+The ten rows at the foot of a Matrix card, the Attributes grid beside them
+and the style editor's **Index Matrix** section were three editable copies
+of the same ten fields. On 7 Dec 2026 the first two became read-only and the
+section was renamed from "Matrix" to "Index Matrix".
+
+- **The card and the grid read; neither writes.** `attributesOf()` in
+  `SheetCard.jsx` returns a value and its swatch and nothing else — the
+  keys the inputs used (`field`, `choices`, `shown`, `parse`, `suffix`,
+  `options`, `inherited`) are gone, so there is no half-live plumbing left
+  to be mistaken for a field. The grid's cells are `<td class="mx-read">`.
+- **Everything else on the card still writes.** `onEdit` is overloaded —
+  it also carries the band, the highlight, NEED NEW PHOTO, the note and the
+  colourway tag — so the block had to be made read-only on its own rather
+  than by withholding the prop. There is a pin per key.
+- **`matrix_construction` had no field anywhere else.** It is the stitch
+  pattern the sheet prints ("Sido Bolong", "Jersey + Intarsia + Rib 2x1")
+  and is set on 758 of the 1,674 styles. `styles.construction` is a
+  different column — the knit method, `MACHINE KNIT`, set on 6 — and is
+  what the editor's "Construction" field writes. Blocking the card without
+  adding **Construction (Matrix)** to the Index Matrix section would have
+  left 758 styles' most-filled-in attribute unenterable. It was added in
+  the same change, with `matrix_construction` joining `_OPTION_COLS` so the
+  combo offers what is already in use.
+- **The yarn datalist went with the inputs.** It existed for the card's
+  Yarn field alone, so `Matrix.jsx` no longer fetches `/api/yarn/codes` on
+  load and `SheetCard` no longer takes an `options` prop. The
+  `colorway_tags` datalist stays — the TAG field still uses it.
+
+## 23. Open
 
 - No cutover date, no data owner (§2). Both are `strategy.md` parallel-track items.
 - The Phase 0 checklist (`logic.md` §6) — eleven unconfirmed rules.

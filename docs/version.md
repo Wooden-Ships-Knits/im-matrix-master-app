@@ -13,6 +13,81 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
+## v1.3d — an attribute has one home
+
+**2026-12-07** · base `5e10f10` · working tree, not yet committed
+
+The same ten fields — weight, gauge, construction, printed, base body,
+sleeve, length, ply, yarn — were editable in three places: the rows at the
+foot of a Matrix card, the Attributes grid beside it, and the style editor.
+Three homes for one field is three answers to the same question, and which
+one you got depended on which screen you happened to be standing on. They
+are now read on the sheet and typed in the editor, whose Matrix section is
+renamed **Index Matrix**.
+
+### Changed
+
+**The card's attribute rows are text.** The inputs, the select on Length
+category and the per-field editing metadata are gone — `attributesOf()`
+returns a value and its swatch and nothing else, so there is no half-live
+plumbing left to read as a field. Hovering a row says where it is typed.
+
+**The Attributes grid is a table that reads.** 223 rows x 10 cells of
+`<input>` became `<td>`, and the headings moved left over their values now
+that nothing fills the column. The style name still links to the editor —
+it is how you get to the typing — and the delete gate is untouched.
+
+**The style editor's Matrix section is called Index Matrix**, on the tile
+and on the heading.
+
+**`Construction (Matrix)` is new, and had to be.** `matrix_construction`
+is the stitch pattern the sheet prints — "Sido Bolong", "Jersey + Intarsia
++ Rib 2x1" — and is filled in on **758 of the 1,674 styles**. It is a
+different column from `styles.construction`, the knit method, which is
+`MACHINE KNIT` on all six styles that carry it and is what the editor's
+existing "Construction" field writes. The card was the only place
+`matrix_construction` could be entered, so blocking the card without
+adding this field would have left the most-filled-in attribute in the
+database with nowhere to go. `matrix_construction` joined `_OPTION_COLS`,
+so the combo offers the 229 patterns already in use.
+
+**The yarn datalist went with the inputs.** It existed for the card's Yarn
+field alone: `Matrix.jsx` no longer fetches `/api/yarn/codes` on load, and
+`SheetCard` no longer takes an `options` prop. The `colorway_tags` list
+stays — the TAG field still uses it.
+
+### Not changed
+
+Everything else the card writes. `onEdit` is overloaded — band, highlight,
+NEED NEW PHOTO, the note and the colourway tag all go through it — so the
+attribute block was made read-only on its own rather than by withholding
+the prop, and there is a pin per key to say so. Dragging a card to reorder
+a block, dragging a colourway across the rules, the pens and the Editing
+switch are all as they were.
+
+### Tests
+
+**1,398 assertions, all passing.** 22 mutants, 22 caught. Two were bad on
+the first run and were fixed rather than counted: a pin on
+`onEdit(s, 'needs_photo'` stayed green when one of the two calls was cut,
+because there are two; and a `"matrix_construction",` anchor matched both
+the column list and the new option entry. Mutants are reverted from an
+in-memory copy of the file, never from git.
+
+### Still open
+
+Everything listed under v1.3c, unchanged. Two notes from this work:
+
+1. **758 styles' Matrix construction was only ever enterable from the
+   card.** Nothing was lost — the field was always saved — but no one
+   could have reached it from the editor before today.
+2. **The Matrix construction column has colour names in it.** Among the
+   229 distinct values are `BLACK/VERDIGRIS`, `KHAKI/BREAKER WHITE` and a
+   dozen more that are plainly colourways typed into the wrong column of
+   the workbook. They are offered as suggestions like everything else.
+
+---
+
 ## v1.3c — the bands mean something, and the sheets become a worklist
 
 **2026-12-05** · base `10e17f6` · working tree, not yet committed

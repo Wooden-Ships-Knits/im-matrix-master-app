@@ -26,7 +26,7 @@ import NameHistory from '../sections/NameHistory.jsx';
 // how long it takes, how it is packed and shipped — then what it all costs,
 // and last the price, with the margin that cost leaves beside it.
 const SECTIONS = [
-  { key: 'measurements', label: 'Matrix', icon: Ruler },
+  { key: 'measurements', label: 'Index Matrix', icon: Ruler },
   { key: 'bom', label: 'BOM', icon: Box },
   { key: 'yarn', label: 'Yarn', icon: Shirt },
   { key: 'operations', label: 'Operations', icon: Timer },

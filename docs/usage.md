@@ -101,6 +101,13 @@ The same bar on every sheet. Left to right along the second line:
 Two views: **Layout** (the cards, as they print) and **Attributes** (the
 same styles as a table).
 
+**Neither view types an attribute.** Weight, gauge, construction, base body,
+sleeve, length, ply and yarn are read on both and entered in one place: the
+style editor's **Index Matrix** section, one style at a time. On the
+Attributes grid, click the style's name to go there. The sheet is for
+arranging and reading; the same field editable on three screens is how it
+came to be filled in differently on each.
+
 The cards are in **collections**, in blocks, numbered down the block. Above
 the first block is the **key** — what the colours and marks on a card mean.
 
@@ -121,7 +128,7 @@ On each card, from the top:
 | **EXACT REPEAT** or **NEW** | whether this product ran in an earlier season |
 | **TAG: C1** | how this style's colourways are named — `C1`, `C1/C2`, `C1 STRIPE` |
 | the colourways | each in the pen its own history gives it — see below |
-| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … |
+| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section |
 | the checklist chips | IM, IM-P, Y%, P, S … — hover one for what it is |
 
 **The pens on a colourway name are not chosen, they are worked out.** Two
@@ -379,8 +386,9 @@ Things that are empty rather than broken, as of 3 December 2026:
 - **Season rates for S25, F25, S26 and F26.** None are seeded, so costing
   returns nothing for those four seasons however complete the style is.
   S27 onward is fine.
-- **Most of the Matrix attribute columns.** They are editable but were never
-  imported, so many cards print with mostly blank rows.
+- **Most of the Matrix attribute columns.** Never imported, so many cards
+  print with mostly blank rows. Fill them in on the style editor's
+  **Index Matrix** section.
 - **Measurements and trims.** Both tables exist and both are empty.
 - **Photographs.** Being filled in. A frame with a shirt outline in it has
   no photograph yet; a frame with alt text in it means the photos are not
