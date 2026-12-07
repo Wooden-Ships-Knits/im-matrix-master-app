@@ -116,6 +116,10 @@ def _flag(v) -> bool:
 # What a FAF / FAH row on the Pricing Matrix may hold (migration 0034).
 FINISHING_SIDES = ("FAF", "FAH", "BOTH")
 
+# How many lines a colourway's BOM holds (migration 0046): Salesforce's
+# BOM1..BOM40. The IM has 21 colour slots; the rest come from Salesforce.
+BOM_SLOTS = 40
+
 
 def get_or_create(cur, table, column, value, extra=None, scope=None):
     """Self-teaching reference lists (backend.md §4).
@@ -1309,7 +1313,7 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
                     yarn = _clean(line.get("yarn"))
                     if not yarn:
                         continue
-                    if slot > 21:
+                    if slot > BOM_SLOTS:
                         break
                     yarn_id = get_or_create(cur, "yarn_colors", "name", yarn)
                     part = _clean(line.get("component"))
@@ -1335,7 +1339,7 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
             yarn = _clean(line.get("yarn"))
             if not yarn:
                 continue
-            if slot > 21:
+            if slot > BOM_SLOTS:
                 break
             yarn_id = get_or_create(cur, "yarn_colors", "name", yarn)
             part = _clean(line.get("component"))

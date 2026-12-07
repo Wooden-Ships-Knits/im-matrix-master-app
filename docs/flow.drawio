@@ -109,7 +109,7 @@
         <mxCell id="wcw" value="&lt;b&gt;style_colorways&lt;/b&gt;&#8195;&lt;font color=&quot;#2E7D46&quot;&gt;2 rows&lt;/font&gt;&lt;br&gt;&lt;font color=&quot;#616E7C&quot;&gt;BREAKER WHITE/MYKONOS · KHAKI/BREAKER WHITE&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5FAF6;strokeColor=#2E7D46;fontSize=13;align=left;verticalAlign=middle;spacingLeft=12;arcSize=10;" vertex="1" parent="w1">
           <mxGeometry x="400" y="320" width="330" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="wyarn" value="&lt;b&gt;colorway_yarns&lt;/b&gt;&#8195;&lt;font color=&quot;#2E7D46&quot;&gt;4 rows&lt;/font&gt;&lt;br&gt;&lt;font color=&quot;#616E7C&quot;&gt;the yarn lines — up to 21 per colorway&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5FAF6;strokeColor=#2E7D46;fontSize=13;align=left;verticalAlign=middle;spacingLeft=12;arcSize=10;" vertex="1" parent="w1">
+        <mxCell id="wyarn" value="&lt;b&gt;colorway_yarns&lt;/b&gt;&#8195;&lt;font color=&quot;#2E7D46&quot;&gt;4 rows&lt;/font&gt;&lt;br&gt;&lt;font color=&quot;#616E7C&quot;&gt;the yarn lines — up to 40 per colorway&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5FAF6;strokeColor=#2E7D46;fontSize=13;align=left;verticalAlign=middle;spacingLeft=12;arcSize=10;" vertex="1" parent="w1">
           <mxGeometry x="400" y="405" width="330" height="60" as="geometry" />
         </mxCell>
 
