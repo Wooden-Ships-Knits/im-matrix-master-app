@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2 } from 'lucide-react';
 import { CheckBox, Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
-import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
+import { commaDecimal, roundFixed } from '../format.js';
 import { channelCrossings, effectiveChannel } from '../channel.js';
 // What a cell says, how two cells order, and which rows a set of
 // answers keeps. Out of this page since the bar went on all six
@@ -58,14 +58,18 @@ import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 /**
  * One style's row on the Attributes grid, memoised.
  *
- * 313 rows x (fields + 2) cells is thousands of inputs; before this, every
- * search keystroke and every delete-gate toggle re-rendered all of them.
- * Every prop is primitive or identity-stable (the row object is replaced
- * only when patched; onSave/onDelete are the page's stable proxies;
- * `fields` is fetched-once state), so the shallow compare holds and a
- * keystroke re-renders nothing here at all.
+ * Read only. The grid is what a table is good for — a season's attributes
+ * side by side, sorted and filtered, 313 rows of it — and the typing happens
+ * in the style editor's Index Matrix section, which is the one place these
+ * fields are entered. The style name opens that editor.
+ *
+ * 313 rows x (fields + 2) cells, so the memo stays: every prop is primitive
+ * or identity-stable (the row object is replaced only when patched;
+ * onDelete is the page's stable proxy; `fields` is fetched-once state), so
+ * the shallow compare holds and a search keystroke re-renders nothing here
+ * at all.
  */
-const AttrRow = memo(function AttrRow({ r, fields, confirming, onSave,
+const AttrRow = memo(function AttrRow({ r, fields, confirming,
                                         onDelete, onAskDelete, onKeepIt }) {
   return (
     <tr>
@@ -73,34 +77,16 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming, onSave,
         <Link to={`/edit/${r.id}`}>{r.name}</Link>
         <span className="chk-code">{r.style_code}</span>
       </th>
-      {/* The S/M weight. The server grades the other sizes
-          from it on save, as the style editor does. */}
-      <td>
-        <input
-          className="mx-cell"
-          defaultValue={commaDecimal(roundFixed(r.weight_sm, 3))}
-          inputMode="decimal"
-          aria-label={`Weight S/M (kg) — ${r.name}`}
-          title="S/M, in kg. The other sizes are graded from it."
-          onBlur={(e) => {
-            // Shown rounded, so an untouched cell is not
-            // saved back as its own rounding.
-            if (e.target.value === commaDecimal(roundFixed(r.weight_sm, 3))) return;
-            onSave(r, 'weight_sm', pointDecimal(e.target.value));
-          }}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
-        />
+      {/* The S/M weight. The other three sizes are graded from it,
+          which is why it is entered where that grading lives. */}
+      <td className="mx-read num"
+        title="S/M, in kg. The other sizes are graded from it.">
+        {commaDecimal(roundFixed(r.weight_sm, 3))}
       </td>
       {fields.map((f) => (
-        <td key={f.key}>
-          <input
-            className="mx-cell"
-            defaultValue={r[f.key] ?? ''}
-            inputMode={f.numeric ? 'numeric' : undefined}
-            aria-label={`${f.label} — ${r.name}`}
-            onBlur={(e) => onSave(r, f.key, e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
-          />
+        <td key={f.key} className={`mx-read${f.numeric ? ' num' : ''}`}
+          title={f.label}>
+          {r[f.key] ?? ''}
         </td>
       ))}
 
@@ -233,7 +219,6 @@ export default function Matrix() {
   const [meta, setMeta] = useState(null);
   const [fields, setFields] = useState([]);
   const [steps, setSteps] = useState([]);
-  const [yarnCodes, setYarnCodes] = useState([]);
   const [colorwayTags, setColorwayTags] = useState([]);
   // The collection an import is being made into, or null. Held by name
   // rather than as a boolean: the dialog has to know which block it was
@@ -270,8 +255,10 @@ export default function Matrix() {
   const [colSort, setColSort] = useState(null);
   // Layout is the one the team opens the Matrix for — the sheet as it
   // will be read — so it is the first tab and the one you land on.
-  // Attributes is the filling-in job, reached by asking for it, in the
-  // tab bar or with ?tab=grid.
+  // Attributes is the same season as a table, for reading across styles
+  // rather than down one; it is reached by asking for it, in the tab bar
+  // or with ?tab=grid. Neither tab types an attribute: that is the style
+  // editor's Index Matrix section, one style at a time.
   const [tab, setTab] = useState(params.get('tab') === 'grid' ? 'grid' : 'layout');
   // What each card carries on the Layout tab — see BLOCKS_KEY above.
   const [blocks, setBlocks] = useState(readBlocks);
@@ -354,7 +341,6 @@ export default function Matrix() {
   }, []); // eslint-disable-line
   useEffect(() => { api.matrixFields().then(setFields).catch(() => setFields([])); }, []);
   useEffect(() => { api.checklistSteps().then(setSteps).catch(() => setSteps([])); }, []);
-  useEffect(() => { api.yarnCodes().then(setYarnCodes).catch(() => setYarnCodes([])); }, []);
   useEffect(() => {
     api.colorwayTags().then(setColorwayTags).catch(() => setColorwayTags([]));
   }, []);
@@ -486,8 +472,8 @@ export default function Matrix() {
   const columns = useMemo(
     () => [
       { key: 'name', label: 'Style' },
-      { key: 'weight_sm', label: 'Weight S/M (kg)' },
-      ...fields.map((f) => ({ key: f.key, label: f.label })),
+      { key: 'weight_sm', label: 'Weight S/M (kg)', numeric: true },
+      ...fields.map((f) => ({ key: f.key, label: f.label, numeric: f.numeric })),
     ],
     [fields],
   );
@@ -817,8 +803,8 @@ export default function Matrix() {
     }
   };
 
-  // The pen colour on a colourway name. Shown straight away, then confirmed,
-  // the same way an attribute cell is.
+  // The pen colour on a colourway name. Shown straight away, then confirmed
+  // by the server's echo.
   const markColour = async (style, colour, mark) => {
     const before = style.colorway_marks?.[colour] || '';
     const apply = (value) => setRows((prev) => prev.map((r) => {
@@ -1159,8 +1145,7 @@ export default function Matrix() {
 
   // One datalist payload for every card, rebuilt only when a list changes.
   const cardOptions = useMemo(
-    () => ({ yarn_codes: yarnCodes, colorway_tags: colorwayTags }),
-    [yarnCodes, colorwayTags]);
+    () => ({ colorway_tags: colorwayTags }), [colorwayTags]);
 
   /**
    * One drag-prop object per card, cached by row id and rebuilt only when
@@ -1570,8 +1555,13 @@ export default function Matrix() {
               <table className="chk-grid mx-grid">
                 <thead>
                   <tr>
+                    {/* A number's column is read down, so its heading sits
+                        over the digits; everything else reads from the left
+                        edge, where its value starts. */}
                     {columns.map((c) => (
-                      <th key={c.key} className={c.key === 'name' ? 'chk-style' : undefined}>
+                      <th key={c.key}
+                        className={c.key === 'name' ? 'chk-style'
+                          : (c.numeric ? 'mx-num' : undefined)}>
                         <span className="colf-head">
                           <span>{c.label}</span>
                           {headFilter(c)}
@@ -1588,7 +1578,6 @@ export default function Matrix() {
                       r={r}
                       fields={fields}
                       confirming={confirmDelete === r.id}
-                      onSave={proxies.onEdit}
                       onDelete={proxies.onDelete}
                       onAskDelete={setConfirmDelete}
                       onKeepIt={setConfirmDelete}
@@ -1600,12 +1589,14 @@ export default function Matrix() {
           </section>
         )}
 
-        {/* The sheet itself, editable. The cards are the ones that print,
-            so the arrangement and the attributes are judged in the shape they
-            will be read in rather than in a table that looks nothing like it. */}
-        {/* The datalists every card's inputs name. Once, here, instead of
-            a copy inside each of 300+ cards — identical ids collapsed in
-            the browser but the duplicate option nodes were real. */}
+        {/* The sheet itself. The cards are the ones that print, so the
+            arrangement is judged in the shape it will be read in rather than
+            in a table that looks nothing like it. What is editable here is
+            the arrangement and the colourways — the attributes are read. */}
+        {/* The datalist the colourway-tag field on every card names. Once,
+            here, instead of a copy inside each of 300+ cards — identical ids
+            collapsed in the browser but the duplicate option nodes were
+            real. */}
         {sheet === 'master' && tab === 'layout' && (
           Object.entries(cardOptions).map(([name, values]) => (
             <datalist key={name} id={`${name}-list`}>
@@ -1644,7 +1635,6 @@ export default function Matrix() {
                   view="matrix"
                   steps={blocks.checklist ? steps : []}
                   details={blocks.details}
-                  options={cardOptions}
                   onEdit={proxies.onEdit}
                   onChannel={proxies.onChannel}
                   // The colourway controls are the Editing switch. A

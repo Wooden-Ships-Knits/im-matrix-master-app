@@ -5083,5 +5083,63 @@ is(/<main className="page page-editor">/.test(editorSrc) && /<div className="edi
 is(/if \(seq === previewSeq\.current\) setLiveChain\(c\)/.test(editorSrc), true,
    'a preview that comes back after a newer one is dropped');
 
+console.log('\n-- the attributes have one home --');
+// 7 Dec 2026: "let's block edit attributes from layout and attributes. the
+// data entry for there is through the style editor page matrix section."
+// Both the ten rows at the foot of a card and the Attributes grid were
+// editable, so the same field had three homes and people typed into
+// whichever screen they were on.
+const attrBlock = cut(card, '{details && (', '</dl>');
+is(/<input|<select/.test(attrBlock), false,
+   'the card draws the attribute rows as text, not as fields');
+is(/onEdit/.test(attrBlock), false, 'and never calls onEdit from them');
+is(/sheet-attr-input|sheet-attr-suffix|dd\.editing|dd\.has-suffix/
+   .test(card + cssSrcEarly), false,
+   'nothing is left of the inputs, in the card or the stylesheet');
+// The read model stayed; what only the inputs read did not.
+is(/field: true|choices:|inputMode:|parse: pointDecimal/
+   .test(cut(card, 'export const ATTRIBUTES = [', 'const blank =')), false,
+   'ATTRIBUTES describes what to show, not how to type it');
+is(/inherited:|raw: blank\(raw\)/.test(cut(card, 'export const attributesOf', 'function SheetCard')),
+   false, 'and attributesOf returns only the value and its swatch');
+// The yarn datalist existed for the card's Yarn input alone.
+is(/yarn_codes/.test(auMx), false, 'the page stops fetching the yarn list for it');
+is(/options=\{cardOptions\}/.test(auMx), false, 'and stops handing cards an options prop');
+is(/options = \{\}/.test(card), false, 'which the card no longer takes');
+// The grid: same change, same reason.
+const gridRow = cut(auMx, 'const AttrRow = memo(', 'function SheetGrid');
+is(/<input/.test(gridRow), false, 'the Attributes grid draws text cells');
+is(/onSave/.test(gridRow), false, 'and has no save handler to call');
+is(/onSave=\{proxies\.onEdit\}/.test(auMx), false, 'nor is one passed to it');
+is(/\.mx-cell/.test(auMx + cssSrcEarly), false,
+   'and the editable-cell class is gone from both');
+is(/<Link to=\{`\/edit\/\$\{r\.id\}`\}>\{r\.name\}<\/Link>/.test(gridRow), true,
+   'the style name still opens the editor, which is where it is typed');
+// What onEdit is still for. Blocking the attributes must not have taken the
+// band, the highlight, NEED NEW PHOTO, the note or the colourway tag with it.
+for (const call of ["onEdit(s, 'matrix_band'", "onEdit(s, 'matrix_highlight'",
+                    // Both ends of NEED NEW PHOTO: one call each way, and a
+                    // pin on the key alone stayed green with one of them cut.
+                    "onEdit(s, 'needs_photo', 'false')",
+                    "onEdit(s, 'needs_photo', 'true')",
+                    "onEdit(s, 'notes', note)",
+                    "onEdit(s, 'colorway_tag', next)"]) {
+  is(card.includes(call), true, `the card still writes ${call}`);
+}
+
+// The section it points at, renamed on the same ask.
+is(/\{ key: 'measurements', label: 'Index Matrix', icon: Ruler \}/.test(editor), true,
+   "the style editor's Matrix section is called Index Matrix");
+// matrix_construction — the stitch pattern the sheet prints, not the knit
+// method — had no field in the editor at all, so blocking the card would
+// have left it with nowhere to be entered.
+const measure = fs.readFileSync('frontend/src/sections/MeasurementsSection.jsx', 'utf8');
+is(/value=\{form\.matrix_construction\}/.test(measure)
+   && /onChange=\{field\('matrix_construction'\)\}/.test(measure), true,
+   'the Index Matrix section is where the Matrix construction is typed');
+is(/"matrix_construction",/.test(cut(repoPy, '_OPTION_COLS = (', 'def add_meta')), true,
+   'and the server offers what is already in use as suggestions');
+
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

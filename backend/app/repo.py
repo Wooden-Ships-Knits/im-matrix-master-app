@@ -2432,6 +2432,9 @@ _OPTION_COLS = (
     # gauge is the style-code digit (ALIAS above)
     "gauge_detail", "gauge", "tension", "total_ends",
     "composition_care", "color_sequence",
+    # matrix_construction is the stitch pattern the Matrix sheet prints — a
+    # different column from "construction", which is the knit method.
+    "matrix_construction",
     "based_body", "print_placement", "bottom_type",
     "bottom_rib", "similar_style_past", "distressed",
     "sleeve_category", "sleeve_length", "length_category",
@@ -2645,8 +2648,10 @@ MATRIX_FIELDS = [
     {"key": "sleeve_category", "label": "Sleeve category"},
     {"key": "sleeve_length", "label": "Sleeve length"},
     # A closed list, unlike Yarn: these four are the whole vocabulary, and
-    # each has a colour on the sheet. Defined here so the field, its choices
-    # and the sheet all read from one place.
+    # each has a colour on the sheet. Nothing reads `choices` since the grid
+    # stopped being editable (caveats §22) — the editor's own field offers
+    # what is already in use — but this is where the vocabulary is written
+    # down, and it is what a closed field here would read.
     {"key": "length_category", "label": "Length category",
      "choices": ["Cropped", "Super Cropped", "Biasa", "Long"]},
     # An override on the ends count, not a second copy of it: left empty the
