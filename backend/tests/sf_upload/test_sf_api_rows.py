@@ -2,7 +2,7 @@
 import json
 
 import pandas as pd
-from test_build import product, sample_rows, status, write_im
+from test_im2sf_build import product, sample_rows, status, write_im
 
 
 def url(d):

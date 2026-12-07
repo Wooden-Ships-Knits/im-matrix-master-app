@@ -1,6 +1,6 @@
 """/api/sf: the upload (spec §5) and the hold's API layer (spec §6 layer 1, §11)."""
 from im2sf import batch as B
-from test_build import product, sample_rows, status, write_im
+from test_im2sf_build import product, sample_rows, status, write_im
 
 from app import im2sf_worker as W
 from app import sf_jobs

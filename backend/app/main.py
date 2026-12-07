@@ -6,6 +6,7 @@ tables lives in repo.py.
 """
 import logging
 import re
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,9 +17,11 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import photos
+from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import checklist, colors, matrix, meta, reports, sales, sf_upload, styles, uploads
+from .routers import (checklist, colors, costing, matrix, meta, release_plan, reports, sales,
+                      sf_upload, spec, styles, uploads)
 from .settings import settings
 
 log = logging.getLogger("im_master")
@@ -28,7 +31,12 @@ log = logging.getLogger("im_master")
 async def lifespan(app: FastAPI):
     pool.open()
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
+    # The release plan's own timer (release_plan/auto.py), so the Blast
+    # Planner's copy is never older than RELEASE_PLAN_SYNC_MINUTES.
+    stop = threading.Event()
+    release_plan_auto.start(stop)
     yield
+    stop.set()
     pool.close()
 
 
@@ -51,9 +59,12 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):
-    # A detail that is already a dict ({error, code}) goes out as it is: the
+    # A detail that is already shaped ({error, code}) goes out as it is: the
     # Salesforce upload's page acts on the code (uploads_off, job_running).
-    content = exc.detail if isinstance(exc.detail, dict) else {"error": exc.detail}
+    # Anything else is wrapped, dicts included: the release plan's v1 API
+    # raises {code, message} and answers {"error": {code, message}}.
+    shaped = isinstance(exc.detail, dict) and "error" in exc.detail
+    content = exc.detail if shaped else {"error": exc.detail}
     return JSONResponse(status_code=exc.status_code, content=content)
 
 
@@ -76,6 +87,9 @@ app.include_router(matrix.router)
 app.include_router(colors.router)
 app.include_router(uploads.router)
 app.include_router(sf_upload.router)
+app.include_router(release_plan.router)
+app.include_router(costing.router)
+app.include_router(spec.router)
 
 
 # Two ways in, and only two. Signing in cannot need a token, or there would
@@ -117,12 +131,24 @@ async def guard_api(request: Request, call_next):
         role = read(token)
         if role is None:
             # A standing token reads, and does not write however it asks.
+            # /api/v1 is for other systems, and answers in the shape they
+            # were promised (docs/release-plan-api.md); the rest of /api
+            # keeps the plain one the React client reads.
+            v1 = path.startswith("/api/v1/")
             if reader(token) is None:
+                if v1:
+                    return JSONResponse({"error": {"code": "unauthorized",
+                                                   "message": "A valid token is required."}},
+                                        status_code=401)
                 return JSONResponse(
                     {"error": "Sign in to make changes" if writing
                               else "Sign in to read this"},
                     status_code=401)
             if writing:
+                if v1:
+                    return JSONResponse({"error": {"code": "forbidden",
+                                                   "message": "This token may only read."}},
+                                        status_code=403)
                 return JSONResponse(
                     {"error": "This token may only read"}, status_code=403)
         elif writing and role != OPERATOR:
@@ -153,8 +179,10 @@ if photos.on_gcs():
         # the bucket, the row pointed at them, and this said no.
         #
         # Checked rather than trusted: no dot-dot, no leading slash,
-        # nothing but the characters a slug is made of.
-        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*",
+        # nothing but the characters a slug is made of — and "+", which
+        # joins the styles of a photo of several, the release plan's
+        # doubles (s27/doubles/kate-…+mini-daisy-…-m0117-….jpg).
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*(/[a-z0-9][a-z0-9._+-]*)*",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")
         return RedirectResponse(photos.link(name), status_code=307)

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))   # the test modules import each other (test_batch, test_build)
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # the test modules import each other (test_batch, test_im2sf_build)
 
 
 def pytest_configure(config):

@@ -202,6 +202,24 @@ export default function BomSection({ form, update, meta }) {
               Remove
             </button>
 
+            {/* The colour the garment is shown in — the one above the thin
+                black rule on the Matrix card. Said here because the editor
+                draws the colours as a flat list with no rules in it, so
+                nothing else on this screen tells you which one it is.
+
+                A label, not a control: the band is set by dragging the row
+                on the card, and there is one place to do that. Faded for
+                the same reason — it is here to be found when looked for,
+                not to compete with the name beside it. */}
+            {cw.zone === 'sample' && (
+              <span className="cw-rep"
+                title={'The colour this garment is shown in — above the'
+                  + ' black rule on the Matrix card. Drag the row there to'
+                  + ' change it.'}>
+                Rep Sample
+              </span>
+            )}
+
             {/* This colour's own channel. A garment sold on both can still
                 have one colour that only ever goes to wholesale, which is
                 what the pink pens on the Matrix card mean — and until now

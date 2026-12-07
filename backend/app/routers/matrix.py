@@ -119,12 +119,16 @@ def add_colorway(style_id: int, payload: dict = Body(...)):
 
 @router.post("/{style_id}/colorways/arrange")
 def arrange_colorways(style_id: int, payload: dict = Body(...)):
-    """Place this style's colourways: band and order, the whole list at once."""
+    """Place this style's colourways: band and order, the whole list at once.
+
+    Comes back with `channels`: the colours that crossed the red rule and
+    what each one sells on now. Empty on a move that stayed one side of it.
+    """
     items = payload.get("colorways")
     if not isinstance(items, list):
         raise HTTPException(400, "colorways must be a list")
     try:
-        return {"moved": repo.arrange_colorways(style_id, items)}
+        return repo.arrange_colorways(style_id, items)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 

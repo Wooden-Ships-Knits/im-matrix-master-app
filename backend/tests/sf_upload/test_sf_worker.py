@@ -2,7 +2,7 @@
 import threading
 
 import pytest
-from test_build import season_file
+from test_im2sf_build import season_file
 
 from im2sf import batch as B
 from im2sf import salesforce as S

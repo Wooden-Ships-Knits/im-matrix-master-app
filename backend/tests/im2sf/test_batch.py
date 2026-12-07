@@ -17,7 +17,7 @@ from im2sf import salesforce as S
 from im2sf.__main__ import main
 from im2sf.edits import EditError, index_products
 from im2sf.upload import UploadLog
-from test_build import label, product, sample_rows, season_file, status, write_im
+from test_im2sf_build import label, product, sample_rows, season_file, status, write_im
 from test_upload import FakeSF
 
 STANDARD_BOOK = {"Id": "01s90000000I8B4AAK", "Name": "Standard Price Book", "IsActive": True, "IsStandard": True}
@@ -1527,7 +1527,7 @@ def test_created_by_is_recorded_and_upload_without_input_dir_ignores_input(env):
 
 def with_sample_list(env, colours=(("FALL", "BOO CREW CHUNKY", "YST BLACK", ["YST BLACK"]),)):
     """The season's sample list next to the batches, as the dashboard stores it."""
-    from test_build import sample_list
+    from test_im2sf_build import sample_list
     folder = env["out"] / "F27"
     folder.mkdir(parents=True, exist_ok=True)
     return sample_list(folder, list(colours), "daftar_sample.json")
@@ -1568,7 +1568,7 @@ def test_main_upload_sends_no_samples_and_the_sample_upload_only_samples(env):
 def held_by(env, bad_style, bad_color, colours):
     """A batch held by one bad S/M product (two prices for one NAME), with a sample list."""
     with_sample_list(env, colours)
-    from test_build import set_yarns
+    from test_im2sf_build import set_yarns
     rows = sample_rows()
     rows[:0] = [product(bad_style, "S/M", bad_color, number=105, price=99, whs="BOTH"),
                 status(bad_style, "S/M", "BOTH WHS", number=105)]
@@ -1653,7 +1653,7 @@ BOO_SAMPLE, ALIANA_SAMPLE = "K59Y2JW012-BLACK-S/M-S", "ALIANA CARDI COTTON-BLACK
 
 def two_groups(env):
     """A clean batch with one sample in FALL SAMPLE (BOO) and one in ESSENTIALS SAMPLE (ALIANA)."""
-    from test_build import set_yarns
+    from test_im2sf_build import set_yarns
     with_sample_list(env, TWO_GROUPS)
     rows = sample_rows()
     set_yarns(rows, "ALIANA CARDI COTTON", "BLACK", ["YCA BLACK - 1"])
@@ -1741,7 +1741,7 @@ def test_a_collection_choice_is_only_for_the_samples(env):
 def split_batch(env, bad=False):
     """A batch whose samples are ALIANA (ESSENTIALS COTTON), BRYCE (ESSENTIALS GRASSY) and JACK (FALL).
     ``bad``: ALIANA BLACK S/M has two prices, so its product has a BERAT finding."""
-    from test_build import ESSENTIALS_SPLIT_SAMPLES, essentials_split_rows, essentials_split_season
+    from test_im2sf_build import ESSENTIALS_SPLIT_SAMPLES, essentials_split_rows, essentials_split_season
     env["season"] = essentials_split_season(env["tmp"])
     with_sample_list(env, ESSENTIALS_SPLIT_SAMPLES)
     rows = essentials_split_rows()
@@ -1782,7 +1782,7 @@ def test_a_held_essentials_family_does_not_hold_the_other_one(env):
 
 
 def test_swatch_batches_live_apart_and_a_wip_season_is_not_uploaded(env):
-    from test_build import swatch_season
+    from test_im2sf_build import swatch_season
     d = B.create_batch(swatch_season(env["tmp"]), "sandbox", env["connect"], input_path=env["im"],
                        output_root=env["out"], now=datetime(2026, 11, 16, 10, 0))
     assert d.parent.name == "F27 SWATCH"
@@ -1796,7 +1796,7 @@ def test_swatch_batches_live_apart_and_a_wip_season_is_not_uploaded(env):
 
 def test_a_wip_season_can_only_be_tried_on_sandbox(env):
     """WIP (swatches, 16 Nov 2026): no real upload, but a sandbox trial; the batch keeps its status."""
-    from test_build import swatch_season
+    from test_im2sf_build import swatch_season
     d = B.create_batch(swatch_season(env["tmp"]), "sandbox", env["connect"], input_path=env["im"],
                        output_root=env["out"], now=datetime(2026, 11, 16, 10, 0))
     assert B.read_meta(d)["status"] == B.SIAP

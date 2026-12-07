@@ -474,7 +474,7 @@ is(/view === 'salesforce' \? <SfUpload seasons=\{meta\?\.seasons \|\| \[\]\} \/>
   'the Salesforce view replaces the style list, under the same header');
 const app = read('frontend/src/App.jsx');
 is([(app.match(/lazyPage\(\(\) => import\(/g) || []).length, (app.match(/<ChunkBoundary>/g) || []).length],
-  [9, 2], 'still nine lazy pages and two chunk boundaries');
+  [12, 2], 'still twelve lazy pages and two chunk boundaries');
 
 is(/\.browse-views \.card-title\.tab\.on \{ color: #fff; border-bottom-color: var\(--green-deep\); \}/
   .test(read('frontend/src/styles.css')), true, 'drawn light on the dark band, like the Matrix bar\u2019s tabs');

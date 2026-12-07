@@ -6,7 +6,9 @@
  * style, in every season — so the style carries its own factor.
  *
  * Shared because S/M is entered on the Matrix screen and the graded sizes are
- * shown on the Yarn screen; both need the same arithmetic.
+ * shown on the Yarn screen; both need the same arithmetic. The Costing input
+ * card grades the pre-component weight (pre_wt_kg) the same way: the sheet's
+ * PRE COMPONENT WT column follows the same ratios on 99% of its rows.
  */
 export const SIZE_ORDER = ['X/S', 'S/M', 'M/L', 'X/L'];
 
@@ -27,24 +29,52 @@ export function orderSizes(sizes, order = SIZE_ORDER) {
  * Only ever called from an edit, never on load — some styles were adjusted by
  * hand in the sheet and recomputing them on open would quietly change them.
  */
-export function regradeSizes(sizes, smValue, factor) {
+export function regradeSizes(sizes, smValue, factor, key = 'weight_kg') {
   return sizes.map((x) => {
-    if (x.size === 'S/M') return { ...x, weight_kg: smValue };
-    if (smValue === '' || smValue == null) return { ...x, weight_kg: '' };
+    if (x.size === 'S/M') return { ...x, [key]: smValue };
+    if (smValue === '' || smValue == null) return { ...x, [key]: '' };
     const k = gradeOf(x.size, factor);
     if (!k) return x;
-    return { ...x, weight_kg: Number((Number(smValue) * k).toFixed(5)) };
+    return { ...x, [key]: Number((Number(smValue) * k).toFixed(5)) };
   });
 }
 
-/** True when a stored weight does not follow the ratios — a hand adjustment. */
-export function offRatio(sizes, factor) {
+/**
+ * Pieces per box follow S/M too: two more in an X/S box, two fewer in M/L,
+ * four fewer in X/L. Measured on the IM MASTER (4 Dec 2026, 1,443 styles):
+ * 89%, 93% and 92% of rows. The rest are heavy pieces packed by hand, so a
+ * size that does not follow is kept as typed until S/M is changed again.
+ */
+export const PCS_STEP = { 'X/S': 2, 'S/M': 0, 'M/L': -2, 'X/L': -4 };
+
+export function regradePcs(sizes, smPcs) {
+  return sizes.map((x) => {
+    if (x.size === 'S/M') return { ...x, pcs_per_box: smPcs };
+    if (smPcs === '' || smPcs == null) return { ...x, pcs_per_box: '' };
+    const step = PCS_STEP[x.size];
+    if (step == null) return x;
+    return { ...x, pcs_per_box: Math.max(1, Math.round(Number(smPcs)) + step) };
+  });
+}
+
+/** True when a size's pieces per box do not follow S/M — packed by hand. */
+export function offPcs(sizes) {
   const sm = sizes.find((x) => x.size === 'S/M');
-  const w = sm && sm.weight_kg !== '' && sm.weight_kg != null ? Number(sm.weight_kg) : null;
+  const n = sm && sm.pcs_per_box !== '' && sm.pcs_per_box != null ? Number(sm.pcs_per_box) : null;
+  if (n == null) return false;
+  return sizes.some((x) => x.size !== 'S/M' && PCS_STEP[x.size] != null
+    && x.pcs_per_box !== '' && x.pcs_per_box != null
+    && Number(x.pcs_per_box) !== Math.max(1, n + PCS_STEP[x.size]));
+}
+
+/** True when a stored weight does not follow the ratios — a hand adjustment. */
+export function offRatio(sizes, factor, key = 'weight_kg') {
+  const sm = sizes.find((x) => x.size === 'S/M');
+  const w = sm && sm[key] !== '' && sm[key] != null ? Number(sm[key]) : null;
   if (w == null) return false;
   return sizes.some((x) => {
     const k = gradeOf(x.size, factor);
-    if (!k || x.size === 'S/M' || x.weight_kg === '' || x.weight_kg == null) return false;
-    return Math.abs(Number(x.weight_kg) - w * k) > 0.0005;
+    if (!k || x.size === 'S/M' || x[key] === '' || x[key] == null) return false;
+    return Math.abs(Number(x[key]) - w * k) > 0.0005;
   });
 }

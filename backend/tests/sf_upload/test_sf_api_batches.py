@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from im2sf import batch as B
-from test_build import season_file
+from test_im2sf_build import season_file
 
 from app.auth import require_operator
 from app.main import app

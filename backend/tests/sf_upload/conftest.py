@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "im2sf"))   # th
 from im2sf import batch as B  # noqa: E402
 from im2sf import salesforce as S  # noqa: E402
 from test_batch import BatchSF  # noqa: E402
-from test_build import sample_list, sample_rows, season_file, write_im  # noqa: E402
+from test_im2sf_build import sample_list, sample_rows, season_file, write_im  # noqa: E402
 
 from app import db  # noqa: E402
 from app.settings import settings  # noqa: E402

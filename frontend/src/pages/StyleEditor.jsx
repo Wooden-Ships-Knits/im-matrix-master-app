@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Search, Camera, Shirt, Box, BadgeDollarSign, PackageOpen, Truck, Ruler, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, SwatchBook } from 'lucide-react';
+import { Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Ruler, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { cascadeChannel, channelOf } from '../channel.js';
 import { readSeason } from '../season.js';
@@ -11,6 +11,8 @@ import {
 import BomSection from '../sections/BomSection.jsx';
 import YarnSection from '../sections/YarnSection.jsx';
 import PricingSection from '../sections/PricingSection.jsx';
+import CostingSection from '../sections/CostingSection.jsx';
+import CostingInput from '../sections/CostingInput.jsx';
 import PackagingSection from '../sections/PackagingSection.jsx';
 import ShippingSection from '../sections/ShippingSection.jsx';
 import MeasurementsSection from '../sections/MeasurementsSection.jsx';
@@ -20,15 +22,18 @@ import StyleJump from '../sections/StyleJump.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import NameHistory from '../sections/NameHistory.jsx';
 
+// In the order a cost is built: what the garment is, what it is made of,
+// how long it takes, how it is packed and shipped — then what it all costs,
+// and last the price, with the margin that cost leaves beside it.
 const SECTIONS = [
   { key: 'measurements', label: 'Matrix', icon: Ruler },
   { key: 'bom', label: 'BOM', icon: Box },
   { key: 'yarn', label: 'Yarn', icon: Shirt },
   { key: 'operations', label: 'Operations', icon: Timer },
-  { key: 'pricing', label: 'Pricing', icon: BadgeDollarSign },
   { key: 'packaging', label: 'Packaging', icon: PackageOpen },
   { key: 'shipping', label: 'Shipping', icon: Truck },
-  
+  { key: 'costing', label: 'Costing', icon: Calculator },
+  { key: 'pricing', label: 'Pricing', icon: BadgeDollarSign },
 ];
 
 // Yarn colours are named, never given a value: "YCA BREAKER WHITE - 658" says
@@ -66,6 +71,10 @@ function swatchFor(name) {
 const emptyForm = (season = '') => ({
   name: '', sku_code: '', status: 'active', content_code: '', style_number: '',
   gauge_code: '', material: '', admin_pct: '', knit_minutes_dev: '',
+  // The other cost inputs the Costing input card types: the PROD-line
+  // minutes (S25 is costed on them), and the take-home price of a style
+  // finished at home.
+  knit_minutes_prod: '', finishing_home_price_idr: '',
   xs_weight_factor: 0.9, whs_channel: '', finishing_location: '',
   // what the garment is — collected on the Matrix screen
   based_body: '', print_placement: '', bottom_type: '', bottom_rib: '',
@@ -113,6 +122,10 @@ function toForm(s) {
   f.sell_000 = !!s.sell_000;
   f.sizes = (s.sizes || []).map((x) => ({
     size: x.size, weight_kg: x.weight_kg ?? '', pcs_per_box: x.pcs_per_box ?? '',
+    // The weight the yarn is costed on (the IM's PRE COMPONENT WT). The
+    // finished weight above is the Matrix's; the two differ by a style's
+    // buttons and trims.
+    pre_wt_kg: x.pre_wt_kg ?? '',
   }));
   f.colorways = (s.colorways || []).map((cw) => ({
     name: cw.name,
@@ -124,6 +137,10 @@ function toForm(s) {
     // upload route sets it and save_style carries it, so nothing the form
     // sends can change it. It is in the form only so the pane can draw it.
     photo_url: cw.photo_url ?? '',
+    // Which band of the Matrix card this colour sits in. Read-only too:
+    // the band is set by dragging the row on the card, and save_style
+    // carries it over. Here so the BOM section can mark the sample colour.
+    zone: cw.zone ?? 'main',
     sub_to: cw.sub_to ?? '',
     sub_reason: cw.sub_reason ?? '',
     subbed_on: cw.subbed_on ?? '',
@@ -133,6 +150,7 @@ function toForm(s) {
   }));
   f.operations = (s.operations || []).map((o) => ({
     code: o.code, name: o.name, default_minutes: o.default_minutes,
+    applies_by_default: !!o.applies_by_default,
     minutes: o.minutes ?? '',
   }));
   f.measurements = (s.measurements || []).map((m) => ({
@@ -154,6 +172,9 @@ export default function StyleEditor() {
   // Where to go once the discard is confirmed, or false when not asking.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [costing, setCosting] = useState([]);
+  // v_style_costing for this style (migration 0039): undefined while it
+  // loads, null for a style not saved yet.
+  const [chain, setChain] = useState(undefined);
   const [preview, setPreview] = useState('');
 
   // NEED NEW PHOTO on the garment's own picture — raised here and on the
@@ -236,7 +257,7 @@ export default function StyleEditor() {
   }, []); // eslint-disable-line
 
   useEffect(() => {
-    if (!id) return undefined;
+    if (!id) { setChain(null); return undefined; }
     setLoading(true);
     // Without this, jumping style-to-style can hydrate the form with the
     // PREVIOUS style's slower response — and Save would then write that
@@ -252,6 +273,8 @@ export default function StyleEditor() {
         setLoading(false);
         api.costing(id).then((c) => { if (live) setCosting(c); })
           .catch(() => { if (live) setCosting([]); });
+        api.costingStyle(id).then((c) => { if (live) setChain(c); })
+          .catch(() => { if (live) setChain(null); });
         loadNames(id);
       })
       .catch((e) => {
@@ -265,13 +288,39 @@ export default function StyleEditor() {
   const update = (patch) => setForm((f) => ({ ...f, ...patch }));
   const field = (k) => (v) => update({ [k]: v });
 
+  // While the form has unsaved changes and the costing is on screen, what
+  // Costing and Pricing show is a preview of those changes: the server runs
+  // the save and rolls it back (costing.preview), so the figures are the
+  // ones Save would leave. Asked for a moment after typing stops, and only
+  // the newest answer is drawn.
+  const [liveChain, setLiveChain] = useState(null);
+  const previewSeq = useRef(0);
+  const costingOnScreen = section === 'costing' || section === 'pricing';
+  // The input card is the Costing tab's; Pricing shows the margin it leads to.
+  const costingCard = section === 'costing';
+  useEffect(() => {
+    if (!id || !dirty || !costingOnScreen) {
+      previewSeq.current += 1;
+      setLiveChain(null);
+      return undefined;
+    }
+    const seq = ++previewSeq.current;
+    const t = setTimeout(() => {
+      api.costingPreview(id, form)
+        .then((c) => { if (seq === previewSeq.current) setLiveChain(c); })
+        .catch(() => {});   // a half-typed form can fail; the last good one stays
+    }, 400);
+    return () => clearTimeout(t);
+  }, [form, id, dirty, costingOnScreen]); // eslint-disable-line
+  const shownChain = liveChain || chain;
+
   /* ---- top-panel helpers ---- */
 
   const toggleSize = (size) => (checked) => {
     setForm((f) => {
       const order = meta?.sizes || [];
       const sizes = checked
-        ? [...f.sizes, { size, weight_kg: '', pcs_per_box: '' }]
+        ? [...f.sizes, { size, weight_kg: '', pcs_per_box: '', pre_wt_kg: '' }]
             .sort((a, b) => order.indexOf(a.size) - order.indexOf(b.size))
         : f.sizes.filter((x) => x.size !== size);
       return { ...f, sizes };
@@ -427,6 +476,7 @@ export default function StyleEditor() {
       readShotWanted(saved);
       loadNames(saved.id);
       api.costing(saved.id).then(setCosting).catch(() => setCosting([]));
+      api.costingStyle(saved.id).then(setChain).catch(() => setChain(null));
       showToast(asDraft ? 'Draft saved' : 'Style saved');
       if (!id) navigate(`/edit/${saved.id}`, { replace: true });
       return true;
@@ -504,10 +554,10 @@ export default function StyleEditor() {
     });
   };
 
-  const sectionProps = { form, update, meta, costing };
+  const sectionProps = { form, update, meta, costing, chain: shownChain };
   const Body = {
     bom: BomSection, yarn: YarnSection, operations: OperationsSection,
-    pricing: PricingSection, packaging: PackagingSection,
+    pricing: PricingSection, costing: CostingSection, packaging: PackagingSection,
     shipping: ShippingSection, measurements: MeasurementsSection,
   }[section];
 
@@ -583,9 +633,9 @@ export default function StyleEditor() {
         </div>
       </header>
 
-      <main className="page">
+      <main className="page page-editor">
         {loading ? <div className="spinner" aria-label="Loading style" /> : (
-          <>
+          <div className="editor-layout">
             <div className="editor-grid">
               {/* ---------- Left: style identity ---------- */}
               <section className="card card-pad style-panel">
@@ -908,7 +958,8 @@ export default function StyleEditor() {
                 </div>
               </section>
 
-              {/* ---------- Right: section picker ---------- */}
+              {/* ---------- Right: section picker, and the costing input ---------- */}
+              <div className="editor-side">
               <section className="card card-pad">
                 <h2 className="card-title">Select Section</h2>
                 <div className="tiles" style={{ marginTop: 16 }} role="tablist" aria-label="Style sections">
@@ -923,6 +974,15 @@ export default function StyleEditor() {
                   ))}
                 </div>
               </section>
+              {/* The few figures the cost is built from, under the tiles:
+                  typed here, the breakdown in the Costing section follows. */}
+              {costingCard && (
+                <section className="card card-pad costing-input-card">
+                  <CostingInput form={form} update={update} meta={meta} chain={shownChain}
+                    live={!!liveChain} dirty={dirty} onSection={setSection} />
+                </section>
+              )}
+              </div>
             </div>
 
             {/* ---------- Bottom: dynamic editor ---------- */}
@@ -937,7 +997,7 @@ export default function StyleEditor() {
                 <Body {...sectionProps} />
               </div>
             </section>
-          </>
+          </div>
         )}
       </main>
 

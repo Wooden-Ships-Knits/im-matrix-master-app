@@ -1,4 +1,4 @@
 -r requirements.txt
 pytest==8.4.2
-# FastAPI's TestClient (tests/sf_upload)
+# FastAPI's TestClient
 httpx==0.28.1
