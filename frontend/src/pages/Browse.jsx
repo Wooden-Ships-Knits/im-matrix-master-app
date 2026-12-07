@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CirclePlus, Play, Pencil, Trash2, Download, ClipboardList, Ruler, ListChecks, Palette, SwatchBook } from 'lucide-react';
+import { CirclePlus, Play, Pencil, Trash2, Download, ClipboardList, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { Field, Combo, ConfirmDialog, useToast } from '../components/ui.jsx';
 import { useSeason, writeSeason, readSeason, applySeasonTheme } from '../season.js';
@@ -104,8 +104,7 @@ export default function Browse({ readOnly = false }) {
               that is one click in. The routes all still work; uncomment
               to put them back.
           {!readOnly && (<>
-            <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
-            <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
+              <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
             <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
             <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
             <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>

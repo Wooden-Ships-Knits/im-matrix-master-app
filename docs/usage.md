@@ -47,7 +47,7 @@ Then the boards:
 
 | | |
 |---|---|
-| **Matrices** | Master · SY-AV · Pricing · 000-AV · Shoot · Sales Historical |
+| **Matrices** | Master · SY-AV · Pricing · 000-AV · Shoot · Sales Historical · Playground |
 | **Colour** | Color Board — a **separate app**, at color-board.pt-infashion.com |
 | **Indexes** | Browse |
 
@@ -64,6 +64,42 @@ Some screens have no card on the front door — Add, Design, Checklist and
 Report are hidden while the rebuild is being shown one screen at a time.
 They all still work if you type the address, and the top band of every
 other page still links to them.
+
+**There is no Matrix link in the top band any more.** Come to it from the
+front door, or — better — from the style itself: open a style and press
+**Show in Matrix**. That lands on the right season, the right collection
+and the right card. The band link did none of that; it dropped you
+wherever the Matrix had been left, with nothing selected.
+
+### The playground
+
+Its own card in **Matrices**, last in the row. It was a panel above the
+Matrix sheets until 7 Dec 2026, open or closed on every tab, sitting
+between you and the sheet you came for. It is a board of its own now — the
+one in that row that is not a sheet, which is what its drawing of loose
+cards says.
+
+**Under the board is the season's Matrix Master layout** — every style on
+the sheet, grouped by collection and in the sheet's own order. Drag one up
+onto the board, or just press it. A style already up is greyed where it
+sits. Fold the layout away with the **Matrix Master** heading when the
+board is what you want to look at.
+
+Or search a style — any season, not just the one you are in — and click it
+to put a card on the board. Drag the cards into whatever arrangement you
+want. **S / M / L** sets how big they are drawn. The **×** on a card takes
+it off the board, and **Clear** empties it. Double-click a card to open the
+style.
+
+**Nothing on the board changes anything.** Moving a card here does not move
+it on a sheet, does not renumber anything and does not touch the style. That
+is the point — it is where an arrangement gets worked out before it goes on
+a sheet.
+
+**It is kept in your browser, not on the server.** It is still there after a
+reload and after closing the laptop. It is **yours alone** — a colleague
+opening the playground sees their own empty board, and clearing your browser
+data clears it. One board per season. It does not print.
 
 ---
 
@@ -82,6 +118,13 @@ The same bar on every sheet. Left to right along the second line:
   *Attributes*, *Editing*. Turn **Editing** off and the sheet is a sheet:
   no pens, no remove buttons, nothing to knock. That is how to show it to
   somebody who should not be changing it.
+
+  **Attributes** has a caret beside it. Open it and tick only the rows you
+  want — gauge alone, or ply and yarn — and every card drops the rest. The
+  caret then shows how many of the ten are on. **All** puts them back,
+  **None** empties the block, and the choice is remembered in this browser
+  and carried through to **Print**, where the page fits more rows of cards
+  because each card is shorter.
 - **the availability switch** — *Only the ones still to shoot* on Shoot,
   *Show colours with no channel recorded* on SY-AV and 000-AV.
 - **the yarn chips** — `COTTON` `MERCER` `GRASSY`. None lit means all of
@@ -120,16 +163,81 @@ On each card, from the top:
 | | |
 |---|---|
 | the number | the style's place in the block |
-| **band**, with a star | click the bar to band the style, click again for the next colour, again to clear |
-| **highlight** | click the bar under it to highlight, again for the next colour |
+| **band**, with a star | click the bar to band the style, click again for the next colour, again to clear. **Hover a banded bar and a popup says what that band means this season** |
+| **highlight** | click the bar under it to highlight, again for the next colour. **Hover it for what that colour means this season** |
 | **NEED NEW PHOTO** | a flag you set, for a garment that has to be reshot. This one is the garment's own photograph — to flag one COLOUR, open the style and use the button above the picture |
 | **two circles** | whether this garment sold on **SY** and on **WHS 000** — see §8 |
 | the photograph | click to see it large, double-click to open the style, hover for **Add / Replace photo** |
+
+### Getting from a style to a sheet
+
+In the style editor, under the photograph, **Show in Matrix** asks which
+one: **Matrix Master**, **Pricing Matrix**, **SY-AV Matrix**, **000-AV
+Matrix** or **Shoot**. Pick one and it opens at that style — right season,
+right collection, scrolled to the card.
+
+A sheet the style has no row on is not in the list. A style sold 000-only
+has no **SY-AV Matrix** to go to, so it is not offered one; the same the
+other way round. The menu asks it the way the sheet does: the colour's own
+warehouse decides, and a style that sells only one way lends that channel
+to a colour nobody has filled in.
+
+So a style sold both ways whose colours have no warehouse recorded is
+offered neither availability sheet — those colours are not on either sheet
+until **Show colours with no warehouse recorded** is ticked there. The
+sheet can be wider than the menu, never narrower.
+
+**Matrix Master**, **Pricing Matrix** and **Shoot** are always offered:
+they carry every style. A style already photographed is still not among
+the cards on Shoot, which is itself the answer.
+
+Unsaved work still stops you first, whichever sheet you pick — the sheets
+read the database, so leaving without saving would open one that does not
+have your change on it.
 | **EXACT REPEAT** or **NEW** | whether this product ran in an earlier season |
 | **TAG: C1** | how this style's colourways are named — `C1`, `C1/C2`, `C1 STRIPE` |
 | the colourways | each in the pen its own history gives it — see below |
-| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section |
+| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section, and narrowed to a few by the caret beside **Attributes** |
 | the checklist chips | IM, IM-P, Y%, P, S … — hover one for what it is |
+
+### Hover any mark and the key comes to you
+
+You do not have to open the **Legend** and find the row. Put the pointer on
+a mark and that row appears under it — the same chip, the same words,
+because it is the same row.
+
+It works on everything the Legend explains:
+
+| hover | and you get |
+|---|---|
+| the **number** | 000 only · SY only · Both channels |
+| a **circle** above the photo | what it says about last season — and, on a ringed one, the ring's own line as well |
+| a **colourway name** | the pen it is written in, and the yellow background if it has one |
+| the **band** or the **highlight** | what your team decided it means this season — see below |
+
+### What the hand marks mean
+
+Everything above is worked out from the data, so its meaning is fixed and
+written into the app. Five marks are not: the **band**, the **star** on it,
+and the three **highlight** colours. Those mean whatever the team decided
+this season — and until somebody writes it down, only the person who marked
+the card can read it.
+
+So write it down. Open the **Legend**, and at the foot is **Marked by
+hand**: one box per mark. Type what it means this season and click away.
+From then on, hovering that mark on any card shows your words.
+
+Three things to know:
+
+- **It is per season.** Purple in FALL 26 is not purple in FALL 27. Each
+  season is written separately, and starts blank.
+- **Everybody sees it.** It is saved on the server, not in your browser,
+  so what you write is what the team reads.
+- **Turn the Editing switch off** and the boxes become plain text — the
+  Legend is a key again, not a form.
+
+Hover a mark nobody has explained and the popup says so, rather than
+showing nothing. That is the gap made visible, not a fault.
 
 **The pens on a colourway name are not chosen, they are worked out.** Two
 facts crossed, straight off the workbook's own key:
@@ -166,6 +274,14 @@ editor if that is what you meant.
 Moving a colour **between the sample band and the list below it** changes
 nothing: both are above the red rule, so the colour has not changed sides.
 Nothing else on the card moves either — only the colour you dragged.
+
+**Both rules run straight across a row of cards**, so the sheet can be read
+by running an eye along them. A card whose name takes a third line, or
+whose colourway name wraps, or that has two sample colours, would otherwise
+sit its rule 16px below its neighbour's. The slack is taken under the name
+and above the rule. Move a card and the rules re-level, for the row it
+leaves and the row it lands in — and again when the window is resized and
+the cards rewrap into different rows.
 
 The style editor's **BOM** section lists the colours flat, with no rules in
 it, so the one above the black rule is marked **Rep Sample** at the end of
@@ -226,6 +342,13 @@ in the dropdown first — the first colour is the garment's own photograph,
 and marking that one is the same **NEED NEW PHOTO** flag the Matrix Master
 card shows. It is written the moment you press it; there is no Save.
 
+**A new style starts flagged.** It has no picture of it yet, so it is on
+the list from the moment you save it — nobody has to remember to press
+Mark. When a save then puts a photo on a picture that is still flagged,
+the editor asks whether to take the flag off, naming the pictures. It
+never takes it off by itself: a file arriving is not the same as somebody
+looking at the new picture and agreeing it is the shot they wanted.
+
 A flagged colour then carries a red **NEED NEW PHOTO** band across the top
 of its picture here and on **000-AV**. Not on **Shoot** — that sheet is
 already the list of colours with no photograph at all.
@@ -252,26 +375,6 @@ to be photographed.
 said sell here. Every imported colourway is in that state until the
 channels are filled in, so a sheet that looks empty is usually unfilled
 rather than broken.
-
-### The playground
-
-A scratch board above the sheets, on every Matrix screen. Closed it is one
-line; click **Playground** to open it.
-
-Search a style — any season, not just the one you are in — and click it to
-put a card on the board. Drag the cards into whatever arrangement you want.
-**S / M / L** sets how big they are drawn. The **×** on a card takes it off
-the board, and **Clear** empties it.
-
-**Nothing on the board changes anything.** Moving a card here does not move
-it on a sheet, does not renumber anything and does not touch the style. That
-is the point — it is where an arrangement gets worked out before it goes on
-a sheet.
-
-**It is kept in your browser, not on the server.** It is still there after a
-reload and after closing the laptop. It is **yours alone** — a colleague
-opening the playground sees their own empty board, and clearing your browser
-data clears it. One board per season. It does not print.
 
 ### Shoot
 
@@ -328,26 +431,42 @@ both: the bands, the highlights, the pens, the yarn and weight badges.
 
 ## 7. The yarn and the weight
 
-On the availability sheets each photograph carries up to two badges:
+On the availability sheets **and on the Matrix Master card** each
+photograph carries up to two badges:
 
-| the style's name holds | yarn | weight |
+| the style says | yarn | weight |
 |---|---|---|
-| `MERCER` | **MERCER** | *(nothing)* |
-| `COTTON` | *(nothing)* | CHUNKY or 1 PLY |
-| neither | **GRASSY** | CHUNKY or 1 PLY |
+| `POODLE`, in the name **or** the yarn column | **POODLE** | CHUNKY or 1 PLY |
+| `MERCER` in the name | **MERCER** | *(nothing)* |
+| `COTTON` in the name | *(nothing)* | CHUNKY or 1 PLY |
+| none of those | **GRASSY** | CHUNKY or 1 PLY |
 
-**CHUNKY** where the name says so, **1 PLY** where it does not.
+**CHUNKY** where the name says so, **1 PLY** where it does not. Poodle is
+checked first, so a poodle cotton is a poodle.
 
-All four are read off the **style name**. There is no field for any of them
-anywhere in PDM, and nothing to fill in — which also means **the way to
-change a badge is to change the name**. If a style is wrongly badged, its
-name is wrong.
+All of it is read off the **style name**, with one exception: **poodle is
+also read off the yarn column** on the style's Index Matrix. Of the nine
+poodle styles in the book, eight say POODLE in the name and POW POW
+EMBROIDERED CREW CHUNKY says it only in that column, as `YST+Poodle`. The
+test is *mentions* poodle, so `POODLE + YST` counts too.
+
+Otherwise there is no field for any of this and nothing to fill in — which
+means **the way to change a badge is usually to change the name**. If a
+style is wrongly badged, its name is wrong.
 
 Cotton is not written on the card because it is about two thirds of every
 style there is, and a badge on nearly every photograph would stop the other
 two standing out. A mercer carries no weight because mercer comes one way.
 
 The chips on the bar filter by exactly the same rule.
+
+On a Matrix Master card the badges step out of sight while the pointer is
+over the photograph, because that is where the **Add photo** button appears.
+
+The weight badge and the **Ply** row at the foot of the card are not the
+same fact and are allowed to differ. The badge is the weight the name
+claims; the row is the ends count the team typed. Fourteen CHUNKY styles
+are recorded as 1 Ply, which is an ordinary thing for a chunky yarn to be.
 
 ---
 

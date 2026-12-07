@@ -1,7 +1,9 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState }
+  from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2 } from 'lucide-react';
-import { CheckBox, Field, useToast } from '../components/ui.jsx';
+import { CheckBox, CheckBoxMenu, ConfirmDialog, Field, useToast }
+  from '../components/ui.jsx';
 import { api } from '../api.js';
 import { commaDecimal, roundFixed } from '../format.js';
 import { channelCrossings, effectiveChannel } from '../channel.js';
@@ -28,18 +30,19 @@ import { isTbd } from '../tbd.js';
 import { SY_STOPPED_PENS } from '../systop.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
-import SheetCard, { nameOn, numberCards, rowMainRows }
+import SheetCard, { ATTRIBUTES, MARK_KEYS, nameOn, numberCards, rowMainRows }
   from '../sections/SheetCard.jsx';
 import AddStyle from '../sections/AddStyle.jsx';
 import ImportStyle from '../sections/ImportStyle.jsx';
 import PriceCard from '../sections/PriceCard.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import TbdTray from '../sections/TbdTray.jsx';
-import LegendKey from '../sections/LegendKey.jsx';
-// A scratch board to work an arrangement out ON, beside the sheets
-// that hold the one the team agreed. Kept in the browser, not the
-// database — see playground.js.
-import Playground from '../sections/Playground.jsx';
+import LegendKey, { markFill, markRing, MARK_LOOKUP }
+  from '../sections/LegendKey.jsx';
+// The scratch board moved to the front door on 7 Dec 2026. It is not a
+// view of a sheet — nothing on it writes to a style — and sitting above
+// every sheet it pushed the thing the page is for down the screen.
+import { useLevelRules } from '../levelrules.js';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import AttrFilter from '../components/AttrFilter.jsx';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
@@ -146,10 +149,15 @@ const AV_LABEL = { sy: 'SY', '000': '000' };
  * The observer watches the grid's box, so it also fires when the cards get
  * taller. That cannot loop: a height change leaves the column count where it
  * was, and an unchanged count sets no state.
+ *
+ * It is also where the thin black rule is pulled level across each row —
+ * see levelrules.js. The grid is the only thing that knows which cards end
+ * up beside which.
  */
 function SheetGrid({ children }) {
   const ref = useRef(null);
   const [columns, setColumns] = useState(0);
+  useLevelRules(ref);
 
   useEffect(() => {
     const el = ref.current;
@@ -191,6 +199,9 @@ function SheetGrid({ children }) {
  */
 const BLOCKS_KEY = 'im-master:mx-blocks';
 
+/** The attribute rows a card can carry, for checking a stored choice. */
+const ATTR_KEY = new Set(ATTRIBUTES.map((a) => a.key));
+
 const readBlocks = () => {
   try {
     const raw = window.localStorage.getItem(BLOCKS_KEY);
@@ -198,9 +209,17 @@ const readBlocks = () => {
     return {
       checklist: parsed?.checklist !== false,
       details: parsed?.details !== false,
+      // null is all of them. A stored list is filtered against the card's
+      // own keys, so a renamed or dropped attribute cannot leave somebody
+      // with a sheet that is missing a row for no reason they can see.
+      detailKeys: Array.isArray(parsed?.detailKeys)
+        ? parsed.detailKeys.filter((k) => ATTR_KEY.has(k))
+        : null,
       editing: parsed?.editing !== false,
     };
-  } catch { return { checklist: true, details: true, editing: true }; }
+  } catch {
+    return { checklist: true, details: true, detailKeys: null, editing: true };
+  }
 };
 
 const writeBlocks = (value) => {
@@ -220,6 +239,12 @@ export default function Matrix() {
   const [fields, setFields] = useState([]);
   const [steps, setSteps] = useState([]);
   const [colorwayTags, setColorwayTags] = useState([]);
+  // What this season's hand marks mean. {} is the ordinary answer: no
+  // season has been explained yet, and the marks still draw.
+  const [markNotes, setMarkNotes] = useState({});
+  // The mark the pointer is over: { keys, x, y }. One popup for the whole
+  // sheet, because .sheet-card clips its contents.
+  const [markPeek, setMarkPeek] = useState(null);
   // The collection an import is being made into, or null. Held by name
   // rather than as a boolean: the dialog has to know which block it was
   // opened from, because that is the collection the copy lands in.
@@ -284,10 +309,10 @@ export default function Matrix() {
   // colours with no photograph. Untick to see the whole season.
   const [shootLeft, setShootLeft] = useState(true);
 
-  // Shown on the availability sheets only. A colour with no channel recorded has
-  // not been said to sell on SY, so it is off by default — but every one of
-  // the imported colourways is in that state until somebody fills them in,
-  // and an empty sheet looks broken rather than unfilled.
+  // Shown on the availability sheets only. A colour with no warehouse
+  // recorded has not been said to sell on SY, so it is off by default — but
+  // every one of the imported colourways is in that state until somebody
+  // fills them in, and an empty sheet looks broken rather than unfilled.
   const [syUnset, setSyUnset] = useState(false);
   // SY-AV only. A colour pencilled blue (discontinued for SY) or red (held
   // for SY) is not for sale, so it is off the availability sheet — which is
@@ -344,6 +369,19 @@ export default function Matrix() {
   useEffect(() => {
     api.colorwayTags().then(setColorwayTags).catch(() => setColorwayTags([]));
   }, []);
+
+  // Per season, because the meaning is: "purple" in one season is not what
+  // it meant in the last. Cleared while the next season's answer is in
+  // flight, so a popup cannot show the old season's words.
+  useEffect(() => {
+    setMarkNotes({});
+    if (!season) return undefined;
+    let live = true;
+    api.markNotes(season)
+      .then((got) => { if (live) setMarkNotes(got || {}); })
+      .catch(() => { /* the marks still draw; only the why is missing */ });
+    return () => { live = false; };
+  }, [season]);
 
   // A season is required. Without one this would read every style of every
   // season into one screen, and "COTTON" would appear five times over —
@@ -1007,6 +1045,14 @@ export default function Matrix() {
   // confirm replaces that row's button, so two at once would be two rows
   // asking the same question.
   const [confirmDelete, setConfirmDelete] = useState(null);
+  /* The bin at the foot of the Matrix Master layout.
+   *
+   * `binAsk` is the row a card was dropped on it, or null. `binOver` is
+   * only whether a drag is currently above it, which is what lights it
+   * up — kept apart so the lighting cannot outlive the drag.
+   */
+  const [binAsk, setBinAsk] = useState(null);
+  const [binOver, setBinOver] = useState(false);
 
   // Picking a season here moves the whole app to it, not just this page:
   // the front door, the checklist and a new style's code all read the
@@ -1190,15 +1236,48 @@ export default function Matrix() {
   };
 
 
-  // The printed sheet takes the same two switches in its address, so
-  // what was set up on screen is what comes out of the printer rather
-  // than a sheet with two blocks back on it.
+  // Typing shows at once; only leaving the box writes. The field is one
+  // row of a table every card on the sheet reads off, so a write per
+  // keystroke would be a write per keystroke.
+  const saveMarkNote = (mark, note, commit) => {
+    setMarkNotes((prev) => ({ ...prev, [mark]: note }));
+    if (!commit) return;
+    api.setMarkNote(season, mark, note)
+      .then((all) => setMarkNotes(all || {}))
+      .catch((e) => toast?.(e.message, 'error'));
+  };
+
+  // Identity-stable, for the same reason: this goes to every card, and a
+  // handler rebuilt each render would defeat the memo on all 300.
+  const showPeek = useCallback((keys, el) => {
+    if (!keys?.length || !el) { setMarkPeek(null); return; }
+    const r = el.getBoundingClientRect();
+    setMarkPeek({ keys, x: r.left + r.width / 2, y: r.bottom + 7 });
+  }, []);
+
+  // Joined once rather than per card: the cards are memoised on a shallow
+  // compare, so an array built in the loop would re-render all 300 of them
+  // on every keystroke in the search box.
+  const detailKeys = useMemo(
+    () => (blocks.detailKeys === null ? null : blocks.detailKeys.join(',')),
+    [blocks.detailKeys]);
+
+  // The printed sheet takes the same switches in its address, so what was
+  // set up on screen is what comes out of the printer rather than a sheet
+  // with two blocks back on it — the chosen rows included, or the paper
+  // would carry ten rows the screen had been narrowed to three.
   const printHref = `/print?${new URLSearchParams(
     Object.entries({
       season,
       collection,
       ...(blocks.checklist ? {} : { checklist: '0' }),
-      ...(blocks.details ? {} : { details: '0' }),
+      // Every row unticked is the block off, and says so in one word
+      // rather than as an empty list the address would then have to
+      // tell apart from an absent one.
+      ...(blocks.details && detailKeys !== '' ? {} : { details: '0' }),
+      // Only when it is a subset. No `rows` is all of them, which is
+      // also what a link made before this means.
+      ...(detailKeys ? { rows: detailKeys } : {}),
     }).filter(([, v]) => v))}`;
 
   return (
@@ -1289,10 +1368,13 @@ export default function Matrix() {
                 shows nothing but them. The prop stays `details`: it is
                 SheetCard's name for the block, and renaming a label is
                 not a reason to rename an interface. */}
-            <CheckBox label="Attributes" checked={blocks.details}
+            <CheckBoxMenu label="Attributes" checked={blocks.details}
               onChange={showBlock('details')}
               title={'The attribute rows at the foot of the card: weight,'
-                + ' gauge, construction, base body, sleeve, ply, yarn'} />
+                + ' gauge, construction, base body, sleeve, ply, yarn'}
+              items={ATTRIBUTES}
+              picked={blocks.detailKeys}
+              onPick={showBlock('detailKeys')} />
             {/* Not a block of the card but the handles ON one. Off, the
                 sheet is the sheet — which is how it is read, and how it
                 is shown to somebody who should not be changing it. */}
@@ -1324,11 +1406,11 @@ export default function Matrix() {
                   + ' because that is the one the team shoots.'} />
             ) : (
               <>
-                <CheckBox label="Show colours with no channel recorded"
+                <CheckBox label="Show colours with no warehouse recorded"
                   checked={syUnset} onChange={setSyUnset}
-                  title={'A colour with no channel has not been said to sell on'
-                    + ` ${AV_LABEL[av]}. Every imported colourway is in that`
-                    + ' state until the channels are filled in.'} />
+                  title={'A colour with no warehouse has not been said to sell'
+                    + ` on ${AV_LABEL[av]}. Every imported colourway is in that`
+                    + ' state until the warehouses are filled in.'} />
                 {/* SY only. The two pens are about SY, and a colour
                     stopped for SY may still be selling on 000 — so
                     000-AV never hides anything and has no box to tick. */}
@@ -1359,9 +1441,11 @@ export default function Matrix() {
               <button type="button" key={kind}
                 className={`btn-chip ghost${yarns.includes(kind) ? ' on' : ''}`}
                 aria-pressed={yarns.includes(kind)}
-                title={kind === 'grassy'
-                  ? 'Styles whose name says neither cotton nor mercer'
-                  : `Styles with ${YARN_LABEL[kind]} in the name`}
+                title={{
+                  grassy: 'Styles whose name says none of the other three',
+                  // The one kind the name can miss — see yarn.js.
+                  poodle: 'Styles with POODLE in the name or in the yarn column',
+                }[kind] || `Styles with ${YARN_LABEL[kind]} in the name`}
                 onClick={() => toggleYarn(kind)}>
                 {YARN_LABEL[kind]}
               </button>
@@ -1479,19 +1563,6 @@ export default function Matrix() {
       </header>
 
       <main className="page page-wide">
-        {/* Above the sheet and in the flow, not over it: the TBD tray was
-            taken off this screen on 1 Dec 2026 for hovering, and closed
-            this is one line. On every sheet, because the arrangement
-            being worked out is the same arrangement whichever sheet is
-            being read at the time.
-
-            Only once there is a season. The board is per season, and an
-            empty page has nothing to put on one. */}
-        {season && (
-          <Playground season={season} rows={rows}
-            onOpen={(c) => navigate(`/edit/${c.id}`)} />
-        )}
-
         {sheet === 'master' && tab === 'grid' && shown.length > 0 && (
           <section className="card card-pad mx-empty" style={{ marginTop: 18 }}>
             <AddStyle season={season} collections={collections}
@@ -1609,7 +1680,12 @@ export default function Matrix() {
             it is the LEGEND array in LegendKey.jsx — the rows are
             written by hand, not read from the database. */}
         {sheet === 'master' && tab === 'layout' && season && groups.length > 0 && (
-          <LegendKey flow />
+          <LegendKey flow
+            // Only with a season: the notes are that season's, and a key
+            // offering to explain the marks of no season at all would be
+            // writing into nothing.
+            markNotes={season ? markNotes : null}
+            onMarkNote={season && blocks.editing ? saveMarkNote : null} />
         )}
 
         {sheet === 'master' && tab === 'layout' && groups.map((g) => (
@@ -1635,6 +1711,8 @@ export default function Matrix() {
                   view="matrix"
                   steps={blocks.checklist ? steps : []}
                   details={blocks.details}
+                  detailKeys={detailKeys}
+                  onMarkPeek={showPeek}
                   onEdit={proxies.onEdit}
                   onChannel={proxies.onChannel}
                   // The colourway controls are the Editing switch. A
@@ -1665,13 +1743,17 @@ export default function Matrix() {
                 {adding === g.name ? (
                   <form className="mx-add-form"
                     onSubmit={(e) => { e.preventDefault(); addStyle(g.name); }}>
+                    {/* Upper-cased as it is typed, like every other place a
+                        name is entered. A style name is the key sales data is
+                        matched on, so one typed in lower case is a second name
+                        for the same garment. */}
                     <input
                       className="mx-add-input"
                       autoFocus
                       value={newName}
                       placeholder="Style name"
                       aria-label={`New style in ${g.name}`}
-                      onChange={(e) => setNewName(e.target.value)}
+                      onChange={(e) => setNewName(e.target.value.toUpperCase())}
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') { setAdding(null); setNewName(''); }
                       }}
@@ -1880,7 +1962,7 @@ export default function Matrix() {
                     // the name — see yarn.js. Worked out once for the
                     // style and not once per colour: every colour of a
                     // style is the same yarn in the same weight.
-                    const yarnWord = yarnBadge(r.name);
+                    const yarnWord = yarnBadge(r.name, r.yarn_type);
                     const plyWord = plyBadge(r.name);
                     return (
                     // How many grid tracks this style takes. The grid
@@ -1892,6 +1974,11 @@ export default function Matrix() {
                         dragging === r.id ? ' dragging' : ''}${
                         over === r.id && dragging !== r.id ? ' is-over' : ''}`}
                       key={r.id}
+                      // Same attribute the layout card carries: it is what
+                      // ?style= scrolls to, and without it "Show in Matrix
+                      // → SY-AV" opened the sheet and left you to find the
+                      // style yourself.
+                      data-style-id={r.id}
                       style={{ '--lanes': lanes.length }}
                       onDragOver={drag?.handlers.onDragOver}
                       onDragLeave={drag?.handlers.onDragLeave}
@@ -2148,6 +2235,117 @@ export default function Matrix() {
           />
         )}
             ------------------------------------------------------------ */}
+
+        {/* ---- The bin ----
+            On the Master's layout only, which is the one sheet whose cards
+            are dragged. Fixed to the corner rather than placed in a block:
+            a card can be dragged out of any of them, and a bin that lived
+            in one would mean scrolling a 230-card sheet to reach it.
+
+            Always on screen, not summoned by the drag. A target that only
+            appears once you are already dragging is one nobody finds; this
+            one can be read at rest, and says what to do with it.
+
+            Pressing it deletes nothing. It is a place to drop a card, and
+            a press says so rather than doing something a press should not
+            be able to do. */}
+        {sheet === 'master' && tab === 'layout' && season && groups.length > 0 && (
+          <button type="button"
+            className={`mx-bin${binOver ? ' is-over' : ''}`}
+            title="Drag a style here to delete it"
+            onClick={() => toast?.('Drag a style onto the bin to delete it')}
+            onDragOver={(e) => {
+              if (!live.current.dragging) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (!binOver) setBinOver(true);
+            }}
+            onDragLeave={() => setBinOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              // Read before anything clears it: the card's own onDragEnd
+              // fires straight after this and sets `dragging` to null.
+              const id = live.current.dragging;
+              setBinOver(false);
+              setDragging(null); setOver(null);
+              const row = rows.find((r) => r.id === id);
+              if (row) setBinAsk(row);
+            }}>
+            <Trash2 size={22} aria-hidden="true" />
+            <span className="mx-bin-cap">Drop to delete</span>
+          </button>
+        )}
+
+        {/* One popup for the whole sheet. .sheet-card is overflow: hidden, so
+            a popup drawn inside a card is cut off at its own column; fixed,
+            at the bar's own coordinates, it is not. Clamped to the window,
+            because a card at the right edge would push it off-screen.
+
+            pointer-events: none in the CSS: it hangs directly under the bar
+            the pointer is on, and a popup that could take the hover would
+            flicker between appearing and dismissing itself. */}
+        {markPeek && (
+          <div className="mark-peek" role="tooltip"
+            style={{
+              left: Math.min(Math.max(markPeek.x, 130), window.innerWidth - 130),
+              top: markPeek.y,
+            }}>
+            {/* The star always comes with the band, so an unexplained line
+                for it would be on every banded card. Of the HAND marks,
+                only the explained ones are listed — unless none of them
+                is, which is the thing worth saying. The rest of the key is
+                always shown: those rows say what they mean already. */}
+            {(markPeek.keys.filter((k) => !MARK_KEYS.includes(k)).length
+              || markPeek.keys.some((k) => markNotes[k])
+                ? markPeek.keys.filter(
+                    (k) => !MARK_KEYS.includes(k) || markNotes[k])
+                : markPeek.keys.slice(0, 1)
+            ).map((key) => {
+              const row = MARK_LOOKUP[key];
+              const hand = MARK_KEYS.includes(key);
+              return (
+                <p className="mark-peek-line" key={key}>
+                  {/* The panel's own chip and the panel's own words: this
+                      IS the legend row, not a second copy of it. */}
+                  <span className="legend-item">
+                    {row?.mark
+                      ? <span className="legend-mark" aria-hidden="true">{row.mark}</span>
+                      : <span
+                          className={`legend-swatch${row?.round ? ' round' : ''}`
+                            + `${row?.cross ? ' crossed' : ''}`}
+                          aria-hidden="true"
+                          style={{
+                            background: markFill(row) || 'transparent',
+                            ...(markRing(row)
+                              ? { boxShadow: `0 0 0 2px ${markRing(row)}` } : null),
+                          }} />}
+                    <span className="legend-label">{row?.label || key}</span>
+                  </span>
+                  {hand && (
+                    <span
+                      className={`mark-peek-note${markNotes[key] ? '' : ' is-blank'}`}>
+                      {markNotes[key] || 'Nobody has written what this means yet'}
+                    </span>
+                  )}
+                </p>
+              );
+            })}
+          </div>
+        )}
+
+        {/* The gate. Deleting a style takes eight tables with it, so a card
+            landing in the bin asks before anything goes. */}
+        <ConfirmDialog
+          open={!!binAsk}
+          danger
+          title={binAsk ? `Delete ${binAsk.name}?` : ''}
+          message={'Its colourways, sizes, sales, checklist ticks and yarn'
+            + ' lines go with it. This cannot be undone.'}
+          confirmLabel="Delete it"
+          cancelLabel="Keep it"
+          onConfirm={() => { const r = binAsk; setBinAsk(null); deleteStyle(r); }}
+          onCancel={() => setBinAsk(null)}
+        />
 
         {/* Rendered once for the page, not once per block: it is a modal, and
             one per collection would be fifty identical dialogs in the tree

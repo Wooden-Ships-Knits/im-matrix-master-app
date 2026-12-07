@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Ruler, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, SwatchBook } from 'lucide-react';
+import { Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, SwatchBook, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
-import { cascadeChannel, channelOf } from '../channel.js';
+import {
+  cascadeChannel, channelOf, effectiveChannel, sellsOn000, sellsOnSy,
+} from '../channel.js';
 import { readSeason } from '../season.js';
 import { roundFixed } from '../format.js';
 import {
@@ -34,6 +36,26 @@ const SECTIONS = [
   { key: 'shipping', label: 'Shipping', icon: Truck },
   { key: 'costing', label: 'Costing', icon: Calculator },
   { key: 'pricing', label: 'Pricing', icon: BadgeDollarSign },
+];
+
+/**
+ * The sheets "Show in Matrix" can open this style on.
+ *
+ * The Matrix's own five, in the order its tabs sit in — see SHEETS in
+ * Matrix.jsx, which is the list that decides what `?sheet=` will accept.
+ * Sales Historical is not here: it is a different screen, and it asks for
+ * a period as well as a season, so there is nothing to open it AT.
+ */
+const MATRIX_SHEETS = [
+  { key: 'master', label: 'Matrix Master' },
+  { key: 'pricing', label: 'Pricing Matrix' },
+  // `av` names the channel an availability sheet is of, so a style with
+  // nothing on that channel can be left out of the menu: the sheet would
+  // open on a style that has no row there. The other three carry every
+  // style, so they have no channel and are always offered.
+  { key: 'syav', label: 'SY-AV Matrix', av: 'sy' },
+  { key: '000av', label: '000-AV Matrix', av: '000' },
+  { key: 'shoot', label: 'Shoot' },
 ];
 
 // Yarn colours are named, never given a value: "YCA BREAKER WHITE - 658" says
@@ -159,6 +181,17 @@ function toForm(s) {
   return f;
 }
 
+/** The subject of the prompt that offers to take NEED NEW PHOTO off —
+ *  "The garment’s photo is", "VERDIGRIS and OATMEAL are". `null` stands
+ *  for the garment's own picture, which is the first colourway's. */
+function shotNames(shots) {
+  const names = shots.map((c) => (c === null ? 'The garment’s photo' : c));
+  const list = names.length < 2
+    ? names[0]
+    : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `${list} ${names.length > 1 ? 'are' : 'is'}`;
+}
+
 export default function StyleEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -171,6 +204,15 @@ export default function StyleEditor() {
   const [loading, setLoading] = useState(!!id);
   // Where to go once the discard is confirmed, or false when not asking.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Whether the delete gate is open. Deleting takes eight tables with it,
+  // so it is never one press.
+  // Which matrix to open this style on. Six sheets read the same styles
+  // and the question "show me this one" has six answers, so the button
+  // asks rather than picking Matrix Master for everybody.
+  const [sheetPick, setSheetPick] = useState(false);
+  const sheetPickRef = useRef(null);
+  const [confirmGone, setConfirmGone] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [costing, setCosting] = useState([]);
   // v_style_costing for this style (migration 0039): undefined while it
   // loads, null for a style not saved yet.
@@ -363,6 +405,21 @@ export default function StyleEditor() {
     || Object.prototype.hasOwnProperty.call(shotWanted, activeColor));
   const [flagging, setFlagging] = useState(false);
 
+  /* Pictures that a save has just put a new photo on while they were still
+   * flagged NEED NEW PHOTO, waiting to be asked about.
+   *
+   * The flag does not come off by itself. It says the photographer owes
+   * this style a shot, and a file arriving is not the same as somebody
+   * looking at the new picture and agreeing it is the one they wanted —
+   * a placeholder, a stand-in colour, the wrong garment all arrive the
+   * same way. So the save asks.
+   *
+   * Carries the style id rather than reading `id`, because the first save
+   * of a new style sets the flag and uploads the photo before the route
+   * has the id in it.
+   */
+  const [askClear, setAskClear] = useState(null);  // { styleId, shots: [...] }
+
   /** Raise or clear NEED NEW PHOTO on whichever picture is showing. */
   async function flagPhoto(on) {
     if (!canFlag || flagging) return;
@@ -474,6 +531,16 @@ export default function StyleEditor() {
       // And a colour added in this sitting now has a row, so it becomes
       // flaggable without a reload.
       readShotWanted(saved);
+      // Which of the pictures this save uploaded is still on the
+      // photographer's list. A new style is created flagged (repo.py,
+      // save_style) because it has no picture of it yet, so the very
+      // first save with a photo lands here.
+      const stillFlagged = [
+        ...(pendingImage && saved.needs_photo ? [null] : []),
+        ...shots.map(([colour]) => colour).filter((colour) => (saved.colorways || [])
+          .some((cw) => cw.name === colour && cw.needs_photo)),
+      ];
+      if (stillFlagged.length) setAskClear({ styleId: saved.id, shots: stillFlagged });
       loadNames(saved.id);
       api.costing(saved.id).then(setCosting).catch(() => setCosting([]));
       api.costingStyle(saved.id).then(setChain).catch(() => setChain(null));
@@ -485,6 +552,60 @@ export default function StyleEditor() {
       return false;
     } finally {
       setSaving(false);
+    }
+  }
+
+  /** Take NEED NEW PHOTO off every picture the prompt is asking about. */
+  async function clearAskedFlags() {
+    const { styleId, shots } = askClear;
+    setAskClear(null);
+    try {
+      for (const colour of shots) {
+        if (colour === null) {
+          // Written as the words rather than a boolean, the way the Matrix
+          // writes it — see flagPhoto.
+          await api.updateMatrix(styleId, { needs_photo: 'false' });
+          setNeedsPhoto(false);
+        } else {
+          await api.colorwayNeedsPhoto(styleId, colour, false);
+          setShotWanted((m) => ({ ...m, [colour]: false }));
+        }
+      }
+    } catch (e) {
+      // The flags that did clear stay cleared; the rest are still up and
+      // the Mark button is there to take them off by hand.
+      showToast(e.message, 'error');
+    }
+  }
+
+  /* Delete the style this page is open on.
+   *
+   * The Matrix could already do it — from the Attributes grid and, since
+   * today, by dragging a card onto the bin — but the editor is where a
+   * style wrongly created is usually noticed, and from here the only way
+   * out was to go and find it on another screen.
+   *
+   * The server counts what cascaded and the toast says so: colourways,
+   * sizes, sales, checklist ticks and yarn lines all go, and afterwards
+   * there is nothing left to look at.
+   */
+  async function removeStyle() {
+    if (!id || deleting) return;
+    setDeleting(true);
+    try {
+      const gone = await api.deleteStyle(id);
+      const also = Object.entries(gone?.removed || {})
+        .map(([what, n]) => `${n} ${what}`);
+      setConfirmGone(false);
+      // Past the unsaved-changes guard on purpose: there is no longer a
+      // style for the unsaved work to belong to.
+      snapshot.current = JSON.stringify(form);
+      showToast(`${gone?.name || form.name} removed`
+        + (also.length ? `, with ${also.join(', ')}` : ''));
+      navigate(matrixHref || '/browse', { replace: true });
+    } catch (e) {
+      showToast(e.message, 'error');
+      setDeleting(false);
     }
   }
 
@@ -513,11 +634,65 @@ export default function StyleEditor() {
   // or collection would point at a block the card is not in. A new style or
   // a draft has no card there at all.
   const saved = dirty ? JSON.parse(snapshot.current || '{}') : form;
-  const matrixHref = id && saved.status !== 'draft' && saved.season
-    ? `/matrix?${new URLSearchParams(Object.entries({
-      season: saved.season, collection: saved.collection, tab: 'layout', style: id,
-    }).filter(([, v]) => v))}`
-    : null;
+  // One address per sheet. `sheet` is left off for Matrix Master, which is
+  // the Matrix's own default — the address carries what is not the default,
+  // the same rule the Matrix writes its own by.
+  const matrixAt = (sheet) => (
+    id && saved.status !== 'draft' && saved.season
+      ? `/matrix?${new URLSearchParams(Object.entries({
+        season: saved.season, collection: saved.collection, tab: 'layout',
+        style: id, sheet: sheet === 'master' ? '' : sheet,
+      }).filter(([, v]) => v))}`
+      : null);
+  // Where "Delete it" goes back to, and whether the button is offered at
+  // all: a new style or a draft has no card on any sheet.
+  const matrixHref = matrixAt('master');
+  // Which sheets to offer. An availability sheet is only offered when some
+  // colour of this style actually goes to that channel, by the same rule
+  // the sheet itself puts rows on: the colour's own warehouse wins, and a
+  // one-channel style lends its channel to a colour that has none. Asked of
+  // what is saved, like the addresses above.
+  //
+  // It is the sheet's default view that is answered here. A colour with no
+  // warehouse recorded counts for neither channel, which is what the sheet
+  // does until "Show colours with no warehouse recorded" is ticked — so the
+  // sheet can still be wider than this menu, never narrower. Held and
+  // discontinued colours are not asked about: the SY sheet hides them by
+  // default too, but hiding the sheet would take away the only way back to
+  // them.
+  const styleChannel = channelOf(saved.sell_sy, saved.sell_000);
+  const sellsOnAv = (which) => (saved.colorways || []).some((cw) => {
+    const channel = effectiveChannel(cw.whs_channel, styleChannel);
+    return which === 'sy' ? sellsOnSy(channel) : sellsOn000(channel);
+  });
+  const sheetsOffered = MATRIX_SHEETS.filter((m) => !m.av || sellsOnAv(m.av));
+
+  // mousedown, not click: a press that starts outside has already decided
+  // to leave, and waiting for the release puts the menu over whatever was
+  // aimed at.
+  useEffect(() => {
+    if (!sheetPick) return undefined;
+    const away = (e) => {
+      if (!sheetPickRef.current?.contains(e.target)) setSheetPick(false);
+    };
+    const key = (e) => { if (e.key === 'Escape') setSheetPick(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [sheetPick]);
+
+  // Unsaved work still prompts, whichever sheet was picked: the Matrix
+  // reads the database, so leaving without saving would open a sheet that
+  // does not have the change on it.
+  const goToMatrix = (sheet) => {
+    const href = matrixAt(sheet);
+    setSheetPick(false);
+    if (!href) return;
+    if (dirty) leaveTo(href); else navigate(href);
+  };
 
   // The style code is assembled, not typed: K58C3W709 is category, season
   // number, content, gauge, line letter, style number (schema.md §2.3). Three
@@ -582,7 +757,12 @@ export default function StyleEditor() {
       <header className="band">
         <div className="band-row">
           <Wordmark />
-          <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
+          {/* No Matrix link here any more — 7 Dec 2026. The band link and
+              "Show in Matrix" were two doors to the same room, and the
+              link was the worse one: it dropped you at whatever season
+              the Matrix last had, with nothing selected. The button
+              carries the style, its season and its collection, and now
+              asks WHICH matrix. Home still has the cards. */}
           {/* Hidden with the rest (Home.jsx, 26 Nov 2026): this is where both
               "Add new" and a style opened from Matrix land, so it is the
               other screen she can reach. The routes are untouched.
@@ -746,31 +926,68 @@ export default function StyleEditor() {
                       }} />
                   </div>
                   {matrixHref && (
-                    <Link className="btn-chip photo-matrix-link" to={matrixHref}
-                      title="Open the Matrix layout at this style"
-                      onClick={(e) => {
-                        if (!dirty) return;
-                        e.preventDefault();
-                        leaveTo(matrixHref);
-                      }}>
-                      <LayoutGrid size={15} /> Show in Matrix
-                    </Link>
+                    <div className="ed-sheet-pick" ref={sheetPickRef}>
+                      <button type="button"
+                        className="btn-chip photo-matrix-link"
+                        aria-expanded={sheetPick}
+                        aria-haspopup="menu"
+                        title="Open this style on one of the matrices"
+                        onClick={() => setSheetPick((was) => !was)}>
+                        <LayoutGrid size={15} /> Show in Matrix
+                      </button>
+                      {sheetPick && (
+                        <div className="ed-sheet-menu" role="menu">
+                          {sheetsOffered.map((m) => (
+                            <button type="button" key={m.key} role="menuitem"
+                              className="ed-sheet-go"
+                              onClick={() => goToMatrix(m.key)}>
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
                   {/* Only for a style that exists: a new one has no past. */}
                   {id && <NameHistory rows={names} />}
+                  {/* Last on the panel, below everything the style IS, and
+                      only once there is a style to remove. Worded as well
+                      as drawn: a bin on its own at the foot of a column of
+                      facts is a guess until it is pressed. */}
+                  {id && (
+                    <button type="button" className="btn-chip ed-trash"
+                      onClick={() => setConfirmGone(true)}
+                      title="Delete this style and everything on it">
+                      <Trash2 size={15} /> Delete style
+                    </button>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   {/* Where the garment sits, before what it is called. A
                       collection typed here that does not exist is created on
                       save, which is how a new season gets its first. */}
-                  <div className="editor-where">
+                  <div className="editor-where editor-season">
                     <Field label="Season">
                       <Combo value={form.season} onChange={field('season')}
                         options={meta?.seasons.map((x) => x.code) || []}
                         placeholder="e.g. S27" />
                     </Field>
-                    <Field label="Collection">
+                  </div>
+
+                  {/* The two collections on one row, 000 on the left and
+                      SY on the right, because they are the same question
+                      asked of two channels and the answer is usually the
+                      same. Read down the column they looked like two
+                      unrelated fields with the season between them.
+
+                      Collection-000 is the `collection` column — the line
+                      sheet's filing, which is the 000 catalogue. Named for
+                      the channel here so it pairs with the one beside it;
+                      the column, the API and every other screen still say
+                      `collection`. */}
+                  <div className="editor-where">
+                    <Field label="Collection-000">
                       <Combo value={form.collection} onChange={field('collection')}
                         options={meta?.collections_by_season?.[form.season]
                           || meta?.collections || []}
@@ -807,29 +1024,32 @@ export default function StyleEditor() {
                       invitation to create one that then has to be kept in
                       step.
 
-                      On the label's own line, small: it is a switch that
-                      belongs to this field and to nothing else, and at
-                      full size it read as a second question.
+                      Under the box rather than up on the label's line,
+                      and small: it is a switch that belongs to this field
+                      and to nothing else. It sits where the field it
+                      opens will appear, so the tick and the box it brings
+                      read as one movement down the column. At full size
+                      it read as a second question. */}
+                  <Field label="Style">
+                    {/* Upper-cased as it is typed, like the colourway names and
+                        the Matrix page's add-a-style box. Style names are the
+                        key sales data is matched on, so one typed in lower case
+                        is a second name for the same garment.
 
-                      Nothing matches on it. style_name stays the key for
-                      sales, for linking a garment across seasons and for
-                      the SKU. */}
-                  <Field label="Style" aside={(
-                    <CheckBox small label="Different SY name"
+                        Nothing matches on the SY name. style_name stays the
+                        key for sales, for linking a garment across seasons
+                        and for the SKU. */}
+                    <input ref={nameRef} className="input" value={form.name}
+                      placeholder="e.g. MAUI CHUNKY CREW COTTON"
+                      onChange={(e) => update({ name: e.target.value.toUpperCase() })} />
+                    <CheckBox small className="field-switch"
+                      label="Different SY name"
                       checked={syNameOpen} onChange={toggleSyName}
                       disabled={!sellsSy}
                       title={sellsSy
                         ? 'The name this style is listed under on the web'
                           + ' store, when it is not the one above'
                         : 'Not sold on SY \u2014 tick SY to set this'} />
-                  )}>
-                    {/* Upper-cased as it is typed, like the colourway names and
-                        the Matrix page's add-a-style box. Style names are the
-                        key sales data is matched on, so one typed in lower case
-                        is a second name for the same garment. */}
-                    <input ref={nameRef} className="input" value={form.name}
-                      placeholder="e.g. MAUI CHUNKY CREW COTTON"
-                      onChange={(e) => update({ name: e.target.value.toUpperCase() })} />
                   </Field>
 
 
@@ -872,7 +1092,10 @@ export default function StyleEditor() {
                       </div>
                       <div className="sku-part fixed">
                         <span className="sku-val">{seasonRow?.style_letter || '\u2014'}</span>
-                        <span className="sku-cap">Line</span>
+                        {/* Their word for it is Style — the style
+                            letter, beside the style number. "Line" was
+                            the workbook’s. */}
+                        <span className="sku-cap">Style</span>
                       </div>
                       <div className="sku-part wide">
                         <TextInput value={form.style_number} onChange={field('style_number')}
@@ -905,7 +1128,7 @@ export default function StyleEditor() {
                   </div> */}
 
                   <div>
-                    <div className="group-label">Sold through</div>
+                    <div className="group-label">Warehouse</div>
                     <div className="checks-row">
                       {/* Drawn in the channel's own colour rather than as a
                           tick: red is SY and pink is 000 on every card and
@@ -915,21 +1138,29 @@ export default function StyleEditor() {
                         onChange={(v) => setChannel(v, form.sell_000)} />
                       <CheckBox label="000" tone="whs" checked={form.sell_000}
                         onChange={(v) => setChannel(form.sell_sy, v)} />
+                      {/* What the two boxes add up to, beside them rather
+                          than in a field of its own below.
+
+                          It had a label of its own, "Channel", which was
+                          the last place in the app still calling this a
+                          channel. With the boxes headed Warehouse, a
+                          second label saying Warehouse would be the word
+                          twice and anything else would be a third name
+                          for one fact — so it has none, and the heading
+                          covers the boxes and their sum together.
+
+                          Read-only: it used to be a second way to set the
+                          same thing, which meant the two could — and did —
+                          disagree on the same garment. Derived at render
+                          rather than read from the stored column, so it
+                          always matches the boxes on screen. */}
+                      <output className="chan-readout" aria-live="polite"
+                        title="What the two boxes above add up to — the value
+ the IM and every sheet read">
+                        {channelOf(form.sell_sy, form.sell_000) || 'Not set'}
+                      </output>
                     </div>
                     <div className="chan-row">
-                      {/* Read-only: it is the tick boxes above, written the
-                          way the IM writes them. It used to be a second way to
-                          set the same thing, which meant the two could — and
-                          did — end up disagreeing on the same garment.
-
-                          Derived at render rather than read from the stored
-                          column, so it always matches the boxes on screen. */}
-                      <Field label="Channel">
-                        <output className="chan-readout"
-                          aria-live="polite">
-                          {channelOf(form.sell_sy, form.sell_000) || 'Not set'}
-                        </output>
-                      </Field>
                       <Field label="Finishing">
                         <select className="input" value={form.finishing_location || ''}
                           onChange={(e) => update({ finishing_location: e.target.value })}>
@@ -1012,6 +1243,32 @@ export default function StyleEditor() {
         busy={saving}
         onConfirm={() => { const to = confirmDiscard; setConfirmDiscard(false); navigate(to); }}
         onCancel={() => setConfirmDiscard(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmGone}
+        danger
+        title={`Delete ${form.name || 'this style'}?`}
+        message={'Its colourways, sizes, sales, checklist ticks and yarn'
+          + ' lines go with it. This cannot be undone.'}
+        confirmLabel="Delete it"
+        cancelLabel="Keep it"
+        busy={deleting}
+        onConfirm={removeStyle}
+        onCancel={() => setConfirmGone(false)}
+      />
+
+      <ConfirmDialog
+        open={!!askClear}
+        title="Photo saved"
+        message={askClear
+          ? `${shotNames(askClear.shots)} still flagged NEED NEW PHOTO.`
+            + ' Take the flag off?'
+          : ''}
+        confirmLabel="Take it off"
+        cancelLabel="Leave it up"
+        onConfirm={clearAskedFlags}
+        onCancel={() => setAskClear(null)}
       />
     </>
   );

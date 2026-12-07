@@ -247,8 +247,10 @@ is(/\(ringed \? ' \u2014 ran in the two previous seasons' : ''\)/.test(card), tr
    'and the tooltip says it only where the ring is');
 // The key cannot show a ring the sheet never draws.
 const ringLegend = fs.readFileSync('frontend/src/sections/LegendKey.jsx', 'utf8');
-is(/\{ token: 'chan-000', round: true, cross: true, ringToken: 'ring-orange',/
-   .test(ringLegend), true, 'and the legend rings a filled dot too');
+is(/\{ key: 'dot-ring', swatch: '#fff', round: true,\n\s*ringToken: 'ring-orange',/
+   .test(ringLegend), true, 'and the legend draws that ring, and only it');
+is(/\{ key: 'dot-ring'[^}]*cross/.test(ringLegend), false,
+   'no cross on it \u2014 that is the dot\u2019s own row, not the ring\u2019s');
 is(/\{ swatch: '#fff', round: true, ringToken: 'ring-orange'/.test(ringLegend),
    false, 'not the empty one it used to draw');
 is(/nextRingMark/.test(card), false, 'nothing cycles a ring any more');
@@ -397,8 +399,10 @@ is(/if key == "whs_channel" and text:[\s\S]{0,400}?sell_sy = %s[\s\S]{0,200}?sel
 const editor = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 is(/whs_channel: v,/.test(editor), false,
    'nothing in the editor sets the channel directly any more');
-is(/<Field label="Channel"[\s\S]{0,400}?chan-readout/.test(editor), true,
-   'the Channel field renders a readout');
+// On the row of boxes it reads, with no label of its own — see the
+// warehouse block at the foot of this file for why it has none.
+is(/<output className="chan-readout"[\s\S]{0,200}?channelOf\(form\.sell_sy/
+   .test(editor), true, 'it renders as a readout, not an input');
 is(/channelOf\(form\.sell_sy, form\.sell_000\)/.test(editor), true,
    'and derives it from the tick boxes on screen');
 // The server has the same rule, so a row written another way still agrees.
@@ -1238,6 +1242,10 @@ const PAGE_ROUTE = {
   'Margins.jsx': '/margins',
   // Spec & Pola (4 Dec): one spec sheet per style, from its card too.
   'Spec.jsx': '/spec',
+  // The playground (7 Dec): it was a panel above the Matrix sheets, open
+  // or closed on every tab. It is a board of its own now, with a card in
+  // the Matrices row like the rest of them.
+  'PlaygroundBoard.jsx': '/playground',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1251,12 +1259,16 @@ is(banded.filter((f) => !(f in PAGE_ROUTE)), [],
 const BARE_BAND = {
   'Matrix.jsx': [], 'Browse.jsx': [], 'Report.jsx': [], 'Home.jsx': [],
   'ReleasePlan.jsx': [],
-  // The editor keeps its one way back to the sheet the style sits in.
-  'StyleEditor.jsx': ['/matrix'],
+  // Its way to the sheet is "Show in Matrix", which carries the style and
+  // asks which matrix. A band link beside it was a second door to the same
+  // room that arrived with nothing selected.
+  'StyleEditor.jsx': [],
   // Its band holds its own two tabs (Margins | Data checks), not links.
   'Margins.jsx': [],
   // Its band names the sheet open in it; the way back is the wordmark.
   'Spec.jsx': [],
+  // Same: the board's own head names it, and the wordmark goes back.
+  'PlaygroundBoard.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -1272,7 +1284,10 @@ for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   // not on the list at all: a style is added from inside the sheet it
   // will sit in (AddStyle, on the Matrix Master grid), where the season
   // and the collection are already decided. The route still opens.
-  const want = ['/matrix', '/browse', '/colors', '/design', '/checklist', '/report']
+  // No /matrix: it came off every band on 7 Dec 2026. The Matrix is
+  // reached from Home, or from a style's own "Show in Matrix", which
+  // arrives at the right season, collection and style.
+  const want = ['/browse', '/colors', '/design', '/checklist', '/report']
     .filter((r) => r !== own);
   is(want.filter((r) => !links.includes(r)), [],
      `${page} links to every other page`);
@@ -1891,8 +1906,8 @@ is(/<main className="page page-wide">/.test(barPage), true,
 // job was.
 is(/<CheckBox label="Checklist" checked=\{blocks\.checklist\}/.test(barPage),
    true, 'the Layout tab can put the checklist away');
-is(/<CheckBox label="Attributes" checked=\{blocks\.details\}/.test(barPage), true,
-   'and the attribute rows with it');
+is(/<CheckBoxMenu label="Attributes" checked=\{blocks\.details\}/.test(barPage),
+   true, 'and the attribute rows with it \u2014 all of them, or the few picked');
 // On the bar's second line, at the left — the space a wrapped row left
 // empty. Written as two rows rather than one row left to wrap, because
 // a wrapped row puts its tail wherever the width ends it: the switches
@@ -1971,7 +1986,7 @@ const lnMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 // Whitespace collapsed, because the group grew drag props and the last
 // pin here broke on the reindentation rather than on anything changing.
 const lnFlat = lnMx.replace(/\s+/g, ' ');
-is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\} style=\{\{ '--lanes': lanes\.length \}\}/
+is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\}[^>]*style=\{\{ '--lanes': lanes\.length \}\}/
    .test(lnFlat), true, 'drawn as one group per style');
 is(/const lanes = spread\(colours\);/.test(lnMx), true,
    'whose colours are shared out down columns');
@@ -2069,15 +2084,29 @@ is(/shoot \? g\.numbers\[r\.id\]/.test(avNum), true,
 // nearly every style they are the same.
 console.log('\n-- Different SY name --');
 const snEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
-is(/<CheckBox small label="Different SY name"/.test(snEd), true,
-   'the tick box exists, small');
-// On the Style label's own line, not on a row of its own below the
-// box: it is a switch belonging to that field and nothing else.
-is(/<Field label="Style" aside=\{\(\n\s*<CheckBox small label="Different SY name"/
-   .test(snEd), true, 'riding on the Style label');
-// Beside the <label>, never inside it — a label nested in a label is a
-// click target fighting the one it is in.
+is(/<CheckBox small className="field-switch"\n\s*label="Different SY name"/
+   .test(snEd), true, 'the tick box exists, small');
+// Under the Style box, not up on its label: it opens a second field, and
+// it sits where that field appears. Moved there 7 Dec 2026.
+is(/placeholder="e\.g\. MAUI CHUNKY CREW COTTON"[\s\S]{0,200}?<CheckBox small className="field-switch"/
+   .test(snEd), true, 'below the box it belongs to');
+is(/<Field label="Style">/.test(snEd), true,
+   'and the label carries nothing beside it');
+// A `.check` is a <label>. As a child of the column it would stretch,
+// making the whole empty strip beside it a click target.
+is(/\.field-switch \{[^}]*align-self: flex-start/.test(css), true,
+   'pulled back to its own width');
+// Which only works if the class reaches the element. CheckBox builds its
+// own class string, so one it quietly dropped would leave the switch
+// stretched across the column with nothing to say so.
 const snUi = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+is(/small = false, className = '' \}\)/.test(snUi), true,
+   'CheckBox takes a class of its own');
+is(/\+ `\$\{className \? ` \$\{className\}` : ''\}`\}/.test(snUi), true,
+   'and puts it on the box');
+// Beside the <label>, never inside it — a label nested in a label is a
+// click target fighting the one it is in. (`aside` is still used by other
+// fields; it is only the Style name that moved off it.)
 is(/<div className="field-head">\n\s*\{label && <label>\{label\}<\/label>\}\n\s*\{aside\}/
    .test(snUi), true, 'as a sibling of the label, not a child');
 // Wrapped only when there IS an aside, so every other field keeps the
@@ -2153,6 +2182,29 @@ const csEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const csRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
 is(/<Field label="Collection-SY">/.test(csEd), true,
    'the editor asks for it');
+// Side by side, 000 on the left and SY on the right: the same question
+// asked of two channels. Read down the column, with the season between
+// them, they looked like two unrelated fields. Paired 7 Dec 2026.
+is(/<Field label="Collection-000">/.test(csEd), true,
+   'and calls the line sheet\u2019s one Collection-000');
+is(/<Field label="Collection">/.test(csEd), false,
+   'with the bare name gone, so the pair reads as a pair');
+const csPair = cut(csEd, '<div className="editor-where">', '<Field label="Style">');
+is(/Collection-000[\s\S]*Collection-SY/.test(csPair), true,
+   'both in one row of their own, 000 first');
+const csSeason = cut(csEd, '<div className="editor-where editor-season">',
+                     '{/* The two collections on one row');
+is(/<Field label="Season">/.test(csSeason) && !/Collection/.test(csSeason), true,
+   'the season has the row above to itself');
+// A four-character code in a box the width of the panel reads as a
+// field that wants more than it does.
+is(/\.editor-season \{ max-width: calc\(50% - 7px\); \}/.test(css), true,
+   'at the width of one of the two collections under it');
+// Only the label moved. The column, the API and every other screen
+// still say `collection` — renaming that would be a migration and a
+// sweep of Browse, the Matrix bar and the import.
+is(/value=\{form\.collection\} onChange=\{field\('collection'\)\}/.test(csEd),
+   true, 'and it is still the `collection` field underneath');
 // Shut on a style that is not on the store at all. Locked, not hidden
 // or cleared — the same way the SY prices behave, so a name typed
 // before the channel was ticked comes straight back when it is.
@@ -2567,7 +2619,7 @@ is(/\['tab', tab === 'grid' \? 'grid' : ''\]/.test(barPage), true,
 // It hovered so it would be beside the card being read. What it was
 // beside was whichever cards it covered, which is what came back as
 // "make it not cover the white screen".
-is(/<LegendKey flow \/>/.test(barPage), true,
+is(/<LegendKey flow\n/.test(barPage), true,
    'the Matrix key sits in the page above the sheet');
 is(/<LegendKey rows=\{SALES_LEGEND\} flow \/>/
    .test(fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8')), true,
@@ -2644,7 +2696,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 12, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 13, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -2896,8 +2948,21 @@ is(syColorways({ colorways: ['A', 'B'], whs_channel: 'SY ONLY',
 // inherited value as though the colour had stated it — the SY-AV sheet and
 // the boxes both read the inheritance for themselves.
 const edChan = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
-is(/effectiveChannel/.test(edChan), false,
-   'what is saved is what the colour itself says, never what it inherits');
+// This was once "the editor never says effectiveChannel at all". The
+// Show-in-Matrix menu now asks it which availability sheets to offer, which
+// reads and writes nothing, so the pin is narrower: nothing the editor sends
+// may come from the inheritance.
+const edInherits = edChan.split('\n')
+  .map((line, i) => [i + 1, line])
+  .filter(([, line]) => line.includes('effectiveChannel'));
+is(edInherits.length > 0, true, 'the editor does ask what a colour inherits');
+for (const [line, text] of edInherits) {
+  is(/whs_channel:/.test(text), false,
+     `and line ${line} does not write the answer into the form`);
+}
+is(/effectiveChannel/
+  .test(cut(edChan, 'async function save(', '/** Take NEED NEW PHOTO off')),
+   false, 'what is saved is what the colour itself says, never what it inherits');
 // And the server has no fallback of its own either.
 is(/effective|inherit/i.test(cut(fs.readFileSync('backend/app/repo.py', 'utf8'),
                                  'if "whs_channel" in cw:', 'for slot, line in')),
@@ -3335,8 +3400,8 @@ is(/details=\{blocks\.details\}/.test(sheetSrc), true,
    'and Details is passed straight through');
 is(/\{steps\.length > 0 && \(/.test(card), true,
    'the card draws no checklist block at all for an empty list');
-is(/\{details && \(\n\s*<dl className="sheet-attrs">/.test(card), true,
-   'and the attribute rows are gated on the prop');
+is(/\{attrs\.length > 0 && \(\n\s*<dl className="sheet-attrs">/.test(card), true,
+   'and the attribute rows are gated on the prop, through `attrs`');
 is(/^\s*details = true,$/m.test(card), true,
    'which defaults to on, so the Matrix screen is untouched');
 
@@ -3503,9 +3568,14 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(COLOURS, q),
                      ...matchBoards(INDEX_BOARDS, q)].map((b) => b.label);
 
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
-              'Sales Historical', 'Color Board', 'Browse', 'Release Plan', 'Margins',
+              'Sales Historical', 'Playground',
+              'Color Board', 'Browse', 'Release Plan', 'Margins',
               'Spec & Pola'],
    'an empty box shows every board, in its own order');
+// 7 Dec 2026: the scratch board left the Matrix screen and became one of
+// these. Last in the row, because it is the one that is not a sheet.
+is(hits('scratch'), ['Playground'], 'and "scratch" finds the playground');
+is(hits('arrange'), ['Playground'], 'as does the word it is opened to do');
 is(hits('pola'), ['Spec & Pola'], 'and "pola" finds the spec sheets');
 is(hits('grading'), ['Spec & Pola'], 'as does the word the sizes come from');
 is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
@@ -3652,8 +3722,10 @@ is(/<span className="thumb-frame"><SheetThumb sheet=\{art\} \/><\/span>/
 // Every card names its drawing, and every drawing named exists. A card
 // whose art is missing is a card with nothing on it.
 const HOME_ART = [...boardsSrc.matchAll(/\{ art: '([a-z0-9]+)'/g)].map((m) => m[1]);
-is(HOME_ART.length, 6, 'all six cards name a drawing');
-is(HOME_ART.filter((id) => !new RegExp(`'?${id}'?:`).test(thumbSrc)),
+is(HOME_ART.length, 7, 'all seven cards name a drawing');
+// Anchored to the start of a line: a bare `name:` also matches the prose
+// in a comment above the art, which let a renamed drawing pass.
+is(HOME_ART.filter((id) => !new RegExp(`^\\s*'?${id}'?:`, 'm').test(thumbSrc)),
    [], 'and every one of those drawings exists');
 // The two rules are what the Master sheet IS, and one of them is red.
 is(/fill="var\(--danger\)"/.test(thumbSrc), true,
@@ -4466,6 +4538,28 @@ is(yarnOf(undefined), 'grassy', 'nor is one that has not arrived');
 // the rule has to answer anyway, and "instead" in the rule says which.
 is(yarnOf('MERCER COTTON CREW'), 'mercer', 'a name holding both is a mercer');
 
+// POODLE is the exception: the only one of the four the NAME can miss.
+// Of the nine in the book, eight say it in the name and POW POW
+// EMBROIDERED CREW CHUNKY says it only in styles.yarn_type.
+is(yarnOf('REEGAN CABLE CREW POODLE'), 'poodle', 'POODLE in the name');
+is(yarnOf('POW POW EMBROIDERED CREW CHUNKY', 'YST+Poodle'), 'poodle',
+   'or in the yarn column alone, which is the one the name misses');
+is(yarnOf('RIBBED CROPPED BOYFRIEND CHUNKY POODLE', 'POODLE + YST'), 'poodle',
+   'a blend written either way round is still poodle');
+// Mentions, not equals: two of the nine are blends.
+is(yarnOf('ANY CREW', 'YST + YTX'), 'grassy', 'a yarn column without it is not');
+is(yarnOf('ANY CREW', 'YCA'), 'grassy', 'YCA on its own is not poodle');
+// First, so a poodle blend is poodle rather than whatever else the name
+// says. Nothing in the book needs this yet — no poodle name says cotton
+// or mercer — but a POODLE COTTON would be poodle, which is the reason
+// the filter was asked for.
+is(yarnOf('POODLE CHUNKY COTTON'), 'poodle', 'and it beats cotton');
+is(yarnOf('POODLE MERCER CREW'), 'poodle', 'and mercer');
+// The old shape still answers. Everything that calls this with a name
+// alone gets the three it always got.
+is(yarnOf('MATEO MOCK NECK CHUNKY COTTON'), 'cotton',
+   'a call with no yarn column is unchanged');
+
 // WHAT IS WRITTEN ON THE PHOTOGRAPH. Cotton is a thousand of the sixteen
 // hundred styles. A badge on nearly every picture saying what nearly
 // every picture already says would stop the other two standing out,
@@ -4473,6 +4567,9 @@ is(yarnOf('MERCER COTTON CREW'), 'mercer', 'a name holding both is a mercer');
 is(yarnBadge('PERFECT TEE COTTON'), null, 'cotton goes unsaid');
 is(yarnBadge('MARINA CREW MERCER'), 'MERCER', 'mercer is marked');
 is(yarnBadge('JULIA CREW LIGHTWEIGHT'), 'GRASSY', 'and so is grassy');
+is(yarnBadge('REEGAN CABLE CREW POODLE'), 'POODLE', 'and poodle');
+is(yarnBadge('POW POW EMBROIDERED CREW CHUNKY', 'YST+Poodle'), 'POODLE',
+   'including the one only the yarn column knows about');
 
 // THE WEIGHT, beside it. CHUNKY if the name says so and 1 PLY if it does
 // not — and nothing on a mercer, which comes one way, so the word would
@@ -4496,27 +4593,40 @@ is(['MARINA CREW MERCER', 'PERFECT TEE COTTON', 'JULIA CREW LIGHTWEIGHT',
 // is a filter somebody has to undo before they can start.
 const book = [{ id: 1, name: 'PERFECT TEE COTTON' },
               { id: 2, name: 'MARINA CREW MERCER' },
-              { id: 3, name: 'JULIA CREW LIGHTWEIGHT' }];
-is(yarnKept(book, []).map((r) => r.id), [1, 2, 3], 'nothing ticked is all of it');
-is(yarnKept(book, null).map((r) => r.id), [1, 2, 3], 'and so is no answer at all');
+              { id: 3, name: 'JULIA CREW LIGHTWEIGHT' },
+              { id: 4, name: 'REEGAN CABLE CREW POODLE' },
+              // The one the name misses.
+              { id: 5, name: 'POW POW EMBROIDERED CREW CHUNKY',
+                yarn_type: 'YST+Poodle' }];
+is(yarnKept(book, []).map((r) => r.id), [1, 2, 3, 4, 5], 'nothing ticked is all of it');
+is(yarnKept(book, null).map((r) => r.id), [1, 2, 3, 4, 5],
+   'and so is no answer at all');
 is(yarnKept(book, ['mercer']).map((r) => r.id), [2], 'one ticked is that one');
 is(yarnKept(book, ['mercer', 'grassy']).map((r) => r.id), [2, 3],
    'two are both — everything that is not the house cotton is a question '
    + 'people ask, so the chips are not a pick-one');
-is(yarnKept(book, YARN_KINDS).map((r) => r.id), [1, 2, 3], 'all three is all of it');
+is(yarnKept(book, YARN_KINDS).map((r) => r.id), [1, 2, 3, 4, 5],
+   'all four is all of it');
+// The chip reads the yarn column as well as the name, so the one the
+// name misses is caught by it rather than left in grassy.
+is(yarnKept(book, ['poodle']).map((r) => r.id), [4, 5],
+   'the poodle chip finds both kinds of poodle');
+is(yarnKept(book, ['grassy']).map((r) => r.id), [3],
+   'and neither is left sitting in grassy');
 is(yarnKept([], ['mercer']), [], 'an empty season stays empty');
 is(yarnKept(undefined, ['mercer']), [], 'and so does one that has not arrived');
 is(yarnKept(book, ['mercer'])[0] === book[1], true,
    'the rows come through as they are, not copied');
-is(YARN_KINDS, ['cotton', 'mercer', 'grassy'], 'three yarns, in bar order');
-is(YARN_KINDS.map((k) => YARN_LABEL[k]), ['COTTON', 'MERCER', 'GRASSY'],
+is(YARN_KINDS, ['cotton', 'mercer', 'grassy', 'poodle'],
+   'four yarns, in bar order, rarest last');
+is(YARN_KINDS.map((k) => YARN_LABEL[k]), ['COTTON', 'MERCER', 'GRASSY', 'POODLE'],
    'each with the word the sheet uses for it');
 
 // ---- and on the page ----
 const yarnMx = lnMx;
 const yarnFlat = lnFlat;
-is(/const yarnWord = yarnBadge\(r\.name\);/.test(yarnMx), true,
-   'the sheet reads the badge off the style name, not off a column');
+is(/const yarnWord = yarnBadge\(r\.name, r\.yarn_type\);/.test(yarnMx), true,
+   'the sheet reads the badge off the name and the yarn column');
 is(/const plyWord = plyBadge\(r\.name\);/.test(yarnMx), true, 'and the weight too');
 // Once per style, not once per colour. Every colour of a style is the
 // same yarn in the same weight, and a style with nine colours would
@@ -4554,8 +4664,15 @@ is(/aria-pressed=\{yarns\.includes\(kind\)\}/.test(yarnMx), true,
    'saying whether it is on');
 is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length/.test(yarnMx), true,
    'and the count beside the search says "23 of 223" while it is');
-is(/Styles whose name says neither cotton nor mercer/.test(yarnFlat), true,
-   'grassy is explained, because it is the only one not named in a name');
+// Two of the four need saying. Grassy is the one no name names, and
+// poodle is the one a name can miss — the other two are the word on the
+// chip, found in the word on the style.
+is(/Styles whose name says none of the other three/.test(yarnFlat), true,
+   'grassy is explained, because no name says it');
+is(/Styles with POODLE in the name or in the yarn column/.test(yarnFlat), true,
+   'and poodle, because the name is not the only place it is written');
+is(/\}\[kind\] \|\| `Styles with \$\{YARN_LABEL\[kind\]\} in the name`/.test(yarnFlat),
+   true, 'the other two say what they plainly are');
 
 const yarnCss = cssSrcEarly;
 is(/\.sy-badge\.yarn \{ background: #fff; color: #111; border: 1px solid #111; \}/
@@ -4711,11 +4828,19 @@ is(Object.keys(slimmed).sort().join(','),
 // ---- and the widget around it ----
 const pgx = fs.readFileSync('frontend/src/sections/Playground.jsx', 'utf8');
 const pgMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const pgHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const pgPage = fs.readFileSync('frontend/src/pages/PlaygroundBoard.jsx', 'utf8');
+const pgBoards = fs.readFileSync('frontend/src/boards.js', 'utf8');
 // THE rule of the whole thing. A pgBoard that wrote to a style would be a
 // second sheet quietly disagreeing with the real one.
 is(/api\.(setMatrixOrder|updateMatrix|setAvOrder|updateStyle|deleteStyle)/.test(pgx),
    false, 'nothing on the board writes to a style');
-is(/api\.listStyles/.test(pgx), true, 'the search is the only call it makes');
+// Two reads and no writes: the search, and the season's own styles for
+// the names and photos the board draws.
+is(/api\.listStyles/.test(pgx) && /api\.matrix\(\{ season, include_parked: true \}\)/
+   .test(pgx), true, 'it reads the search and the season, and nothing else');
+is((pgx.match(/\bapi\.\w+\(/g) || []).sort().join(','),
+   'api.listStyles(,api.matrix(', 'those two calls are the whole of it');
 // Every season, not just the one on screen: the board is where last
 // season's garment is put beside this season's to argue about.
 is(/api\.listStyles\(\{ q, limit: 8 \}\)/.test(pgx), true,
@@ -4730,9 +4855,9 @@ is(/setTimeout\(\(\) => \{\n\s*api\.listStyles/.test(pgx), true,
 // are about the panel, not about the board.
 const pgStores = (pgx.match(/window\.localStorage\.\w+\(/g) || []).length;
 const pgSwitches = (pgx.match(
-  /window\.localStorage\.\w+\('pdm\.playground\.(open|size)'/g) || []).length;
+  /window\.localStorage\.\w+\('pdm\.playground\.(open|size|shelf)'/g) || []).length;
 is(pgStores > 0 && pgStores === pgSwitches, true,
-   'the widget stores nothing but whether it is open and how big the cards are');
+   'the widget stores nothing but its own three switches');
 is(/\b(readBoard|writeBoard)\(/.test(pgx), true,
    'and the board itself goes through playground.js, never direct');
 // The one line that makes the board survive a reload. Every change goes
@@ -4740,10 +4865,35 @@ is(/\b(readBoard|writeBoard)\(/.test(pgx), true,
 // that looked saved all afternoon and was gone in the morning.
 is(/const put = \(next\) => \{ setCards\(next\); writeBoard\(season, next\); \};/
    .test(pgx), true, 'and every change to it is stored as it is made');
-is(/refreshCards\(addCard\(cards, style\), rows\)/.test(pgx), true,
-   'a card is freshened as it is added, not only when the rows arrive');
-is(/<Playground season=\{season\} rows=\{rows\}/.test(pgMx), true,
-   'the screen hands it the styles it has already loaded');
+is(/refreshCards\(addCard\(cards, style\), known\)/.test(pgx), true,
+   'a card is freshened as it is added, not only when the styles arrive');
+// 7 Dec 2026: "the playground shouldnt be here but instead ... just add a
+// widget call Playground in the matrices section". It is not a view of a
+// sheet — nothing on it writes to a style — and above every sheet it
+// pushed the sheet itself down the screen on every tab.
+is(/Playground/.test(pgMx), false, 'the Matrix screen no longer carries it');
+is(/Playground/.test(pgHome), false,
+   'and the front door draws a card for it, not the board');
+is(/\{ art: 'playground', page: '\/playground', label: 'Playground',/
+   .test(pgBoards), true, 'which is a board in the Matrices row like the rest');
+is(/<Route path="\/playground" element=\{<PlaygroundBoard \/>\} \/>/
+   .test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
+   'and the card has a screen to open');
+// On a screen of its own there is nothing to collapse out of the way of.
+is(/<Playground season=\{season\} collapsible=\{false\}/.test(pgPage), true,
+   'the board opens straight away on its own page');
+is(/const open = !collapsible \|\| !shut;/.test(pgx), true,
+   'and the panel\u2019s own open switch cannot shut it there');
+// It had been taking the Matrix screen's loaded rows for free. On a page
+// of its own there is no sheet, so it asks for them itself — whenever the
+// board is open, because the shelf under the board is drawn from the same
+// rows and an EMPTY board is exactly when that shelf is wanted. It had
+// waited for a card to be on the board, which was right while this was a
+// panel on the Matrix screen and wrong on a page called Playground.
+is(/if \(!open \|\| !season\) return undefined;/.test(pgx),
+   true, 'it asks for the season whenever the board is open');
+is(/\}, \[season, open\]\);/.test(pgx), true,
+   'and on nothing else, so drawing a card cannot ask again');
 is(/@media print \{ \.pg \{ display: none; \} \}/.test(css), true,
    'and the board does not print — the sheets are what print');
 
@@ -4947,7 +5097,11 @@ is(/<span className="cw-rep"/.test(repBom), true,
 const repRule = cut(repCss, '.cw-rep {', '.check.is-off {');
 is(/color: var\(--muted\);/.test(repRule), true, 'written in the muted ink');
 is(/opacity: 0\.6;/.test(repRule), true, 'and faded further still');
-is(/margin-left: auto;/.test(repRule), true,
+// Sent there by the Remove button's own auto margin, not by one here —
+// see the alignment block at the foot of this file for why.
+is(/margin-left: auto;/.test(repRule), false,
+   'it does not do its own pushing, because the boxes after it would go too');
+is(/\.cw-head \.btn-remove \{ margin-right: auto; \}/.test(repCss), true,
    'at the far end of the head row, where the card has nothing else');
 
 // ---- the name the store sells it under ----
@@ -5089,7 +5243,7 @@ console.log('\n-- the attributes have one home --');
 // Both the ten rows at the foot of a card and the Attributes grid were
 // editable, so the same field had three homes and people typed into
 // whichever screen they were on.
-const attrBlock = cut(card, '{details && (', '</dl>');
+const attrBlock = cut(card, '{attrs.length > 0 && (', '</dl>');
 is(/<input|<select/.test(attrBlock), false,
    'the card draws the attribute rows as text, not as fields');
 is(/onEdit/.test(attrBlock), false, 'and never calls onEdit from them');
@@ -5140,6 +5294,818 @@ is(/value=\{form\.matrix_construction\}/.test(measure)
 is(/"matrix_construction",/.test(cut(repoPy, '_OPTION_COLS = (', 'def add_meta')), true,
    'and the server offers what is already in use as suggestions');
 
+
+console.log('\n-- the thin black rule, straight across a row --');
+// 7 Dec 2026: "i remember that i want this thin line be aligned across all
+// the columns". Measured before the fix: 5 of 21 rows on S27 had the rule
+// at two different heights, the worst by 15.8px. Measured after: 0.
+const lvl = fs.readFileSync('frontend/src/levelrules.js', 'utf8');
+// What it is NOT. A rule drawn by moving a colour into another band would
+// be the sheet rewriting the data to look tidy.
+is(/\bapi\.|writeBoard|fetch\(/.test(lvl), false,
+   'levelling a row writes nothing anywhere — it is two inline styles');
+// A MARGIN, not padding: .sheet-name reserves two lines with a min-height,
+// and under border-box the padding is absorbed into that reserve. A
+// one-line name took the padding and did not move, which read as flaky.
+is(/style\.marginBottom/.test(lvl) && !/style\.paddingBottom/.test(lvl), true,
+   'the slack under the name is a margin');
+is(/name\.style\.marginBottom = gap > NUDGE \? `\$\{gap\}px` : '';/.test(lvl),
+   true, 'and is written only where there is a gap to close');
+// The gap itself, not just the writing of it: `const gap = 0` passed a pin
+// that only read the line above.
+is(/lowest\.set\(row, Math\.max\(lowest\.get\(row\) \?\? 0, start\)\)/.test(lvl)
+   && /const gap = lowest\.get\(row\) - start;/.test(lvl), true,
+   'and is this card measured against the latest start in its row');
+// Two measurements, because two separate things move the rule: what is
+// above the colours (the style name wrapping to a third line) and the
+// height of the sample band itself (two sample colours, or one that wraps).
+is(/band\.style\.minHeight = want > height \+ NUDGE \? `\$\{want\}px` : '';/
+   .test(lvl), true, 'and the sample band is padded to the tallest in the row');
+// Cleared before anything is measured. Without it a row could only grow:
+// last layout's margin reads back as the card's own shape.
+const clearAt = lvl.indexOf("name.style.marginBottom = ''");
+const readAt = lvl.indexOf('getBoundingClientRect');
+is(clearAt > 0 && readAt > clearAt, true,
+   'every card is cleared before any card is measured');
+// And read before written, so the browser lays out once per grid rather
+// than once per card. Checked by what the WRITING loop contains: an
+// `indexOf` of the first read passed with a second read added inside it.
+const writeAt = lvl.indexOf('name.style.marginBottom = gap');
+const writeLoop = lvl.slice(lvl.lastIndexOf('for (', writeAt),
+                            lvl.indexOf('export function useLevelRules'));
+is(readAt < writeAt && !/getBoundingClientRect|offsetTop|clientWidth/
+   .test(writeLoop), true, 'and nothing is measured once the writing starts');
+// The loop the browser warns about: levelling changes the grid's HEIGHT,
+// so an observer that reacted to height would level for ever.
+is(/const now = el\.clientWidth;\s*\n\s*if \(now === was\) return;/.test(lvl),
+   true, 'the observer reacts to width only, never to the height it causes');
+is(/document\.fonts\?\.ready/.test(lvl), true,
+   'and re-levels once the webfont lands, which is when names start wrapping');
+// A row is what the browser already decided, not what the column count
+// says: the track list is auto-fill and changes with the window.
+is(/row: Math\.round\(card\.offsetTop\)/.test(lvl), true,
+   'a row is the cards that share a top edge');
+is(/useLevelRules\(ref\);/.test(auMx), true,
+   'and the grid is where it runs, because it knows which cards are beside which');
+
+
+// ---- Warehouse: the label, and the shape of the box ----
+// The team calls the two places a garment goes its warehouses, so the
+// screen where that is set says Warehouse. The boxes were circles, which
+// read as a radio button when both can be on at once.
+console.log('\n-- warehouse --');
+const whEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const whBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
+
+is(/<div className="group-label">Warehouse<\/div>/.test(whEd), true,
+   'the style’s two boxes are headed Warehouse');
+is(/<span className="cw-chan-label">Warehouse<\/span>/.test(whBom), true,
+   'and so is a colour’s own pair, because it is the same fact');
+is(/Sold through/.test(whEd) || /Sold through/.test(whBom), false,
+   'the old words are gone from both, so the screen says one thing');
+// The two boxes are not exclusive: a garment can sell through both. A
+// circle is the shape the browser gives a radio button, which is one of
+// a set, so it said the opposite of what the control does.
+is(/\.check\.check-sy \.box[^\n]*border-radius: 50%/.test(css), false,
+   'the channel boxes are not circles');
+is(/\.check \.box \{[^}]*border-radius: 7px/.test(css), true,
+   'they take the same corner as every other checkbox in the app');
+// Still filled in the channel's own colour, which is the whole reason
+// these two boxes are drawn differently from the rest.
+is(/\.check\.check-sy input:checked \+ \.box \{\s*\n\s*background: var\(--chan-sy\)/
+   .test(css), true, 'and a box that is on is still the channel’s own red');
+is(/\.check\.check-whs input:checked \+ \.box \{\s*\n\s*background: var\(--chan-000\)/
+   .test(css), true, 'and the 000 box its own pink');
+
+// ---- A new style is already on the photographer's list ----
+// It has no picture of it, so it needs one. Nobody has to remember to
+// press Mark, and nothing is flagged that already has a photo.
+console.log('\n-- a new style needs a photo --');
+const anSave = cut(npRepo, 'def save_style(', 'def delete_style(');
+
+is(/if "needs_photo" not in values and not values\.get\("photo_url"\):/
+   .test(anSave), true, 'a creating save raises the flag');
+is(/UPDATE styles SET needs_photo = true WHERE id = %s/.test(anSave), true,
+   'by writing true on the row it has just made');
+// The hazard: run on every save and a style goes back on the list each
+// time anyone fixes a typo on it, undoing a clear somebody meant.
+is(anSave.indexOf('if "needs_photo" not in values')
+   > anSave.indexOf('    if is_new:'), true,
+   'and only on creation, never on a later save');
+is(anSave.indexOf('if "needs_photo" not in values')
+   < anSave.indexOf('if payload.get("matrix_parked")'), true,
+   'inside that same block, so is_new is what guards it');
+// A season copy has its own INSERT and needs_photo is skipped there, so
+// this must not be the thing that decides a copy's flag.
+is(/"past_sy_mark", "past_000_mark", "needs_photo",/.test(npRepo), true,
+   'a season copy still starts unflagged, by _IMPORT_SKIP');
+
+// ---- A photo arriving is not the same as the shot being right ----
+// So the save asks before it takes the flag off, naming the picture.
+console.log('\n-- the flag comes off when somebody says so --');
+is(/const \[askClear, setAskClear\] = useState\(null\);/.test(whEd), true,
+   'the save holds what it is about to ask about');
+is(/\.\.\.\(pendingImage && saved\.needs_photo \? \[null\] : \[\]\),/.test(whEd),
+   true, 'the garment’s own picture counts when its flag is still up');
+is(/\.some\(\(cw\) => cw\.name === colour && cw\.needs_photo\)\),/.test(whEd),
+   true, 'and every colour this save uploaded a photo for');
+is(/if \(stillFlagged\.length\) setAskClear\(\{ styleId: saved\.id, shots: stillFlagged \}\);/
+   .test(whEd), true, 'asked only when there is something to ask');
+// `id` is empty on the first save of a new style — the route has not been
+// rewritten yet — and that is exactly the save this prompt follows.
+is(/const \{ styleId, shots \} = askClear;/.test(whEd), true,
+   'the id travels with the question, not read from the route');
+is(/await api\.updateMatrix\(styleId, \{ needs_photo: 'false' \}\);/.test(whEd),
+   true, 'confirming clears the style’s own flag');
+is(/await api\.colorwayNeedsPhoto\(styleId, colour, false\);/.test(whEd), true,
+   'and each colour’s own');
+// The point of the whole thing: a file landing does not clear it.
+is(/needs_photo: 'false'/.test(cut(whEd, 'async function save(', 'async function clearAskedFlags')),
+   false, 'the save itself never clears a flag');
+is(/cancelLabel="Leave it up"/.test(whEd), true,
+   'and the way out of the prompt says the flag stays up');
+is(/cancelLabel = 'Cancel',/.test(fs.readFileSync('frontend/src/components/ui.jsx', 'utf8')),
+   true, 'which the dialog only offers because it was given a name for it');
+
+// ---- The Warehouse boxes stand in one place down the column ----
+// The head row is a flex row and the rep sample's note is only on one of
+// them, so an auto margin on the note pushed the boxes after it as well —
+// one x on that row and another on every row below.
+is(/\.cw-head \.btn-remove \{ margin-right: auto; \}/.test(css), true,
+   'the push is on the button every colourway row has');
+is(/\.cw-rep \{[^}]*margin-left: auto/.test(css), false,
+   'and not on the note that only the rep sample carries');
+// Still at that end of the row, and still level with the field's label
+// rather than the baseline of the box under it.
+is(/\.cw-rep \{[^}]*align-self: flex-start/.test(css), true,
+   'the note still rides at the top of the row');
+
+// ---- Their word for the style letter is Style ----
+console.log('\n-- the SKU captions --');
+const tcEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+is(/<span className="sku-cap">Style<\/span>/.test(tcEd), true,
+   'the letter beside the style number is captioned Style');
+is(/<span className="sku-cap">Line<\/span>/.test(tcEd), false,
+   'and not Line, which was the workbook’s word');
+
+// ---- Every name goes in in upper case ----
+// A style name is the key sales data is matched on and a colourway name
+// is the key the Matrix, the photo routes and save_style match a colour
+// on. One typed in lower case is a second name for the same thing.
+console.log('\n-- names are upper-cased on the way in --');
+const tcMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const tcBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
+is(/onChange=\{\(e\) => setNewName\(e\.target\.value\.toUpperCase\(\)\)\}/.test(tcMx),
+   true, 'the Matrix’s add-a-style box');
+is(/onChange=\{\(v\) => renameColorway\(i, v\.toUpperCase\(\)\)\}/.test(tcBom), true,
+   'the BOM’s colourway name');
+is(/update\(\{ name: e\.target\.value\.toUpperCase\(\) \}\)/.test(tcEd), true,
+   'the editor’s style name');
+is(/style_name_sy: e\.target\.value\.toUpperCase\(\)/.test(tcEd), true,
+   'and its SY name');
+is(/setName\(e\.target\.value\.toUpperCase\(\)\)/.test(
+     fs.readFileSync('frontend/src/sections/AddStyle.jsx', 'utf8')), true,
+   'and the front door’s add-a-style');
+is(/e\.target\.value = e\.target\.value\.toUpperCase\(\);/.test(
+     fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8')), true,
+   'and a colour renamed on the card');
+
+// ---- Channel is gone from the interface ----
+// The screen that sets it says Warehouse; the screens that read it said
+// Channel. Half and half was worse than either.
+console.log('\n-- one word for it, everywhere --');
+is(/<Field label="Channel">/.test(tcEd), false,
+   'the readout has no label of its own');
+// Because any label it had would be wrong: Warehouse twice on one screen,
+// or a third name for one fact.
+is(/<div className="checks-row">[\s\S]{0,1800}?<output className="chan-readout"/
+   .test(tcEd), true, 'it sits on the row of boxes it reads');
+is(/\.checks-row \.chan-readout \{/.test(css), true,
+   'sized for that row rather than for a field');
+is(/label="Show colours with no warehouse recorded"/.test(tcMx), true,
+   'the AV sheets ask about warehouses');
+is(/no channel recorded/.test(tcMx), false, 'and not about channels');
+is(/aria-label="Warehouse"/.test(
+     fs.readFileSync('frontend/src/pages/Margins.jsx', 'utf8')), true,
+   'and so does the margins switch');
+
+// ---- Two ways to throw a style away, both gated ----
+// Deleting cascades through eight tables, so neither is one press.
+console.log('\n-- the bin --');
+is(/<button type="button" className="btn-chip ed-trash"/.test(tcEd), true,
+   'the editor has one, at the foot of the panel');
+is(/\{id && \(\n\s*<button type="button" className="btn-chip ed-trash"/.test(tcEd),
+   true, 'and only once there is a style to remove');
+is(/onClick=\{\(\) => setConfirmGone\(true\)\}/.test(tcEd), true,
+   'pressing it opens the gate, not the delete');
+is(/open=\{confirmGone\}\n\s*danger/.test(tcEd), true, 'which is a danger gate');
+is(/onConfirm=\{removeStyle\}/.test(tcEd), true, 'and only the gate deletes');
+// Past the unsaved-changes guard on purpose: there is no longer a style
+// for the unsaved work to belong to.
+is(/snapshot\.current = JSON\.stringify\(form\);/.test(
+     cut(tcEd, 'async function removeStyle', 'async function saveAndLeave')), true,
+   'and leaving afterwards does not ask about unsaved work');
+
+is(/className=\{`mx-bin\$\{binOver \? ' is-over' : ''\}`\}/.test(tcMx), true,
+   'the Matrix has one too');
+is(/sheet === 'master' && tab === 'layout' && season && groups\.length > 0 && \(\n\s*<button type="button"\n\s*className=\{`mx-bin/
+   .test(tcMx), true, 'on the one sheet whose cards are dragged');
+// Read before anything clears it: the card's own onDragEnd fires straight
+// after the drop and sets `dragging` to null.
+const tcDrop = cut(tcMx, 'onDrop={(e) => {\n              e.preventDefault();\n'
+                       + '              // Read before anything clears it',
+                   '<Trash2 size={22}');
+is(/const id = live\.current\.dragging;/.test(tcDrop), true,
+   'a drop reads the dragged card before the drag ends');
+is(tcDrop.indexOf('const id = live.current.dragging')
+   < tcDrop.indexOf('setDragging(null)'), true,
+   'which is the only order that works');
+is(/if \(row\) setBinAsk\(row\);/.test(tcDrop), true,
+   'and opens the gate rather than deleting');
+is(/onConfirm=\{\(\) => \{ const r = binAsk; setBinAsk\(null\); deleteStyle\(r\); \}\}/
+   .test(tcMx), true, 'only the gate deletes');
+// A press is not a delete. It is a place to drop a card, and saying so
+// beats doing something a press should not be able to do.
+is(/onClick=\{\(\) => toast\?\.\('Drag a style onto the bin to delete it'\)\}/
+   .test(tcMx), true, 'pressing the bin deletes nothing');
+is(/\.mx-bin\.is-over \{/.test(css), true, 'and it lights up under a card');
+
+// ---- The shelf: the Matrix Master layout, under the board ----
+// Until now the only way onto the board was to know a name and type it.
+// That fetches a style you already have in mind, and the board is for
+// looking at what the season HAS and pulling pieces out of it.
+console.log('\n-- the shelf --');
+const shx = fs.readFileSync('frontend/src/sections/Playground.jsx', 'utf8');
+const shelf = cut(shx, 'const shelf = useMemo(', 'const foldShelf');
+
+is(/<div className="pg-shelf">/.test(shx), true, 'the board has a shelf');
+is(shx.indexOf('<div className="pg-board"') < shx.indexOf('<div className="pg-shelf">'),
+   true, 'under the board, which is what the page is for');
+// Same rows, same order: /api/matrix answers in matrix_order, so the
+// shelf reads down a collection the way the sheet reads across it.
+is(/for \(const r of known \|\| \[\]\)/.test(shelf), true,
+   'drawn from the rows the board already fetches');
+is(/if \(r\.matrix_parked\) continue;/.test(shelf), true,
+   'without the parked ones, which are not on the layout');
+is(/const name = r\.collection \|\| 'No collection';/.test(shelf), true,
+   'grouped by collection, like the sheet');
+// A Map, so the groups come out in the order the rows arrived rather than
+// alphabetically — the sheet's order is the answer, not a new one.
+is(/const by = new Map\(\);/.test(shelf) && !/\.sort\(/.test(shelf), true,
+   'in the order the sheet has them, not sorted afresh');
+
+// Two ways up onto the board, because they are different jobs: a board of
+// forty is built by pressing, and a drag is for putting one style in one
+// place.
+is(/draggable=\{!on && !full\}/.test(shx), true, 'a style can be dragged up');
+is(/onClick=\{\(\) => drop\(r\)\}/.test(shx), true, 'or pressed on');
+is(/disabled=\{on \|\| full\}/.test(shx), true,
+   'and neither works on one already up, or on a full board');
+is(/\.pg-pick\.is-on \{/.test(css), true,
+   'one already up stays on the shelf, dimmed');
+
+// The two drags are held apart: `dragging` reorders the board, `picking`
+// adds to it. One state for both would make a reorder of card A look like
+// an add of whatever was last touched.
+is(/const \[picking, setPicking\] = useState\(null\);/.test(shx), true,
+   'a shelf drag is not the same state as a board drag');
+is(/if \(picking\) drop\(picking, c\.id\);\n\s*else if \(dragging != null\)/.test(shx),
+   true, 'a card takes either, and knows which it got');
+// Without this the board behind takes the same drop and puts the style on
+// the END — both handlers close over the same `cards`, so the later write
+// simply wins and the place it was dropped is lost.
+is(/e\.stopPropagation\(\);/.test(cut(shx, 'onDrop={(e) => {\n                e.preventDefault();',
+                                     'onDoubleClick={() => onOpen')), true,
+   'a drop on a card stops at that card');
+is(/drop\(picking\);\n\s*setPicking\(null\);/.test(shx), true,
+   'and bare board puts it on the end');
+// addCard is the one that decides: already on the board, or a full board,
+// and it returns the same array.
+is(/const added = refreshCards\(addCard\(cards, style\), known\);/.test(shx), true,
+   'one card per style, decided in playground.js');
+is(/put\(onto == null \|\| added === cards\n\s*\? added : moveCard\(added, style\.id, onto\)\);/
+   .test(shx), true, 'and a style that did not go on is not then moved');
+
+// ---- The season pill changes the season ----
+// It was a link to the front door, which is where the season is chosen —
+// so changing season from a board meant leaving the board, picking, and
+// coming back to it.
+console.log('\n-- the season pill --');
+const stag = fs.readFileSync('frontend/src/components/SeasonTag.jsx', 'utf8');
+
+is(/<button type="button"\n\s*className=\{`band-season\$\{season \? '' : ' is-empty'\}\$\{open \? ' is-open' : ''\}`\}/
+   .test(stag), true, 'the pill is a button, and says when it is open');
+is(/<Link /.test(stag), false, 'and no longer a link to the front door');
+is(/aria-haspopup="listbox"/.test(stag) && /role="listbox"/.test(stag), true,
+   'that opens a list');
+is(/onClick=\{\(\) => pick\(c\)\}/.test(stag) && /writeSeason\(code\);/.test(stag),
+   true, 'and picking from it moves the whole app');
+// Not a copy held on the page: writeSeason is the one place the season
+// lives, so every screen and the palette follow in the same breath.
+is(/import \{ useSeason, writeSeason, seasonName \} from '\.\.\/season\.js';/
+   .test(stag), true, 'through season.js, with no local copy to drift');
+
+// The tag is on six screens and most visits never change season.
+is(/if \(!open \|\| codes !== null\) return undefined;/.test(stag), true,
+   'the list is fetched when the pill is first pressed, not on mount');
+is(/\.catch\(\(\) => \{ if \(live\) setCodes\(\[\]\); \}\);/.test(stag), true,
+   'and a failed fetch says so rather than spinning');
+
+// mousedown, not click: a press that starts outside has already decided
+// to leave, and waiting for the release leaves the menu over whatever was
+// aimed at.
+is(/document\.addEventListener\('mousedown', away\);/.test(stag), true,
+   'a press anywhere else shuts it');
+is(/if \(e\.key === 'Escape'\) setOpen\(false\);/.test(stag), true,
+   'and so does Escape');
+is(/return \(\) => \{\n\s*document\.removeEventListener\('mousedown', away\);\n\s*document\.removeEventListener\('keydown', key\);/
+   .test(stag), true, 'both taken off again when it shuts');
+
+// Named in full — FALL 27, not F27 — because the pill says it that way.
+is(/\{seasonName\(c\)\}/.test(stag), true, 'the list reads as the pill does');
+is(/className=\{`band-season-pick\$\{c === season \? ' on' : ''\}`\}/.test(stag),
+   true, 'the one showing is marked');
+is(/\.band-season-pick\.on \{/.test(css), true, 'and drawn as marked');
+// The auto margin holds the pill and the sign-out apart. On a child of
+// the new box it would push nothing.
+is(/\.band-season-box \{ margin-left: auto; position: relative; \}/.test(css),
+   true, 'the push moved to the box the pill now sits in');
+is(/\.band-season \{[^}]*margin-left: auto/.test(css), false,
+   'and off the pill itself');
+
+// -- the yarn badges on the Matrix Master card --
+// The availability sheets have carried POODLE / GRASSY and CHUNKY / 1 PLY
+// over the cell for a while. The Matrix card is the sheet the team arranges
+// by, so the same two words belong on it, drawn by the same classes: a badge
+// that looks different on two screens is read as a different fact.
+const bgCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+is(/import \{ plyBadge, yarnBadge \} from '\.\.\/yarn\.js';/.test(bgCard), true,
+   'the card reads the words out of yarn.js, not its own copy of the rule');
+is(/const yarnWord = yarnBadge\(s\.name, s\.yarn_type\);/.test(bgCard), true,
+   'the yarn word comes from the name AND the yarn column');
+is(/const plyWord = plyBadge\(s\.name\);/.test(bgCard), true,
+   'the weight comes from the name');
+is(/\{\(yarnWord \|\| plyWord\) && \(\n\s*<span className="sy-badges">/.test(bgCard),
+   true, 'nothing is drawn when the style has neither');
+is(/\{yarnWord && \(<span className="sy-badge yarn">\{yarnWord\}<\/span>\)\}/
+   .test(bgCard), true, 'the yarn badge uses the sheets\u2019 own class');
+is(/className=\{`sy-badge \$\{plyWord === 'CHUNKY' \? 'chunky' : 'ply'\}`\}/
+   .test(bgCard), true, 'and CHUNKY is coloured apart from 1 PLY, as there');
+// Inside the frame, so they sit over the photo rather than under the name.
+is(/: <Shirt size=\{38\} strokeWidth=\{1\.3\} \/>\}\n\n\s*\{\(yarnWord \|\| plyWord\)/
+   .test(bgCard), true, 'they go in the photo frame, straight after the photo');
+// .sheet-photo-add is absolute bottom-centre too, and .sy-badges is
+// pointer-events: none, so without this the two would print over each other
+// the moment somebody hovers a card.
+is(/\.sheet-photo:hover \.sy-badges \{ opacity: 0; \}/.test(css), true,
+   'the badges step aside for the add-photo button');
+is(/\.sy-badges \{ transition: opacity 120ms ease; \}/.test(css), true,
+   'and fade rather than blink');
+
+// -- which attribute rows a card carries --
+// All ten or none was the only choice. Ten rows is most of a card's height,
+// and somebody comparing gauges across a collection wants the gauge and
+// nothing else. The box is still the block; the caret narrows it.
+const amUi = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+const amCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+const amMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const amPrint = fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8');
+// Ends on `const blank`, not on the next `];`: cut() looks for its end
+// marker from the top of the file, and MARK_KEYS now closes with one first.
+const ATTRIBUTES_COUNT = (cut(amCard, 'export const ATTRIBUTES = [',
+  'const blank = (v)').match(/^\s*\{ key: '/gm) || []).length;
+
+is(/export function CheckBoxMenu\(\{ label, checked, onChange, title,\n\s*items = \[\], picked = null, onPick \}\)/
+   .test(amUi), true, 'the control is a CheckBox that also carries a list');
+// null, not the full list. Stored as the full list, an attribute added
+// later would be hidden from everyone who had ever opened this menu.
+is(/const all = picked === null;/.test(amUi), true,
+   'nothing chosen means all of them');
+is(/const on = \(k\) => all \|\| picked\.includes\(k\);/.test(amUi), true,
+   'and every part reads as on while that holds');
+is(/onPick\(next\.length === items\.length \? null : next\);/.test(amUi), true,
+   'ticking the last one back on returns to all, not to a full list');
+is(/onPick\(all \? \[\] : null\)/.test(amUi), true,
+   'the top button is All when it is a subset and None when it is not');
+is(/\{all \? 'None' : 'All'\}/.test(amUi), true, 'and says which');
+// The same close as the season pill: a press that starts outside has
+// already decided to leave.
+is(/const away = \(e\) => \{ if \(!box\.current\?\.contains\(e\.target\)\) setOpen\(false\); \};/
+   .test(amUi), true, 'a press anywhere else shuts the list');
+is(/if \(e\.key === 'Escape'\) setOpen\(false\);/.test(amUi), true,
+   'and so does Escape');
+is(/document\.removeEventListener\('mousedown', away\);\n\s*document\.removeEventListener\('keydown', key\);/
+   .test(amUi), true, 'both taken off again when it shuts');
+// A count only when it is a subset: "10 of 10" says nothing, and a number
+// that is always there stops being read.
+is(/\{!all && <span className="checkmenu-count">\{count\}<\/span>\}/.test(amUi),
+   true, 'the caret carries the count when some are hidden');
+is(/className=\{`checkmenu-caret\$\{all \? '' : ' is-some'\}`\}/.test(amUi), true,
+   'and is marked so it can be drawn apart');
+
+// The card takes a comma string, NOT an array: 300 cards are memoised on a
+// shallow compare, so a fresh array every render would re-render the lot.
+is(/^\s*detailKeys = null,$/m.test(amCard), true,
+   'the card takes the chosen rows, all of them by default');
+is(/const wantAttrs = detailKeys === null \? null : new Set\(detailKeys\.split\(','\)\);/
+   .test(amCard), true, 'null is all of them, a list is exactly those');
+is(/const attrs = details\n\s*\? attributesOf\(s\)\.filter\(\(a\) => !wantAttrs \|\| wantAttrs\.has\(a\.key\)\)\n\s*: \[\];/
+   .test(amCard), true, 'and the block is off on top of that, not instead');
+// attributesOf keeps the sheet's own order, so the rows read the same way
+// whatever order they were ticked in.
+is(/\{attrs\.length > 0 && \(\n\s*<dl className="sheet-attrs">/.test(amCard), true,
+   'every row unticked draws no list at all, not an empty one');
+is(/\{attrs\.map\(\(a\) => \(/.test(amCard), true, 'and the rows drawn are those');
+is(/\{details && \(\n\s*<dl className="sheet-attrs">/.test(amCard), false,
+   'the old all-or-nothing gate is gone');
+
+// The choice is this person's way of looking at the sheet, so it lives in
+// this browser beside the other three switches.
+is(/const ATTR_KEY = new Set\(ATTRIBUTES\.map\(\(a\) => a\.key\)\);/.test(amMx),
+   true, 'the Matrix knows the card’s own keys');
+is(/detailKeys: Array\.isArray\(parsed\?\.detailKeys\)\n\s*\? parsed\.detailKeys\.filter\(\(k\) => ATTR_KEY\.has\(k\)\)\n\s*: null,/
+   .test(amMx), true, 'a stored choice is checked against them');
+is(/return \{ checklist: true, details: true, detailKeys: null, editing: true \};/
+   .test(amMx), true, 'and a browser that cannot remember draws all of them');
+is(/<CheckBoxMenu label="Attributes" checked=\{blocks\.details\}/.test(amMx), true,
+   'the Attributes switch is the one with the list');
+is(/items=\{ATTRIBUTES\}\n\s*picked=\{blocks\.detailKeys\}\n\s*onPick=\{showBlock\('detailKeys'\)\}/
+   .test(amMx), true, 'fed by the card’s own list, written beside the rest');
+is(/const detailKeys = useMemo\(\n\s*\(\) => \(blocks\.detailKeys === null \? null : blocks\.detailKeys\.join\(','\)\),\n\s*\[blocks\.detailKeys\]\);/
+   .test(amMx), true, 'joined once, not per card');
+is(/detailKeys=\{detailKeys\}/.test(amMx), true, 'and handed to every card');
+
+// What was set up on screen is what comes out of the printer.
+is(/\.\.\.\(blocks\.details && detailKeys !== '' \? \{\} : \{ details: '0' \}\),/
+   .test(amMx), true, 'every row unticked prints as the block switched off');
+is(/\.\.\.\(detailKeys \? \{ rows: detailKeys \} : \{\}\),/.test(amMx), true,
+   'and a subset travels in the address');
+is(/const pickedRows = params\.get\('rows'\);/.test(amPrint), true,
+   'which the printed sheet reads');
+is(/\.filter\(\(k\) => ATTRIBUTES\.some\(\(a\) => a\.key === k\)\)/.test(amPrint),
+   true, 'checking a stale link’s keys against the card as well');
+is(/detailKeys=\{blocks\.detailKeys\}/.test(amPrint), true,
+   'and draws exactly those');
+is(/<CheckBoxMenu label="Details"/.test(amPrint), true,
+   'the print toolbar carries the same list, so the sheet can be narrowed there');
+is(/if \(keys === null\) next\.delete\('rows'\); else next\.set\('rows', keys\.join\(','\)\);/
+   .test(amPrint), true, 'all of them clears the parameter rather than writing it out');
+// The whole point of narrowing is a shorter card. A page that still
+// budgets for ten prints half the rows of cards it could have held.
+is(/const \{ checklist = true, details = true, detailRows = 10 \} = blocks;/
+   .test(amPrint), true, 'the page-height sum knows how many rows there are');
+// Written out because cardHeightMm is lifted out of the file and run on
+// its own above, without the import. This is what keeps the two in step.
+is(ATTRIBUTES_COUNT, 10,
+   'and ten is still how many attribute rows the card has');
+is(/\+ \(details \? detailRows : 0\) \* \(type\.body \* MM_PER_PT \* 1\.35\);/
+   .test(amPrint), true, 'and counts those, not always ten');
+is(/\(details \? 10 : 0\)/.test(amPrint), false, 'the fixed ten is gone');
+is(/detailRows: detailKeys === null\n\s*\? ATTRIBUTES\.length\n\s*: detailKeys\.split\(','\)\.filter\(Boolean\)\.length,/
+   .test(amPrint), true, 'counted off the keys the address asked for');
+
+// The panel is a panel over the page, not part of the dark bar.
+is(/\.checkmenu \{ position: relative; display: inline-flex; align-items: center; \}/
+   .test(css), true, 'the list hangs off the switch');
+is(/\.checkmenu-list \{\n\s*position: absolute; top: calc\(100% \+ 7px\); left: 0; z-index: 70;/
+   .test(css), true, 'and sits above everything on the sheet');
+// A flat override beats .check input:checked + .box, which left every
+// ticked row looking empty on the dark bar's own panel.
+is(/\.mx-bar-shows \.checkmenu-list \.check input:not\(:checked\) \+ \.box \{/
+   .test(css), true, 'the bar’s white box is undone only where nothing is ticked');
+is(/@media print \{ \.checkmenu-caret, \.checkmenu-list \{ display: none !important; \} \}/
+   .test(css), true, 'none of the control goes on paper');
+
+// -- what a hand mark means, under the pointer --
+// The band, its star and the three highlighter colours are the only marks
+// the app derives nothing for: they mean whatever the team decided this
+// season. LegendKey carried five blank rows waiting for those words since
+// the file was written, and a blank row in a key explains nothing.
+const mkCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+const mkMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const mkLeg = fs.readFileSync('frontend/src/sections/LegendKey.jsx', 'utf8');
+const mkRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const mkRouter = fs.readFileSync('backend/app/routers/matrix.py', 'utf8');
+const mkApi = fs.readFileSync('frontend/src/api.js', 'utf8');
+
+// Both ends build the list the same way, off the same two colour lists, so
+// a second band colour is one line in each and never a list that drifted.
+is(/export const MARK_KEYS = \[\n\s*\.\.\.BAND_COLOURS\.map\(\(c\) => `band-\$\{c\}`\),\n\s*'band-star',\n\s*\.\.\.HIGHLIGHTS\.map\(\(c\) => `hl-\$\{c\}`\),\n\];/
+   .test(mkCard), true, 'the card builds the mark list off its own colours');
+is(/MARK_KEYS = \(\n\s*\[f"band-\{c\}" for c in BAND_COLOURS\]\n\s*\+ \["band-star"\]\n\s*\+ \[f"hl-\{c\}" for c in HIGHLIGHT_COLOURS\]\n\)/
+   .test(mkRepo), true, 'and the server builds the same one off its own');
+is(/export const MARK_LABEL = \{/.test(mkCard), true,
+   'each mark has a name for the popup to head itself with');
+
+// Only where there IS a mark. An empty bar means nothing was marked, which
+// needs no explaining — and a popup on every blank bar of 300 cards would
+// follow the pointer across the whole sheet.
+is(/\{\.\.\.peekAt\(s\.matrix_band && `band-\$\{s\.matrix_band\}`,\n\s*s\.matrix_band && 'band-star'\)\}/
+   .test(mkCard), true, 'the band bar offers its own key and the star’s');
+is((mkCard.match(/\{\.\.\.peekAt\(s\.matrix_highlight && `hl-\$\{s\.matrix_highlight\}`\)\}/g)
+   || []).length, 2,
+   'and BOTH highlight bars do — the editable one and the read-only one');
+// One helper, so a mark cannot be given the way in without the way out.
+is(/onMouseLeave: \(\) => onMarkPeek\(null\),/.test(mkCard), true,
+   'and every one of them takes the popup away again');
+is(/if \(!onMarkPeek \|\| !want\.length\) return null;/.test(mkCard), true,
+   'a mark that is not there gets no listeners at all');
+is(/^\s*onMarkPeek = null,$/m.test(mkCard), true,
+   'a card given no handler draws no popup, which is the printed sheet');
+
+// .sheet-card is overflow: hidden, so a popup inside a card is cut off at
+// its own column. One fixed popup for the sheet, positioned from the bar.
+is(/\.sheet-card \{[^}]*overflow: hidden/.test(css), true,
+   'the card still clips its contents');
+is(/\.mark-peek \{\n\s*position: fixed; z-index: 80; transform: translateX\(-50%\);/
+   .test(css), true, 'so the popup is fixed, not absolute');
+is(/\.mark-peek \{[^}]*pointer-events: none;/.test(css), true,
+   'and cannot take the hover that opened it');
+is(/left: Math\.min\(Math\.max\(markPeek\.x, 130\), window\.innerWidth - 130\),/
+   .test(mkMx), true, 'a card at the right edge does not push it off-screen');
+is(/const showPeek = useCallback\(/.test(mkMx), true,
+   'the handler is identity-stable, so 300 memoised cards stay memoised');
+is(/onMarkPeek=\{showPeek\}/.test(mkMx), true, 'and every card gets that one');
+
+// The star rides on the band and is drawn on every banded card, so its
+// line would be there whether or not anybody gave it a meaning.
+is(/\? markPeek\.keys\.filter\(\n\s*\(k\) => !MARK_KEYS\.includes\(k\) \|\| markNotes\[k\]\)\n\s*: markPeek\.keys\.slice\(0, 1\)/
+   .test(mkMx), true,
+   'an unexplained HAND mark is dropped; a fixed legend row never is');
+is(/\{markNotes\[key\] \|\| 'Nobody has written what this means yet'\}/.test(mkMx),
+   true, 'and a mark nobody has explained says so, rather than nothing');
+is(/\.mark-peek-note\.is-blank \{ font-style: italic;/.test(css), true,
+   'drawn apart from a real answer');
+
+// Per season: "purple" this season is not what it meant last. Cleared
+// while the next season's answer is in flight, so the popup cannot show
+// the old season's words over the new season's cards.
+is(/useEffect\(\(\) => \{\n\s*setMarkNotes\(\{\}\);\n\s*if \(!season\) return undefined;/
+   .test(mkMx), true, 'the notes are re-read, and emptied, per season');
+is(/\[season\]\);/.test(cut(mkMx, 'setMarkNotes({});', '[season]);') + '[season]);'),
+   true, 'and that is what it watches');
+is(/season_id\s+bigint NOT NULL REFERENCES seasons\(id\) ON DELETE CASCADE,\n\s*mark\s+text NOT NULL,/
+   .test(fs.readFileSync('backend/migrations/versions/0047_mark_notes.py', 'utf8')),
+   true, 'the table is keyed by season and mark');
+
+// A blank is not an answer: "nobody has said" and "somebody said nothing"
+// are the same fact, and one of them would sit in the table looking like
+// the other.
+is(/if note:\n(.|\n)*?else:\n\s*cur\.execute\(\n\s*"DELETE FROM mark_notes WHERE season_id = %s AND mark = %s",/
+   .test(mkRepo), true, 'clearing the box deletes the row');
+is(/if mark not in MARK_KEYS:\n\s*raise ValueError\(/.test(mkRepo), true,
+   'and a mark the card never draws is refused');
+// Anchored on the WRITE’s own delete branch: the reader has the same
+// return line, so a loose match passed whatever set_mark_note gave back.
+is(/"DELETE FROM mark_notes WHERE season_id = %s AND mark = %s",\n\s*\(season_id, mark\)\)\n\s*cur\.execute\(\n\s*"SELECT mark, note FROM mark_notes WHERE season_id = %s",\n\s*\(season_id,\)\)\n\s*return \{r\["mark"\]: r\["note"\] for r in cur\.fetchall\(\)\}/
+   .test(mkRepo), true,
+   'a write re-reads and gives back the season’s whole set, not just the row');
+is(/@router\.get\("\/mark-notes"\)/.test(mkRouter), true, 'there is a route to read them');
+is(/@router\.put\("\/mark-notes"\)/.test(mkRouter), true, 'and one to write one');
+is(/markNotes: \(season\) =>/.test(mkApi), true, 'the client reads them by season');
+is(/setMarkNote: \(season, mark, note\) =>/.test(mkApi), true, 'and writes one at a time');
+
+// The key is where they are set down; the sheet is where they are read.
+is(/export const MARKED_BY_HAND = \[/.test(mkLeg), true,
+   'the key lists the five hand marks');
+is(/STILL TO SAY/.test(mkLeg), false,
+   'and the five blank rows that waited for them are gone');
+is(/markNotes = null, onMarkNote = null \}\)/.test(mkLeg), true,
+   'given the notes it shows them, given a writer it takes them');
+is(/onChange=\{\(e\) => onMarkNote\(m\.key, e\.target\.value, false\)\}\n\s*onBlur=\{\(e\) => onMarkNote\(m\.key, e\.target\.value, true\)\}/
+   .test(mkLeg), true, 'typing shows at once; only leaving the box writes');
+is(/if \(!commit\) return;/.test(mkMx), true, 'which is what the page does with it');
+// Without a season there is nothing to write into.
+is(/markNotes=\{season \? markNotes : null\}/.test(mkMx), true,
+   'no season, no hand-mark section');
+is(/onMarkNote=\{season && blocks\.editing \? saveMarkNote : null\}/.test(mkMx), true,
+   'and Editing off makes the key a key, not a form');
+is(/@media print \{ \.mark-peek, \.legend-hand \{ display: none !important; \} \}/
+   .test(css), true, 'none of it goes on paper');
+
+// -- the key comes to the pointer, on every mark --
+// Not only the band and the highlight. Everything the Legend explains is
+// hoverable, and what pops up IS the legend row — the same chip and the
+// same words — because it is the same object. Two texts for one mark
+// would drift the first time either was reworded.
+is(/export const MARK_LOOKUP = Object\.fromEntries\(\n\s*\[\.\.\.LEGEND, \.\.\.MARKED_BY_HAND\]\n\s*\.filter\(\(r\) => r\.key\)\.map\(\(r\) => \[r\.key, r\]\)\);/
+   .test(mkLeg), true, 'one lookup, built from the key itself');
+is(/const row = MARK_LOOKUP\[key\];/.test(mkMx), true,
+   'the popup resolves a mark to its legend row');
+is(/<span className="legend-label">\{row\?\.label \|\| key\}<\/span>/.test(mkMx), true,
+   'and prints that row’s own words');
+// The panel's classes, so the chip is the panel's chip: round, crossed,
+// ringed, and filled from the palette the cards draw from.
+is(/className=\{`legend-swatch\$\{row\?\.round \? ' round' : ''\}`\n\s*\+ `\$\{row\?\.cross \? ' crossed' : ''\}`\}/
+   .test(mkMx), true, 'drawn with the panel’s own chip');
+is(/export const markFill = \(row\) => \(row\?\.token \? colourOf\(row\.token\) : row\?\.swatch\);/
+   .test(mkLeg), true, 'filled from the palette, so a tuned colour follows');
+is(/\.mark-peek \.legend-swatch \{ outline: 1px solid rgba\(255, 255, 255, 0\.45\); \}/
+   .test(css), true, 'and a white chip keeps an edge on the dark popup');
+
+// One helper for every target, so no mark can get half the wiring.
+is(/const peekAt = \(\.\.\.keys\) => \{/.test(mkCard), true,
+   'the card has one way to make a mark hoverable');
+is((mkCard.match(/\{\.\.\.peek(At\(|\})/g) || []).length, 7,
+   'and uses it on all seven marks the key explains');
+
+// The number: the Legend's own first section. White is BOTH and also
+// nothing-recorded — one key, because the cell draws them the same.
+is(/const peek = peekAt\(tone === 'whs' \? 'chan-000'\n\s*: tone === 'sy' \? 'chan-sy' : 'chan-both'\);/
+   .test(mkCard), true, 'the number cell points at The number');
+is((mkCard.match(/\{\.\.\.peek\}/g) || []).length, 2,
+   'on the printed card and the clickable one alike');
+
+// Above the photo. The ring is its own row — it says a different thing
+// from the dot under it — so a ringed dot brings up both.
+is(/\{\.\.\.peekAt\(on \? \(channel === 'sy' \? 'dot-sy' : 'dot-000'\)\n\s*: 'dot-off',\n\s*ringed && 'dot-ring'\)\}/
+   .test(mkCard), true, 'a circle points at its own row, and the ring at the ring’s');
+
+// A colourway row carries two of the Legend's sections at once.
+is(/\{\.\.\.peekAt\(penKey, lit === 'yellow' && 'lit-yellow'\)\}/.test(mkCard), true,
+   'a colourway row points at its pen');
+// Grey is every row until somebody marks it: a line saying "Nothing said
+// about it" on every hover is a line that stops being read.
+is(/lit === 'yellow'/.test(mkCard), true, 'and only at a hand-marked background');
+// The third band writes its own two: green there is "New colour", not
+// "New colour — 000 + SY", and the key says so in two separate rows.
+is(/: `pen-\$\{pen \|\| 'black'\}-\$\{zone === 'extra' \? 'sy' : 'both'\}`;/.test(mkCard),
+   true, 'and the SY-only band points at the SY-only pens');
+is(/key: 'pen-green-sy', token: 'pen-green', label: 'New colour'/.test(mkLeg), true,
+   'which the key has a row for');
+is(/key: 'pen-green-both', token: 'pen-green', label: 'New colour — 000 \+ SY'/
+   .test(mkLeg), true, 'apart from the row for the other two bands');
+// The Misc pens and the 000-only pair say the same thing in every band,
+// so they keep one key; green and black read differently in the SY-only
+// band and carry it. Without this the three hand pens would have pointed
+// at nothing and the popup would have printed a slug.
+is(/export const ONE_KEY_PENS = \['red', 'purple', 'blue', 'magenta', 'lightpink'\];/
+   .test(mkCard), true, 'five pens mean one thing wherever they are drawn');
+is(/const penKey = ONE_KEY_PENS\.includes\(pen\)\n\s*\? `pen-\$\{pen\}`/.test(mkCard),
+   true, 'and are keyed without a band');
+// penOf returns '' for black, which is not a token and needs its own name.
+is(/pen \|\| 'black'/.test(mkCard), true, 'black is named, not left empty');
+
+// Every key a card can ask for has to exist, or the popup prints a slug.
+const askedFor = [...new Set(
+  (mkCard.match(/'(chan-(?:000|sy|both)|dot-(?:000|sy|off|ring)|lit-yellow)'/g) || [])
+    .map((q) => q.slice(1, -1)))];
+is(askedFor.length, 8, 'the card asks for eight fixed keys by name');
+for (const key of askedFor) {
+  is(new RegExp(`key: '${key}'`).test(mkLeg), true, `the key has a row for ${key}`);
+}
+for (const pen of ['pen-green-both', 'pen-black-both', 'pen-green-sy',
+                   'pen-black-sy', 'pen-magenta', 'pen-lightpink',
+                   'pen-red', 'pen-purple', 'pen-blue']) {
+  is(new RegExp(`key: '${pen}'`).test(mkLeg), true, `and one for ${pen}`);
+}
+
+// -- one door to the Matrix, and it asks which one --
+// The band carried a Matrix link on five screens and the editor carried
+// "Show in Matrix". Two doors to the same room, and the link was the
+// worse one: it dropped you at whatever season the Matrix last had, with
+// nothing selected. The button carries the style, its season and its
+// collection — and now asks which of the five sheets.
+const smEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const smMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const smPrice = fs.readFileSync('frontend/src/sections/PriceCard.jsx', 'utf8');
+
+for (const page of ['ColorTable', 'Checklist', 'Design', 'Browse', 'StyleEditor']) {
+  const src = fs.readFileSync(`frontend/src/pages/${page}.jsx`, 'utf8');
+  is(/<Link to="\/matrix" className="band-link">/.test(src), false,
+     `no Matrix link in the band on ${page}`);
+  // An icon left imported but unused is the other half of this change.
+  is(/\bRuler\b/.test(src) && !/icon: Ruler/.test(src), false,
+     `and no Ruler left over on ${page}`);
+}
+// StyleEditor still draws one: the Index Matrix tile. Checking the import
+// is there, because a stripped import is a ReferenceError the build does
+// not catch — esbuild does not resolve identifiers.
+is(/Ruler.*from 'lucide-react';/.test(smEd), true,
+   'the editor keeps Ruler for its Index Matrix tile');
+is(/\{ key: 'measurements', label: 'Index Matrix', icon: Ruler \},\n\s*\{ key: 'bom'/
+   .test(smEd), true, 'and the eight section tiles are still one array');
+
+is(/\{ key: 'master', label: 'Matrix Master' \},\n\s*\{ key: 'pricing', label: 'Pricing Matrix' \},/
+   .test(smEd), true, 'the button offers the Matrix’s own five sheets');
+is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: '000-AV Matrix', av: '000' \},\n\s*\{ key: 'shoot', label: 'Shoot' \},\n\];/
+   .test(smEd), true, 'and only the two availability sheets name a channel');
+// The Matrix decides what ?sheet= will take; an option it would refuse
+// would open the sheet the Matrix falls back to, silently.
+const takes = cut(smMx, "const SHEETS = [", "];");
+for (const key of ['master', 'pricing', 'syav', '000av', 'shoot']) {
+  is(takes.includes(`'${key}'`), true, `and the Matrix accepts sheet=${key}`);
+}
+is((cut(smEd, 'const MATRIX_SHEETS = [', '// Yarn colours are named')
+  .match(/\{ key: '[^']+', label: /g) || []).length, 5,
+   'five, with nothing the Matrix has never heard of');
+
+// Matrix Master is the Matrix's default, so its address says nothing —
+// the same rule the Matrix writes its own address by.
+is(/sheet: sheet === 'master' \? '' : sheet,/.test(smEd), true,
+   'Matrix Master travels as no sheet at all');
+is(/\}\)\.filter\(\(\[, v\]\) => v\)\)\}`/.test(smEd), true, 'and an empty one is dropped');
+is(/const matrixHref = matrixAt\('master'\);/.test(smEd), true,
+   'which is also where a deleted style sends you back to');
+
+is(/if \(dirty\) leaveTo\(href\); else navigate\(href\);/.test(smEd), true,
+   'unsaved work still prompts, whichever sheet was picked');
+is(/const away = \(e\) => \{\n\s*if \(!sheetPickRef\.current\?\.contains\(e\.target\)\) setSheetPick\(false\);\n\s*\};/
+   .test(smEd), true, 'a press anywhere else shuts the menu');
+is(/if \(e\.key === 'Escape'\) setSheetPick\(false\);/.test(smEd), true,
+   'and so does Escape');
+is(/document\.removeEventListener\('mousedown', away\);\n\s*document\.removeEventListener\('keydown', key\);/
+   .test(cut(smEd, 'if (!sheetPick) return undefined;', 'const goToMatrix')),
+   true, 'both taken off again when it shuts');
+is(/aria-haspopup="menu"/.test(smEd), true, 'the button says it opens a menu');
+is(/<div className="ed-sheet-menu" role="menu">/.test(smEd), true, 'and it is one');
+// It sits low in the photo column; a menu dropping from it would be off
+// the foot of the panel as often as not.
+is(/\.ed-sheet-menu \{\n\s*position: absolute; bottom: calc\(100% \+ 6px\);/.test(css),
+   true, 'the menu opens upward');
+
+// ?style= scrolls to [data-style-id]. Without it on the other sheets the
+// pick opened the right sheet and left you to find the style yourself.
+is(/const el = document\.querySelector\(`\[data-style-id="\$\{focusId\}"\]`\);/
+   .test(smMx), true, 'the jump scrolls to the style by that attribute');
+is(/data-style-id=\{s\.id\}/.test(card), true, 'the layout card carries it');
+is(/data-style-id=\{s\.id\}/.test(smPrice), true, 'the price card carries it');
+is(/data-style-id=\{r\.id\}/.test(smMx), true, 'and an AV group carries it');
+
+console.log('\n-- a sheet the style has no row on is not offered --');
+// "when the style doesnt sell in that channel ie in SY so the SY-AV Matrix
+// shouldnt be an option there". The menu listed all five sheets whatever
+// the style was, so picking SY-AV for a 000-only style opened a sheet with
+// nothing of that style on it. The rule is the sheet's own: the colour's
+// warehouse wins, and a one-channel style lends its channel to a colour
+// that has none.
+const avEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const avChan = await import('../src/channel.js');
+
+// Run the editor's own lines rather than describe them, so the pin breaks
+// when the rule changes and not only when the wording does.
+const avSheets = new Function(
+  `return ${avEd.match(/const MATRIX_SHEETS = (\[[\s\S]*?\n\]);/)[1]}`)();
+const avRule = avEd.match(
+  /\n  const styleChannel = [\s\S]*?\n  const sheetsOffered = [^\n]*\n/);
+is(avRule !== null, true, 'the editor still works out which sheets to offer');
+const avOffer = new Function(
+  'MATRIX_SHEETS', 'saved', 'channelOf', 'effectiveChannel',
+  'sellsOnSy', 'sellsOn000',
+  `${avRule[0]}\n  return sheetsOffered.map((m) => m.key);`);
+const sheetsFor = (saved) => avOffer(
+  avSheets, saved, avChan.channelOf, avChan.effectiveChannel,
+  avChan.sellsOnSy, avChan.sellsOn000);
+
+const avBoth = { sell_sy: true, sell_000: true };
+is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'BOTH' }] }),
+   ['master', 'pricing', 'syav', '000av', 'shoot'],
+   'a colour sold both ways is offered every sheet');
+is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: '000 ONLY' }] }),
+   ['master', 'pricing', '000av', 'shoot'],
+   'and a 000-only colour is not offered SY-AV');
+is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'SY ONLY' }] }),
+   ['master', 'pricing', 'syav', 'shoot'],
+   'nor an SY-only one 000-AV');
+// Style 295 in the live data: 000 ONLY, one colour, nothing written on it.
+is(sheetsFor({ sell_sy: false, sell_000: true, colorways: [{ whs_channel: '' }] }),
+   ['master', 'pricing', '000av', 'shoot'],
+   'a colour with nothing on it follows a one-channel style');
+is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: '' }] }),
+   ['master', 'pricing', 'shoot'],
+   'but under a style sold both ways it says nothing, so neither sheet is');
+// One colour on the channel is enough: the sheet carries that one row.
+is(sheetsFor({ ...avBoth,
+               colorways: [{ whs_channel: '000 ONLY' }, { whs_channel: 'SY ONLY' }] }),
+   ['master', 'pricing', 'syav', '000av', 'shoot'],
+   'one colour each way opens both sheets');
+is(sheetsFor({ ...avBoth, colorways: [] }), ['master', 'pricing', 'shoot'],
+   'a style with no colours at all has no availability row to go to');
+
+// The three that carry every style must never drop out, whatever the
+// channel: Matrix Master is where the delete button sends you back to.
+for (const saved of [
+  { ...avBoth, colorways: [] },
+  { sell_sy: true, sell_000: false, colorways: [{ whs_channel: 'SY ONLY' }] },
+  { sell_sy: false, sell_000: false, colorways: [{ whs_channel: '' }] },
+]) {
+  const keys = sheetsFor(saved);
+  for (const key of ['master', 'pricing', 'shoot']) {
+    is(keys.includes(key), true, `${key} is offered whatever the channel`);
+  }
+}
+
+// Asked of what is saved, like the addresses beside it: the Matrix reads
+// the database, so a channel ticked and not saved would hand over a sheet
+// the card is not on yet.
+is(/const styleChannel = channelOf\(saved\.sell_sy, saved\.sell_000\);/.test(avEd),
+   true, 'the channel is the saved one');
+is(/const sellsOnAv = \(which\) => \(saved\.colorways \|\| \[\]\)\.some\(/.test(avEd),
+   true, 'and so are the colours');
+// The menu draws the filtered list, not the whole one.
+is(/\{sheetsOffered\.map\(\(m\) => \(/.test(avEd), true,
+   'the menu draws what is offered');
+is(/\{MATRIX_SHEETS\.map\(/.test(avEd), false, 'and nothing wider');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

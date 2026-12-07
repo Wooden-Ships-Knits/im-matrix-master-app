@@ -3,6 +3,7 @@ import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote } from
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 import { commaDecimal, roundFixed } from '../format.js';
 import { effectiveChannel } from '../channel.js';
+import { plyBadge, yarnBadge } from '../yarn.js';
 
 /**
  * One style, as the Matrix Master and Sales History sheets draw it.
@@ -137,6 +138,45 @@ export const HIGHLIGHTS = ['green', 'amber', 'blue'];
 // The second bar. One colour today; kept as a list so adding another is a
 // line of CSS rather than a change of shape.
 export const BAND_COLOURS = ['purple'];
+
+/**
+ * The hand-applied marks a season can record a meaning for.
+ *
+ * These are the marks nothing derives. Everything else the card draws — the
+ * number's channel colour, the repeat circles, a colourway's pen — is read
+ * off the data, so its meaning is fixed and written in LegendKey.jsx. These
+ * mean whatever the team decided this season, and until somebody writes it
+ * down the sheet is only readable by whoever marked it up.
+ *
+ * Kept in step with MARK_KEYS in backend/app/repo.py.
+ */
+/**
+ * The pens whose legend row does not depend on which band they are in.
+ *
+ * The four Misc pens say one particular thing about one colour, and the
+ * 000-only pair names its channel outright; none of them reads differently
+ * above or below a rule. Green and black do — in the SY-only band green is
+ * "New colour", everywhere else "New colour — 000 + SY" — so those two are
+ * keyed with their band and are not on this list.
+ */
+export const ONE_KEY_PENS = ['red', 'purple', 'blue', 'magenta', 'lightpink'];
+
+export const MARK_KEYS = [
+  ...BAND_COLOURS.map((c) => `band-${c}`),
+  'band-star',
+  ...HIGHLIGHTS.map((c) => `hl-${c}`),
+];
+
+// What to call each one when its meaning is shown. Not the key, which is a
+// colour and a bar nobody says out loud, and not the meaning, which is the
+// thing being looked up.
+export const MARK_LABEL = {
+  'band-star': 'Star on the band',
+  ...Object.fromEntries(BAND_COLOURS.map(
+    (c) => [`band-${c}`, `${c[0].toUpperCase()}${c.slice(1)} band`])),
+  ...Object.fromEntries(HIGHLIGHTS.map(
+    (c) => [`hl-${c}`, `${c[0].toUpperCase()}${c.slice(1)} highlight`])),
+};
 
 export const nextBand = (current) => {
   const at = BAND_COLOURS.indexOf(current);
@@ -539,6 +579,13 @@ function SheetCard({
   // gauge and the ply — so the print toolbar turns them off. The checklist
   // above them switches off by being handed an empty `steps`.
   details = true,
+  // Which of those rows, when the block is on. null is all of them; a
+  // comma-joined list of ATTRIBUTES keys is exactly those, drawn in the
+  // sheet's own order rather than the order they were ticked.
+  //
+  // A string rather than an array because 300 of these are memoised on a
+  // shallow compare — a fresh array every render would re-render the lot.
+  detailKeys = null,
   wide = false,
   // Repeat colouring, worked out by the caller: the frame is SY, the name
   // highlight is WHS 000.
@@ -576,6 +623,13 @@ function SheetCard({
   // cell is coloured by. The colour was only ever a readout of whs_channel, so
   // the cell that shows it is the natural place to change it.
   onChannel = null,
+  // Hovering a hand-applied mark. Given the mark's key and the element it
+  // was drawn in, or null on the way out; the caller owns the popup, because
+  // .sheet-card clips its contents and 300 cards cannot each carry one.
+  //
+  // Only fired where there IS a mark: an empty bar means nothing was marked,
+  // which needs no explaining.
+  onMarkPeek = null,
   // Called on double-click, to open the style in its editor.
   onOpen = null,
   // Briefly marked when a link has brought the page to this style.
@@ -596,6 +650,27 @@ function SheetCard({
   // times the height of the photo above them, on a sheet whose whole
   // job is to put garments next to each other.
   const longNote = (s.notes || '').trim().length > LONG_NOTE;
+  // The yarn and the weight, read off the name the same way the availability
+  // sheets read them, so one badge means one thing on every sheet. COTTON
+  // gets no yarn badge and MERCER no weight badge — see yarn.js.
+  // The two handlers every hoverable mark needs, in one place. Given no
+  // keys — a bar with nothing on it, a card on paper — it hands back
+  // nothing, so the element keeps no listeners it would never use.
+  const peekAt = (...keys) => {
+    const want = keys.filter(Boolean);
+    if (!onMarkPeek || !want.length) return null;
+    return {
+      onMouseEnter: (e) => onMarkPeek(want, e.currentTarget),
+      onMouseLeave: () => onMarkPeek(null),
+    };
+  };
+
+  const wantAttrs = detailKeys === null ? null : new Set(detailKeys.split(','));
+  const attrs = details
+    ? attributesOf(s).filter((a) => !wantAttrs || wantAttrs.has(a.key))
+    : [];
+  const yarnWord = yarnBadge(s.name, s.yarn_type);
+  const plyWord = plyBadge(s.name);
   const [noteShown, setNoteShown] = useState(false);
   // Which side the panel opens on. It sits to the RIGHT of the card,
   // which is off the glass for the last column of a full-width grid —
@@ -744,11 +819,19 @@ function SheetCard({
         const className = `sheet-index${tone ? ` idx-${tone}` : ''}`;
         // On paper, and on the sales sheet, it is a number. Only where the
         // Matrix is being set up does it also set the channel.
-        if (!onChannel) return <div className={className}>{index}</div>;
+        // The Legend's "The number" section, under the pointer. White is
+        // both channels AND nothing recorded — one key covers the two,
+        // because the cell draws them the same.
+        const peek = peekAt(tone === 'whs' ? 'chan-000'
+          : tone === 'sy' ? 'chan-sy' : 'chan-both');
+        if (!onChannel) {
+          return <div className={className} {...peek}>{index}</div>;
+        }
         return (
           <button type="button" className={`${className} idx-click`}
             title={`Sells through ${s.whs_channel || 'nothing recorded'}`
                    + ` — click for ${nextChannel(s.whs_channel)}`}
+            {...peek}
             onClick={() => onChannel(s, nextChannel(s.whs_channel))}>
             {index}
             <span className="sr-only">
@@ -774,7 +857,12 @@ function SheetCard({
           stay level. The star is a separate mark on the same bar, not a
           state of it — a style can carry either, or both. */}
       <div className={`sheet-band${s.matrix_band ? ` band-${s.matrix_band}` : ''}`}
-        title={s.matrix_band ? 'Banded' : undefined}>
+        title={s.matrix_band ? 'Banded' : undefined}
+        // The star rides on the band, so one hover covers both: at 9pt the
+        // star is too small to aim at, and a reader who wants one wants the
+        // other. The caller draws whichever notes exist.
+        {...peekAt(s.matrix_band && `band-${s.matrix_band}`,
+                   s.matrix_band && 'band-star')}>
         {onEdit && (
           <button type="button" className="sheet-band-hit"
             title={s.matrix_band ? 'Click to clear this band' : 'Click to band this style'}
@@ -808,6 +896,7 @@ function SheetCard({
               ? `Highlighted ${s.matrix_highlight} — click for the next colour`
               : 'Click to highlight'}
             aria-label={`Highlight ${s.name}`}
+            {...peekAt(s.matrix_highlight && `hl-${s.matrix_highlight}`)}
             onClick={(e) => {
               e.stopPropagation();
               onEdit(s, 'matrix_highlight', nextHighlight(s.matrix_highlight || ''));
@@ -817,6 +906,7 @@ function SheetCard({
           <div
             className={`sheet-mark${s.matrix_highlight ? ` hl-${s.matrix_highlight}` : ''}`}
             aria-hidden="true"
+            {...peekAt(s.matrix_highlight && `hl-${s.matrix_highlight}`)}
           />
         )
       )}
@@ -891,7 +981,15 @@ function SheetCard({
             // words. The row above still says how many seasons it ran in.
             const title = `Last season, ${label}: ${on ? 'yes' : 'no'}`
               + (ringed ? ' — ran in the two previous seasons' : '');
-            return <i key={channel} className={className} title={title} />;
+            // The Legend's "Above the photo" section. The ring is its own
+            // row — it says a different thing from the dot under it — so a
+            // ringed dot brings up both.
+            return (
+              <i key={channel} className={className} title={title}
+                {...peekAt(on ? (channel === 'sy' ? 'dot-sy' : 'dot-000')
+                              : 'dot-off',
+                           ringed && 'dot-ring')} />
+            );
           })}
         </div>
       )}
@@ -919,6 +1017,17 @@ function SheetCard({
         {s.image_path
           ? <img src={s.image_path} alt={s.name} loading="lazy" decoding="async" />
           : <Shirt size={38} strokeWidth={1.3} />}
+
+        {(yarnWord || plyWord) && (
+          <span className="sy-badges">
+            {yarnWord && (<span className="sy-badge yarn">{yarnWord}</span>)}
+            {plyWord && (
+              <span className={`sy-badge ${plyWord === 'CHUNKY' ? 'chunky' : 'ply'}`}>
+                {plyWord}
+              </span>
+            )}
+          </span>
+        )}
 
         {onEdit && (
           <>
@@ -1229,8 +1338,27 @@ function SheetCard({
                     // belonging where it sits.
                     !allowsZone(s, zone) && 'off-channel']
                     .filter(Boolean).join(' ');
+                  // Two of the Legend's sections meet on this row: the pen
+                  // the name is written in, and the background it sits on.
+                  // Both at once, because the row shows both at once.
+                  //
+                  // Black is the pen when penOf returns nothing, and the
+                  // third band writes its own two keys — green there means
+                  // "New colour", not "New colour — 000 + SY".
+                  //
+                  // The five that say one thing wherever they appear keep
+                  // one key. Green and black are the grid, and the grid
+                  // reads differently in the SY-only band, so those two
+                  // carry the band in their key.
+                  const penKey = ONE_KEY_PENS.includes(pen)
+                    ? `pen-${pen}`
+                    : `pen-${pen || 'black'}-${zone === 'extra' ? 'sy' : 'both'}`;
                   return (
                     <li key={c} className={className}
+                      // Grey is every row until somebody marks it, so its
+                      // line would be on every hover saying nothing. Only
+                      // the hand-applied yellow is worth a line.
+                      {...peekAt(penKey, lit === 'yellow' && 'lit-yellow')}
                       draggable={onArrange ? true : undefined}
                       onDragStart={onArrange ? (e) => {
                         // Stops the CARD being dragged instead of the row:
@@ -1413,9 +1541,9 @@ function SheetCard({
           </div>
         )}
 
-        {details && (
+        {attrs.length > 0 && (
         <dl className="sheet-attrs">
-          {attributesOf(s).map((a) => (
+          {attrs.map((a) => (
             <dd key={a.key}
               className={[a.value ? '' : 'empty', a.swatchClass]
                 .filter(Boolean).join(' ') || undefined}

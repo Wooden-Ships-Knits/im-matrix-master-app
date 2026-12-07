@@ -30,6 +30,35 @@ def channels():
     return repo.WHS_CHANNELS
 
 
+@router.get("/mark-notes")
+def read_mark_notes(season: str | None = Query(None)):
+    """What this season's hand-applied marks mean, as the team wrote it.
+
+    {mark: note}, and usually empty — a season nobody has explained yet is
+    the ordinary case, not an error.
+    """
+    return repo.mark_notes(season)
+
+
+@router.put("/mark-notes")
+def write_mark_note(payload: dict = Body(...)):
+    """Write one mark's meaning. Gives back the season's whole set."""
+    try:
+        return repo.set_mark_note(
+            payload.get("season"), payload.get("mark") or "",
+            payload.get("note") or "")
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/marks")
+def marks():
+    """The hand marks a note can hang on."""
+    return repo.MARK_KEYS
+
+
 @router.get("/ring-marks")
 def ring_marks():
     """The colours a ring round a next-season circle can be."""

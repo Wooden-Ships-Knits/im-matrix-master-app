@@ -74,40 +74,46 @@ const BLACK = '#1b1b1b';
 // "Green — new colour" spends the line saying what the reader can already
 // see instead of what it means. So the label is the meaning, straight.
 const BAND_PENS = [
-  { token: 'pen-green', label: 'New colour — 000 + SY' },
-  { swatch: BLACK, label: 'Repeat colour — 000 + SY' },
-  { token: 'pen-magenta', label: 'New colour, 000 only' },
-  { token: 'pen-lightpink', label: 'Repeat colour, 000 only' },
+  { key: 'pen-green-both', token: 'pen-green', label: 'New colour — 000 + SY' },
+  { key: 'pen-black-both', swatch: BLACK, label: 'Repeat colour — 000 + SY' },
+  { key: 'pen-magenta', token: 'pen-magenta', label: 'New colour, 000 only' },
+  { key: 'pen-lightpink', token: 'pen-lightpink',
+    label: 'Repeat colour, 000 only' },
 ];
 
 export const LEGEND = [
   { heading: 'The number' },
-  { token: 'chan-000', label: '000 only' },
-  { token: 'chan-sy', label: 'SY only' },
+  { key: 'chan-000', token: 'chan-000', label: '000 only' },
+  { key: 'chan-sy', token: 'chan-sy', label: 'SY only' },
   // A style with no channel recorded is drawn the same as BOTH — both
   // cells are white — so one key covers the two.
-  { swatch: '#fff', label: 'Both channels' },
+  { key: 'chan-both', swatch: '#fff', label: 'Both channels' },
 
   { heading: 'Above the photo' },
   // Crossed, because a filled dot on a card carries an X — the mark the
   // Matrix Master workbook puts in it. The hollow one below does not: there
   // is nothing to mark where the garment did not sell.
-  { token: 'chan-000', round: true, cross: true,
+  { key: 'dot-000', token: 'chan-000', round: true, cross: true,
     label: 'Repeat, sold 000 last season' },
-  { token: 'chan-sy', round: true, cross: true,
+  { key: 'dot-sy', token: 'chan-sy', round: true, cross: true,
     label: 'Repeat, sold SY last season' },
-  { swatch: '#fff', round: true, label: 'Repeat, but not on that channel' },
+  { key: 'dot-off', swatch: '#fff', round: true,
+    label: 'Repeat, but not on that channel' },
   // The ring is read off the season links, not applied by hand.
-  // A RING, not a fill. On the card the ring is drawn outside the dot as a
-  // box-shadow and the dot keeps its own channel colour underneath, so the
-  // key has to be a ring too.
   //
-  // Round a FILLED dot, because that is the only kind the card rings — an
-  // empty circle says the garment did not sell on that channel, and a ring
-  // round it reads as a mark on that. Drawn here in the 000 colour for want
-  // of a third option; the ring means the same on either channel, which the
-  // label says and the colour cannot.
-  { token: 'chan-000', round: true, cross: true, ringToken: 'ring-orange',
+  // THE RING ALONE — no fill, no cross. It used to be drawn round a filled
+  // 000 dot, on the reasoning that a filled dot is the only kind the card
+  // rings. But that put two facts in one chip: the fill and the cross are
+  // "sold 000 last season", which already has its own row three lines up,
+  // and the colour had to be picked arbitrarily because the ring means the
+  // same on either channel. What this row names is the ring, so the ring is
+  // all it draws — the same way the yellow one below it is drawn.
+  //
+  // On a card the two arrive together, and the popup shows both rows: the
+  // dot's own, then this. Repeating the fill here said the first thing
+  // twice and the second thing once.
+  { key: 'dot-ring', swatch: '#fff', round: true,
+    ringToken: 'ring-orange',
     label: 'Ran in the two previous seasons' },
   // Reserved, and NOT DRAWN YET. --ring-yellow and .sheet-next-dot.ring-yellow
   // exist in styles.css, but nothing sets the class: what makes a past season
@@ -140,8 +146,8 @@ export const LEGEND = [
   // Two pens, not four: the band is SY-ONLY by position, so a pen saying
   // "000 only" would contradict the band it is written in.
   { heading: '3 · Below the red rule — SY-ONLY', sub: true },
-  { token: 'pen-green', label: 'New colour' },
-  { swatch: BLACK, label: 'Repeat colour' },
+  { key: 'pen-green-sy', token: 'pen-green', label: 'New colour' },
+  { key: 'pen-black-sy', swatch: BLACK, label: 'Repeat colour' },
 
   // The pens that are not part of the grid. Green/black/pink/light pink
   // answer two questions about every colour; these three say one particular
@@ -153,34 +159,64 @@ export const LEGEND = [
   // band. Which fits what they mean — two of the three are about SY, and SY
   // is the band under the red rule.
   { heading: 'Misc', sub: true },
-  { token: 'pen-blue', label: 'Discontinued colour for SY' },
-  { token: 'pen-purple', label: 'Year round colour' },
-  { token: 'pen-red', label: 'Hold colour for SY' },
+  { key: 'pen-blue', token: 'pen-blue', label: 'Discontinued colour for SY' },
+  { key: 'pen-purple', token: 'pen-purple', label: 'Year round colour' },
+  { key: 'pen-red', token: 'pen-red', label: 'Hold colour for SY' },
 
   // Grey is the row as it arrives; yellow is somebody marking it. The
   // two swapped round on 1 Dec 2026 — see DEFAULT_COLORWAY_HIGHLIGHT
   // in SheetCard.jsx for why.
   { heading: 'Colourway row' },
-  { token: 'lit-grey', label: 'Nothing said about it' },
-  { token: 'lit-yellow', label: 'Marked by hand — not final' },
+  { key: 'lit-grey', token: 'lit-grey', label: 'Nothing said about it' },
+  { key: 'lit-yellow', token: 'lit-yellow',
+    label: 'Marked by hand — not final' },
 
   { heading: 'At the foot' },
   { swatch: '#1b1b1b', label: 'Step done' },
   { swatch: '#fff', label: 'Step not done yet' },
 
   // ------------------------------------------------------------------
-  // STILL TO SAY. Applied by hand, and the app records no meaning for
-  // them — only whoever marks them knows, so they have to be written down
-  // rather than worked out. Uncomment and finish each line.
+  // The five hand marks — the band, its star and the three highlighter
+  // colours — are NOT written here, and were five blank rows waiting to
+  // be filled in for as long as this file has existed.
   //
-  // { heading: 'Marked by hand' },
-  // { swatch: '#75FB4C', label: 'Green bar', note: '' },
-  // { swatch: '#F5C342', label: 'Amber bar', note: '' },
-  // { swatch: '#68C8FA', label: 'Blue bar', note: '' },
-  // { swatch: '#8D3AF6', label: 'Purple band', note: '' },
-  // { mark: '★', label: 'Star on the purple band', note: '' },
+  // They cannot be: they mean whatever the team decided this season, and
+  // a line in a source file is one meaning for every season there will
+  // ever be. They come from mark_notes instead, per season, typed by
+  // whoever applied them — see MARKED_BY_HAND below and the popup that
+  // shows them on hover (mark-peek, Matrix.jsx).
   // ------------------------------------------------------------------
 ];
+
+/**
+ * The hand marks, for the "Marked by hand" section. Order and swatch only
+ * — the meaning is this season's and comes from the server.
+ *
+ * Kept in step with MARK_KEYS in SheetCard.jsx, which is the list the
+ * server will accept a note for.
+ */
+export const MARKED_BY_HAND = [
+  { key: 'band-purple', token: 'band-purple', label: 'Purple band' },
+  { key: 'band-star', mark: '\u2605', label: 'Star on the band' },
+  { key: 'hl-green', token: 'hl-green', label: 'Green highlight' },
+  { key: 'hl-amber', token: 'hl-amber', label: 'Amber highlight' },
+  { key: 'hl-blue', token: 'hl-blue', label: 'Blue highlight' },
+];
+
+/**
+ * Every row a mark on a card can point at, by key.
+ *
+ * The key IS the legend. A popup showing one of these shows the same chip
+ * and the same words the panel shows, because it is the same row — two
+ * texts for one mark would drift the first time either was reworded.
+ */
+export const MARK_LOOKUP = Object.fromEntries(
+  [...LEGEND, ...MARKED_BY_HAND]
+    .filter((r) => r.key).map((r) => [r.key, r]));
+
+/** The chip a key is drawn with, filled from the palette like the panel's. */
+export const markFill = (row) => (row?.token ? colourOf(row.token) : row?.swatch);
+export const markRing = (row) => (row?.ringToken ? colourOf(row.ringToken) : row?.ring);
 
 /* ---------------------------------------------------------------------
  * ALL FOUR ARE DRAWN, and none of them is chosen — 2 Dec 2026.
@@ -297,7 +333,12 @@ const OPEN_KEY = 'im-master:legend-open';
  * bar the height of its own title, because a key open by default would
  * push the sheet down to explain marks nobody has asked about yet.
  */
-export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = false }) {
+export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = false,
+  // This season's hand marks: {mark: note}. Given one, the key grows a
+  // "Marked by hand" section; given onMarkNote as well, the notes can be
+  // written here. The sheet is where they are read — on hover — and this
+  // is where they are set down, which is what a key is for.
+  markNotes = null, onMarkNote = null }) {
   const [open, setOpen] = useState(!flow);
   // Adjusting the colours, rather than reading what they mean. The same
   // panel either way: the thing you are tuning is the key's own chip, so
@@ -491,6 +532,37 @@ export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = fals
                 </li>
               ))}
             </ul>
+          )}
+
+          {markNotes && (
+            <div className="legend-hand">
+              <span className="legend-group">Marked by hand</span>
+              {MARKED_BY_HAND.map((m) => (
+                <label className="legend-hand-row" key={m.key}>
+                  {m.mark
+                    ? <span className="legend-mark" aria-hidden="true">{m.mark}</span>
+                    : <span className="legend-swatch" aria-hidden="true"
+                        style={{ background: colourOf(m.token) }} />}
+                  <span className="legend-label">{m.label}</span>
+                  {onMarkNote ? (
+                    <input type="text" className="legend-hand-note"
+                      value={markNotes[m.key] || ''}
+                      placeholder="What it means this season"
+                      aria-label={`What ${m.label} means`}
+                      maxLength={80}
+                      // On blur, not on every keystroke: this is one row in
+                      // a table every card on the sheet reads, and a write
+                      // per character would be a write per character.
+                      onChange={(e) => onMarkNote(m.key, e.target.value, false)}
+                      onBlur={(e) => onMarkNote(m.key, e.target.value, true)} />
+                  ) : (
+                    <span className={`legend-hand-said${markNotes[m.key] ? '' : ' is-blank'}`}>
+                      {markNotes[m.key] || 'Not said yet'}
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
           )}
         </div>
       )}

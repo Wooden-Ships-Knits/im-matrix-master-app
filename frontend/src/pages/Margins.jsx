@@ -167,7 +167,7 @@ function Board({ season }) {
   return (
     <>
       <div className="mg-toolbar">
-        <div className="seg mg-channel" role="tablist" aria-label="Channel">
+        <div className="seg mg-channel" role="tablist" aria-label="Warehouse">
           {Object.entries(CHANNELS).map(([k, x]) => (
             <button key={k} type="button" role="tab" aria-selected={ch === k}
               className={`seg-btn${ch === k ? ' on' : ''}`} onClick={() => setChannel(k)}>

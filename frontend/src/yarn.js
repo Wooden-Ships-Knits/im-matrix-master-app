@@ -10,29 +10,50 @@
  * and both have to mean exactly the same thing by "cotton".
  */
 
-// Cotton is the house yarn and the name says so; grassy is what is left
-// when the name claims neither. Checked in this order — "instead" in the
-// rule means mercer wins — though on 1674 styles no name holds both.
-export const yarnOf = (name) => {
+/* Cotton is the house yarn and the name says so; grassy is what is left
+ * when the name claims neither. Checked in this order — "instead" in the
+ * rule means mercer wins — though on 1674 styles no name holds both.
+ *
+ * POODLE is the exception that needs a second place to look. It is the
+ * only one of the four the NAME can miss: of the nine poodle styles in
+ * the book, eight say POODLE in the name and one — POW POW EMBROIDERED
+ * CREW CHUNKY — says it only in `styles.yarn_type`, as "YST+Poodle". Two
+ * more are blends written the other way round ("POODLE + YST"), so the
+ * test is "mentions poodle", not "equals POODLE".
+ *
+ * `type` is `styles.yarn_type` and is optional: the badge on a card and
+ * the filter on the bar both have the row, and anything calling this with
+ * a name alone still gets the old three answers.
+ */
+export const yarnOf = (name, type = '') => {
   const n = String(name || '').toUpperCase();
+  // First, so a poodle blend is poodle rather than whatever else the
+  // name happens to say. None of the nine says COTTON or MERCER today,
+  // so this decides nothing yet — but a POODLE COTTON would be poodle,
+  // which is the whole reason the filter was asked for.
+  if (n.includes('POODLE') || String(type || '').toUpperCase().includes('POODLE')) {
+    return 'poodle';
+  }
   if (n.includes('MERCER')) return 'mercer';
   if (n.includes('COTTON')) return 'cotton';
   return 'grassy';
 };
 
 // The order they are offered in on the bar: most of the book, then the
-// two that are worth picking out.
-export const YARN_KINDS = ['cotton', 'mercer', 'grassy'];
+// ones worth picking out, rarest last.
+export const YARN_KINDS = ['cotton', 'mercer', 'grassy', 'poodle'];
 
-export const YARN_LABEL = { cotton: 'COTTON', mercer: 'MERCER', grassy: 'GRASSY' };
+export const YARN_LABEL = {
+  cotton: 'COTTON', mercer: 'MERCER', grassy: 'GRASSY', poodle: 'POODLE',
+};
 
 // COTTON is not written on the card. It is a thousand of the sixteen
 // hundred styles, so a badge saying it would be a badge on nearly every
 // photograph saying what nearly every photograph already says — and the
 // two that are not cotton would stop standing out, which is the whole
 // job of the badge.
-export const yarnBadge = (name) => {
-  const kind = yarnOf(name);
+export const yarnBadge = (name, type = '') => {
+  const kind = yarnOf(name, type);
   return kind === 'cotton' ? null : YARN_LABEL[kind];
 };
 
@@ -49,5 +70,5 @@ export const plyBadge = (name) => {
 export const yarnKept = (items, kinds) => {
   if (!kinds?.length) return items || [];
   const want = new Set(kinds);
-  return (items || []).filter((r) => want.has(yarnOf(r?.name)));
+  return (items || []).filter((r) => want.has(yarnOf(r?.name, r?.yarn_type)));
 };

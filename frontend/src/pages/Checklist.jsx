@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CirclePlus, ClipboardList, TextSearch, Check, Ruler, Palette, SwatchBook } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, Check, Palette, SwatchBook } from 'lucide-react';
 import { Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
 import Wordmark from '../components/Wordmark.jsx';
@@ -141,7 +141,6 @@ export default function Checklist() {
         <div className="band-row">
           <Wordmark />
           <SeasonTag />
-          <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
           <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>

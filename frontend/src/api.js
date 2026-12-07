@@ -113,6 +113,17 @@ export const api = {
   matrixFields: () => request('/api/matrix/fields'),
   yarnCodes: () => request('/api/matrix/yarn-codes'),
   colorwayTags: () => request('/api/matrix/colorway-tags'),
+  // What this season's hand-applied marks mean, in the team's own words —
+  // the band, its star and the three highlighter colours. Nothing derives
+  // these, so an empty answer is the ordinary one.
+  markNotes: (season) =>
+    request(`/api/matrix/mark-notes?season=${encodeURIComponent(season || '')}`),
+  // One mark at a time; the answer is the season's whole set, because the
+  // Legend and every card on the sheet read it together.
+  setMarkNote: (season, mark, note) =>
+    request('/api/matrix/mark-notes', {
+      method: 'PUT', body: JSON.stringify({ season, mark, note }),
+    }),
   // The design sheets: which yarn sits in each knit slot, per colourway.
   // Where the C1/C2/C3 markers sit on a style's photo. The whole map goes
   // at once: dragging one is a change to the arrangement, not to a field.

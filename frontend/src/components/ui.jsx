@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { Check, CheckCircle2, AlertCircle } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState }
+  from 'react';
+import { Check, CheckCircle2, AlertCircle, ChevronDown } from 'lucide-react';
 import { roundFixed } from '../format.js';
 
 /* ---------------- Toast ---------------- */
@@ -35,6 +36,7 @@ export const useToast = () => useContext(ToastContext);
 /* ---------------- Confirm dialog ---------------- */
 
 export function ConfirmDialog({ open, title, message, confirmLabel = 'Yes, continue',
+  cancelLabel = 'Cancel',
   danger = false, onConfirm, onCancel, altLabel, onAlt, busy = false }) {
   if (!open) return null;
   // A third way out, for when the choice is not really yes-or-no. The discard
@@ -47,8 +49,12 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Yes, conti
         <h3>{title}</h3>
         <p>{message}</p>
         <div className="dialog-actions">
+          {/* Named by the caller when "Cancel" would be the wrong word for
+              it. Cancelling a prompt that offers to clear a flag leaves the
+              flag up, which is a choice about the style and not a decision
+              to abandon — so the button says what it does. */}
           <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>
-            Cancel
+            {cancelLabel}
           </button>
           <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-save'}`}
             onClick={onConfirm} disabled={busy} autoFocus={!hasAlt}>
@@ -162,11 +168,12 @@ export function PriceInput({ value, onChange, ...rest }) {
  * red from pink.
  */
 export function CheckBox({ label, checked, onChange, tone = null,
-  disabled = false, title = undefined, small = false }) {
+  disabled = false, title = undefined, small = false, className = '' }) {
   return (
     <label
       className={`check${tone ? ` check-${tone}` : ''}`
-        + `${small ? ' check-sm' : ''}${disabled ? ' is-off' : ''}`}
+        + `${small ? ' check-sm' : ''}${disabled ? ' is-off' : ''}`
+        + `${className ? ` ${className}` : ''}`}
       title={title}
     >
       <input type="checkbox" checked={!!checked} disabled={disabled}
@@ -174,6 +181,79 @@ export function CheckBox({ label, checked, onChange, tone = null,
       <span className="box">{!tone && <Check size={17} strokeWidth={3.2} />}</span>
       {label}
     </label>
+  );
+}
+
+/* ---------------- CheckBox with a list behind it ----------------
+ * A CheckBox that also carries a caret. The box is the whole block on or
+ * off, as before; the caret opens a list of the parts, so a block can be
+ * narrowed to the few rows somebody is working from instead of being all
+ * or nothing.
+ *
+ * `picked` is null for all of them and an array of keys for a subset —
+ * null rather than the full list, so a part added later is shown by
+ * default rather than hidden from everyone who ever opened this menu.
+ */
+export function CheckBoxMenu({ label, checked, onChange, title,
+  items = [], picked = null, onPick }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+
+  // mousedown, not click: a press that starts outside has already decided
+  // to leave, and waiting for the release leaves the list over whatever
+  // was aimed at.
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const key = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+
+  const all = picked === null;
+  const on = (k) => all || picked.includes(k);
+  const count = all ? items.length : picked.length;
+
+  const toggle = (k, want) => {
+    const next = items.map((i) => i.key).filter((i) => (i === k ? want : on(i)));
+    // Back to every one of them is stored as null, not as the full list.
+    onPick(next.length === items.length ? null : next);
+  };
+
+  return (
+    <span className="checkmenu" ref={box}>
+      <CheckBox label={label} checked={checked} onChange={onChange}
+        title={title} />
+      <button type="button"
+        className={`checkmenu-caret${all ? '' : ' is-some'}`}
+        aria-expanded={open}
+        aria-label={`Choose which to show under ${label}`}
+        title={all ? `Showing all ${items.length}`
+                   : `Showing ${count} of ${items.length}`}
+        onClick={() => setOpen((v) => !v)}>
+        {!all && <span className="checkmenu-count">{count}</span>}
+        <ChevronDown size={13} strokeWidth={2.6} />
+      </button>
+
+      {open && (
+        <div className="checkmenu-list" role="group" aria-label={label}>
+          <button type="button" className="checkmenu-all"
+            onClick={() => onPick(all ? [] : null)}>
+            {all ? 'None' : 'All'}
+          </button>
+          {items.map((it) => (
+            <CheckBox key={it.key} small label={it.label}
+              className="checkmenu-item"
+              checked={on(it.key)}
+              onChange={(v) => toggle(it.key, v)} />
+          ))}
+        </div>
+      )}
+    </span>
   );
 }
 

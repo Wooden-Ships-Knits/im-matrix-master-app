@@ -13,9 +13,10 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
-## v1.3d — an attribute has one home
+## v1.3d — an attribute has one home, and the board leaves the sheet
 
-**2026-12-07** · base `5e10f10` · working tree, not yet committed
+**2026-12-07** · base `5e10f10` · the attribute half is `a5a1119`
+(merged as `86b80bc`); the playground move is in the working tree
 
 The same ten fields — weight, gauge, construction, printed, base body,
 sleeve, length, ply, yarn — were editable in three places: the rows at the
@@ -56,6 +57,399 @@ field alone: `Matrix.jsx` no longer fetches `/api/yarn/codes` on load, and
 `SheetCard` no longer takes an `options` prop. The `colorway_tags` list
 stays — the TAG field still uses it.
 
+**The playground became a board of its own.** It had sat above the sheets
+on every Matrix tab, open or closed, which put a scratch board between the
+operator and the thing the page is for. It is now a card in the front
+door's **Matrices** row, last, with a screen at `/playground` — the one
+card in that row that is not a sheet, which is what its drawing of loose
+tilted cards says. On its own page there is nothing to collapse out of the
+way of, so `collapsible={false}` drops the chevron and the board is simply
+open. Nothing about the board itself changed: same storage, same per-season
+boards, same rule that nothing on it writes to a style.
+
+It had been taking the Matrix screen's already-loaded styles to keep card
+names and photos current. With no sheet beside it, it asks for the season
+itself — but only when the board is open and has something on it, so an
+empty board costs nothing. The first card on an empty board gets its
+collection and colour count a moment after it lands.
+
+The suite caught every roll-call this touched without being told: the band
+inventory, the lazy-chunk count, the board list, the search synonyms and
+the "every card names a drawing" check all failed until the playground was
+added to each.
+
+**The thin black rule runs straight across a row.** The red rule has lined
+up since the card was built, by padding every main band in a row to the
+most rows any of them needs. The black one could not be done that way, and
+the reason is worth writing down: what throws it off is not how many rows
+there are. It is the style's NAME wrapping to a third line — "STAR SLOUCHY
+EMBROIDERED CREW COTTON" against "FLAG CREW COTTON" — which pushes
+everything under it, rule included, 16px down. A colourway name wrapping
+and a card with two sample colours do it too, and none of the three is a
+row count.
+
+So `levelrules.js` measures, in two places: the name is given a bottom
+margin until every card's colour block starts at the same height, and the
+sample band is padded until every card's is the same height. On S27, 5 of
+21 rows had the rule at two heights, the worst by 15.8px. All 21 are level
+now.
+
+A MARGIN under the name, not padding: `.sheet-name` reserves two lines with
+a min-height, and under border-box the padding was absorbed into that
+reserve — a one-line name took the padding and did not move. That looked
+like a flaky fix rather than a wrong one, which is the kind of thing worth
+a pin of its own.
+
+**Sold through is called Warehouse**, on the style and on each colour. The
+team's own word for the two places a garment goes is the warehouse it
+ships from, so the screen where that is set now says it. Only the label
+changed: the columns are still `sell_sy`, `sell_000` and `whs_channel`,
+and the read-only **Channel** beside it still says `BOTH` / `SY ONLY` /
+`000 ONLY`.
+
+**And the two boxes are square.** They had been circles, drawn that way to
+look like the red and pink pens on a Matrix card. A circle is the shape a
+browser gives a radio button, which is one of a set — and these two are
+not: a garment can sell through both at once, which is the common case.
+They keep the channel's own fill, which is the part that was worth
+keeping, and take the same corner as every other checkbox in the app.
+
+**A new style is already on the photographer's list.** It has no picture
+of it, so `save_style` raises NEED NEW PHOTO on the row it has just
+created. Only on creation, and only when the creating save brought
+neither a flag nor a photo path of its own: running it on every save
+would put a style back on the list each time somebody fixed a typo,
+undoing a clear that was a decision. A season copy is unaffected —
+`_IMPORT_SKIP` already held `needs_photo`, and the copy has its own
+INSERT.
+
+**And a photo arriving does not take the flag off.** A file landing is not
+the same as somebody looking at the new picture and agreeing it is the
+shot they wanted; a placeholder, a stand-in colour and the wrong garment
+all arrive the same way. So a save that uploaded a photo onto a picture
+still flagged asks — naming the pictures, "Take it off" or "Leave it up" —
+and clears only what is confirmed. The prompt carries the style id with
+it rather than reading the route, because the save it follows is the one
+that created the style and the route has not been rewritten yet.
+`ConfirmDialog` grew a `cancelLabel` for this: "Cancel" is the wrong word
+for a button that leaves a flag up.
+
+**And the boxes stand in one place down the column.** On the rep sample's
+row they sat 500px further right than on every row below it. The head row
+is a flex row, and `.cw-rep` carried `margin-left: auto` to put itself at
+the far end — which takes the slack for everything after it too, and the
+Warehouse boxes come after it. The push moved onto `.btn-remove`, which
+every colourway row has, so the note and the boxes are both at that end
+and the boxes line up whether the note is there or not. Measured: all five
+rows of style 13 at x=1193.
+
+**Different SY name moved under the Style box.** It had ridden on the
+label's line, which put the switch above the box and the field it opens
+below it — the tick and its consequence at opposite ends. Under the box
+they read as one movement down the column: name, tick, SY name.
+`CheckBox` takes a `className` for this, and `.field-switch` pulls it
+back to its own width — a `.check` is a `<label>`, and a column child
+stretches, so the whole empty strip beside it would have been a click
+target. `Field`'s `aside` stays; other fields still use it.
+
+**Collection is called Collection-000, and sits beside Collection-SY.**
+They are the same question asked of two channels — where this garment is
+filed on the line sheet, where it sits on the store — and the season was
+standing between them, so they read as two unrelated fields. The season
+now has the row above to itself, at the width of one of the two under it.
+Label only: the column, the API, Browse, the Matrix bar and the import
+all still say `collection`.
+
+**"Line" is called Style.** The SKU caption for the style letter was the
+workbook's word; the team's is Style, beside Style #.
+
+**Every name goes in in upper case.** Two inputs had missed it — the
+Matrix's add-a-style box and the BOM's colourway name. A style name is
+the key sales data is matched on and a colourway name is the key the
+Matrix, the photo routes and `save_style` all match a colour on, so one
+typed in lower case is a second name for the same thing. Exactly one row
+in the database is affected today (`test`, id 1674), which is why nobody
+had hit it.
+
+**Channel is gone from the interface.** Three places still said it after
+the Warehouse rename: the editor's readout, the AV sheets' *show colours
+with no channel recorded*, and the margins switch. Half the app saying
+one word and half the other was worse than either. The readout lost its
+label altogether and moved onto the row of boxes it reads — any label
+would have been Warehouse twice on one screen, or a third name for one
+fact. The internal comments moved with it: one word, not two.
+
+**A bin, in two places, gated in both.** Deleting a style cascades
+through eight tables, so neither is one press.
+
+The editor has **Delete style** at the foot of the left panel, which is
+where a style wrongly created is usually noticed — until now the only way
+out was to go and find it on another screen. It opens a danger gate
+naming what goes with it, and on success writes the form's own snapshot
+back before navigating, so the unsaved-changes prompt does not ask about
+work whose style no longer exists.
+
+The Matrix Master layout has a bin fixed to the bottom-right corner —
+the one corner nothing else is pinned to, with the TBD tray and legend
+top-right and the toast bottom-centre. **Drag a card onto it** and the
+same gate opens. It is drawn dashed and faded rather than as a button,
+because it is a place to put something; pressing it deletes nothing and
+says so. The drop reads `live.current.dragging` **before** clearing the
+drag state, because the card's own `onDragEnd` fires straight after and
+would have nulled it.
+
+Both paths were driven end to end against the live database on throwaway
+styles, which were then gone: 1,675 styles before and after.
+
+**The playground grew a shelf: the Matrix Master layout, under the
+board.** Until now the only way onto the board was to know a style's name
+and type it. That is right for fetching one you already have in mind and
+useless for what the board is actually for — looking at what the season
+HAS and pulling pieces out of it.
+
+The shelf is the same rows the board already fetches, grouped by
+collection and in the sheet's own order (`/api/matrix` answers in
+`matrix_order`, and a `Map` keeps that order rather than sorting afresh).
+Parked styles are left out: the TBD tray is not part of the layout, and a
+shelf holding both would say the two sit in one place when the point of
+parking is that they do not.
+
+**Drag a style up, or press it.** Not two names for one thing: a board of
+forty is built by pressing, and a drag is for putting one style in one
+place. Dropped on a card it lands in that card's place; dropped on bare
+board it goes on the end. A style already up stays on the shelf, dimmed
+and dashed, because a layout with holes in it is no longer the layout.
+
+Two things this needed:
+
+1. **The two drags are separate state.** `dragging` reorders the board,
+   `picking` adds to it. One state for both would make a reorder of card A
+   read as an add of whatever was last touched.
+2. **A drop on a card stops at that card.** Without `stopPropagation` the
+   board behind takes the same drop and appends — both handlers close over
+   the same `cards`, so the later write wins and the place it was dropped
+   is lost.
+
+The fetch no longer waits for a card to be on the board. That guard was
+right while this was a panel on the Matrix screen and wrong on a page
+called Playground: an empty board is exactly when the shelf is wanted.
+
+Drawn as a row of name pills with a 22px thumbnail, not as cards. At that
+size a card's picture says nothing the thumbnail does not, and 223 of them
+would be a second sheet competing with the board above it.
+
+**The season pill changes the season.** It had been a link to the front
+door — which is where a season is chosen, so changing season from a board
+meant leaving the board, picking, and coming back to it. Pressing it now
+opens a list of the seasons, named in full the way the pill names them,
+with the one on screen marked. Picking goes through `writeSeason`, so the
+whole app and the palette move together and there is no local copy to
+drift.
+
+The list is fetched when the pill is first pressed, not on mount: the tag
+is on six screens and most visits never change season. It shuts on Escape
+and on a press anywhere else — `mousedown` rather than `click`, because a
+press that starts outside has already decided to leave, and waiting for
+the release leaves the menu over whatever was aimed at.
+
+The front door is still one press away on the wordmark beside it, and it
+is still the only place a season can be ADDED. This list offers what
+exists; making a new one is a different act and keeps its own place.
+
+`margin-left: auto` moved from the pill to the box now wrapping it — the
+same trap as the Rep Sample note: it is what holds the pill and the sign
+out apart, and inside the new box it would push nothing.
+
+**POODLE is a fourth yarn, and the only one the name can miss.** The chips
+on the Matrix bar were COTTON / MERCER / GRASSY, all read off the style
+name. Poodle is now a fourth chip and a fourth badge, read off the name
+**or** `styles.yarn_type` — because of the nine poodle styles in the book,
+eight say POODLE in the name and POW POW EMBROIDERED CREW CHUNKY says it
+only in that column, as `YST+Poodle`. Two more are blends the other way
+round (`POODLE + YST`), so the test is *mentions*, not *equals*.
+
+`yarnOf(name, type)` takes the column as an optional second argument;
+every caller already had the row. It is checked first, so a poodle cotton
+would be a poodle — nothing in the book needs that yet, and it is the
+reason the filter was asked for.
+
+Verified against the live seasons: **F26 → 6, F27 → 3, S27 → 0**, which is
+all nine and no others. POW POW is among the six.
+
+**The yarn badges moved onto the Matrix Master card.** POODLE / MERCER /
+GRASSY and CHUNKY / 1 PLY had been on the availability sheets only. They
+now sit over the photograph on the Matrix card as well, drawn by the same
+`.sy-badges` / `.sy-badge` classes and read by the same `yarnBadge()` and
+`plyBadge()` — a badge that looked different on two screens would be read
+as a different fact. `SheetCard.jsx` imports from `yarn.js` for the first
+time; there is no second copy of the rule.
+
+`.sheet-photo-add` is absolute bottom-centre too, so the badges fade out
+while the frame is hovered rather than printing through the button.
+
+Counted on the live seasons: F26 **187 GRASSY, 6 POODLE, 3 MERCER**, F27
+**135 GRASSY, 3 POODLE**, matching the database and the chip counts.
+
+The weight badge can differ from the **Ply** row below it — 14 CHUNKY
+styles are recorded as 1 Ply. The badge is the weight the name claims; the
+row is the ends count somebody typed. Both are wanted.
+
+**Attributes is a list now, not a switch.** The ten rows at the foot of a
+card were all or nothing, and ten rows is most of a card's height — so
+somebody comparing gauges across a collection was reading nine rows they
+did not want. The *Attributes* box keeps its old job and gains a caret;
+behind it is one checkbox per row.
+
+`CheckBoxMenu` in `ui.jsx` is the control: a `CheckBox` with a caret and a
+panel, closing on a press outside or Escape, the same way the season pill
+does. `picked` is **null** for all of them rather than the full list, so an
+attribute added later shows up for everyone instead of being hidden from
+every person who had ever opened the menu. Ticking the last one back on
+collapses to null again.
+
+The card takes `detailKeys` as a **comma string**, not an array: 300 cards
+are memoised on a shallow compare, and an array rebuilt each render would
+re-render the lot on every keystroke in the search box. Matrix joins it
+once, in a `useMemo`.
+
+The choice rides to the printer in the address as `rows=`, beside the two
+switches that were already there — and `cardHeightMm` counts the rows
+chosen instead of a fixed ten, so narrowing the block actually buys the
+page what it should. At five columns, ten rows fits two rows of cards a
+page and two rows fits three. The print toolbar carries the same menu, so
+a sheet can be narrowed there too.
+
+Every row unticked prints as `details=0`: one word for a block that is
+off, rather than an empty list the address would have to tell apart from
+an absent one. A stored choice and a link's `rows=` are both filtered
+against the card's own keys, so a renamed attribute cannot leave somebody
+with a sheet quietly missing a row.
+
+**The five blank rows in the key are filled in, by the team, per season.**
+LegendKey.jsx has carried this since it was written:
+
+```js
+// STILL TO SAY. Applied by hand, and the app records no meaning for
+// them — only whoever marks them knows.
+// { swatch: '#8D3AF6', label: 'Purple band', note: '' },
+```
+
+Five marks with no meaning recorded anywhere: the band, its star and the
+three highlighter colours. They could never be filled in there. A line in
+a source file is one meaning for every season there will ever be, and
+`HIGHLIGHTS` says in its own comment that the bar "marks whatever the
+collection is being worked through for this week".
+
+So they come from the database now, per season. **0047_mark_notes** is
+`(season_id, mark) → note`; `repo.MARK_KEYS` and `SheetCard.MARK_KEYS` both
+build the same five keys off their own colour lists, so a second band
+colour is one line at each end and never a list that drifted.
+
+**Reading them: hover — and not only them.** The ask was the key under the
+pointer rather than words written into every cell. So every mark the
+Legend explains is hoverable, not just the two hand ones: the number cell,
+each repeat circle, the ring round one, a colourway's pen, a yellow row,
+the band, the highlight.
+
+What pops up **is the legend row**. `MARK_LOOKUP` keys the LEGEND array by
+a new `key` field, the card points at a key, and the popup draws that row's
+own chip — round, crossed, ringed, filled from `palette.js` — and its own
+words. There is no second copy of any text to drift.
+
+`peekAt(...keys)` on the card hands back the two mouse handlers or nothing
+at all, so a mark cannot be given the way in without the way out, and an
+unmarked bar carries no listeners. Seven targets use it.
+
+Two rules stop the popup saying nothing:
+
+- **grey** is every colourway row until somebody marks it, so only the
+  hand-applied yellow gets a line;
+- an unexplained **hand** mark is dropped when another key on the same
+  hover has words — unless none of them does, which is the thing worth
+  saying, and it says so.
+
+**The ring row draws the ring, and only the ring.** It had been a filled
+000 dot with a cross and an orange ring round it, on the reasoning that a
+filled dot is the only kind the card rings. That put two facts in one chip:
+the fill and the cross are "sold 000 last season", which is its own row
+three lines above, and the colour was arbitrary because the ring means the
+same on either channel. On a ringed circle the popup now shows the dot's
+row and then the ring's — which read as the first fact twice while the
+ring row carried a fill.
+
+One popup for the whole sheet, `position: fixed`, placed from the bar's
+own rect: `.sheet-card` is `overflow: hidden`, so a popup drawn inside a
+card is cut off at its column. `pointer-events: none`, or it would take
+the hover that opened it and flicker. The handler is a `useCallback` with
+no deps, because it goes to all 300 memoised cards.
+
+The star rides on the band and is drawn on every banded card, so a line
+for it would be on every one of them. The popup lists only the marks
+somebody has explained — unless none of them is, which is the thing worth
+saying.
+
+**Writing them: the Legend.** It stays exactly where it was and gains a
+**Marked by hand** section at the foot, one box per mark. Written on blur,
+not per keystroke: it is one row of a table every card on the sheet reads
+off. With Editing off the boxes are plain text and the key is a key.
+
+Verified against the live database and put back afterwards: 1,675 styles,
+no bands, no highlights, no notes.
+
+**One door to the Matrix, and it asks which one.** The band carried a
+Matrix link on five screens and the editor carried **Show in Matrix** —
+two doors to the same room, and the link was the worse one: it dropped you
+at whatever season the Matrix had last been left on, with nothing
+selected. The link is gone from all five bands; `Ruler` went with it from
+four of them, and stays in StyleEditor for the Index Matrix tile.
+
+The button is a menu now. Six matrices read the same styles, so "show me
+this one" has six answers and picking Matrix Master for everybody was a
+guess. `MATRIX_SHEETS` is the Matrix's own five, and a pin checks every
+key against `SHEETS` in Matrix.jsx — an option the Matrix would refuse
+opens the fallback sheet silently, which is the worst way for this to
+fail. Sales Historical is not offered: it wants a period as well as a
+season, so there is nothing to open it AT.
+
+Matrix Master travels as no `sheet=` at all, the same rule the Matrix
+writes its own address by. Unsaved work still prompts through `leaveTo`,
+whichever sheet was picked.
+
+**And it only offers a sheet the style is on.** "When the style doesn't
+sell in that channel, ie in SY, the SY-AV Matrix shouldn't be an option
+there." The menu listed all five whatever the style was, so picking SY-AV
+for a 000-only style opened a sheet with nothing of that style on it.
+
+The two availability sheets now carry `av: 'sy'` / `av: '000'` and are
+offered only when some colourway of the style goes to that channel. The
+question is the sheet's own — `effectiveChannel` then `sellsOnSy` /
+`sellsOn000`, out of channel.js, which is where `_colour_filter` in
+repo.py gets it too — asked of what is **saved**, like the addresses
+beside it.
+
+It answers the sheet's default view. A colour with no warehouse recorded
+counts for neither channel, which is what the sheet does until **Show
+colours with no warehouse recorded** is ticked, so the sheet can be wider
+than the menu and never narrower. Held and discontinued colours are not
+asked about at all: the SY sheet hides them by default too, but hiding
+the sheet would take away the only way back to them.
+
+The editor had a pin saying it must never mention `effectiveChannel` —
+the editor is the only thing that sends colourways, and an inherited
+value saved as though the colour had stated it is a lie in the column.
+That pin is now narrower rather than gone: no line that mentions it may
+write `whs_channel:`, and the save function may not mention it at all.
+Both halves were mutation-tested on their own.
+
+Checked in the browser against live styles 295 (000 ONLY, one colour —
+four options, no SY-AV) and 296 (BOTH, five colours — all five).
+
+**`data-style-id` went onto the price card and the AV group.** It is what
+`?style=` scrolls to, and only `SheetCard` had it — so picking SY-AV
+opened the right sheet and left you to find the style yourself. Checked on
+F26: all five sheets now land on the card. A 000-only style is still
+absent from SY-AV, which is the sheet answering correctly.
+
 ### Not changed
 
 Everything else the card writes. `onEdit` is overloaded — band, highlight,
@@ -67,12 +461,20 @@ switch are all as they were.
 
 ### Tests
 
-**1,398 assertions, all passing.** 22 mutants, 22 caught. Two were bad on
-the first run and were fixed rather than counted: a pin on
-`onEdit(s, 'needs_photo'` stayed green when one of the two calls was cut,
-because there are two; and a `"matrix_construction",` anchor matched both
-the column list and the new option entry. Mutants are reverted from an
-in-memory copy of the file, never from git.
+**1,709 assertions, all passing.** 268 mutants, 268 caught. Mutants are
+reverted from an in-memory copy of the file, never from git.
+
+Three things the runs turned up that the assertions had not:
+
+1. **A pin on `onEdit(s, 'needs_photo'` stayed green** when one of the two
+   calls was cut, because there are two — one each way. It names both now.
+2. **A `"matrix_construction",` anchor matched twice**: the column list and
+   the new option entry. A bad mutant, not a gap, but it would have read as
+   one.
+3. **`new RegExp(`'?${id}'?:`)` matched prose.** The check that every card's
+   drawing exists was satisfied by the words "The playground:" in a comment
+   above the art, so renaming the drawing itself passed. Anchored to the
+   start of a line.
 
 ### Still open
 

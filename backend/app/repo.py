@@ -1110,6 +1110,24 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
 
     _ensure_product(cur, style_id)
     if is_new:
+        # A style that has just been created has no picture of it, so it
+        # needs one. NEED NEW PHOTO is the photographer's list, and a new
+        # style belongs on that list from the moment it exists rather than
+        # from the moment somebody remembers to press Mark.
+        #
+        # Only on creation, and only when the creating save did not bring
+        # a flag or a picture of its own. Re-running it on every save would
+        # put a style back on the list every time anyone corrected a typo,
+        # and clearing the flag is a decision somebody made on the editor
+        # or the Matrix — a save must not undo it.
+        #
+        # A season copy does not come through here: scripts/import copies a
+        # style with its own INSERT, and needs_photo is in _IMPORT_SKIP, so
+        # a copy still starts false.
+        if "needs_photo" not in values and not values.get("photo_url"):
+            cur.execute(
+                "UPDATE styles SET needs_photo = true WHERE id = %s",
+                (style_id,))
         if payload.get("matrix_parked"):
             # Created into the tray: no position yet, and it must not
             # be numbered or it would be on the sheet as well.
@@ -2678,6 +2696,78 @@ RING_MARKS = ["yellow", "orange"]
 
 # The second bar. One colour today; a list so a second is CSS, not a migration.
 BAND_COLOURS = ["purple"]
+
+# The hand-applied marks a season can record a meaning for (mark_notes).
+#
+# These five are the marks nothing in the app derives: the band, the star that
+# comes with it, and the three highlighter colours. Everything else a card
+# draws — the number's channel colour, the repeat circles, a colourway's pen —
+# is read off the data, so its meaning is fixed and lives in LegendKey.jsx.
+# These mean whatever the team decided this season, and until somebody writes
+# it down nobody but them can read the sheet.
+#
+# Kept in step with MARK_KEYS in frontend/src/sections/SheetCard.jsx.
+MARK_KEYS = (
+    [f"band-{c}" for c in BAND_COLOURS]
+    + ["band-star"]
+    + [f"hl-{c}" for c in HIGHLIGHT_COLOURS]
+)
+
+
+def mark_notes(season: str | None) -> dict[str, str]:
+    """What this season's hand marks mean: {mark: note}.
+
+    An empty answer is the ordinary one — no season has had its marks
+    explained yet. The caller draws the mark either way; the note only
+    tells the reader why it is there.
+    """
+    with pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            season_id = _season_id(cur, season)
+            if season_id is None:
+                return {}
+            cur.execute(
+                "SELECT mark, note FROM mark_notes WHERE season_id = %s",
+                (season_id,))
+            return {r["mark"]: r["note"] for r in cur.fetchall()}
+
+
+def set_mark_note(season: str | None, mark: str, note: str) -> dict[str, str]:
+    """Write one mark's meaning, and give back the season's whole set.
+
+    The whole set, because the Legend and every card read it together and a
+    partial answer would leave the two disagreeing until the next load.
+
+    An empty note deletes the row rather than storing a blank: "nobody has
+    said" and "somebody said nothing" are the same fact, and one of them
+    would otherwise sit in the table looking like an answer.
+    """
+    mark = _clean(mark)
+    if mark not in MARK_KEYS:
+        raise ValueError(
+            f"{mark!r} is not a mark a note can hang on"
+            f" — expected one of {', '.join(MARK_KEYS)}")
+    note = _clean(note)
+    with pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            season_id = _season_id(cur, season)
+            if season_id is None:
+                raise LookupError(f"no season {season!r}")
+            if note:
+                cur.execute("""
+                    INSERT INTO mark_notes (season_id, mark, note)
+                         VALUES (%s, %s, %s)
+                    ON CONFLICT (season_id, mark)
+                      DO UPDATE SET note = EXCLUDED.note, updated_at = now()
+                """, (season_id, mark, note))
+            else:
+                cur.execute(
+                    "DELETE FROM mark_notes WHERE season_id = %s AND mark = %s",
+                    (season_id, mark))
+            cur.execute(
+                "SELECT mark, note FROM mark_notes WHERE season_id = %s",
+                (season_id,))
+            return {r["mark"]: r["note"] for r in cur.fetchall()}
 
 # Which channels a style sells through. The order is the order a click walks
 # through them on the Matrix card's number, so BOTH — the plain, unhighlighted

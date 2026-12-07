@@ -115,6 +115,20 @@ const SHEET_ART = {
     </>
   ),
 
+  // The playground: loose cards at loose angles. Nothing lines up, which
+  // is the whole of what it is — the one board on this row that is not a
+  // sheet and has no order to be right or wrong about.
+  playground: (
+    <>
+      {[[18, 20, -7], [74, 14, 4], [124, 26, -3],
+        [30, 60, 5], [88, 56, -5]].map(([x, y, turn]) => (
+          <rect key={`${x}-${y}`} x={x} y={y} width={38} height={30} rx={4}
+            fill="currentColor" opacity={0.22}
+            transform={`rotate(${turn} ${x + 19} ${y + 15})`} />
+        ))}
+    </>
+  ),
+
   pricing: (
     <>
       <rect x={11} y={13} width={52} height={86} rx={5}

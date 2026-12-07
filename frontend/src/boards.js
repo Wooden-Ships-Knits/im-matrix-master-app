@@ -28,6 +28,12 @@ export const MATRICES = [
   // keeps the screen it already had.
   { art: 'sales', page: '/report', label: 'Sales Historical',
     find: 'sales history historical sold quantity report figures' },
+  // A board of its own, not a view of anything: a scratch sheet to work an
+  // arrangement out on before it goes on a real one. It sat above the
+  // Matrix sheets until 7 Dec 2026, where it pushed the sheet down the
+  // screen on every tab for the sake of a panel most people never opened.
+  { art: 'playground', page: '/playground', label: 'Playground',
+    find: 'playground board scratch scratchpad compare arrange try draft rough' },
 ];
 
 /**

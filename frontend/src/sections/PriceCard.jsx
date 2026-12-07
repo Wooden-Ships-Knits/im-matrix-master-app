@@ -120,7 +120,8 @@ function PriceCard({
   const shot = s.image_path ? { src: s.image_path, label: s.name } : null;
 
   return (
-    <div className={`pmx-card${onEdit ? ' is-editable' : ''}`}>
+    <div className={`pmx-card${onEdit ? ' is-editable' : ''}`}
+      data-style-id={s.id}>
       {index != null && <div className="pmx-index">{index}</div>}
 
       <div className={`pmx-photo${shot || open ? ' can-open' : ''}`}

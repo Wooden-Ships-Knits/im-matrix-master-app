@@ -82,6 +82,9 @@ Without one, a read is `401 {"error": "Sign in to read this"}`.
 | `PUT` | `/api/matrix/design/{style_id}/marks` | Design Marks | body |
 | `GET` | `/api/matrix/fields` | Fields | — |
 | `GET` | `/api/matrix/highlights` | Highlights | — |
+| `GET` | `/api/matrix/mark-notes` | Read Mark Notes | season |
+| `PUT` | `/api/matrix/mark-notes` | Write Mark Note | body |
+| `GET` | `/api/matrix/marks` | Marks | — |
 | `POST` | `/api/matrix/order` | Order | body |
 | `GET` | `/api/matrix/ring-marks` | Ring Marks | — |
 | `GET` | `/api/matrix/yarn-codes` | Yarn Codes | — |

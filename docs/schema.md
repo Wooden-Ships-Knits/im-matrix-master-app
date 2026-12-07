@@ -109,7 +109,8 @@ SEASON SETUP — filled once per season, by one person          ~11 small tables
            ├─ collections         ESSENTIALS, GAME DAY, SPOOKY … (banner rows)
            ├─ materials           yarns + zippers + buttons, with prices
            ├─ duty_categories     345 / 446
-           └─ markets             USA, CANADA (S27 had others)
+           ├─ markets             USA, CANADA (S27 had others)
+           └─ mark_notes          what this season's hand marks mean
   content_codes → duty_categories
   box_types                        DHL 6 / 7 / 8
   yarn_colors → materials          YCA BREAKER WHITE - 658 …

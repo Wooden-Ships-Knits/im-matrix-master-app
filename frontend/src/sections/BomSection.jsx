@@ -193,7 +193,11 @@ export default function BomSection({ form, update, meta }) {
         <div key={i} className="cw-block">
           <div className="cw-head">
             <Field label={i === 0 ? 'Colorways' : `Colorway ${i + 1}`}>
-              <Combo value={cw.name} onChange={(v) => renameColorway(i, v)}
+              {/* Upper-cased on the way in: the colourway name is the
+                  key the Matrix, the photo routes and save_style all
+                  match a colour on. */}
+              <Combo value={cw.name}
+                onChange={(v) => renameColorway(i, v.toUpperCase())}
                 options={meta?.colorNames || []}
                 placeholder="e.g. BREAKER WHITE/MYKONOS" />
             </Field>
@@ -231,7 +235,7 @@ export default function BomSection({ form, update, meta }) {
                 narrowed afterwards reads as the contradiction it is rather
                 than quietly losing what it said. */}
             <div className="cw-chan">
-              <span className="cw-chan-label">Sold through</span>
+              <span className="cw-chan-label">Warehouse</span>
               {[['sy', 'SY', sell.sy], ['whs', '000', sell.whs]]
                 .map(([key, text, on]) => {
                   const allowed = styleAllows(key, form.sell_sy, form.sell_000);

@@ -175,16 +175,48 @@ input, select, textarea { font-family: inherit; color: var(--text); }
    front door because that is where the season is chosen — there is no
    picker on the page any more, and a label with no way to act on it sends
    people hunting for the one that used to be there. */
+/* The pill and the list under it. The auto margin is here rather than on
+   the pill, because it is what holds the pill and the sign-out apart and
+   a margin inside this box would push nothing. */
+.band-season-box { margin-left: auto; position: relative; }
 .band-season {
-  margin-left: auto;
   display: inline-flex; align-items: baseline; gap: 10px;
   padding: 7px 16px 8px;
+  background: none; font: inherit; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: 999px;
   text-decoration: none;
   transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
 }
-.band-season:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.45); }
+.band-season:hover, .band-season.is-open {
+  background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Hung under the right edge of the pill: the pill is the last thing but
+   one on the band, and a list that opened leftwards would run under the
+   wordmark. On the page's own ground, not the band's — it is a list to
+   read, and white on dark at this size is a pill, not a menu. */
+.band-season-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 70;
+  min-width: 170px; max-height: 320px; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--border, #ddd);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.band-season-pick {
+  display: block; width: 100%; padding: 7px 10px;
+  background: none; border: none; border-radius: 5px; cursor: pointer;
+  font-family: var(--display); font-size: 0.94rem; font-weight: 600;
+  letter-spacing: 0.02em; color: var(--text); text-align: left;
+}
+.band-season-pick:hover { background: var(--inset); }
+/* The one already showing. Marked, not removed: a list that hid it would
+   be a list of the seasons you are NOT in, which is a different question. */
+.band-season-pick.on { background: var(--primary); color: #fff; }
+.band-season-none {
+  padding: 8px 10px; color: var(--muted); font-size: 0.82rem;
+}
 .band-season-code {
   font-family: var(--display);
   font-size: 1.12rem; font-weight: 600; letter-spacing: 0.02em;
@@ -348,6 +380,12 @@ input, select, textarea { font-family: inherit; color: var(--text); }
 }
 /* A field's label with a switch of its own beside it. */
 .field-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* The same switch, under the box instead of up on the label's line — for
+   one that opens a second field, where it belongs next to the gap that
+   field will fill. Pulled back to its own width: a `.check` is a label,
+   and stretched across the column the whole empty strip would be a click
+   target. */
+.field-switch { align-self: flex-start; margin-top: 1px; }
 .field .hint { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
 
 .input, select.input, textarea.input {
@@ -704,6 +742,21 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 /* Under the photo: where this style sits on the Matrix layout. */
 .photo-matrix-link { margin-top: 10px; width: 100%; justify-content: center; }
 
+/* ---- Delete this style ----
+   Last on the panel and drawn as a danger, not as an action: white with
+   a red edge, the same as the Remove beside a colourway. Filled red here
+   would be the loudest thing on a page whose job is typing.
+
+   Quiet until it is reached for — at full strength it would pull the eye
+   away from the photograph and the name above it. */
+.ed-trash {
+  margin-top: 14px; width: 100%; justify-content: center;
+  background: #fff; color: var(--danger);
+  border: 1.5px solid #E6C9C4; opacity: 0.75;
+  font-size: 0.86rem; min-height: 34px;
+}
+.ed-trash:hover { opacity: 1; border-color: var(--danger); }
+
 .photo-btn {
   position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
   background: rgba(42, 42, 42, 0.82); color: #fff;
@@ -757,6 +810,14 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 }
 .cw-head { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
 .cw-head .field { flex: 1; min-width: 240px; max-width: 420px; }
+/* Everything after Remove goes to the far end of the row, and this is what
+   sends it — not the first of them.
+   The slack used to be taken by `.cw-rep`'s own margin-left, which is on
+   the rep sample's row and no other, so the Warehouse boxes beside it
+   stood in one place on that row and another on every row below. Put here,
+   the push is on a button every row has, so the boxes line up down the
+   column whether the note is there or not. */
+.cw-head .btn-remove { margin-right: auto; }
 .bom-label { font-weight: 700; font-size: 0.95rem; margin: 6px 0 8px; }
 .bom-row {
   display: grid; grid-template-columns: minmax(180px, 2.4fr) 100px 100px 132px 44px;
@@ -830,6 +891,36 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 .bom-cell { font-size: 0.92rem; color: var(--text); }
 .bom-cell div { white-space: nowrap; }
 .muted { color: var(--muted); }
+
+/* ---- The bin on the Matrix Master layout ----
+   Bottom right: the toast is bottom centre and the TBD tray and legend are
+   top right, so this is the one corner nothing else is pinned to.
+
+   Quiet at rest and loud under a card. A bin that looked like a button at
+   all times would read as something to press on a screen where everything
+   else is; dashed, faded and half the weight, it reads as a place to put
+   something, which is what it is. */
+.mx-bin {
+  position: fixed; right: 18px; bottom: 18px; z-index: 45;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 92px; padding: 10px 6px;
+  background: #fff; color: var(--muted);
+  border: 1.5px dashed #CCC7BE; border-radius: var(--radius-sm);
+  opacity: 0.72; transition: all 0.12s var(--ease);
+}
+.mx-bin:hover { opacity: 1; }
+.mx-bin-cap {
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.03em;
+  text-transform: uppercase; text-align: center; line-height: 1.25;
+}
+/* Under a card: solid, red, and bigger, so the drop is obviously landing
+   somewhere and obviously landing HERE. The children are not told —
+   currentColor and a scale on the one box do all of it. */
+.mx-bin.is-over {
+  opacity: 1; color: var(--danger);
+  border-style: solid; border-color: var(--danger);
+  background: #FDF2F0; transform: scale(1.08);
+}
 
 /* ================= Toast & dialog ================= */
 .toast-wrap {
@@ -1007,7 +1098,7 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 .wt-grid { overflow-x: auto; }
 .wt-head, .wt-row { min-width: 700px; }
 
-/* Channel + finishing, beside the Sold through checkboxes */
+/* Channel + finishing, beside the Warehouse checkboxes */
 .chan-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
 @media (max-width: 560px) { .chan-row { grid-template-columns: 1fr; } }
 
@@ -2175,6 +2266,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .sheet-photo:hover .sheet-photo-add,
 .sheet-photo-add:focus-visible { opacity: 1; }
 .sheet-photo-add:hover { background: #1b1b1b; }
+/* The yarn badges stand where this button appears. Hovering the frame means
+   somebody is about to change the photo, not read the yarn, so the badges
+   step aside for the button rather than print through it. */
+.sheet-photo:hover .sy-badges { opacity: 0; }
+.sy-badges { transition: opacity 120ms ease; }
 .sheet-photo-add:disabled { opacity: 1; cursor: default; background: #6b6b6b; }
 
 /* Nothing here belongs on paper. */
@@ -2660,6 +2756,145 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 .mx-bar-shows .check .box svg { width: 12px; height: 12px; }
 
+/* ---- A switch with its parts behind it ----
+   The box is the block; the caret narrows it to the rows somebody is
+   working from. Drawn light here, for the print toolbar; the Matrix
+   band overrides the caret below, where everything is on dark. */
+.checkmenu { position: relative; display: inline-flex; align-items: center; }
+.checkmenu-caret {
+  display: inline-flex; align-items: center; gap: 2px;
+  margin-left: 3px; padding: 2px 3px;
+  background: none; border: none; border-radius: 4px; cursor: pointer;
+  color: inherit; opacity: 0.7;
+}
+.checkmenu-caret:hover, .checkmenu-caret[aria-expanded="true"] { opacity: 1; }
+/* The count only when it is a subset — "10 of 10" is the same as saying
+   nothing, and a number that is always there stops being read. */
+.checkmenu-caret.is-some { opacity: 1; }
+.checkmenu-count {
+  font-size: 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.checkmenu-list {
+  position: absolute; top: calc(100% + 7px); left: 0; z-index: 70;
+  min-width: 190px; max-height: 340px; overflow-y: auto;
+  padding: 5px; background: #fff;
+  border: 1px solid var(--border, #ddd); border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.checkmenu-all {
+  display: block; width: 100%; margin-bottom: 4px; padding: 5px 8px;
+  background: var(--inset); border: none; border-radius: 5px; cursor: pointer;
+  font: inherit; font-size: 0.76rem; font-weight: 700; color: var(--text);
+  text-align: left;
+}
+.checkmenu-all:hover { background: var(--border, #ddd); }
+/* Full-width rows: the whole line is the target, not the 14px box. */
+.checkmenu-list .check.checkmenu-item {
+  display: flex; width: 100%; padding: 5px 8px; border-radius: 5px;
+  font-size: 0.8rem; color: var(--text);
+}
+.checkmenu-list .check.checkmenu-item:hover { background: var(--inset); }
+
+/* On the Matrix band everything is on dark, but the list stays a white
+   panel — it is a panel over the page, not part of the bar. */
+.mx-bar-shows .checkmenu-caret { color: rgba(240, 243, 238, 0.72); }
+.mx-bar-shows .checkmenu-caret:hover,
+.mx-bar-shows .checkmenu-caret.is-some { color: #fff; }
+.mx-bar-shows .checkmenu-list .check {
+  color: var(--text); font-size: 0.8rem; gap: 8px;
+}
+/* :not(:checked) and not the box outright. The bar draws every box
+   white-on-translucent for the dark band; on the white panel that has to
+   go, but a flat override also beats the checked rule above it and leaves
+   a ticked row looking empty. */
+.mx-bar-shows .checkmenu-list .check input:not(:checked) + .box {
+  background: #fff; border-color: var(--border, #ddd);
+}
+
+/* Nothing here belongs on paper. */
+@media print { .checkmenu-caret, .checkmenu-list { display: none !important; } }
+
+/* ---- Which matrix to show this style on ----
+   Six sheets read the same styles, so the button asks. The panel opens
+   upward: the button sits low in the photo column, and a menu dropping
+   from it would be off the bottom of the panel as often as not. */
+.ed-sheet-pick { position: relative; }
+.ed-sheet-pick .photo-matrix-link { width: 100%; justify-content: center; }
+.ed-sheet-menu {
+  position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; z-index: 60;
+  padding: 5px; background: #fff;
+  border: 1px solid var(--border, #ddd); border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.ed-sheet-go {
+  display: block; width: 100%; padding: 6px 9px;
+  background: none; border: none; border-radius: 5px; cursor: pointer;
+  font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--text);
+  text-align: left;
+}
+.ed-sheet-go:hover { background: var(--inset); }
+.ed-sheet-go:focus-visible { outline: none; background: var(--inset); box-shadow: var(--focus); }
+
+/* ---- What a hand mark means, under the pointer ----
+   Fixed, not absolute: .sheet-card is overflow: hidden, so a popup drawn
+   inside a card is cut off at its own column. Positioned from the bar's
+   rect by Matrix.jsx, which is why there is no top/left here. */
+.mark-peek {
+  position: fixed; z-index: 80; transform: translateX(-50%);
+  max-width: 260px; padding: 7px 11px;
+  background: #1b1b1b; color: #fff;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  font-size: 0.78rem; line-height: 1.35;
+  /* It hangs directly under the bar the pointer is on. Able to take the
+     hover, it would dismiss itself and reappear, forever. */
+  pointer-events: none;
+}
+.mark-peek-line { margin: 0; }
+.mark-peek-line + .mark-peek-line {
+  margin-top: 5px; padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+/* The legend row, on dark. Everything but the colours comes from
+   .legend-item, so the chip is the panel's chip at the panel's size. */
+.mark-peek .legend-item { display: flex; align-items: center; gap: 7px; }
+.mark-peek .legend-label { color: #fff; font-size: 0.8rem; }
+/* A white chip needs an edge of its own here — BOTH CHANNELS is white on
+   white in the panel and white on near-black in this. */
+.mark-peek .legend-swatch { outline: 1px solid rgba(255, 255, 255, 0.45); }
+.mark-peek .legend-mark { background: #fff; color: #1b1b1b; }
+/* The gap said out loud. Nobody can read a mark nobody has explained, and
+   a popup that said nothing would hide that rather than show it. */
+.mark-peek-note {
+  display: block; margin-top: 3px; padding-left: 22px;
+  color: rgba(255, 255, 255, 0.92);
+}
+.mark-peek-note.is-blank { font-style: italic; color: rgba(255, 255, 255, 0.7); }
+
+/* ---- Writing those meanings down, in the key ---- */
+.legend-hand {
+  margin-top: 10px; padding-top: 9px;
+  border-top: 1px solid var(--border, #ddd);
+}
+.legend-hand-row {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 5px; font-size: 0.78rem;
+}
+.legend-hand-row .legend-label { flex: 0 0 118px; }
+.legend-hand-note {
+  flex: 1 1 auto; min-width: 0; padding: 3px 7px;
+  background: #fff; border: 1px solid var(--border, #ddd);
+  border-radius: 5px; font: inherit; font-size: 0.78rem; color: var(--text);
+}
+.legend-hand-note:focus-visible {
+  outline: none; border-color: var(--green-deep); box-shadow: var(--focus);
+}
+.legend-hand-said { flex: 1 1 auto; min-width: 0; }
+.legend-hand-said.is-blank { font-style: italic; color: var(--muted); }
+
+/* A key is read off the screen; on paper the marks are what they are. */
+@media print { .mark-peek, .legend-hand { display: none !important; } }
+
 /* One level down from the sheets, so a step quieter and set apart. */
 .mx-bar-views {
   display: flex; gap: 13px; align-items: center;
@@ -2783,6 +3018,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 /* Where the garment sits — season and collection — above what it is called. */
 .editor-where { display: flex; gap: 14px; flex-wrap: wrap; }
 .editor-where .field { flex: 1; min-width: 160px; }
+/* Season on a row of its own, at the width one of the two collections
+   under it has rather than stretched across both. A four-character code
+   in a box the width of the panel reads as a field that wants more than
+   it does. */
+.editor-season { max-width: calc(50% - 7px); }
 
 /* ---- Jumping to another style from the editor ----
    The editor is where an afternoon is spent; until now moving on meant going
@@ -3089,8 +3329,14 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    the Attributes table use. */
 .tbd-gate { display: inline-flex; gap: 3px; flex: none; }
 
-/* The channel reads out the Sold through boxes rather than setting them, so it
-   is shaped like a field but is plainly not one to type in. */
+/* The readout of the Warehouse boxes rather than a way to set them, so it
+   is shaped like a field but is plainly not one to type in.
+
+   It sits on the boxes' own row (7 Dec 2026), where it had been a field
+   below them labelled "Channel" — the last of that word in the app. */
+.checks-row .chan-readout {
+  align-self: center; padding: 5px 12px; font-size: 0.88rem;
+}
 .chan-readout {
   display: block;
   padding: 9px 13px;
@@ -4213,17 +4459,20 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 /* A working control, not part of the sheet. */
 @media print { .colf, .colf-panel, .colf-applied { display: none !important; } }
 
-/* ---- Sold through, in the channel's own colours ----
-   A filled circle rather than a ticked square: red is SY and pink is 000
-   everywhere else — the Matrix number cell, the two repeat circles above a
-   card's photo — and this is the screen where that fact is set, so it is
-   drawn the way it will be read. The tick is dropped because it only ever
-   said "on", which the label beside it already says.
+/* ---- Warehouse, in the channel's own colours ----
+   Filled in the channel's colour rather than ticked: red is SY and pink is
+   000 everywhere else — the Matrix number cell, the two repeat circles
+   above a card's photo — and this is the screen where that fact is set, so
+   it is drawn the way it will be read. The tick is dropped because it only
+   ever said "on", which the label beside it already says.
+
+   The box keeps the square corner every other checkbox in the app has
+   (.check .box). It was a circle until 7 Dec 2026, which read as a radio
+   button — one of two — when both boxes can be on at once.
 
    Written with both classes so these beat `.check input:checked + .box`
    whatever order the file ends up in; equal specificity would leave it to
    source order. The two hexes are the same --chan-* the cards use. */
-.check.check-sy .box, .check.check-whs .box { border-radius: 50%; }
 .check.check-sy:hover .box  { border-color: #9c1f14; }
 .check.check-whs:hover .box { border-color: #a63cb0; }
 .check.check-sy input:checked + .box {
@@ -4275,13 +4524,16 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
    rule on the Matrix card. The editor lists the colours flat, with no
    rules in it, so without this nothing on the screen says which.
 
-   Pushed to the far end of the head row and faded. It is a note, not a
-   control — the band is changed by dragging the row on the card — and a
-   note that competed with the colourway name beside it would be read as
-   something to press. Top-aligned, so it sits level with the field's
-   label rather than dropping to the baseline of the box under it. */
+   At the far end of the head row and faded. It is a note, not a control —
+   the band is changed by dragging the row on the card — and a note that
+   competed with the colourway name beside it would be read as something
+   to press. Top-aligned, so it sits level with the field's label rather
+   than dropping to the baseline of the box under it.
+
+   What puts it at that end is `.cw-head .btn-remove`, not a margin here:
+   an auto margin on this note moves the Warehouse boxes after it too, and
+   they are on every row. */
 .cw-rep {
-  margin-left: auto;
   align-self: flex-start;
   font-size: 0.74rem;
   font-weight: 600;
@@ -4839,6 +5091,55 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .pg-where { color: var(--muted); }
+
+/* ---- The shelf: the Matrix Master layout, to reach into ----
+   Under the board. Drawn quieter than the board in every way — smaller,
+   on the page's own ground rather than on white, names in a row rather
+   than cards in a grid — because it is where styles come FROM and the
+   board is where the work is. Two grids of equal weight would be two
+   boards and no answer to which one matters. */
+.pg-shelf { border-top: 1px solid var(--border, #e6e3dc); }
+.pg-shelf-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 12px; background: none; border: none; cursor: pointer;
+  color: var(--muted); text-align: left;
+}
+.pg-shelf-head:hover { color: var(--text); }
+.pg-shelf-group { padding: 0 12px 10px; }
+.pg-shelf-name {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted);
+  padding: 6px 0 5px;
+}
+.pg-picks {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin: 0; padding: 0; list-style: none;
+}
+/* A name with its photograph beside it, not a card: at this size a card's
+   picture says nothing a 22px thumbnail does not, and forty of them would
+   be a second sheet. The name is what is being chosen. */
+.pg-pick {
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 230px; padding: 3px 9px 3px 3px; cursor: grab;
+  background: #fff; border: 1px solid var(--border, #ddd); border-radius: 999px;
+  font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+  transition: border-color 0.12s var(--ease), box-shadow 0.12s var(--ease);
+}
+.pg-pick:hover { border-color: var(--green-deep); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08); }
+.pg-pick-shot {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; overflow: hidden;
+  background: #fafafa; color: #c4c4c4;
+  display: flex; align-items: center; justify-content: center;
+}
+.pg-pick-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pg-pick-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Already up on the board. Left in place rather than hidden: the shelf is
+   the layout, and a layout with holes in it is no longer the layout. */
+.pg-pick.is-on {
+  cursor: default; opacity: 0.4; border-style: dashed;
+  box-shadow: none; border-color: var(--border, #ddd);
+}
 
 /* It is a working board, not the sheet. The sheets are what print. */
 @media print { .pg { display: none; } }

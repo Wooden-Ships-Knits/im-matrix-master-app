@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CirclePlus, ClipboardList, TextSearch, Ruler, Shirt, Printer, ListChecks, ZoomIn, ZoomOut, SwatchBook } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, Shirt, Printer, ListChecks, ZoomIn, ZoomOut, SwatchBook } from 'lucide-react';
 import { Field } from '../components/ui.jsx';
 import { api } from '../api.js';
 import Wordmark from '../components/Wordmark.jsx';
@@ -601,7 +601,6 @@ export default function Design() {
       <header className="band">
         <div className="band-row">
           <Wordmark />
-          <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
           <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
           <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
