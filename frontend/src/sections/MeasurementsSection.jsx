@@ -21,12 +21,18 @@ const ATTRIBUTES = [
 ];
 
 /**
- * The Matrix: point-of-measure grid per size, and what the garment is.
+ * The Index Matrix: point-of-measure grid per size, and what the garment is.
  *
  * The two points of measure are fixed. Measurements are stored flat as
- * { pom, size, value_cm }. The attributes below them live on the style. Three are shown but not editable here —
- * they belong to the Yarn screen and are repeated so the Matrix reads as one
- * description without giving the same field two homes.
+ * { pom, size, value_cm }. The attributes below them live on the style, and
+ * this is where every one of them is entered — the ten rows at the foot of a
+ * Matrix card, and the Attributes grid beside it, read them and no longer
+ * write them. Two editable homes for one field meant two people filling in
+ * whichever they were looking at.
+ *
+ * Gauge and construction are shown on the Yarn screen too, so the Matrix
+ * reads as one description of the garment rather than sending the operator
+ * between screens to finish a sentence.
  */
 export default function MeasurementsSection({ form, update, meta }) {
   const sizes = form.sizes.map((x) => x.size);
@@ -116,6 +122,19 @@ export default function MeasurementsSection({ form, update, meta }) {
         <Field label="Construction" hint="Shown on the Yarn screen too">
           <Combo value={form.construction} onChange={field('construction')}
             options={opts.construction || []} placeholder="e.g. MACHINE KNIT" />
+        </Field>
+        {/* A different field from the one above it, and the one the Matrix
+            sheet prints: the stitch pattern, not the knit method. It is
+            MACHINE KNIT on nearly every style above and says nothing about
+            this one, which is why the sheet carries this instead. It had no
+            field anywhere until the card's attribute rows stopped being
+            editable. */}
+        <Field label="Construction (Matrix)"
+          hint="The stitch pattern — shown on the Matrix sheet">
+          <Combo value={form.matrix_construction}
+            onChange={field('matrix_construction')}
+            options={opts.matrix_construction || []}
+            placeholder="e.g. Sido Bolong" />
         </Field>
         <Field label="Weight S/M (kg)"
           hint={sm ? 'The other sizes are graded from this'

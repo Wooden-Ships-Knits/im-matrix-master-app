@@ -1,7 +1,7 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
 import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
-import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
+import { commaDecimal, roundFixed } from '../format.js';
 import { effectiveChannel } from '../channel.js';
 
 /**
@@ -11,10 +11,12 @@ import { effectiveChannel } from '../channel.js';
  * arranges is the thing that comes out of the printer. Two layouts of the
  * same card would drift within a week.
  *
- * Editing is the only difference between the two: pass onEdit and the
- * attribute rows become inputs. Everything else — the photo, the name, the
- * colourways, the step chips, the sales table, the repeat colouring — is the
- * same code in both places.
+ * Editing is the only difference between the two: pass onEdit and the band,
+ * the highlight, the note, the colourway tag and the photo can be changed
+ * from the card. The ten attribute rows cannot, in either place — they are
+ * typed in the style editor's Index Matrix section, which is their one home.
+ * Everything else — the photo, the name, the colourways, the step chips, the
+ * sales table, the repeat colouring — is the same code in both places.
  */
 
 /**
@@ -175,6 +177,33 @@ export const nextColorwayHighlight = (current) => (
 // means "this colour is new this season", which the app works out from the
 // earlier seasons of the same garment, so it is not something to choose.
 // Black — no pen at all — means the colour was carried over.
+/**
+ * The name to print on a card, for the sheet it is being printed on.
+ *
+ * A garment can be listed on the web store under a name of its own — the
+ * store writes for a shopper and the line sheet for a buyer — and the
+ * editor asks for it with a tick box, so a style either has one or has
+ * nothing (migration 0035). On SY-AV, where the sheet is the store's own
+ * window, the store's name is the right one to show.
+ *
+ * Everywhere else `style_name` stands. It is the key that sales matching,
+ * season links and the SKU all read, and a sheet showing one name while
+ * the system matched on another would be two answers to "which garment is
+ * this". For the same reason the API sends both and swaps neither: this is
+ * the one place the choice is made, and anything else reading the endpoint
+ * makes it the same way.
+ *
+ * `channel` is the AV sheet's own — 'sy', '000', or 'all' for Shoot — and
+ * null on Matrix Master and Pricing. Only 'sy' swaps.
+ *
+ * Lives here with the card's other worked-out facts, but the card itself
+ * does not call it: the three AV sheets are drawn by Matrix.jsx's own
+ * `.sy-cell` layout, not by SheetCard, and SheetCard only ever draws
+ * Matrix Master and Pricing — both of which are the line sheet.
+ */
+export const nameOn = (style, channel = null) => (
+  channel === 'sy' && style?.name_sy ? style.name_sy : style?.name);
+
 // The three bands of the colourway list, top to bottom. Matches
 // COLORWAY_ZONES in backend/app/repo.py.
 export const COLORWAY_ZONES = ['sample', 'main', 'extra'];
@@ -444,34 +473,34 @@ export const numberCards = (items) => {
  * constant height — so the step chips above it line up across the page
  * however much of this is filled in.
  *
- * Weight is the S/M figure with three other sizes graded from it. It is
- * edited here all the same: the server grades the others when it is saved,
- * with the same ratios as the style editor, so the two cannot disagree.
+ * Weight is the S/M figure with three other sizes graded from it.
+ *
+ * Read only, here and on the Attributes grid. All ten are typed in the style
+ * editor's Index Matrix section and nowhere else: the sheet is for arranging
+ * and reading, and while the same ten fields had two editable homes two
+ * people filled in whichever one they happened to be looking at.
  */
 export const ATTRIBUTES = [
-  // Written with a decimal comma. `shown` is what the field holds while it is
-  // edited and `parse` turns it back into the point the server stores.
+  // Written with a decimal comma, which is how the workbook writes it.
   { key: 'weight_sm', label: 'Weight S/M',
-    fmt: (v) => `${commaDecimal(roundFixed(v, 3))} kg`,
-    shown: (v) => commaDecimal(roundFixed(v, 3)), parse: pointDecimal,
-    suffix: 'kg', field: true, inputMode: 'decimal' },
+    fmt: (v) => `${commaDecimal(roundFixed(v, 3))} kg` },
   // gauge_detail, not gauge: gauge is the character inside the style code.
   // The values already read "3GG", "3B + 3GG", "3GP", so nothing is
   // appended to them.
-  { key: 'gauge_detail', label: 'GG (machine)', fmt: String, field: true },
+  { key: 'gauge_detail', label: 'GG (machine)', fmt: String },
   // The Matrix construction — a stitch pattern like "Sido Bolong" — not
   // the knit construction on the Yarn screen, which is MACHINE KNIT on
   // nearly every style and says nothing about this one.
-  { key: 'matrix_construction', label: 'Construction', fmt: String, field: true },
-  { key: 'print_placement', label: 'Printed', fmt: String, field: true },
-  { key: 'based_body', label: 'Base body', fmt: String, field: true },
-  { key: 'sleeve_category', label: 'Sleeve category', fmt: String, field: true },
-  { key: 'sleeve_length', label: 'Sleeve length', fmt: String, field: true },
-  // Four values, each with a colour of its own on the sheet. A closed list,
-  // so this is a select rather than a suggestion — and the colour shows when
-  // printed too, not only while it is being chosen.
-  { key: 'length_category', label: 'Length category', fmt: String, field: true,
-    choices: ['Cropped', 'Super Cropped', 'Biasa', 'Long'], swatch: true },
+  { key: 'matrix_construction', label: 'Construction', fmt: String },
+  { key: 'print_placement', label: 'Printed', fmt: String },
+  { key: 'based_body', label: 'Base body', fmt: String },
+  { key: 'sleeve_category', label: 'Sleeve category', fmt: String },
+  { key: 'sleeve_length', label: 'Sleeve length', fmt: String },
+  // Four values — Cropped, Super Cropped, Biasa, Long — each with a colour
+  // of its own on the sheet. The colour is on the row rather than on a chip
+  // inside it, so it prints as well as showing on screen.
+  { key: 'length_category', label: 'Length category', fmt: String,
+    swatch: true },
   // Seeded from the ends count and changeable. `from` is the fallback: left
   // empty the sheet shows total_ends, and clearing the field puts it back to
   // that rather than to nothing — so the two cannot quietly disagree while
@@ -480,11 +509,8 @@ export const ATTRIBUTES = [
   // total_ends is text and carries things like "1+2" on 45 styles, which the
   // smallint ply column cannot hold. Those show as they stand until someone
   // overrides them with a number.
-  { key: 'ply', label: 'Ply', from: 'total_ends', fmt: (v) => `${v} Ply`,
-    // The word stays put while the number is edited: it is part of the row's
-    // meaning, not something anyone should have to retype or be able to lose.
-    suffix: 'Ply', field: true, numeric: true },
-  { key: 'yarn_type', label: 'Yarn', fmt: String, field: true, options: 'yarn_codes' },
+  { key: 'ply', label: 'Ply', from: 'total_ends', fmt: (v) => `${v} Ply` },
+  { key: 'yarn_type', label: 'Yarn', fmt: String },
 ];
 
 const blank = (v) => v === null || v === undefined || v === '';
@@ -498,11 +524,7 @@ export const attributesOf = (s) => ATTRIBUTES.map((a) => {
   const raw = blank(own) && a.from ? s[a.from] : own;
   return {
     ...a,
-    raw: blank(raw) ? '' : raw,
     value: blank(raw) ? '' : a.fmt(raw),
-    // True when nothing is stored on the field itself, so the editor can say
-    // where the number on screen came from.
-    inherited: blank(own) && !blank(raw),
     // The colour a value carries, for the fields that have one.
     swatchClass: a.swatch && !blank(raw) ? `swatch-${slug(raw)}` : '',
   };
@@ -518,11 +540,6 @@ function SheetCard({
   // above them switches off by being handed an empty `steps`.
   details = true,
   wide = false,
-  // { yarn_codes: [...] } — suggestions for the fields that have a known
-  // vocabulary. Offered, never enforced: a new yarn is used before its
-  // colours are entered, and a list that refuses it would send the operator
-  // back to the spreadsheet.
-  options = {},
   // Repeat colouring, worked out by the caller: the frame is SY, the name
   // highlight is WHS 000.
   frameMark = null,
@@ -846,8 +863,18 @@ function SheetCard({
               fact about the links — so there is nothing to set, and no way for
               a hand-applied ring to disagree with the data under it.
 
-              Both circles take the same ring: running two seasons back is a
-              property of the garment, not of one channel.
+              ONLY ON A FILLED CIRCLE. Until 5 Dec 2026 both circles took it,
+              on the reasoning that running two seasons back is a property of
+              the garment rather than of one channel. On screen that came out
+              as an orange ring round an empty circle, which reads as a mark
+              on the thing the empty circle is saying: that the garment did
+              NOT sell on that channel. A ring round nothing looks like a
+              ring round something.
+
+              Nothing is lost by it. Of the 81 ringed styles, 39 have both
+              circles filled and 42 have one; not one has both empty, so no
+              garment loses its ring. The row's own tooltip carries the fact
+              either way.
 
               Yellow is not drawn. It is meant to mean "ran before, but that
               past season is not confirmed", and what makes a season confirmed
@@ -856,10 +883,14 @@ function SheetCard({
             ['sy', s.prev_sells_sy, 'SY'],
             ['whs', s.prev_sells_000, 'WHS 000'],
           ].map(([channel, on, label]) => {
+            const ringed = !!(s.repeats_two_past && on);
             const className = `sheet-next-dot ${channel}${on ? ' on' : ''}`
-              + (s.repeats_two_past ? ' ring-orange' : '');
+              + (ringed ? ' ring-orange' : '');
+            // Said where the ring is drawn, and nowhere else — a tooltip
+            // describing a ring that is not there is the same mistake in
+            // words. The row above still says how many seasons it ran in.
             const title = `Last season, ${label}: ${on ? 'yes' : 'no'}`
-              + (s.repeats_two_past ? ' — ran in the two previous seasons' : '');
+              + (ringed ? ' — ran in the two previous seasons' : '');
             return <i key={channel} className={className} title={title} />;
           })}
         </div>
@@ -1384,82 +1415,18 @@ function SheetCard({
 
         {details && (
         <dl className="sheet-attrs">
-          {attributesOf(s).map((a) => {
-            if (!onEdit || !a.field) {
-              return (
-                <dd key={a.key}
-                  className={[a.value ? '' : 'empty', a.swatchClass]
-                    .filter(Boolean).join(' ') || undefined}
-                  title={a.label}>
-                  {a.value}
-                </dd>
-              );
-            }
-            if (a.choices) {
-              return (
-                <dd key={a.key}
-                  className={`editing ${a.swatchClass}`.trim()}
-                  title={a.label}>
-                  <select
-                    className="sheet-attr-input"
-                    value={a.raw || ''}
-                    aria-label={`${a.label} — ${s.name}`}
-                    onChange={(e) => onEdit(s, a.key, e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {/* Anything already stored that is not on the list is
-                        offered too, so opening the field cannot silently
-                        drop a value somebody meant. */}
-                    {(a.choices.includes(a.raw)
-                      ? a.choices
-                      : [...a.choices, a.raw].filter(Boolean)
-                    ).map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </dd>
-              );
-            }
-            const shown = a.shown ? a.shown(a.raw) : a.raw;
-            return (
-              <dd key={a.key}
-                className={`editing${a.suffix ? ' has-suffix' : ''}`}
-                title={a.label}>
-                <input
-                  className={`sheet-attr-input${a.inherited ? ' inherited' : ''}`}
-                  defaultValue={shown}
-                  inputMode={a.inputMode || (a.numeric ? 'numeric' : undefined)}
-                  list={a.options ? `${a.options}-list` : undefined}
-                  aria-label={`${a.label} — ${s.name}`}
-                  placeholder={a.suffix ? '' : a.label}
-                  title={a.inherited
-                    ? `${a.label} — from the ends count. Type here to override it.`
-                    : a.label}
-                  // Saved on blur rather than per keystroke: a cell is a
-                  // thought, not a stream, and a request per character would
-                  // race itself. An untouched inherited value is not saved,
-                  // which would turn a fallback into a stored override just
-                  // by tabbing past it.
-                  onBlur={(e) => {
-                    if (e.target.value === String(shown)) return;
-                    onEdit(s, a.key, a.parse ? a.parse(e.target.value) : e.target.value);
-                  }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
-                />
-                {a.suffix && (
-                  <span className="sheet-attr-suffix" aria-hidden="true">
-                    {a.suffix}
-                  </span>
-                )}
-              </dd>
-            );
-          })}
+          {attributesOf(s).map((a) => (
+            <dd key={a.key}
+              className={[a.value ? '' : 'empty', a.swatchClass]
+                .filter(Boolean).join(' ') || undefined}
+              title={`${a.label} — typed in the style editor, Index Matrix`}>
+              {a.value}
+            </dd>
+          ))}
         </dl>
         )}
       </>)}
 
-      {/* The datalists these inputs name live once at page level
-          (Matrix.jsx renders them beside the grid): 313 cards each carrying
-          a full copy of the yarn list was thousands of duplicate <option>
-          nodes. */}
 
       {/* Written here, drawn on the body: the card clips its contents. */}
       {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}

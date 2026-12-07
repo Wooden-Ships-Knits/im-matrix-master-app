@@ -272,6 +272,12 @@ def load_style(style_id: int) -> dict | None:
                        -- picture is the garment's, so ITS flag is
                        -- styles.needs_photo and this one is false on it.
                        cw.needs_photo,
+                       -- Which band of the Matrix card it sits in. Read
+                       -- only — the band is set by dragging the row on the
+                       -- card, and the editor shows it rather than offering
+                       -- it. The BOM section marks the sample colour with
+                       -- it; save_style carries it over untouched.
+                       cw.zone,
                        t.ws_tag_color AS sub_to
                 FROM style_colorways cw
                 LEFT JOIN style_colorways t ON t.id = cw.subbed_to_colorway_id
@@ -1210,22 +1216,118 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
             # this line, saving a style would clear every colour's
             # flag — the one bug this whole `kept` map exists for.
             cur.execute("""
-                UPDATE style_colorways
-                   SET mark = %s, product_colorway_id = %s,
-                       whs_channel = %s, photo_url = %s,
-                       needs_photo = %s, reps_color = %s,
-                       color_sequence = %s, sell_restriction = %s,
-                       subbed_on = %s, sub_reason = %s
-                 WHERE id = %s
-            """, (prior["mark"], prior["product_colorway_id"],
-                  channel, prior["photo_url"], prior["needs_photo"],
-                  prior["reps_color"],
-                  prior["color_sequence"], prior["sell_restriction"],
-                  prior["subbed_on"], prior["sub_reason"], cw_id))
-        elif channel:
-            # A colour added in this same save has no prior row to
-            # carry anything over from, and would otherwise lose the
-            # channel it was given on the way in.
+                SELECT ws_tag_color, mark, highlight, zone,
+                       product_colorway_id, whs_channel, photo_url,
+                       needs_photo,
+                       reps_color, color_sequence, sell_restriction,
+                       subbed_on, sub_reason
+                  FROM style_colorways WHERE style_id = %s
+            """, (style_id,))
+            kept = {r["ws_tag_color"]: dict(r) for r in cur.fetchall()}
+
+            cur.execute("DELETE FROM style_sizes WHERE style_id = %s", (style_id,))
+            cur.execute("DELETE FROM style_measurements WHERE style_id = %s", (style_id,))
+            cur.execute("DELETE FROM style_colorways WHERE style_id = %s", (style_id,))
+
+            for row in payload.get("sizes") or []:
+                size_id = get_or_create(cur, "sizes", "code", row.get("size"))
+                if size_id:
+                    cur.execute(
+                        "INSERT INTO style_sizes (style_id, size_id, finished_wt_kg,"
+                        " pcs_per_box) VALUES (%s,%s,%s,%s)",
+                        (style_id, size_id, _num(row.get("weight_kg")),
+                         # per size, falling back to the style-level figure
+                         _int(row.get("pcs_per_box")) or values.get("pcs_per_box")),
+                    )
+
+            for order, cw in enumerate(payload.get("colorways") or []):
+                name = _clean(cw.get("name"))
+                if not name:
+                    continue
+                cur.execute(
+                    "INSERT INTO style_colorways (style_id, ws_tag_color, sort_order)"
+                    " VALUES (%s,%s,%s) RETURNING id",
+                    (style_id, name, order),
+                )
+                cw_id = cur.fetchone()["id"]
+                # Put back what the editor never had.
+                prior = kept.get(name)
+                # The channel IS the editor's now, but only when it sent one.
+                # A client that does not know the field must not blank it,
+                # so the key being absent means "leave it alone" while an
+                # empty string means "nobody has said", which is a real
+                # answer and different from BOTH.
+                if "whs_channel" in cw:
+                    channel = _clean(cw.get("whs_channel")) or None
+                    if channel and channel not in WHS_CHANNELS:
+                        raise ValueError(
+                            f"{channel!r} is not a sales channel"
+                            f" — expected one of {', '.join(WHS_CHANNELS)}")
+                else:
+                    channel = prior["whs_channel"] if prior else None
+                if prior:
+                    # photo_url is carried, never taken from the payload: it
+                    # is set by the upload route, the editor has no field for
+                    # it, and a save that read it from the form would blank
+                    # every colourway photo the moment an older client saved.
+                    #
+                    # needs_photo is carried for the same reason: the editor
+                    # raises it with its own request, the way the Matrix
+                    # raises the style's, and it is not in the form. Without
+                    # this line, saving a style would clear every colour's
+                    # flag — the one bug this whole `kept` map exists for.
+                    #
+                    # So is `zone`, and it was MISSING until 5 Dec 2026: the
+                    # band was read into `kept` and then never written back,
+                    # so the INSERT above took the column default and every
+                    # save in the editor flattened all three bands into
+                    # 'main'. A style with a sample colour and an SY list
+                    # came back from one Save with neither, and the Matrix
+                    # card lost its rules. Nothing in the editor shows the
+                    # band, which is why it went unnoticed.
+                    cur.execute("""
+                        UPDATE style_colorways
+                           SET mark = %s, product_colorway_id = %s,
+                               whs_channel = %s, photo_url = %s,
+                               needs_photo = %s, zone = %s, reps_color = %s,
+                               color_sequence = %s, sell_restriction = %s,
+                               subbed_on = %s, sub_reason = %s
+                         WHERE id = %s
+                    """, (prior["mark"], prior["product_colorway_id"],
+                          channel, prior["photo_url"], prior["needs_photo"],
+                          prior["zone"], prior["reps_color"],
+                          prior["color_sequence"], prior["sell_restriction"],
+                          prior["subbed_on"], prior["sub_reason"], cw_id))
+                elif channel:
+                    # A colour added in this same save has no prior row to
+                    # carry anything over from, and would otherwise lose the
+                    # channel it was given on the way in.
+                    cur.execute(
+                        "UPDATE style_colorways SET whs_channel = %s WHERE id = %s",
+                        (channel, cw_id))
+                for slot, line in enumerate(cw.get("bom") or [], start=1):
+                    yarn = _clean(line.get("yarn"))
+                    if not yarn:
+                        continue
+                    if slot > 21:
+                        break
+                    yarn_id = get_or_create(cur, "yarn_colors", "name", yarn)
+                    part = _clean(line.get("component"))
+                    if part:
+                        part = part.lower()
+                        if part not in GARMENT_PARTS:
+                            raise ValueError(
+                                f"{part!r} is not a part of the garment"
+                                f" — expected one of {', '.join(GARMENT_PARTS)}")
+                    cur.execute(
+                        "INSERT INTO colorway_yarns (colorway_id, slot, yarn_color_id,"
+                        " percent, ends, component) VALUES (%s,%s,%s,%s,%s,%s)",
+                        (cw_id, slot, yarn_id, _num(line.get("percent")),
+                         _num(line.get("ends")), part),
+                    )
+
+            # Resolve "sub to" once every colourway exists, by name within
+            # this style. A colourway cannot be subbed to itself.
             cur.execute(
                 "UPDATE style_colorways SET whs_channel = %s WHERE id = %s",
                 (channel, cw_id))
@@ -1418,13 +1520,37 @@ AV_CHANNEL_SQL = {
 }
 
 
-def _colour_filter(channel: str | None, with_unset: bool) -> str:
-    """The WHERE clause that puts a colourway on one AV sheet."""
+# The two pens that take a colour OFF SY.
+#
+# From the workbook's legend, where they are the only two marks that say a
+# colour is not to be sold rather than describing it: blue is "discontinued
+# colour for SY", red is "hold colour for SY" (LegendKey.jsx, Misc). Purple
+# — "year round colour" — says the opposite and is not here.
+#
+# They were decoration until now: the card wrote the name in that colour and
+# nothing else happened. A mark that means "do not sell this" and leaves the
+# colour on the sheet of what is for sale is a mark nobody can trust, so the
+# sheet acts on it — and so does anything reading this endpoint, which is
+# the point: the availability list is where another system learns what is
+# available.
+#
+# SY only. A colour stopped for SY can still be sold on 000, so 000-AV is
+# untouched, and Shoot keeps it too — it still has to be photographed.
+SY_STOPPED_PENS = ("blue", "red")
+
+
+def _colour_filter(channel: str | None, with_unset: bool,
+                   with_stopped: bool = False) -> str:
+    """The WHERE clause that puts a colourway on one AV sheet.
+
+    `with_stopped` puts the discontinued and held colours back on SY-AV.
+    Without a way to see them there is no way to release a hold: the colour
+    is gone from the only sheet that would have shown it.
+    """
     if channel not in AV_CHANNEL_SQL:
         return "TRUE"
     wanted = AV_CHANNEL_SQL[channel]
-    style_says = "s.whs_channel" if not with_unset else "NULL"
-    return f"""(
+    on_channel = f"""(
         CASE
           WHEN cw.whs_channel IS NOT NULL THEN cw.whs_channel IN {wanted}
           -- The colour is silent: the style answers for it, but only
@@ -1434,12 +1560,21 @@ def _colour_filter(channel: str | None, with_unset: bool) -> str:
                THEN s.whs_channel IN {wanted}
           ELSE {'TRUE' if with_unset else 'FALSE'}
         END)"""
+    if channel != "sy" or with_stopped:
+        return on_channel
+    # coalesce, not `mark NOT IN (...)`: NULL is the state of every
+    # colourway that nobody has marked, and NULL NOT IN (...) is NULL, which
+    # a WHERE reads as false. Without this the sheet would come back empty.
+    pens = ", ".join(f"'{p}'" for p in SY_STOPPED_PENS)
+    return f"""({on_channel}
+        AND coalesce(cw.mark, '') NOT IN ({pens}))"""
 
 
 def matrix_rows(season=None, collection=None, q=None,
                 start_date=None, end_date=None,
                 include_parked=False,
-                channel=None, with_unset=False) -> list[dict]:
+                channel=None, with_unset=False,
+                with_stopped=False) -> list[dict]:
     """One row per style, with what a printed review sheet shows.
 
     `channel` is which availability sheet is asking — "sy" for SY-AV,
@@ -1475,7 +1610,20 @@ def matrix_rows(season=None, collection=None, q=None,
                 ON h.style_id = c.style_id AND h.scope = 'colorway'
                AND upper(btrim(h.new_value)) = c.was_name
         )
-        SELECT s.id, s.style_name AS name, s.ply, s.photo_url AS image_path,
+        SELECT s.id, s.style_name AS name,
+               -- The name the garment is listed under on the web store,
+               -- when it differs (migration 0035). NULL is "no different
+               -- name", which is all but one row today.
+               --
+               -- Sent BESIDE the name, never instead of it. style_name is
+               -- the key sales, season links and the SKU all match on, so a
+               -- response whose `name` quietly meant something else on one
+               -- channel would break a syncing system in a way nothing on
+               -- screen would show. The SY sheet picks between the two, and
+               -- so does anything else reading this endpoint — one rule,
+               -- stated once, in SheetCard.nameOn.
+               s.style_name_sy AS name_sy,
+               s.ply, s.photo_url AS image_path,
                -- The garment behind the style, and where the style stands.
                -- The sheet reads neither: it has is_repeat for the first and
                -- shows nothing but active styles anyway (WHERE below). They
@@ -1543,6 +1691,7 @@ def matrix_rows(season=None, collection=None, q=None,
                cwagg.lits  AS colorway_highlights,
                cwagg.photos AS colorway_photos,
                cwagg.chans AS colorway_channels,
+               cwagg.shots AS colorway_needs_photo,
                -- The attribute block the workbook prints under each photo.
                -- Most of these columns exist but were never imported, so they
                -- come back null today and the sheet prints the row blank.
@@ -1698,12 +1847,23 @@ def matrix_rows(season=None, collection=None, q=None,
                    -- Unset rows are left out: absent means "nobody has
                    -- said", which is not the same as any of the three words.
                    coalesce(jsonb_object_agg(cw.ws_tag_color, cw.whs_channel)
-                        FILTER (WHERE cw.whs_channel IS NOT NULL), '{}'::jsonb) AS chans
+                        FILTER (WHERE cw.whs_channel IS NOT NULL), '{}'::jsonb) AS chans,
+                   -- Which colours have been flagged for the photographer.
+                   -- Only the ones that HAVE been, like photos above: false
+                   -- is the state of all but a handful, and a key per colour
+                   -- would be most of the payload saying nothing.
+                   --
+                   -- The FIRST colourway is not in here even when flagged:
+                   -- its picture is the garment's own, so its flag is
+                   -- s.needs_photo, selected above. One flag per picture.
+                   coalesce(jsonb_object_agg(cw.ws_tag_color, cw.needs_photo)
+                        FILTER (WHERE cw.needs_photo), '{}'::jsonb) AS shots
               FROM style_colorways cw
              WHERE cw.style_id = s.id AND {COLOUR_FILTER}) cwagg ON true
         WHERE s.status <> 'draft'
     """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE) \
-        .replace("{COLOUR_FILTER}", _colour_filter(channel, with_unset))
+        .replace("{COLOUR_FILTER}",
+                 _colour_filter(channel, with_unset, with_stopped))
     # Placeholders bind in the order they appear, and all five are in the
     # SELECT: the checklist's AUTO_STEPS, then the four sales dates.
     args: list = [AUTO_STEPS, start_date, start_date, end_date, end_date]
@@ -2272,6 +2432,9 @@ _OPTION_COLS = (
     # gauge is the style-code digit (ALIAS above)
     "gauge_detail", "gauge", "tension", "total_ends",
     "composition_care", "color_sequence",
+    # matrix_construction is the stitch pattern the Matrix sheet prints — a
+    # different column from "construction", which is the knit method.
+    "matrix_construction",
     "based_body", "print_placement", "bottom_type",
     "bottom_rib", "similar_style_past", "distressed",
     "sleeve_category", "sleeve_length", "length_category",
@@ -2485,8 +2648,10 @@ MATRIX_FIELDS = [
     {"key": "sleeve_category", "label": "Sleeve category"},
     {"key": "sleeve_length", "label": "Sleeve length"},
     # A closed list, unlike Yarn: these four are the whole vocabulary, and
-    # each has a colour on the sheet. Defined here so the field, its choices
-    # and the sheet all read from one place.
+    # each has a colour on the sheet. Nothing reads `choices` since the grid
+    # stopped being editable (caveats §22) — the editor's own field offers
+    # what is already in use — but this is where the vocabulary is written
+    # down, and it is what a closed field here would read.
     {"key": "length_category", "label": "Length category",
      "choices": ["Cropped", "Super Cropped", "Biasa", "Long"]},
     # An override on the ends count, not a second copy of it: left empty the
@@ -3792,6 +3957,47 @@ def _set_colorway(style_id: int, colour: str, column: str, value: str,
 # COLORWAY_ZONES in frontend/src/sections/SheetCard.jsx.
 COLORWAY_ZONES = ("sample", "main", "extra")
 
+# What a colour becomes when it is dragged OUT of the SY band and the
+# garment sells both ways. See channel_for_zone.
+#
+# BOTH rather than 000 ONLY because the two are not equally reversible.
+# Widening puts the colour on one more sheet, where it is visible and a
+# click undoes it; narrowing takes it off SY-AV, and a row vanishing from a
+# sheet because somebody moved it on a different sheet is not a move, it
+# reads as a deletion. Flip this one word to change the answer.
+#
+# Kept in step with OUT_OF_SY in frontend/src/channel.js; the test suite
+# fails if the two drift.
+OUT_OF_SY = "BOTH"
+
+
+def channel_for_zone(zone: str, style_channel: str | None) -> str:
+    """The channel a colourway sells on, read off the band it sits in.
+
+    The card's three bands ARE the channel question (SheetCard.jsx, and the
+    numbered headings in LegendKey.jsx):
+
+        above the black rule    sample   the sample colour  | sells on 000
+        between the two rules   main     the 000 list       |
+        below the red rule      extra    headed "SY-ONLY"   | SY, nothing else
+
+    So a band answers exactly one question — does this colour go to 000 —
+    and crossing the red rule is the only move that answers it differently.
+    Every one of the 1,347 colourways stored below the rule is SY ONLY,
+    without a single exception, so that direction is not a guess.
+
+    Upward is two channels, not one: of the colours above the rule, 2,281
+    are 000 ONLY and 783 are BOTH. The band cannot tell them apart, so the
+    STYLE answers what it can — a garment sold on 000 alone has nowhere
+    else to put the colour, and all 1,701 of its colours are already stored
+    that way — and OUT_OF_SY answers the rest.
+    """
+    if zone == "extra":
+        return "SY ONLY"
+    if style_channel in ("000 ONLY", "SY ONLY"):
+        return style_channel
+    return OUT_OF_SY
+
 
 def add_colorway(style_id: int, name: str, zone: str = "main") -> dict:
     """Add a colourway to a style, at the end of its band.
@@ -3845,6 +4051,22 @@ def arrange_colorways(style_id: int, items: list[dict]) -> int:
     deleted or pushed to the end: dropping a row is what delete_colorway is
     for, and a partial list arriving from a stale screen must not quietly
     rearrange what it did not mention.
+
+    MOVING A COLOUR ACROSS THE RED RULE SETS ITS CHANNEL (channel_for_zone),
+    in this transaction, because a band and a channel that disagree is the
+    one state the card cannot draw: the band it is in says SY and the pen on
+    its name says 000.
+
+    Only colours that actually CROSS the rule are touched. The whole list
+    arrives on every drag, so applying the rule to all of it would rewrite
+    the channel of every colour on the card the first time anybody moved
+    one — and of the colours above the rule, 2,281 are 000 ONLY and 783
+    are BOTH, so that would flatten a distinction the sheet is carrying.
+    Sliding a colour between the sample band and the list below it is not a
+    crossing and changes nothing.
+
+    Returns what moved and what that cost each colour in channel, so the
+    screen can show the new pen without asking for the row again.
     """
     rows = []
     for i, item in enumerate(items or []):
@@ -3862,15 +4084,45 @@ def arrange_colorways(style_id: int, items: list[dict]) -> int:
 
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT whs_channel FROM styles WHERE id = %s",
+                        (style_id,))
+            style_row = cur.fetchone()
+            style_channel = style_row["whs_channel"] if style_row else None
+
+            # The bands as STORED. Compared against what is arriving to find
+            # the colours that cross the rule — which the request itself
+            # cannot say, because it carries the whole list either way.
+            cur.execute("""
+                SELECT upper(btrim(ws_tag_color)) AS key, zone
+                  FROM style_colorways WHERE style_id = %s
+            """, (style_id,))
+            before = {r["key"]: r["zone"] for r in cur.fetchall()}
+
             moved = 0
+            channels: dict[str, str] = {}
             for colour, zone, order in rows:
-                cur.execute("""
-                    UPDATE style_colorways SET zone = %s, sort_order = %s
-                     WHERE style_id = %s
-                       AND upper(btrim(ws_tag_color)) = upper(btrim(%s))
-                """, (zone, order, style_id, colour))
+                key = colour.strip().upper()
+                # A colour the style does not have yet is not a crossing.
+                was = before.get(key)
+                crossed = was is not None and (was == "extra") != (zone == "extra")
+                if crossed:
+                    channel = channel_for_zone(zone, style_channel)
+                    cur.execute("""
+                        UPDATE style_colorways
+                           SET zone = %s, sort_order = %s, whs_channel = %s
+                         WHERE style_id = %s
+                           AND upper(btrim(ws_tag_color)) = upper(btrim(%s))
+                    """, (zone, order, channel, style_id, colour))
+                    if cur.rowcount:
+                        channels[colour] = channel
+                else:
+                    cur.execute("""
+                        UPDATE style_colorways SET zone = %s, sort_order = %s
+                         WHERE style_id = %s
+                           AND upper(btrim(ws_tag_color)) = upper(btrim(%s))
+                    """, (zone, order, style_id, colour))
                 moved += cur.rowcount
-            return moved
+            return {"moved": moved, "channels": channels}
 
 
 def rename_colorway(style_id: int, colour: str, name: str) -> dict:
