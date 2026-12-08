@@ -814,14 +814,60 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 }
 .cw-head { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
 .cw-head .field { flex: 1; min-width: 240px; max-width: 420px; }
-/* Everything after Remove goes to the far end of the row, and this is what
-   sends it — not the first of them.
+/* Everything after the spacer goes to the far end of the row, and the
+   spacer is what sends it.
    The slack used to be taken by `.cw-rep`'s own margin-left, which is on
    the rep sample's row and no other, so the Warehouse boxes beside it
-   stood in one place on that row and another on every row below. Put here,
-   the push is on a button every row has, so the boxes line up down the
-   column whether the note is there or not. */
-.cw-head .btn-remove { margin-right: auto; }
+   stood in one place on that row and another on every row below. Then it
+   moved to Remove, which every row has — until the repeat flag landed
+   between Remove and the boxes, and rows with a flag pushed by less than
+   rows without one. An empty span every row carries, after everything
+   that varies, is the one place the push holds still. */
+.cw-gap { margin-right: auto; }
+
+/* Which colour of an earlier season this colour is — Linked seasons, one
+   level down, and built to read as the same thing: the same season chip,
+   the same row, the same unlink button at the end of it.
+   Smaller, because there is one of these per colourway and the panel it
+   echoes appears once per style. Top-aligned to sit level with the field's
+   label rather than the baseline of the box under it. */
+.cw-links {
+  align-self: flex-start;
+  display: flex; flex-direction: column; gap: 4px;
+  min-width: 230px; max-width: 320px;
+}
+.cw-link-row { display: flex; align-items: center; gap: 6px; }
+.cw-link-row .acc-season { font-size: 0.64rem; padding: 2px 5px; border-radius: 5px; }
+.cw-link-name {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 0.78rem; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Said by hand rather than by the names. Quiet — it is a footnote on a row
+   that already says what it says, not a second claim. */
+.cw-link-hand { flex: 0 0 auto; color: var(--muted); opacity: 0.7; display: flex; }
+
+/* Quiet until aimed at, like `.past-unlink`: breaking a link is not the
+   common thing to do with a row, and a red mark on every one of them reads
+   as a list of mistakes. */
+.cw-link-off {
+  flex: 0 0 auto; width: 24px; height: 22px; padding: 0; cursor: pointer;
+  border: 1px solid transparent; border-radius: 6px;
+  background: none; color: #b8b8b8;
+  display: flex; align-items: center; justify-content: center;
+}
+.cw-link-row:hover .cw-link-off { color: #6f6f6f; }
+.cw-link-off:hover { border-color: #b4383c; color: #b4383c; background: #fff6f6; }
+.cw-link-off:focus-visible { outline: 2px solid #b4383c; outline-offset: 1px; }
+
+.cw-link-add {
+  align-self: flex-start; background: none; border: 0; padding: 2px 0;
+  display: inline-flex; align-items: center; gap: 5px;
+  color: var(--muted); font: inherit; font-size: 0.76rem; font-weight: 700;
+  cursor: pointer;
+}
+.cw-link-add:hover { color: var(--text); text-decoration: underline; }
+.cw-link-pick { height: 30px; font-size: 0.8rem; }
 .bom-label { font-weight: 700; font-size: 0.95rem; margin: 6px 0 8px; }
 .bom-row {
   display: grid; grid-template-columns: minmax(180px, 2.4fr) 100px 100px 132px 44px;
@@ -4532,9 +4578,9 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
    to press. Top-aligned, so it sits level with the field's label rather
    than dropping to the baseline of the box under it.
 
-   What puts it at that end is `.cw-head .btn-remove`, not a margin here:
-   an auto margin on this note moves the Warehouse boxes after it too, and
-   they are on every row. */
+   What puts it at that end is `.cw-gap`, not a margin here: an auto
+   margin on this note moves the Warehouse boxes after it too, and they
+   are on every row. */
 .cw-rep {
   align-self: flex-start;
   font-size: 0.74rem;

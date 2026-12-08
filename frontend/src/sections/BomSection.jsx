@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Link2, Unlink, X } from 'lucide-react';
 import { Field, NumberInput, Combo, CheckBox } from '../components/ui.jsx';
 import { channelOf, channelParts, effectiveChannel,
          styleAllows } from '../channel.js';
@@ -17,7 +17,8 @@ const emptyColorway = () => ({
  * Colorways and their yarn lines. The BOM is the same for every size,
  * so it is edited once per colorway.
  */
-export default function BomSection({ form, update, meta }) {
+export default function BomSection({ form, update, meta,
+  cwPast = null, cwLink = null }) {
   const colorways = form.colorways;
   // Two ways of reading one list. The BOM tab is every yarn of a colourway;
   // the Blueprint tab is every yarn of one PART of a colourway, picked off
@@ -26,6 +27,8 @@ export default function BomSection({ form, update, meta }) {
   const [tab, setTab] = useState('bom');
   const [part, setPart] = useState('body');
   const [which, setWhich] = useState(0);
+  // Which colourway's "link a past colour" picker is open, by index.
+  const [picking, setPicking] = useState(null);
 
   const setColorways = (next) => update({ colorways: next });
 
@@ -189,6 +192,11 @@ export default function BomSection({ form, update, meta }) {
         // to go. See effectiveChannel.
         const sell = channelParts(
           effectiveChannel(cw.whs_channel, channelOf(form.sell_sy, form.sell_000)));
+        // Which colour of an earlier season this colour is, newest first.
+        // Keyed by the name as stored, so a colour renamed in the box above
+        // and not yet saved reads as new until the save lands — which is
+        // what it is to every other screen until then.
+        const ran = cwPast?.links?.[(cw.name || '').trim().toUpperCase()] || [];
         return (
         <div key={i} className="cw-block">
           <div className="cw-head">
@@ -205,6 +213,85 @@ export default function BomSection({ form, update, meta }) {
               onClick={() => removeColorway(i)}>
               Remove
             </button>
+
+            {/* Which colour of an earlier season this is — the same question
+                Linked seasons answers for the garment, asked one level down.
+
+                Matched on the name by default, because that is right nearly
+                always: BLACK this season is last season's BLACK. The rest of
+                the time it is silently wrong — a colour renamed with no
+                rename recorded, or two colours that share a name and not a
+                yarn — and until now there was no way to say so. Unlink
+                breaks one; Link a past colour joins one the names missed.
+
+                The server holds only what was said by hand (colorway_links),
+                never the matches themselves, so a colour nobody has ruled on
+                is still answered by its name — the Matrix's rule, so the
+                sheet and the editor cannot disagree about what is new. */}
+            {(ran.length > 0 || (cwPast?.candidates?.length > 0 && cw.name)) && (
+              <div className="cw-links">
+                {ran.map((r) => (
+                  <div className="cw-link-row" key={`${r.style_id}|${r.colorway}`}>
+                    <span className="acc-season">{r.season}</span>
+                    <span className="cw-link-name"
+                      title={`${r.colorway} on ${r.style_name} (${r.season})`}>
+                      {r.colorway}
+                    </span>
+                    {/* Said by hand, not by the names. Marked, because the
+                        two are not equally sure and the reader should know
+                        which one they are looking at. */}
+                    {r.source === 'manual' && (
+                      <span className="cw-link-hand" title="Linked by hand">
+                        <Link2 size={11} />
+                      </span>
+                    )}
+                    <button type="button" className="cw-link-off"
+                      aria-label={`Unlink ${r.colorway} (${r.season})`}
+                      title={r.source === 'manual'
+                        ? `Undo this link — ${r.season} goes back to being`
+                          + ' matched on the name'
+                        : `Not the same colour as ${r.season}'s ${r.colorway}`}
+                      onClick={() => cwLink?.(cw.name, r.style_id, r.colorway,
+                        r.source === 'manual' ? null : false)}>
+                      <Unlink size={13} />
+                    </button>
+                  </div>
+                ))}
+
+                {/* A select, not a search box: the only colours that can be
+                    linked are the ones on the seasons already linked above,
+                    and there are never many. */}
+                {picking === i ? (
+                  <select className="input cw-link-pick" autoFocus
+                    aria-label="Link a past colour"
+                    defaultValue=""
+                    onBlur={() => setPicking(null)}
+                    onChange={(e) => {
+                      const pick = (cwPast?.candidates || [])
+                        .find((c) => `${c.style_id}|${c.colorway}` === e.target.value);
+                      setPicking(null);
+                      if (pick) cwLink?.(cw.name, pick.style_id, pick.colorway, true);
+                    }}>
+                    <option value="" disabled>Which colour is it?</option>
+                    {(cwPast?.candidates || []).map((c) => (
+                      <option key={`${c.style_id}|${c.colorway}`}
+                        value={`${c.style_id}|${c.colorway}`}>
+                        {c.season} · {c.colorway}
+                      </option>
+                    ))}
+                  </select>
+                ) : (cwPast?.candidates?.length > 0 && cw.name) && (
+                  <button type="button" className="cw-link-add"
+                    onClick={() => setPicking(i)}
+                    title={'Say this colour ran before under another name,'
+                      + ' on a season linked above'}>
+                    <Link2 size={13} /> Link a past colour
+                  </button>
+                )}
+              </div>
+            )}
+
+            <span className="cw-gap" aria-hidden="true" />
 
             {/* The colour the garment is shown in — the one above the thin
                 black rule on the Matrix card. Said here because the editor

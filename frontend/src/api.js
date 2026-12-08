@@ -97,6 +97,20 @@ export const api = {
       method: 'POST', body: JSON.stringify({ style_id: styleId }),
     }),
   unlinkStyle: (id) => request(`/api/styles/${id}/unlink`, { method: 'POST' }),
+  // Which colour of an earlier season each of a style's colours is:
+  // `{links, candidates}`. Matched on the name by default — the Matrix's
+  // own rule, answered once on the server so the editor and the sheet
+  // cannot disagree — and overridden by what anyone said by hand.
+  colorwayHistory: (id) => request(`/api/styles/${id}/colorway-history`),
+  // Join two colours, or break a name match. `linked` null takes the
+  // ruling away rather than saying no: the pair goes back to its names.
+  setColorwayLink: (id, colorway, otherStyleId, otherColorway, linked) =>
+    request(`/api/styles/${id}/colorway-link`, {
+      method: 'POST',
+      body: JSON.stringify({
+        colorway, other_style_id: otherStyleId, other_colorway: otherColorway, linked,
+      }),
+    }),
   // Copy an existing style into a season as the same garment. `id` is the
   // style being imported FROM; the copy comes back.
   importStyle: (id, data) =>

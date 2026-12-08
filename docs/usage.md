@@ -461,6 +461,29 @@ Everything else keeps the order the sheet files it in.
 **Linked seasons fold at three.** A garment that ran six seasons shows
 three and a line saying how many more; click it to see them all.
 
+**Each colour is linked to the colour it was, on the BOM.** Beside a
+colourway, one row per earlier season of the garment that ran that colour:
+the season, and what the colour is called there. It is Linked seasons one
+level down, and it works the same way.
+
+The rows fill themselves in. A colour of an earlier season with the same
+name is that colour — which is right nearly always, and is the same rule
+the Matrix uses to decide whether to write a colour in green. Nothing is
+stored for a match; it is worked out each time, so the sheet and the editor
+cannot drift apart.
+
+Two things you can say by hand, for the times the names are wrong:
+
+* **Unlink a row** when it is not the same colour. On a row the names
+  matched, that records a no — the colour reads as new from then on. On a
+  row you linked yourself, it just takes the link away.
+* **Link a past colour** when a colour ran before under another name. It
+  offers the colours of the seasons linked above and nothing else, so a
+  colour can only be linked to the garment's own past.
+
+A link you made survives a rename. Renaming the colour in the box above
+carries it across.
+
 ---
 
 ## 6. What lives somewhere else

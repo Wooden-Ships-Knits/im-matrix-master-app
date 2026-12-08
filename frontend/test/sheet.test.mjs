@@ -5113,11 +5113,11 @@ is(/<span className="cw-rep"/.test(repBom), true,
 const repRule = cut(repCss, '.cw-rep {', '.check.is-off {');
 is(/color: var\(--muted\);/.test(repRule), true, 'written in the muted ink');
 is(/opacity: 0\.6;/.test(repRule), true, 'and faded further still');
-// Sent there by the Remove button's own auto margin, not by one here —
-// see the alignment block at the foot of this file for why.
+// Sent there by the spacer's auto margin, not by one here — see the
+// alignment block at the foot of this file for why.
 is(/margin-left: auto;/.test(repRule), false,
    'it does not do its own pushing, because the boxes after it would go too');
-is(/\.cw-head \.btn-remove \{ margin-right: auto; \}/.test(repCss), true,
+is(/\.cw-gap \{ margin-right: auto; \}/.test(repCss), true,
    'at the far end of the head row, where the card has nothing else');
 
 // ---- the name the store sells it under ----
@@ -5446,9 +5446,13 @@ is(/cancelLabel = 'Cancel',/.test(fs.readFileSync('frontend/src/components/ui.js
 // ---- The Warehouse boxes stand in one place down the column ----
 // The head row is a flex row and the rep sample's note is only on one of
 // them, so an auto margin on the note pushed the boxes after it as well —
-// one x on that row and another on every row below.
-is(/\.cw-head \.btn-remove \{ margin-right: auto; \}/.test(css), true,
-   'the push is on the button every colourway row has');
+// one x on that row and another on every row below. The repeat flag is a
+// second such note, which is why the push ended up on a span of its own
+// rather than on Remove: the flag sits between Remove and the boxes.
+is(/\.cw-gap \{ margin-right: auto; \}/.test(css), true,
+   'the push is on the empty span every colourway row has');
+is(/\.cw-ran \{[^}]*margin-right: auto/.test(css), false,
+   'and not on the repeat flag, which only some rows carry');
 is(/\.cw-rep \{[^}]*margin-left: auto/.test(css), false,
    'and not on the note that only the rep sample carries');
 // Still at that end of the row, and still level with the field's label
@@ -6341,6 +6345,143 @@ is(/\n        elif channel:\n/.test(svWrite), true, 'with the new-colour branch 
 is(/\n        for slot, line in enumerate\(cw\.get\("bom"\)/.test(svWrite), true,
    'and the BOM lines after them');
 
+
+console.log('\n-- a colour is linked to the colour it was --');
+// 8 Dec 2026. Linked seasons says which styles are one garment. Nothing
+// said which COLOURS are one colour: BLACK on F27 was taken to be BLACK on
+// F26 because the strings match, which is right nearly always and silently
+// wrong the rest of the time — a colour renamed with no rename recorded,
+// or two colours sharing a name and not a yarn.
+//
+// So the name match stays the default, and a table holds only what was
+// said by hand. A colour nobody has ruled on has no row in it.
+const rcRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const rcHist = cut(rcRepo, 'def colorway_history(', '\ndef set_colorway_link(');
+
+// The default answer is the Matrix's own, not a second one that happens to
+// agree: if these two differed, a colour would be a repeat on the sheet and
+// new in the editor.
+is((rcHist.match(/se2\.season_number < me\.season_number/g) || []).length, 2,
+   'a colour counts as a repeat from ANY earlier season');
+// Both queries: the one that matches names and the one that fills the
+// picker. A garment-wide rule that holds in one and not the other would
+// offer colours from a style that is not this garment at all.
+is((rcHist.match(/o\.product_id = me\.product_id AND o\.id <> me\.id/g) || []).length, 2,
+   'of the same garment, not of any style that shares the name');
+is(/OR upper\(btrim\(pcw\.ws_tag_color\)\) IN \(\s*SELECT w\.was_name FROM colour_was w/
+   .test(rcHist), true, 'and a renamed colour is still that colour');
+is(/upper\(btrim\(cw\.ws_tag_color\)\) AS name/.test(rcHist), true,
+   'keyed by the name as the editor holds it');
+is((rcHist.match(/s\.product_id IS NOT NULL/g) || []).length, 2,
+   'a style with no product answers nothing rather than matching every style');
+// A garment can hold two styles in one season (a split run).
+is(/if any\(\(x\["style_id"\], x\["colorway"\]\.strip\(\)\.upper\(\)\) == key/.test(rcHist),
+   true, 'and one colour cannot be listed twice');
+
+// What the overrides do, which is the whole point of the table.
+is(/if said\.get\(\(name, key\[0\], key\[1\]\)\) is False:\s*\n\s*continue/.test(rcHist),
+   true, 'a name match said to be wrong is dropped');
+is(/if not linked:\s*\n\s*continue/.test(rcHist), true,
+   'and only the pairs joined by hand are added');
+is(/"source": source/.test(rcHist), true,
+   'each row says whether the names matched or somebody said so');
+// A colour linked by hand to one that has since gone.
+is(/if row is None:\s*\n\s*continue/.test(rcHist), true,
+   'a link to a colour that no longer exists shows nothing rather than breaking');
+// The picker may only offer what is already linked at the STYLE level, and
+// only colours not already spoken for.
+is(/candidates = \[r for r in every\s*\n\s*if \(r\["style_id"\], str\(r\["colorway"\]\)\.strip\(\)\.upper\(\)\) not in taken\]/
+   .test(rcHist), true, 'the picker offers the earlier seasons’ other colours');
+
+const rcSet = cut(rcRepo, 'def set_colorway_link(', '\ndef link_styles(');
+is(/if linked is None:/.test(rcSet), true,
+   'taking a ruling away is not the same as saying no');
+is(/raise LookupError\("No such colour on this style"\)/.test(rcSet), true,
+   'and a colour that is not on the style cannot be ruled on');
+is(/if style_id == other_style_id:/.test(rcSet), true,
+   'nor can a style be linked to itself');
+
+// Keyed by NAME, not by a style_colorways id: write_style clears a style's
+// colourway rows and writes them again on every save, so an id would not
+// survive one. A rename therefore has to carry the rulings with it.
+const rcRename = cut(rcRepo, 'def _record_rename(', '\ndef style_name_history(');
+is(/if scope == "colorway":/.test(rcRename), true,
+   'a colourway rename is handled on its own');
+// Narrowed to the one statement: the product-identifier insert further
+// down the same function also ends in ON CONFLICT DO NOTHING, and a lazy
+// match across both passed while this one said DO UPDATE.
+const rcCarry = cut(rcRename, 'INSERT INTO colorway_links', 'DELETE FROM colorway_links');
+is(/ON CONFLICT DO NOTHING/.test(rcCarry), true,
+   'and carries the rulings made under the old name across');
+// Renaming onto a name that already has rulings keeps the ones already
+// there — they are about the colour that is staying.
+is(/DO UPDATE/.test(rcCarry), false, 'without overwriting the ones already there');
+is(/DELETE FROM colorway_links WHERE style_id = %s/.test(rcRename), true,
+   'leaving none behind under a name nothing is called any more');
+
+const rcMig = fs.readFileSync(
+  'backend/migrations/versions/0048_colorway_links.py', 'utf8');
+is(/down_revision = "0047_mark_notes"/.test(rcMig), true, 'the migration follows 0047');
+is(/linked         boolean NOT NULL/.test(rcMig), true,
+   'a row says yes or no, never "unknown" — unknown is having no row');
+is(/CHECK \(style_id <> other_style_id\)/.test(rcMig), true,
+   'and the table itself refuses a style linked to itself');
+
+const rcRoute = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+is(/@router\.get\("\/\{style_id\}\/colorway-history"\)/.test(rcRoute), true,
+   'the reading route is there');
+is(/@router\.post\("\/\{style_id\}\/colorway-link"\)/.test(rcRoute), true,
+   'and the writing one');
+is(/if linked is not None and not isinstance\(linked, bool\)/.test(rcRoute), true,
+   'which takes true, false or null and nothing else');
+
+const rcApi = fs.readFileSync('frontend/src/api.js', 'utf8');
+is(/colorwayHistory: \(id\) => request\(`\/api\/styles\/\$\{id\}\/colorway-history`\)/
+   .test(rcApi), true, 'the client reads it');
+is(/other_style_id: otherStyleId, other_colorway: otherColorway, linked,/.test(rcApi),
+   true, 'and writes it');
+
+// Renaming a colour is what builds the trail the name match walks, so the
+// answer held from before a save is stale.
+const rcEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+is((rcEd.match(/api\.colorwayHistory\(/g) || []).length, 2,
+   'asked on load and again after a save');
+is(/setCwPast\(await api\.setColorwayLink\(/.test(rcEd), true,
+   'a ruling fills the panel from its own reply, not from a second fetch');
+is(/cwPast, cwLink,/.test(rcEd), true, 'both handed to the sections');
+
+const rcBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
+is(/cwPast\?\.links\?\.\[\(cw\.name \|\| ''\)\.trim\(\)\.toUpperCase\(\)\]/.test(rcBom),
+   true, 'the row looks itself up by its own name, upper-cased and trimmed');
+is(/className="cw-link-row"/.test(rcBom), true, 'and draws a row per linked colour');
+is(/<span className="acc-season">\{r\.season\}<\/span>/.test(rcBom), true,
+   'with the season chip Linked seasons uses, because it is the same thing');
+// Unlinking an automatic match RECORDS a no; unlinking a hand-made one
+// takes the ruling away. Sending false for both would leave a style unable
+// to go back to its names.
+is(/r\.source === 'manual' \? null : false/.test(rcBom), true,
+   'undoing a hand-made link is not the same as breaking a name match');
+is(/r\.source === 'manual' && \(/.test(rcBom), true,
+   'and a hand-made link is marked as one');
+is(/\{\(ran\.length > 0 \|\| \(cwPast\?\.candidates\?\.length > 0 && cw\.name\)\) && \(/
+   .test(rcBom), true, 'a colour with nothing to link and nothing linked draws nothing');
+is(/\.find\(\(c\) => `\$\{c\.style_id\}\|\$\{c\.colorway\}` === e\.target\.value\)/.test(rcBom),
+   true, 'the picker sends back the style AND the colour, not the colour alone');
+
+// The Warehouse boxes must stand in the same place on a row with links and
+// a row without. The push is on a span every row carries, after everything
+// that varies.
+const rcCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+is(/\.cw-gap \{ margin-right: auto; \}/.test(rcCss), true,
+   'an always-there spacer carries the push');
+is(/\.cw-head \.btn-remove \{ margin-right: auto/.test(rcCss), false,
+   'and Remove no longer does');
+is(/<span className="cw-gap" aria-hidden="true" \/>/.test(rcBom), true,
+   'the spacer is on every colourway row');
+is(rcBom.indexOf('className="cw-links"') < rcBom.indexOf('className="cw-gap"'), true,
+   'and after the list, or the list would be pushed to the far end too');
+is(/\.cw-links \{[^}]*align-self: flex-start/.test(rcCss), true,
+   'the list sits level with the field label, not on the box’s baseline');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

@@ -227,6 +227,9 @@ export default function StyleEditor() {
   // The other seasons this garment ran in, handed up by PastSeasons so
   // the flag above and the list below read the same rows.
   const [linked, setLinked] = useState(null);
+  // Which of this style's colours ran in an earlier season of the garment,
+  // keyed by the colour's name here. Null until it has been asked for.
+  const [cwPast, setCwPast] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [costing, setCosting] = useState([]);
   // v_style_costing for this style (migration 0039): undefined while it
@@ -332,6 +335,8 @@ export default function StyleEditor() {
           .catch(() => { if (live) setCosting([]); });
         api.costingStyle(id).then((c) => { if (live) setChain(c); })
           .catch(() => { if (live) setChain(null); });
+        api.colorwayHistory(id).then((h) => { if (live) setCwPast(h); })
+          .catch(() => { if (live) setCwPast({}); });
         loadNames(id);
       })
       .catch((e) => {
@@ -559,6 +564,9 @@ export default function StyleEditor() {
       loadNames(saved.id);
       api.costing(saved.id).then(setCosting).catch(() => setCosting([]));
       api.costingStyle(saved.id).then(setChain).catch(() => setChain(null));
+      // Renaming a colour is what builds the trail the repeat flag walks,
+      // so this is asked again rather than kept from the load.
+      api.colorwayHistory(saved.id).then(setCwPast).catch(() => setCwPast({}));
       showToast(asDraft ? 'Draft saved' : 'Style saved');
       if (!id) navigate(`/edit/${saved.id}`, { replace: true });
       return true;
@@ -823,7 +831,20 @@ export default function StyleEditor() {
       meta?.collections_sy_by_season?.[form.season] || [], form.season),
     [meta, form.season]);
 
-  const sectionProps = { form, update, meta, costing, chain: shownChain };
+  // Joining two colours, or breaking a name match. The reply is the whole
+  // answer for the style, so the panel is filled from it rather than asked
+  // again — two calls could land in the wrong order.
+  const cwLink = async (colorway, otherStyleId, otherColorway, linked) => {
+    if (!id) return;
+    try {
+      setCwPast(await api.setColorwayLink(
+        id, colorway, otherStyleId, otherColorway, linked));
+    } catch (e) { showToast(e.message, 'error'); }
+  };
+
+  const sectionProps = {
+    form, update, meta, costing, chain: shownChain, cwPast, cwLink,
+  };
   const Body = {
     bom: BomSection, yarn: YarnSection, operations: OperationsSection,
     pricing: PricingSection, costing: CostingSection, packaging: PackagingSection,

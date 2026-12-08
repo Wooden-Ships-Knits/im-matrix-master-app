@@ -112,6 +112,12 @@ def related(style_id: int):
     return repo.related_styles(style_id)
 
 
+@router.get("/{style_id}/colorway-history")
+def colorway_history(style_id: int):
+    """Which of this style's colours ran in an earlier season, by colour."""
+    return repo.colorway_history(style_id)
+
+
 @router.get("/{style_id}/names")
 def name_history(style_id: int):
     """What this style and its colourways have been called before."""
@@ -132,6 +138,30 @@ def import_style(style_id: int, payload: dict = Body(...)):
     try:
         return repo.import_style(style_id, season,
                                  payload.get("collection"), payload.get("name"))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{style_id}/colorway-link")
+def colorway_link(style_id: int, payload: dict = Body(...)):
+    """Say by hand that two colours are, or are not, the same colour.
+
+    `{colorway, other_style_id, other_colorway, linked}`. `linked` null takes
+    the ruling away — which is not the same as saying no: the pair goes back
+    to being answered by its names.
+    """
+    other_id = payload.get("other_style_id")
+    if not other_id:
+        raise HTTPException(status_code=400, detail="other_style_id is required")
+    linked = payload.get("linked")
+    if linked is not None and not isinstance(linked, bool):
+        raise HTTPException(status_code=400, detail="linked is true, false or null")
+    try:
+        return repo.set_colorway_link(
+            style_id, payload.get("colorway") or "", int(other_id),
+            payload.get("other_colorway") or "", linked)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

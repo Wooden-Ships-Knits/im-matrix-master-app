@@ -471,6 +471,178 @@ def related_styles(style_id: int) -> list[dict]:
             return [dict(r) for r in cur.fetchall()]
 
 
+def colorway_history(style_id: int) -> dict:
+    """Which colour of an earlier season each of this style's colours is.
+
+    Returns `{"links": {COLOUR: [row, ...]}, "candidates": [row, ...]}`.
+    A link row carries the earlier style, its season and what the colour is
+    called there, plus `source`: "auto" for a name match, "manual" for one
+    joined by hand. Candidates are the colours of the earlier seasons that
+    are not linked to anything here yet — what the picker offers.
+
+    The default answer is the Matrix's own (matrix_rows, new_colorways): a
+    colour ran before when a colour of the same name ran in ANY earlier
+    season of this product, renames followed. One rule, two readers — if
+    this and the Matrix disagreed, a colour would be a repeat on the sheet
+    and new in the editor.
+
+    On top of that sits colorway_links, which holds only what somebody said
+    by hand: a pair joined, or a name match broken. Almost no colour has a
+    row there, and a colour that has none is answered by the name alone.
+    """
+    auto_sql = """
+        WITH RECURSIVE colour_was AS (
+            SELECT style_id,
+                   upper(btrim(new_value)) AS now_name,
+                   upper(btrim(old_value)) AS was_name
+              FROM name_history WHERE scope = 'colorway'
+            UNION
+            SELECT c.style_id, c.now_name, upper(btrim(h.old_value))
+              FROM colour_was c
+              JOIN name_history h
+                ON h.style_id = c.style_id AND h.scope = 'colorway'
+               AND upper(btrim(h.new_value)) = c.was_name
+        ),
+        me AS (
+            SELECT s.id, s.product_id, se.season_number
+              FROM styles s
+              JOIN seasons se ON se.id = s.season_id
+             WHERE s.id = %s AND s.product_id IS NOT NULL
+        )
+        SELECT upper(btrim(cw.ws_tag_color)) AS name,
+               se2.code AS season, se2.season_number,
+               o.id AS style_id, o.style_name AS style_name,
+               pcw.ws_tag_color AS colorway
+          FROM me
+          JOIN style_colorways cw ON cw.style_id = me.id
+          JOIN styles o  ON o.product_id = me.product_id AND o.id <> me.id
+          JOIN seasons se2 ON se2.id = o.season_id
+                          AND se2.season_number < me.season_number
+          JOIN style_colorways pcw ON pcw.style_id = o.id
+         WHERE upper(btrim(pcw.ws_tag_color)) = upper(btrim(cw.ws_tag_color))
+            OR upper(btrim(pcw.ws_tag_color)) IN (
+                 SELECT w.was_name FROM colour_was w
+                  WHERE w.style_id = me.id
+                    AND w.now_name = upper(btrim(cw.ws_tag_color)))
+         ORDER BY cw.sort_order, se2.season_number DESC
+    """
+    # Every colour of every earlier season of the garment. The pool both the
+    # hand-made links and the picker are drawn from, so a link offered and a
+    # link kept cannot come from two different ideas of what exists.
+    pool_sql = """
+        WITH me AS (
+            SELECT s.id, s.product_id, se.season_number
+              FROM styles s
+              JOIN seasons se ON se.id = s.season_id
+             WHERE s.id = %s AND s.product_id IS NOT NULL
+        )
+        SELECT se2.code AS season, se2.season_number,
+               o.id AS style_id, o.style_name AS style_name,
+               pcw.ws_tag_color AS colorway
+          FROM me
+          JOIN styles o  ON o.product_id = me.product_id AND o.id <> me.id
+          JOIN seasons se2 ON se2.id = o.season_id
+                          AND se2.season_number < me.season_number
+          JOIN style_colorways pcw ON pcw.style_id = o.id
+         ORDER BY se2.season_number DESC, pcw.sort_order, pcw.ws_tag_color
+    """
+    with pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(auto_sql, (style_id,))
+            auto = [dict(r) for r in cur.fetchall()]
+            cur.execute(pool_sql, (style_id,))
+            every = [dict(r) for r in cur.fetchall()]
+            cur.execute("""
+                SELECT upper(btrim(colorway)) AS colorway, other_style_id,
+                       upper(btrim(other_colorway)) AS other_colorway, linked
+                  FROM colorway_links WHERE style_id = %s
+            """, (style_id,))
+            said = {(r["colorway"], r["other_style_id"], r["other_colorway"]):
+                    r["linked"] for r in cur.fetchall()}
+            cur.execute("""
+                SELECT upper(btrim(ws_tag_color)) AS name FROM style_colorways
+                 WHERE style_id = %s ORDER BY sort_order, ws_tag_color
+            """, (style_id,))
+            mine = [r["name"] for r in cur.fetchall()]
+
+    by_key = {(r["style_id"], str(r["colorway"]).strip().upper()): r for r in every}
+    links: dict[str, list[dict]] = {name: [] for name in mine}
+    taken: set[tuple[int, str]] = set()
+
+    def add(name, row, source):
+        key = (row["style_id"], str(row["colorway"]).strip().upper())
+        bucket = links.setdefault(name, [])
+        # A garment can hold two styles in one season (a split run), and a
+        # colour can match more than one row on the same style.
+        if any((x["style_id"], x["colorway"].strip().upper()) == key for x in bucket):
+            return
+        bucket.append({**row, "source": source})
+        taken.add(key)
+
+    for r in auto:
+        name = r.pop("name")
+        key = (r["style_id"], str(r["colorway"]).strip().upper())
+        # Broken by hand: the names match and somebody said they are not the
+        # same colour anyway. That is the whole reason this table exists.
+        if said.get((name, key[0], key[1])) is False:
+            continue
+        add(name, r, "auto")
+
+    for (name, other_id, other_colour), linked in sorted(said.items()):
+        if not linked:
+            continue
+        row = by_key.get((other_id, other_colour))
+        # The colour it was linked to is gone — the style was deleted, or
+        # that colour was taken off it. Nothing to show and nothing to fix:
+        # the row stays, and comes back if the colour does.
+        if row is None:
+            continue
+        add(name, row, "manual")
+
+    candidates = [r for r in every
+                  if (r["style_id"], str(r["colorway"]).strip().upper()) not in taken]
+    return {"links": links, "candidates": candidates}
+
+
+def set_colorway_link(style_id: int, colorway: str, other_style_id: int,
+                      other_colorway: str, linked: bool | None) -> dict:
+    """Say by hand that two colours are, or are not, the same colour.
+
+    `linked` None takes the ruling away again, which is not the same as
+    saying no: the pair goes back to being answered by its names.
+    """
+    name = _clean(colorway).upper()
+    other = _clean(other_colorway).upper()
+    if not name or not other:
+        raise ValueError("Both colours need a name")
+    if style_id == other_style_id:
+        raise ValueError("A colour cannot be linked to its own style")
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""
+                SELECT 1 FROM style_colorways
+                 WHERE style_id = %s AND upper(btrim(ws_tag_color)) = %s
+            """, (style_id, name))
+            if not cur.fetchone():
+                raise LookupError("No such colour on this style")
+            if linked is None:
+                cur.execute("""
+                    DELETE FROM colorway_links
+                     WHERE style_id = %s AND colorway = %s
+                       AND other_style_id = %s
+                       AND upper(btrim(other_colorway)) = %s
+                """, (style_id, name, other_style_id, other))
+            else:
+                cur.execute("""
+                    INSERT INTO colorway_links (style_id, colorway,
+                                other_style_id, other_colorway, linked)
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (style_id, colorway, other_style_id, other_colorway)
+                    DO UPDATE SET linked = EXCLUDED.linked, updated_at = now()
+                """, (style_id, name, other_style_id, other, linked))
+    return colorway_history(style_id)
+
+
 def link_styles(style_id: int, other_id: int) -> None:
     """Declare two styles the same garment, keeping the older product.
 
@@ -831,6 +1003,29 @@ def _record_rename(cur, style_id: int, scope: str, old: str, new: str) -> None:
     cur.execute(
         "INSERT INTO name_history (style_id, scope, old_value, new_value)"
         " VALUES (%s, %s, %s, %s)", (style_id, scope, old_t, new_t))
+
+    if scope == "colorway":
+        # Hand-made colour links are keyed by the name, so a rename would
+        # orphan them: somebody says BLACK is last season's JET, renames
+        # BLACK, and the ruling they made is gone with no sign of it. Moved
+        # rather than rewritten, so the ruling outlives the name it was
+        # made under.
+        #
+        # ON CONFLICT DO NOTHING, then delete what is left: renaming onto a
+        # name that already has rulings of its own keeps the ones already
+        # there, which are about the colour that is staying.
+        cur.execute("""
+            INSERT INTO colorway_links (style_id, colorway, other_style_id,
+                        other_colorway, linked)
+            SELECT style_id, %s, other_style_id, other_colorway, linked
+              FROM colorway_links
+             WHERE style_id = %s AND upper(btrim(colorway)) = %s
+            ON CONFLICT DO NOTHING
+        """, (new_t.upper(), style_id, old_t.upper()))
+        cur.execute(
+            "DELETE FROM colorway_links WHERE style_id = %s"
+            " AND upper(btrim(colorway)) = %s", (style_id, old_t.upper()))
+        return
 
     if scope != "style":
         return

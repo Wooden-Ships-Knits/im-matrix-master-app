@@ -546,6 +546,51 @@ opened the right sheet and left you to find the style yourself. Checked on
 F26: all five sheets now land on the card. A 000-only style is still
 absent from SY-AV, which is the sheet answering correctly.
 
+**Each colour is now linked to the colour it was.** Asked for on 8 Dec.
+Linked seasons says which styles are one garment; nothing said which
+*colours* are one colour. The first cut of this was a REPEAT pill — the
+answer, with no way to argue with it — and the ask that followed was to
+make it the Linked seasons panel one level down: a row per earlier season,
+link and unlink on each, automatic when the names match.
+
+Beside each colourway, one row per earlier season that ran that colour: the
+season chip, the colour's name there, an unlink button. `+ Link a past
+colour` offers the colours of the seasons linked above, and nothing else —
+a colour can only be linked into the garment's own past.
+
+**The matches are still not stored.** `colorway_links` (migration 0048)
+holds only what somebody said by hand: `linked = true`, these two are the
+same colour whatever they are called; `linked = false`, these two are not,
+whatever they are called. A colour nobody has ruled on has no row at all,
+which is almost all of them, and is answered by its name — `matrix_rows`'
+own rule, so a colour cannot be a repeat on the sheet and new in the
+editor. The table is an override list, not a copy of the answer.
+
+Unlinking therefore means two different things, and does two different
+things. On a row the names matched it writes the no. On a row somebody
+linked by hand it deletes the ruling, which puts the pair back to being
+answered by its names. Sending `false` for both would leave a style unable
+to go back.
+
+**Keyed by name, not by a `style_colorways` id.** `write_style` clears a
+style's colourway rows and writes them again on every save, so an id would
+not survive one — a link keyed on it would break the first time anybody
+pressed Save. Names are unique per style, which makes them usable; the cost
+is that a rename would orphan the rulings, so `_record_rename` carries them
+across, keeping the ones already sitting under the new name.
+
+Checked end to end against F27: the automatic rows still agree with the
+sheet on all 207 styles. Linking BLACK on F27 to S27's DARKEST INDIGO, then
+undoing it, leaves `colorway_links` empty — nothing was left behind.
+
+The list goes between Remove and the Warehouse boxes, which is where the
+row had space. That broke an older arrangement: the auto margin that sends
+the boxes to the far end was on Remove, so a row carrying a list pushed by
+less than a row without one and the boxes stepped in and out down the
+column. It now rides on an empty span every row carries, after everything
+that varies. Measured at 1500px: five colourways, one of them with no
+links, all five box groups at the same x.
+
 **Saving a style failed with a 500, and the cause was a bad merge.**
 Every Save on a style whose colours already existed came back
 "Request failed (500)"; the backend log had
@@ -588,7 +633,7 @@ switch are all as they were.
 
 ### Tests
 
-**1,780 assertions, all passing.** 303 mutants, 303 caught. Mutants are
+**1,822 assertions, all passing.** 339 mutants, 339 caught. Mutants are
 reverted from an in-memory copy of the file, never from git.
 
 Three things the runs turned up that the assertions had not:
