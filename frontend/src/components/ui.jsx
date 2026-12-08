@@ -263,7 +263,7 @@ export function CheckBoxMenu({ label, checked, onChange, title,
  * added with one click and is saved for next time.
  */
 export function Combo({ value, onChange, options = [], placeholder,
-  allowNew = true, onSelect, disabled = false, title }) {
+  allowNew = true, onSelect, disabled = false, title, tagOf = null }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(null); // null = show saved value
   const blurTimer = useRef(null);
@@ -314,6 +314,10 @@ export function Combo({ value, onChange, options = [], placeholder,
             <button type="button" key={o}
               className={`combo-option ${o === value ? 'hl' : ''}`}
               onMouseDown={(e) => { e.preventDefault(); pick(o); }}>
+              {/* A tag, never part of the value: it says which list the
+                  option comes from, and what gets stored is the name
+                  alone. */}
+              {tagOf?.(o) && <span className="combo-tag">{tagOf(o)}</span>}
               {o}
             </button>
           ))}

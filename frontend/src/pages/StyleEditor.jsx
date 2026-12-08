@@ -20,6 +20,8 @@ import ShippingSection from '../sections/ShippingSection.jsx';
 import MeasurementsSection from '../sections/MeasurementsSection.jsx';
 import OperationsSection from '../sections/OperationsSection.jsx';
 import PastSeasons from '../sections/PastSeasons.jsx';
+import { isTbd } from '../tbd.js';
+import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
 import StyleJump from '../sections/StyleJump.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import NameHistory from '../sections/NameHistory.jsx';
@@ -46,6 +48,10 @@ const SECTIONS = [
  * Sales Historical is not here: it is a different screen, and it asks for
  * a period as well as a season, so there is nothing to open it AT.
  */
+// Why the SKU parts cannot be typed in. One sentence, one place,
+// so the three fields cannot drift into saying different things.
+const CODE_LOCK = 'Only Novi sets the code. Read-only here until the accounts that may change it are built.';
+
 const MATRIX_SHEETS = [
   { key: 'master', label: 'Matrix Master' },
   { key: 'pricing', label: 'Pricing Matrix' },
@@ -212,6 +218,15 @@ export default function StyleEditor() {
   const [sheetPick, setSheetPick] = useState(false);
   const sheetPickRef = useRef(null);
   const [confirmGone, setConfirmGone] = useState(false);
+  // Which warehouse box or finishing option was clicked, waiting to be
+  // confirmed. Asked for at the 5 Dec review: these are small targets
+  // that decide which sheets a garment is on and who finishes it, and the
+  // colourways cascade with the warehouse — a mis-click moved a style
+  // between warehouses with nothing on screen to say it had happened.
+  const [askWhs, setAskWhs] = useState(null);
+  // The other seasons this garment ran in, handed up by PastSeasons so
+  // the flag above and the list below read the same rows.
+  const [linked, setLinked] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [costing, setCosting] = useState([]);
   // v_style_costing for this style (migration 0039): undefined while it
@@ -729,6 +744,85 @@ export default function StyleEditor() {
     });
   };
 
+  // What the dropdown says, so the prompt can quote the option rather
+  // than its letters. Keyed by the stored value.
+  const FINISHING_WORDS = {
+    '': 'Not set',
+    FAF: 'FAF \u2014 finishing at factory',
+    FAH: 'FAH \u2014 finishing at home',
+    BOTH: 'BOTH',
+  };
+  const askChannel = (which, want) => setAskWhs({ kind: which, want });
+  const askFinishing = (want) => setAskWhs({ kind: 'finishing', want });
+  const applyWhs = () => {
+    if (!askWhs) return;
+    if (askWhs.kind === 'finishing') update({ finishing_location: askWhs.want });
+    else if (askWhs.kind === 'sy') setChannel(askWhs.want, form.sell_000);
+    else setChannel(form.sell_sy, askWhs.want);
+    setAskWhs(null);
+  };
+  const whsAsk = !askWhs ? null : askWhs.kind === 'finishing'
+    ? {
+      title: `Finishing: ${FINISHING_WORDS[askWhs.want] || askWhs.want}?`,
+      message: 'Where this garment is finished. It is read off the style'
+        + ' wherever the question is asked, so it is worth being sure.',
+      confirmLabel: 'Yes, set it',
+    }
+    : {
+      title: `${askWhs.want ? 'Sell' : 'Stop selling'} this style on`
+        + ` ${askWhs.kind === 'sy' ? 'SY' : '000'}?`,
+      // cascadeChannel is what actually moves them; this says so plainly
+      // rather than leaving it to be discovered on the sheet afterwards.
+      message: 'The colourways follow the style, so this changes which'
+        + ' availability sheets they are on.',
+      confirmLabel: askWhs.want ? 'Yes, sell it there' : 'Yes, take it off',
+    };
+
+  /* The two flags the Matrix card carries, on the editor page too.
+   *
+   * Asked for at the 5 Dec review: the person filling a style in could
+   * not see whether it had run before or whether anything on it was
+   * still undecided without going to the Matrix to look.
+   *
+   * REPEAT is worked out the way the card works it out — an EARLIER
+   * season, not merely a linked one. A style linked only forward has
+   * not run yet, so it is not a repeat of anything (SheetCard.jsx says
+   * the same, off last_season). Rows arrive newest first, so the first
+   * earlier one is the most recent.
+   *
+   * TBD is the workbook's word for undecided, read by the same test the
+   * colour table and the Matrix use. The style's own name counts: a
+   * style entered as "TBD SOMETHING" is exactly what Paola meant by a
+   * preliminary name.
+   */
+  const myNumber = seasonRow?.season_number;
+  const ranBefore = myNumber == null ? [] : (linked || []).filter(
+    (r) => r.season_number != null && r.season_number < myNumber);
+  const tbdNames = [
+    ...(isTbd(form.name) ? ['the style name'] : []),
+    ...(form.colorways || []).filter((cw) => isTbd(cw.name)).map((cw) => cw.name),
+  ];
+
+  /* Two lists, not one shared one, and each in the season's own order.
+   *
+   * Sharing them buried the store's names — BLOSSOM, AMERICANA — among
+   * the line sheet's internal ones, which is what Paola asked to stop.
+   * The store side is read off the styles rather than a table of its
+   * own: a name becomes an option the moment somebody uses it.
+   *
+   * Both are ordered by the season's leading yarn (orderCollections),
+   * so fall opens on grassy and spring on cotton, with mercer last.
+   */
+  const whsCollections = useMemo(
+    () => orderCollections(
+      meta?.collections_by_season?.[form.season] || meta?.collections || [],
+      form.season),
+    [meta, form.season]);
+  const syCollections = useMemo(
+    () => orderCollections(
+      meta?.collections_sy_by_season?.[form.season] || [], form.season),
+    [meta, form.season]);
+
   const sectionProps = { form, update, meta, costing, chain: shownChain };
   const Body = {
     bom: BomSection, yarn: YarnSection, operations: OperationsSection,
@@ -820,6 +914,73 @@ export default function StyleEditor() {
               {/* ---------- Left: style identity ---------- */}
               <section className="card card-pad style-panel">
                 <div>
+                  {/* Top of the left column, above the colour picker,
+                      and read-only.
+
+                      Paola, 5 Dec: the code fields belong to Novi, and the
+                      fields an operator fills in should read as a group
+                      apart from them. On the left they are out of the
+                      run of boxes altogether — the code and the colour
+                      tag are what identifies the garment, and the form
+                      beside them is what is being filled in. The rights model
+                      that would let Novi — and only Novi — type here does
+                      not exist yet: PDM has roles, not per-field
+                      permissions. Until it does the whole block is shut,
+                      which is the safe half of the decision. The parts
+                      that are derived from the season were never typeable.
+                  */}
+                  <div className="sku-block is-locked">
+                    <div className="group-label">SKU code</div>
+                    <div className="sku-parts">
+                      <div className="sku-part fixed">
+                        <span className="sku-val">{seasonRow?.cat_code || '\u2014'}</span>
+                        <span className="sku-cap">Cat</span>
+                      </div>
+                      <div className="sku-part fixed">
+                        <span className="sku-val">{seasonRow?.season_number ?? '\u2014'}</span>
+                        <span className="sku-cap">Season</span>
+                      </div>
+                      <div className="sku-part">
+                        <Combo value={form.content_code} onChange={field('content_code')}
+                          options={meta?.contentCodes || []} placeholder="C"
+                          disabled title={CODE_LOCK} />
+                        <span className="sku-cap">Content</span>
+                      </div>
+                      <div className="sku-part">
+                        <Combo value={form.gauge_code} onChange={field('gauge_code')}
+                          options={meta?.options?.gauge || []} placeholder="3"
+                          disabled title={CODE_LOCK} />
+                        <span className="sku-cap">Gauge</span>
+                      </div>
+                      <div className="sku-part fixed">
+                        <span className="sku-val">{seasonRow?.style_letter || '\u2014'}</span>
+                        {/* Their word for it is Style — the style
+                            letter, beside the style number. "Line" was
+                            the workbook’s. */}
+                        <span className="sku-cap">Style</span>
+                      </div>
+                      <div className="sku-part wide">
+                        <TextInput value={form.style_number} onChange={field('style_number')}
+                          placeholder="795" disabled title={CODE_LOCK} />
+                        <span className="sku-cap">Style #</span>
+                      </div>
+                    </div>
+                    {/* <div className="sku-result">
+                      {derivedSku
+                        ? <code>{form.sku_code || derivedSku}</code>
+                        : <span className="muted">Pick a season, content, gauge and style number</span>}
+                      {form.sku_code && derivedSku && form.sku_code !== derivedSku
+                        && <span className="sku-flag">overridden — the parts make {derivedSku}</span>}
+                    </div> */}
+                    {/* <Field label="Override" hint="Only when the code does not follow the parts">
+                      <TextInput value={form.sku_code} onChange={field('sku_code')}
+                        placeholder={derivedSku || 'e.g. K58C3W795'} />
+                    </Field> */}
+                  </div>
+
+                  {/* Where the garment sits, before what it is called. A
+                      collection typed here that does not exist is created on
+                      save, which is how a new season gets its first. */}
                   <div className="cw-pick">
                     {/* Picks what the pane below is showing: the garment's
                         own photo, or one colour's. Picking a colour also
@@ -964,73 +1125,53 @@ export default function StyleEditor() {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  {/* Where the garment sits, before what it is called. A
-                      collection typed here that does not exist is created on
-                      save, which is how a new season gets its first. */}
-                  <div className="editor-where editor-season">
-                    <Field label="Season">
-                      <Combo value={form.season} onChange={field('season')}
-                        options={meta?.seasons.map((x) => x.code) || []}
-                        placeholder="e.g. S27" />
-                    </Field>
-                  </div>
+                  {/* The name, first: it is what everybody calls the
+                      garment and what every other screen looks it up by,
+                      so it opens the form. The code that identifies it
+                      sits in the left column, beside the photograph.
 
-                  {/* The two collections on one row, 000 on the left and
-                      SY on the right, because they are the same question
-                      asked of two channels and the answer is usually the
-                      same. Read down the column they looked like two
-                      unrelated fields with the season between them.
+                      Plain "Style" while there is one name. The moment a
+                      second one opens below it, this one needs saying
+                      which warehouse it belongs to — the same pair as
+                      Collection-000 / Collection-SY, read the same way.
 
-                      Collection-000 is the `collection` column — the line
-                      sheet's filing, which is the 000 catalogue. Named for
-                      the channel here so it pairs with the one beside it;
-                      the column, the API and every other screen still say
-                      `collection`. */}
-                  <div className="editor-where">
-                    <Field label="Collection-000">
-                      <Combo value={form.collection} onChange={field('collection')}
-                        options={meta?.collections_by_season?.[form.season]
-                          || meta?.collections || []}
-                        placeholder="Pick or type new" />
-                    </Field>
-                    {/* The same garment is filed one way in the line sheet
-                        and can sit somewhere else on the store. Empty means
-                        nobody has said — not "the same as the one beside
-                        it", which is why it is not seeded from it.
+                      The repeat and TBD flags ride on the label's line
+                      rather than taking a row of their own: they are
+                      about this name, and a row above the field would be
+                      a second heading over it.
 
-                        Shut on a style that is not sold on SY: there is no
-                        store page for a garment that is not on the store.
-                        Locked rather than hidden, the way the SY prices
-                        are, so a name typed before the channel was ticked
-                        comes straight back when it is. */}
-                    <Field label="Collection-SY">
-                      <Combo value={form.collection_sy}
-                        onChange={field('collection_sy')}
-                        disabled={!sellsSy}
-                        title={sellsSy
-                          ? 'The collection this style sits in on the web store'
-                          : 'Not sold on SY \u2014 tick SY to set this'}
-                        options={meta?.collections_by_season?.[form.season]
-                          || meta?.collections || []}
-                        placeholder="Pick or type new" />
-                    </Field>
-                  </div>
-
-                  {/* The store writes for a shopper and the line sheet
-                      for a buyer, so the same garment can be listed under
-                      two names. Behind a tick box rather than an always
-                      open field: on nearly every style the two are the
-                      same, and an empty box inviting a second name is an
-                      invitation to create one that then has to be kept in
-                      step.
-
-                      Under the box rather than up on the label's line,
-                      and small: it is a switch that belongs to this field
-                      and to nothing else. It sits where the field it
-                      opens will appear, so the tick and the box it brings
-                      read as one movement down the column. At full size
-                      it read as a second question. */}
-                  <Field label="Style">
+                      The SY name is behind a tick box rather than an
+                      always open field — on nearly every style the two
+                      are the same, and an empty box inviting a second
+                      name is an invitation to create one that then has
+                      to be kept in step. The box sits UNDER the field,
+                      small, where the field it opens will appear, so the
+                      tick and the box it brings read as one movement
+                      down the column. */}
+                  <Field label={syNameOpen ? 'Style-000' : 'Style'}
+                    aside={(
+                      <div className="ed-flags">
+                        <span className={`ed-flag${
+                          linked === null ? ' is-waiting'
+                            : ranBefore.length ? ' is-repeat' : ' is-new'}`}
+                          title={linked === null
+                            ? 'Looking at the seasons this garment ran in'
+                            : ranBefore.length
+                              ? `Ran before, most recently in ${ranBefore[0].season}`
+                              : 'No earlier season for this garment'}>
+                          {linked === null ? '\u2014'
+                            : ranBefore.length
+                              ? `EXACT REPEAT \u00b7 ${ranBefore[0].season}`
+                              : 'NEW'}
+                        </span>
+                        {tbdNames.length > 0 && (
+                          <span className="ed-flag is-tbd"
+                            title={`Still to decide: ${tbdNames.join(', ')}`}>
+                            TBD
+                          </span>
+                        )}
+                      </div>
+                    )}>
                     {/* Upper-cased as it is typed, like the colourway names and
                         the Matrix page's add-a-style box. Style names are the
                         key sales data is matched on, so one typed in lower case
@@ -1065,57 +1206,60 @@ export default function StyleEditor() {
                           { style_name_sy: e.target.value.toUpperCase() })} />
                     </Field>
                   )}
+
+                  <div className="editor-where editor-season">
+                    <Field label="Season">
+                      <Combo value={form.season} onChange={field('season')}
+                        options={meta?.seasons.map((x) => x.code) || []}
+                        placeholder="e.g. S27" />
+                    </Field>
+                  </div>
+
+                  {/* The two collections on one row, 000 on the left and
+                      SY on the right, because they are the same question
+                      asked of two channels and the answer is usually the
+                      same. Read down the column they looked like two
+                      unrelated fields with the season between them.
+
+                      Collection-000 is the `collection` column — the line
+                      sheet's filing, which is the 000 catalogue. Named for
+                      the channel here so it pairs with the one beside it;
+                      the column, the API and every other screen still say
+                      `collection`. */}
+                  <div className="editor-where">
+                    <Field label="Collection-000">
+                      <Combo value={form.collection} onChange={field('collection')}
+                        options={whsCollections}
+                        tagOf={() => WHS_TAG}
+                        placeholder="Pick or type new" />
+                    </Field>
+                    {/* The same garment is filed one way in the line sheet
+                        and can sit somewhere else on the store. Empty means
+                        nobody has said — not "the same as the one beside
+                        it", which is why it is not seeded from it.
+
+                        Shut on a style that is not sold on SY: there is no
+                        store page for a garment that is not on the store.
+                        Locked rather than hidden, the way the SY prices
+                        are, so a name typed before the channel was ticked
+                        comes straight back when it is. */}
+                    <Field label="Collection-SY">
+                      <Combo value={form.collection_sy}
+                        onChange={field('collection_sy')}
+                        disabled={!sellsSy}
+                        title={sellsSy
+                          ? 'The collection this style sits in on the web store'
+                          : 'Not sold on SY \u2014 tick SY to set this'}
+                        options={syCollections}
+                        tagOf={() => SY_TAG}
+                        placeholder="Pick or type new" />
+                    </Field>
+                  </div>
+
                   {/* <Field label="Color" hint="First colorway — add more in the BOM section below">
                     <Combo value={primaryColor} onChange={setPrimaryColor}
                       options={meta?.colorNames || []} placeholder="e.g. BEAUJOLAIS" />
                   </Field> */}
-                  <div className="sku-block">
-                    <div className="group-label">SKU code</div>
-                    <div className="sku-parts">
-                      <div className="sku-part fixed">
-                        <span className="sku-val">{seasonRow?.cat_code || '\u2014'}</span>
-                        <span className="sku-cap">Cat</span>
-                      </div>
-                      <div className="sku-part fixed">
-                        <span className="sku-val">{seasonRow?.season_number ?? '\u2014'}</span>
-                        <span className="sku-cap">Season</span>
-                      </div>
-                      <div className="sku-part">
-                        <Combo value={form.content_code} onChange={field('content_code')}
-                          options={meta?.contentCodes || []} placeholder="C" />
-                        <span className="sku-cap">Content</span>
-                      </div>
-                      <div className="sku-part">
-                        <Combo value={form.gauge_code} onChange={field('gauge_code')}
-                          options={meta?.options?.gauge || []} placeholder="3" />
-                        <span className="sku-cap">Gauge</span>
-                      </div>
-                      <div className="sku-part fixed">
-                        <span className="sku-val">{seasonRow?.style_letter || '\u2014'}</span>
-                        {/* Their word for it is Style — the style
-                            letter, beside the style number. "Line" was
-                            the workbook’s. */}
-                        <span className="sku-cap">Style</span>
-                      </div>
-                      <div className="sku-part wide">
-                        <TextInput value={form.style_number} onChange={field('style_number')}
-                          placeholder="795" />
-                        <span className="sku-cap">Style #</span>
-                      </div>
-                    </div>
-                    {/* <div className="sku-result">
-                      {derivedSku
-                        ? <code>{form.sku_code || derivedSku}</code>
-                        : <span className="muted">Pick a season, content, gauge and style number</span>}
-                      {form.sku_code && derivedSku && form.sku_code !== derivedSku
-                        && <span className="sku-flag">overridden — the parts make {derivedSku}</span>}
-                    </div> */}
-                    {/* <Field label="Override" hint="Only when the code does not follow the parts">
-                      <TextInput value={form.sku_code} onChange={field('sku_code')}
-                        placeholder={derivedSku || 'e.g. K58C3W795'} />
-                    </Field> */}
-                  </div>
-
                   {/* <div>
                     <div className="group-label">Sizes</div>
                     <div className="checks-row">
@@ -1135,9 +1279,9 @@ export default function StyleEditor() {
                           every Matrix number, and this is where that fact is
                           set. */}
                       <CheckBox label="SY" tone="sy" checked={form.sell_sy}
-                        onChange={(v) => setChannel(v, form.sell_000)} />
+                        onChange={(v) => askChannel('sy', v)} />
                       <CheckBox label="000" tone="whs" checked={form.sell_000}
-                        onChange={(v) => setChannel(form.sell_sy, v)} />
+                        onChange={(v) => askChannel('000', v)} />
                       {/* What the two boxes add up to, beside them rather
                           than in a field of its own below.
 
@@ -1155,15 +1299,18 @@ export default function StyleEditor() {
                           rather than read from the stored column, so it
                           always matches the boxes on screen. */}
                       <output className="chan-readout" aria-live="polite"
-                        title="What the two boxes above add up to — the value
- the IM and every sheet read">
+                        title="What the two boxes beside it add up to — the
+ value the IM and every sheet read">
                         {channelOf(form.sell_sy, form.sell_000) || 'Not set'}
                       </output>
-                    </div>
-                    <div className="chan-row">
-                      <Field label="Finishing">
+                      {/* On the row with the warehouse boxes, not under
+                          them. Where a garment is finished and which
+                          warehouse it goes to are decided in one breath,
+                          and on two rows they read as two subjects. */}
+                      <label className="chan-finish">
+                        <span className="chan-finish-word">Finishing</span>
                         <select className="input" value={form.finishing_location || ''}
-                          onChange={(e) => update({ finishing_location: e.target.value })}>
+                          onChange={(e) => askFinishing(e.target.value)}>
                           <option value="">Not set</option>
                           {/* What the letters stand for, not a gloss on
                               them: FAH is finishing AT HOME — homeworkers
@@ -1173,11 +1320,12 @@ export default function StyleEditor() {
                           <option value="FAH">FAH — finishing at home</option>
                           <option value="BOTH">BOTH</option>
                         </select>
-                      </Field>
+                      </label>
                     </div>
                   </div>
 
                   <PastSeasons styleId={id ? Number(id) : null} styleName={form.name}
+                    onRows={setLinked}
                     onToast={showToast}
                     onOpen={(other) => navigate(`/edit/${other}`)} />
 
@@ -1243,6 +1391,19 @@ export default function StyleEditor() {
         busy={saving}
         onConfirm={() => { const to = confirmDiscard; setConfirmDiscard(false); navigate(to); }}
         onCancel={() => setConfirmDiscard(false)}
+      />
+
+      {/* Warehouse and finishing both ask before they change anything.
+          Nothing is written until the answer comes back, so Cancel leaves
+          the boxes exactly as they were without having to put them back. */}
+      <ConfirmDialog
+        open={!!whsAsk}
+        title={whsAsk?.title || ''}
+        message={whsAsk?.message || ''}
+        confirmLabel={whsAsk?.confirmLabel || 'Yes, continue'}
+        cancelLabel="Leave it"
+        onConfirm={applyWhs}
+        onCancel={() => setAskWhs(null)}
       />
 
       <ConfirmDialog

@@ -417,6 +417,52 @@ both: the bands, the highlights, the pens, the yarn and weight badges.
 
 ---
 
+## 5b. The style editor
+
+**The style name opens the form.** It is what everybody calls the
+garment and what every other screen looks it up by.
+
+**The SKU code is top of the left column, above the colour tag, and
+nobody can type in it.** The code and the colour tag are what identify
+the garment; the form beside them is what is being filled in. Content,
+Gauge and Style # are Novi's, and until the app can tell Novi's account
+from anybody else's the block is shut for everyone. The code still shows
+on every style.
+
+**Two flags, on the Style label's line.** **EXACT REPEAT · F25** means
+the garment ran before, and names the most recent season it ran in;
+**NEW** means it did not. A season linked *forward* does not count —
+something that has not run yet is not a repeat of anything, which is the
+rule Matrix Master uses too. **TBD** appears beside them when the style
+name or any colour is still undecided; hover it to see which.
+
+**Warehouse and Finishing are one group.** SY, 000, what they add up to,
+and where the garment is finished. Clicking any of them asks first:
+nothing is written until you answer, so *Leave it* leaves the boxes
+exactly as they were. The warehouse prompt says what it will do to the
+colours, because they follow the style.
+
+**One name or two.** Tick **Different SY name** and the box above becomes
+**Style-000**, with **Style-SY** under it — the same pair as
+Collection-000 and Collection-SY. Untick it and it goes back to plain
+**Style**.
+
+**The two collection lists are separate.** Collection-000 offers the line
+sheet's own collections, tagged **O-**; Collection-SY offers the names
+already used on the store, tagged **SY-**. They used to share one list,
+which buried a store name like BLOSSOM among SPRING 1 and SPRING 2. The
+store has no collection table of its own, so a name becomes an option the
+moment somebody uses it — type it in the first time.
+
+Both lists lead with the season's yarn: **grassy** first in a fall
+season, **cotton** first in a spring one, and **mercer** always last.
+Everything else keeps the order the sheet files it in.
+
+**Linked seasons fold at three.** A garment that ran six seasons shows
+three and a line saying how many more; click it to see them all.
+
+---
+
 ## 6. What lives somewhere else
 
 - **Colour work** — the Color Board, its own app at

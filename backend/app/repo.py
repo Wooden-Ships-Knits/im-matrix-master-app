@@ -2366,6 +2366,35 @@ def _collections_by_season(cur) -> dict:
     return out
 
 
+def _sy_collections_by_season(cur) -> dict:
+    """{season code: [collection names used on the store]}.
+
+    The store files a garment under a name a shopper reads — Blossom,
+    Americana — where the line sheet files it under an internal one,
+    Spring 1. Paola, 5 Dec: offering both in one dropdown hides the
+    store's names inside the internal headers, so the two fields are
+    given their own lists.
+
+    Read off the styles rather than from a table of its own: there is no
+    collections table for the store side, and `collection_sy` is free
+    text. A name becomes an option the moment somebody uses it, which is
+    the same way the first collection of a new season appears.
+    """
+    cur.execute("""
+        SELECT DISTINCT se.code, s.collection_sy AS name
+          FROM styles s
+          JOIN seasons se ON se.id = s.season_id
+         WHERE s.collection_sy IS NOT NULL AND s.collection_sy <> ''
+         ORDER BY se.code, s.collection_sy
+    """)
+    out: dict = {}
+    for row in cur.fetchall():
+        code = row["code"] if isinstance(row, dict) else row[0]
+        name = row["name"] if isinstance(row, dict) else row[1]
+        out.setdefault(code, []).append(name)
+    return out
+
+
 def meta() -> dict:
     """Every dropdown the editor needs, in one call (backend.md §5)."""
     with pool.connection() as conn:
@@ -2430,6 +2459,7 @@ def meta() -> dict:
                 # season can offer only that season's blocks rather than all
                 # 31 names at once.
                 "collections_by_season": _collections_by_season(cur),
+                "collections_sy_by_season": _sy_collections_by_season(cur),
                 "subGroups": lists["sub_group"],
                 "yarns": col("SELECT DISTINCT name AS v FROM yarn_colors ORDER BY v"),
                 # YCA, YST, YAC, YTX, YP — the code every yarn colour name

@@ -444,6 +444,102 @@ Both halves were mutation-tested on their own.
 Checked in the browser against live styles 295 (000 ONLY, one colour —
 four options, no SY-AV) and 296 (BOTH, five colours — all five).
 
+**Eight of Paola's 5 Dec list, in the editor and the collection
+dropdowns.** The notes were read back point by point and these were the
+ones that needed no further decision.
+
+*The panel was re-ordered.* The style name opens the form — it is what
+everybody calls the garment — and the SKU code moved again, to the head
+of the LEFT column above the colour-tag dropdown. The code and the
+colour tag identify the garment; the form beside them is what is being
+filled in. The repeat and TBD flags came off their own row and ride on
+the Style label's line through `Field`'s `aside`, which already existed
+for exactly this: a row above the field would have been a second heading
+over it. The SY-name switch stays UNDER the box, where the field it
+opens appears.
+
+*The code block shut.* "Sensitive technical details will be
+credential-restricted so that only Novi can type there." The rights are
+not built, and cannot be — PDM has roles, not
+per-field permissions. So the block is read-only for everybody, which is
+the safe half of the decision and the half that can be built today. One
+sentence, `CODE_LOCK`, sits on all three fields so they cannot drift
+into giving different reasons.
+
+*Warehouse and finishing became one row, and both ask first.* Finishing
+had its own grid under the boxes, which read as a second subject. It now
+sits in `.checks-row` with them. Every one of the five controls goes
+through `askChannel` / `askFinishing`: the click only records what was
+asked for, and nothing is written until the prompt is answered — so
+Cancel has nothing to undo. The warehouse prompt says the colourways
+follow, because `cascadeChannel` moves them and the sheet is where that
+would otherwise be discovered.
+
+*Style becomes Style-000 when a second name opens.* Paola asked for the
+pair rather than a new field: with one name the label is plain **Style**,
+and the moment **Different SY name** is ticked it becomes Style-000 over
+Style-SY — the same shape as Collection-000 / Collection-SY.
+
+*The repeat and TBD flags came to the editor.* Worked out from the rows
+PastSeasons already fetches, handed up rather than fetched a second time:
+two fetches could disagree, and the flag disagreeing with the list under
+it is the one thing neither may do. A repeat is an **earlier** season,
+not merely a linked one — the same rule `last_season` uses on the card.
+Checked against the server's own SQL on styles 44 (F25) and 296 (S26):
+both agree.
+
+*Linked seasons fold at three.* Style 44 runs in ten seasons; nine rows
+pushed everything under them off the screen.
+
+*The collection dropdowns split in two.* They shared one list, so the
+store's names — BLOSSOM, AMERICANA — sat among SPRING 1 and SPRING 2
+with nothing to tell them apart. Collection-000 now offers the line
+sheet's own collections tagged **O-**, Collection-SY the store's tagged
+**SY-**. There is no collections table for the store side, so
+`_sy_collections_by_season` reads the names off the styles that use them:
+a name becomes an option the moment somebody types it, the same way a new
+season's first collection appears. The tag is drawn beside the option and
+never joins the value — picking "O-FALL" would file the style under a
+collection that does not exist, and a mutant that did exactly that is
+caught.
+
+*And both lists lead with the season's yarn.* `orderCollections` lifts
+grassy in a fall season, cotton in a spring one, and sinks mercer in
+either — mercer first, so a hypothetical MERCER GRASSY sinks rather than
+leads. Nothing else is re-sorted: `sort` is stable by specification, so
+the sheet's own filing order comes through.
+
+**And then the frame.** `.page` caps every screen at 1440px, which suits
+a list; the editor is three columns of content and at 1440 a 2200px
+screen was a third empty on either side, with the form column running at
+357px — which is why finishing would not fit beside the warehouse boxes.
+From 1500px up the editor's cap is 1840 and the tiles column stops
+taking half the frame: nine tiles want about 600px, the style card can
+use the rest. The form column goes 357 → 782 at 2200, and finishing sits
+on the warehouse row after all.
+
+The rule above 2300px gave the style card 700px — *less* than it now has
+at 2200, so the picker fell back onto a second line as the screen got
+wider. Its minimum is 1100 now, and the card never shrinks as the screen
+grows. Measured at 1366, 1500, 1800, 2200 and 2560.
+
+**The locked code block shrank to a third of its height, and to one
+row.** 138px to 83. A field nobody can click into needs no room to be
+clicked into: the six segments are drawn at the height of the CAT and
+SEASON chips, which were always read rather than filled in.
+
+The wrap took two goes. Style # is `flex: 1 1 auto` so a live row fills
+its card, and that is what pushed the other five down; pinning it to a
+fixed width fixed the wide screens and left the narrow ones wrapping.
+The answer is that six form fields cannot be squeezed but six chips can:
+locked, the row is `nowrap` and every segment is `flex: 1 1 0`, so they
+shrink together instead of one dropping below the rest. One row from
+1280px up, measured, with nothing spilling.
+
+The six captions are what the row spends its width on, so the photo
+column went 280 → 300: at 280 CONTENT lost its last letter. The twenty
+pixels come off a form column that has them to spare.
+
 **`data-style-id` went onto the price card and the AV group.** It is what
 `?style=` scrolls to, and only `SheetCard` had it — so picking SY-AV
 opened the right sheet and left you to find the style yourself. Checked on
@@ -461,7 +557,7 @@ switch are all as they were.
 
 ### Tests
 
-**1,709 assertions, all passing.** 268 mutants, 268 caught. Mutants are
+**1,772 assertions, all passing.** 299 mutants, 299 caught. Mutants are
 reverted from an in-memory copy of the file, never from git.
 
 Three things the runs turned up that the assertions had not:

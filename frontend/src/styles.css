@@ -722,7 +722,11 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 /* minmax(0, 1fr), not 1fr: a bare 1fr still refuses to go below the
    content's minimum, so the form column used to force the whole panel wider
    than its card and the overflow painted under the next card over. */
-.style-panel { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 22px; }
+/* 300, not 280: the code row above the photo holds six segments and
+   their captions, and at 280 "CONTENT" lost its last letter. The twenty
+   pixels come off a form column that has them to spare at every width
+   the panel is two columns at all. */
+.style-panel { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 22px; }
 @media (max-width: 680px) { .style-panel { grid-template-columns: 1fr; } }
 
 .style-photo {
@@ -1099,8 +1103,6 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 .wt-head, .wt-row { min-width: 700px; }
 
 /* Channel + finishing, beside the Warehouse checkboxes */
-.chan-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
-@media (max-width: 560px) { .chan-row { grid-template-columns: 1fr; } }
 
 /* ================= Colourway preview =================
    Which colour the panel is showing, and what it is made of. The dots are
@@ -5613,17 +5615,34 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
    sits in space that was empty. Only on the Costing tab. */
 .editor-side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 
-/* A wide monitor: the section goes beside the style card and the tiles
-   rather than under them. Capped at 1440px the editor left two empty bands
-   either side on a 2560px screen, and the costing breakdown started below
-   the fold. Here the three sit side by side at about the widths they had —
-   the style card and the tiles column near 700 and 600, the section the
-   rest — and the tiles stay put whichever section is open. */
+/* A wide-ish monitor — anything from about 1500px — gets a wider frame.
+   `.page` caps every screen at 1440px, which suits a list; the editor is
+   three columns of content and at 1440 it left a third of a 2200px screen
+   empty on either side while the form column ran at 357px. The cap is
+   lifted to 1840 and the tiles column stops taking half the frame: the
+   nine tiles need about 600px and the style card can use the rest. Below
+   1500 nothing here applies and the editor is exactly as it was.
+
+   The photo column widens with it, so the six SKU segments sit on one
+   row instead of wrapping four and two. */
+@media (min-width: 1500px) {
+  .page.page-editor { max-width: 1840px; }
+  .editor-grid { grid-template-columns: minmax(0, 1fr) minmax(460px, 0.52fr); }
+}
+
+/* A very wide monitor: the section goes beside the style card and the
+   tiles rather than under them, and the tiles stay put whichever section
+   is open.
+
+   The style card holds at least 1100px here — what it already has at
+   2200 under the rule above. At its old 700 it SHRANK as the screen got
+   wider, which put the finishing picker back onto a second line at 2560
+   after it had fitted at 2200. */
 @media (min-width: 2300px) {
   .page.page-editor { max-width: none; }
   .editor-layout {
     display: grid; gap: 22px; align-items: start;
-    grid-template-columns: minmax(700px, 0.6fr) minmax(580px, 0.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(1100px, 0.6fr) minmax(580px, 0.5fr) minmax(0, 1fr);
   }
   .editor-layout > .editor-grid { display: contents; }
   .editor-layout > .section-card { margin-top: 0; }
@@ -5701,3 +5720,83 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
 .sp-bar span { flex: 1; min-width: 240px; }
 .sp-bar-bad { background: var(--danger-soft); border-bottom-color: #EAD4D1; }
 .sp-bar .btn, .sp-bar .btn-ghost { padding: 5px 12px; font-size: 0.88rem; }
+
+/* Finishing sits on the warehouse row, not under it: where a garment is
+   finished and which warehouse it goes to are one decision, and on two
+   rows they read as two subjects. The word is a label on the row rather
+   than a field heading, so it does not compete with WAREHOUSE above. */
+.chan-finish { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.chan-finish-word {
+  font-size: 0.82rem; font-weight: 800; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--muted); white-space: nowrap;
+}
+.chan-finish select.input { min-width: 0; }
+@media (max-width: 560px) { .chan-finish { width: 100%; } }
+
+/* The SKU parts are Novi's. Shut until there are accounts that can tell
+   Novi from anybody else — shown, because the code is worth reading on
+   every style, but not typeable. Quieter than a live field so the block
+   does not look like something waiting to be filled in.
+
+   And small. A locked field needs no room to be clicked into or typed
+   in: at the full 44px of a form box, six segments and their captions
+   took the top fifth of the panel to say ten characters. Everything is
+   on the same scale as the dark CAT and SEASON chips, which were always
+   read rather than filled in. */
+.sku-block.is-locked .input,
+.sku-block.is-locked .combo input {
+  background: var(--inset); color: var(--muted); cursor: not-allowed;
+}
+.sku-block.is-locked .group-label { margin-bottom: 5px; }
+/* One row, at every width. A live block wraps because six form fields
+   cannot be squeezed; six chips can, so they share the row out between
+   them and shrink together rather than one of them dropping below the
+   others. Style # on a line of its own read as a second question. */
+.sku-block.is-locked .sku-parts { gap: 4px; padding: 6px; flex-wrap: nowrap; }
+.sku-block.is-locked .sku-part,
+.sku-block.is-locked .sku-part.wide,
+.sku-block.is-locked .sku-part:not(.fixed):not(.wide) {
+  flex: 1 1 0; width: auto; min-width: 0; gap: 3px;
+}
+.sku-block.is-locked .sku-val,
+.sku-block.is-locked .input {
+  height: 29px; min-height: 29px; min-width: 0; width: 100%;
+  padding: 0 4px; font-size: 0.84rem;
+}
+/* The captions are what the row is really spending its width on, so
+   they are allowed to be narrower than the word and to sit tight. At
+   this size they are read as a group — the order never changes — and
+   the full word is on each chip's own tooltip. */
+.sku-block.is-locked .sku-cap {
+  font-size: 0.54rem; letter-spacing: 0; min-width: 0;
+  overflow: hidden; text-overflow: clip; white-space: nowrap;
+}
+
+/* The repeat and TBD flags, at the head of the editor's form column.
+   The same two words the Matrix card carries, in the same colours, so
+   the two screens cannot be read as saying different things. */
+.ed-flags { display: flex; gap: 8px; flex-wrap: wrap; }
+.ed-flag {
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em;
+}
+.ed-flag.is-repeat { background: #E3EEF9; color: #23527C; }
+.ed-flag.is-new { background: var(--inset); color: var(--muted); }
+.ed-flag.is-waiting { background: var(--inset); color: var(--border); }
+.ed-flag.is-tbd { background: #FFF3CD; color: #7A5B00; }
+
+/* Folded season list. A link, not a button with a box: it reveals what
+   is already on the page rather than doing anything to the style. */
+.past-more {
+  align-self: flex-start; background: none; border: 0; padding: 4px 0;
+  color: var(--muted); font-size: 0.82rem; font-weight: 700; cursor: pointer;
+}
+.past-more:hover { color: var(--text); text-decoration: underline; }
+
+/* Which list an option came from — O- for warehouse zero, SY- for the
+   store. A tag on the row, never part of the name that gets stored. */
+.combo-tag {
+  display: inline-block; min-width: 2.1em; margin-right: 8px;
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em;
+  color: var(--muted);
+}

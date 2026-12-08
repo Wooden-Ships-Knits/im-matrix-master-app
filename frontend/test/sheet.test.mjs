@@ -1354,12 +1354,18 @@ is(/^pillow==/m.test(pfReq), true, 'Pillow is pinned in the image');
 // 177px at 1100 (measured with a headless-Chrome harness on the real
 // stylesheet). Grid tracks refuse to shrink below their content unless told.
 console.log('\n-- the editor fits --');
-is(/\.style-panel \{ display: grid; grid-template-columns: 280px minmax\(0, 1fr\)/.test(css),
+is(/\.style-panel \{ display: grid; grid-template-columns: 300px minmax\(0, 1fr\)/.test(css),
    true, 'the form column is allowed to shrink below its content');
 is(/\.editor-grid > \* \{ min-width: 0; \}/.test(css), true,
    'and so are the editor\u2019s two cards');
-is(/\.chan-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/.test(css),
-   true, 'the channel pair shrinks instead of spilling');
+// The pair became one row on 8 Dec: finishing joined the warehouse
+// boxes instead of sitting in a grid under them. Same danger, new
+// element — a select that will not shrink pushes the column open.
+is(/\.chan-finish \{[^}]*min-width: 0;/.test(css), true,
+   'the finishing control shrinks instead of spilling');
+is(/\.chan-finish select\.input \{ min-width: 0; \}/.test(css), true,
+   'and so does the select inside it');
+is(/\.chan-row/.test(css), false, 'with the old two-column grid gone');
 is(/@media \(max-width: 1200px\) \{ \.editor-grid \{ grid-template-columns: 1fr; \} \}/.test(css),
    true, 'one column below 1200 — the 1020-1200 band was the broken zone');
 // The SKU row wraps whenever it is tight, not only under one breakpoint.
@@ -2090,8 +2096,15 @@ is(/<CheckBox small className="field-switch"\n\s*label="Different SY name"/
 // it sits where that field appears. Moved there 7 Dec 2026.
 is(/placeholder="e\.g\. MAUI CHUNKY CREW COTTON"[\s\S]{0,200}?<CheckBox small className="field-switch"/
    .test(snEd), true, 'below the box it belongs to');
-is(/<Field label="Style">/.test(snEd), true,
-   'and the label carries nothing beside it');
+// The label's line carries the flags and nothing else. The switch has
+// to stay off it: a label with both would be the question and an answer
+// about a different question on one line.
+is(/<Field label=\{syNameOpen \? 'Style-000' : 'Style'\}\n\s*aside=\{\(\n\s*<div className="ed-flags">/
+   .test(snEd), true, 'the label carries the flags beside it');
+const snAside = cut(snEd, 'aside={(', 'placeholder="e.g. MAUI CHUNKY CREW COTTON"');
+is(/<\/div>\n\s*\)\}>/.test(snAside), true,
+   'and the flags are the whole of it');
+is(/field-switch/.test(snAside), false, 'with the SY switch not in it');
 // A `.check` is a <label>. As a child of the column it would stretch,
 // making the whole empty strip beside it a click target.
 is(/\.field-switch \{[^}]*align-self: flex-start/.test(css), true,
@@ -2189,7 +2202,8 @@ is(/<Field label="Collection-000">/.test(csEd), true,
    'and calls the line sheet\u2019s one Collection-000');
 is(/<Field label="Collection">/.test(csEd), false,
    'with the bare name gone, so the pair reads as a pair');
-const csPair = cut(csEd, '<div className="editor-where">', '<Field label="Style">');
+const csPair = cut(csEd, '<div className="editor-where">',
+                   '{/* <Field label="Color" hint=');
 is(/Collection-000[\s\S]*Collection-SY/.test(csPair), true,
    'both in one row of their own, 000 first');
 const csSeason = cut(csEd, '<div className="editor-where editor-season">',
@@ -2218,7 +2232,8 @@ is(/<PriceInput value=\{form\.retail_price\} disabled=\{!sellsSy\}/.test(
 // cut() looks for the end marker from the START of the file, so it has
 // to be a string that appears nowhere earlier — "</Field>" appears
 // dozens of times above this one.
-const csField = cut(csEd, '<Field label="Collection-SY">', '<Field label="Style"');
+const csField = cut(csEd, '<Field label="Collection-SY">',
+                    '{/* <Field label="Color" hint=');
 is(/\bhint=/.test(csField), false, 'with no explaining line under the label');
 is(/title=\{sellsSy/.test(csField), true, 'the reason is in a title');
 // Empty is "nobody has said", not "the same as the one beside it" —
@@ -2243,7 +2258,8 @@ is(/down_revision = "0033_colorway_photo"/.test(csMig), true,
 is(/DROP COLUMN collection_sy/.test(csMig), true, 'and it can be undone');
 // The picker had no locked state at all before this.
 const csUi = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
-is(/disabled = false, title \}\) \{/.test(csUi), true, 'Combo can be locked');
+is(/disabled = false, title, tagOf = null \}\) \{/.test(csUi), true,
+   'Combo can be locked');
 is(/\{open && !disabled && \(/.test(csUi), true,
    'and a locked one does not drop its list open');
 is(/placeholder=\{disabled \? '' : placeholder\}/.test(csUi), true,
@@ -6106,6 +6122,193 @@ is(/const sellsOnAv = \(which\) => \(saved\.colorways \|\| \[\]\)\.some\(/.test(
 is(/\{sheetsOffered\.map\(\(m\) => \(/.test(avEd), true,
    'the menu draws what is offered');
 is(/\{MATRIX_SHEETS\.map\(/.test(avEd), false, 'and nothing wider');
+
+console.log('\n-- the 5 Dec review, the editor half --');
+// Paola's list, 5 Dec 2026. Six changes to the style editor and two to
+// the collection dropdowns.
+const rvEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const rvPast = fs.readFileSync('frontend/src/sections/PastSeasons.jsx', 'utf8');
+const rvUi = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+const rvCol = await import('../src/collections.js');
+
+// -- 4. one name or two, and the pair says which warehouse --
+is(/<Field label=\{syNameOpen \? 'Style-000' : 'Style'\}/.test(rvEd), true,
+   'the Style box becomes Style-000 when a second name opens');
+is(/<Field label="Style-SY">/.test(rvEd), true, 'and the second one is Style-SY');
+// Only when there are two. A lone field saying Style-000 would be asking
+// a question — which warehouse? — that has no second answer.
+is(/\{syNameOpen && \(\n\s*<Field label="Style-SY">/.test(rvEd), true,
+   'the second field is what makes the first one a pair');
+
+// -- 1. finishing joins the warehouse boxes --
+const rvRow = cut(rvEd, '<div className="group-label">Warehouse</div>',
+                  '<PastSeasons');
+is(/<div className="checks-row">[\s\S]*<label className="chan-finish">/.test(rvRow),
+   true, 'finishing sits inside the warehouse row');
+is(/<\/output>[\s\S]{0,400}?<label className="chan-finish">/.test(rvRow), true,
+   'after the two boxes and their sum, not before them');
+is(/chan-row/.test(rvEd), false, 'and the row it used to sit under is gone');
+
+// -- 2. both ask before they change anything --
+is(/onChange=\{\(v\) => askChannel\('sy', v\)\}/.test(rvEd), true,
+   'the SY box asks first');
+is(/onChange=\{\(v\) => askChannel\('000', v\)\}/.test(rvEd), true,
+   'so does 000');
+is(/onChange=\{\(e\) => askFinishing\(e\.target\.value\)\}/.test(rvEd), true,
+   'and so does finishing');
+// The whole point: nothing is written on the click. If the boxes still
+// called setChannel the prompt would be decoration over a done deed.
+const rvAsk = cut(rvEd, 'const askChannel =', 'const sectionProps =');
+is(/setAskWhs\(\{ kind: which, want \}\)/.test(rvAsk), true,
+   'the click only remembers what was asked for');
+is(/<CheckBox label="SY"[\s\S]{0,200}setChannel\(/.test(rvEd), false,
+   'nothing is set until the answer comes back');
+is(/if \(askWhs\.kind === 'finishing'\) update\(\{ finishing_location: askWhs\.want \}\);/
+   .test(rvAsk), true, 'and the answer is what writes it');
+is(/onCancel=\{\(\) => setAskWhs\(null\)\}/.test(rvEd), true,
+   'Leave it puts nothing back, because nothing moved');
+
+// -- 3. the code block is Novi's, and shut --
+// Moved again on 8 Dec, to the head of the LEFT column: the code and
+// the colour tag are what identify the garment, and the form beside
+// them is what is being filled in. Order inside the panel is what is
+// pinned — the panel opens on the code, then the colour picker.
+const rvLeft = cut(rvEd, '<section className="card card-pad style-panel">',
+                   '{/* Above the picture it is about');
+is(rvLeft.indexOf('<div className="sku-block is-locked">')
+   < rvLeft.indexOf('<div className="cw-pick">'), true,
+   'the SKU block opens the left column, above the colour tag');
+is(rvLeft.includes('<div className="sku-block is-locked">'), true,
+   'and it is in that column at all');
+// Not left behind in the form as well: two copies of one code block
+// could show two different codes on one screen.
+is((rvEd.match(/<div className="sku-block is-locked">/g) || []).length, 1,
+   'exactly one of it');
+// The name opens the form column, before the season and the collections.
+is(rvEd.indexOf("<Field label={syNameOpen ? 'Style-000' : 'Style'}")
+   < rvEd.indexOf('<Field label="Season">'), true,
+   'and the style name is the first thing in the form');
+const rvSku = cut(rvEd, '<div className="sku-block is-locked">', '<Field label="Season">');
+is((rvSku.match(/disabled title=\{CODE_LOCK\}/g) || []).length, 3,
+   'all three typeable parts are shut, with the same reason on each');
+is(/const CODE_LOCK = 'Only Novi sets the code\./.test(rvEd), true,
+   'and the reason is written once');
+// Shown, not hidden: the code is worth reading on every style.
+is(/\.sku-block\.is-locked \.input/.test(css), true, 'drawn as a locked field');
+
+// -- the frame is bigger than a list's --
+// .page caps every screen at 1440, which suits a list. The editor is
+// three columns of content: at 1440 a 2200px screen was a third empty
+// either side and the form column ran at 357px.
+is(/@media \(min-width: 1500px\) \{\n\s*\.page\.page-editor \{ max-width: 1840px; \}/
+   .test(css), true, 'the editor frame opens up from 1500px');
+is(/\.editor-grid \{ grid-template-columns: minmax\(0, 1fr\) minmax\(460px, 0\.52fr\); \}/
+   .test(css), true, 'and the tiles stop taking half of it');
+// The three-column rule above 2300 used to give the style card 700px —
+// LESS than it gets at 2200 under the rule above, which put the
+// finishing picker back onto a second line as the screen got wider.
+is(/grid-template-columns: minmax\(1100px, 0\.6fr\) minmax\(580px, 0\.5fr\) minmax\(0, 1fr\);/
+   .test(css), true, 'and the card never shrinks as the screen grows');
+// Small, because it is read and not filled in. A locked field needs no
+// room to be clicked into.
+is(/\.sku-block\.is-locked \.sku-val,\n\.sku-block\.is-locked \.input \{\n\s*height: 29px;/
+   .test(css), true, 'the locked code is drawn at chip height, not field height');
+// One row at every width. Six form fields cannot be squeezed; six chips
+// can, so they shrink together rather than one dropping below the rest
+// — Style # on a line of its own read as a second question.
+is(/\.sku-block\.is-locked \.sku-parts \{[^}]*flex-wrap: nowrap;/.test(css), true,
+   'and never wraps');
+is(/\.sku-block\.is-locked \.sku-part\.wide,[\s\S]{0,160}?flex: 1 1 0;/.test(css), true,
+   'with Style # taking its share and no more');
+// The six captions are what the row spends its width on, so the column
+// is 300 rather than 280: at 280 CONTENT lost its last letter.
+is(/300, not 280: the code row above the photo/.test(css), true,
+   'which is why the photo column grew twenty pixels');
+
+// -- 5. the two flags the card carries --
+is(/import \{ isTbd \} from '\.\.\/tbd\.js';/.test(rvEd), true,
+   'TBD is read by the one test every screen uses');
+const rvFlag = cut(rvEd, 'const myNumber = seasonRow?.season_number;',
+                   'const sectionProps =');
+// The card reads last_season, which counts only EARLIER seasons: a style
+// linked forward has not run yet. The editor must agree with it.
+is(/r\.season_number < myNumber/.test(rvFlag), true,
+   'a repeat is an earlier season, not merely a linked one');
+is(/isTbd\(form\.name\)/.test(rvFlag), true, 'a provisional style name counts as TBD');
+is(/\(form\.colorways \|\| \[\]\)\.filter\(\(cw\) => isTbd\(cw\.name\)\)/.test(rvFlag),
+   true, 'and so does any colour nobody has settled');
+is(/EXACT REPEAT \\u00b7 \$\{ranBefore\[0\]\.season\}/.test(rvEd), true,
+   'the flag names the season it ran in');
+is(/ranBefore\.length \? ' is-repeat' : ' is-new'/.test(rvEd), true,
+   'and says NEW when there is none');
+// Rows arrive newest first (related_styles orders season_number DESC),
+// so the first earlier one is the most recent earlier one.
+const rvRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+is(/ORDER BY se\.season_number DESC NULLS LAST/
+   .test(cut(rvRepo, 'def related_styles', 'def link_styles')), true,
+   'which only works because the server sends them newest first');
+
+// -- 6. a long season list folds --
+is(/const SHOWN = 3;/.test(rvPast), true, 'three seasons show');
+is(/\{\(allShown \? rows : rows\?\.slice\(0, SHOWN\)\)\?\.map/.test(rvPast), true,
+   'and the rest wait behind the fold');
+is(/\$\{rows\.length - SHOWN\} more season/.test(rvPast), true,
+   'which says how many it is holding');
+is(/aria-expanded=\{allShown\}/.test(rvPast), true, 'and says whether it is open');
+// One fetch, two readers. Two fetches could disagree, and the flag above
+// disagreeing with the list below is the one thing neither may do.
+is(/const keep = \(got\) => \{ setRows\(got\); onRows\?\.\(got\); \};/.test(rvPast),
+   true, 'the rows are handed up rather than fetched twice');
+is(/setRows\(await api\./.test(rvPast), false, 'with no path that skips the hand-up');
+is(/onRows=\{setLinked\}/.test(rvEd), true, 'and the editor takes them');
+
+// -- 11 & 12. the collection dropdowns --
+const rvList = ['CUSTOM ORDER', 'ESSENTIALS COTTON', 'ESSENTIALS GRASSY',
+                'FALL', 'LUX MERCER'];
+is(rvCol.orderCollections(rvList, 'F26'),
+   ['ESSENTIALS GRASSY', 'CUSTOM ORDER', 'ESSENTIALS COTTON', 'FALL', 'LUX MERCER'],
+   'fall opens on grassy, mercer last');
+is(rvCol.orderCollections(rvList, 'S27'),
+   ['ESSENTIALS COTTON', 'CUSTOM ORDER', 'ESSENTIALS GRASSY', 'FALL', 'LUX MERCER'],
+   'spring opens on cotton, mercer still last');
+is(rvCol.orderCollections(rvList, ''), rvList,
+   'and a season nobody recognises is left exactly as it came');
+is(rvCol.seasonLead('F26'), 'GRASSY', 'F is fall');
+is(rvCol.seasonLead('S27'), 'COTTON', 'S is spring');
+is(rvCol.seasonLead('X1'), null, 'anything else leads with nothing');
+// Mercer sinks even when it also carries the season's yarn: the rule is
+// that mercer is never what somebody is reaching for.
+is(rvCol.orderCollections(['MERCER GRASSY', 'FALL'], 'F26'),
+   ['FALL', 'MERCER GRASSY'], 'mercer sinks before the season lifts it');
+// Stable inside a rank, so the sheet's own filing order survives.
+is(rvCol.orderCollections(['B', 'A', 'C'], 'F26'), ['B', 'A', 'C'],
+   'nothing else is re-sorted');
+
+is(rvCol.WHS_TAG, 'O-', 'warehouse zero is tagged O-');
+is(rvCol.SY_TAG, 'SY-', 'and the store SY-');
+// Two lists, not one shared one — that is the whole fix. Sharing them
+// buried BLOSSOM among SPRING 1 and SPRING 2.
+is(/options=\{whsCollections\}[\s\S]{0,120}tagOf=\{\(\) => WHS_TAG\}/.test(rvEd),
+   true, 'Collection-000 offers the line sheet’s own list');
+is(/options=\{syCollections\}[\s\S]{0,120}tagOf=\{\(\) => SY_TAG\}/.test(rvEd),
+   true, 'and Collection-SY the store’s');
+is(/collections_sy_by_season\?\.\[form\.season\]/.test(rvEd), true,
+   'read from the store side of meta');
+is(/collections_by_season\?\.\[form\.season\][\s\S]{0,80}collections_sy_by_season/
+   .test(rvEd), false, 'never from both at once');
+// The tag is drawn beside the option. If it joined the value, picking
+// "O-FALL" would file the style under a collection that does not exist.
+is(/\{tagOf\?\.\(o\) && <span className="combo-tag">\{tagOf\(o\)\}<\/span>\}/.test(rvUi),
+   true, 'the tag is drawn, never stored');
+is(/onMouseDown=\{\(e\) => \{ e\.preventDefault\(\); pick\(o\); \}\}/.test(rvUi), true,
+   'what is picked is the bare name');
+// The store has no collections table of its own — collection_sy is free
+// text — so the options are read off the styles that use them.
+is(/FROM styles s\n\s*JOIN seasons se ON se\.id = s\.season_id\n\s*WHERE s\.collection_sy IS NOT NULL/
+   .test(rvRepo), true, 'the store list is read off the styles');
+is(/"collections_sy_by_season": _sy_collections_by_season\(cur\),/.test(rvRepo), true,
+   'and meta carries it');
+
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
