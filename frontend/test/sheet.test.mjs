@@ -6310,5 +6310,37 @@ is(/"collections_sy_by_season": _sy_collections_by_season\(cur\),/.test(rvRepo),
    'and meta carries it');
 
 
+console.log('\n-- a save rewrites the colourways once --');
+// 8 Dec 2026. Every Save in the editor failed with a 500 on any style
+// whose colours already existed: "duplicate key ... (296, BLACK/
+// VERDIGRIS) already exists". The merge at 49ff781 had pasted a copy of
+// the SELECT-kept / DELETE / re-INSERT section INSIDE the per-colourway
+// loop, so the first colour re-inserted all five and the second one
+// collided with itself. aee8d27, the commit before that merge, has one
+// copy; every commit after it has two.
+//
+// The payload was never wrong, which is why it read as a client bug.
+const svRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const svWrite = cut(svRepo, 'def write_style(', '\n# Everything that goes when a style does');
+is((svWrite.match(/DELETE FROM style_colorways WHERE style_id = %s/g) || []).length, 1,
+   'the colourways are cleared once per save');
+is((svWrite.match(/for order, cw in enumerate\(payload\.get\("colorways"\)/g) || []).length,
+   1, 'and written back by one loop');
+// The loop itself may only touch the row it just made. Anything that
+// clears or re-reads the whole set belongs above it.
+const svLoop = svWrite.slice(
+  svWrite.indexOf('for order, cw in enumerate(payload.get("colorways")'),
+  svWrite.indexOf('# Resolve "sub to" once every colourway exists'));
+is(/DELETE FROM/.test(svLoop), false, 'nothing inside the loop deletes');
+is(/kept = \{/.test(svLoop), false, 'and nothing inside it re-reads what was kept');
+is(/DELETE FROM style_sizes/.test(svLoop), false, 'nor touches the sizes');
+// The body that SHOULD be in there: carry the columns the editor never
+// had, then the BOM. Both at the loop's own depth, not eight spaces in.
+is(/\n        if prior:\n/.test(svWrite), true, 'the carry-over sits in the loop');
+is(/\n        elif channel:\n/.test(svWrite), true, 'with the new-colour branch beside it');
+is(/\n        for slot, line in enumerate\(cw\.get\("bom"\)/.test(svWrite), true,
+   'and the BOM lines after them');
+
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

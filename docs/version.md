@@ -546,6 +546,37 @@ opened the right sheet and left you to find the style yourself. Checked on
 F26: all five sheets now land on the card. A 000-only style is still
 absent from SY-AV, which is the sheet answering correctly.
 
+**Saving a style failed with a 500, and the cause was a bad merge.**
+Every Save on a style whose colours already existed came back
+"Request failed (500)"; the backend log had
+`duplicate key value violates unique constraint
+style_colorways_style_id_ws_tag_color_key`, "Key (style_id,
+ws_tag_color)=(296, BLACK/VERDIGRIS) already exists".
+
+The payload was never wrong — five distinct names, checked by code point
+— which is why it read as an editor bug. `write_style` in
+`backend/app/repo.py` held a copy of its own SELECT-kept / DELETE /
+re-INSERT section *inside* the per-colourway loop. The first colour's
+turn wrote all five rows, the second colour's turn hit the row the first
+one had just made. Nothing in the editor could avoid it: any style with
+two or more colourways was unsaveable.
+
+`git log -S` dates it to merge `49ff781`, 'Merge branch
+feat/dev-environment into feat/fix-multi'. `aee8d27`, the commit before
+it, has one `DELETE FROM style_colorways`; every commit from the merge on
+has two. The duplicate region is spliced out; the loop is back to INSERT
+the row, carry the columns the editor never had, then the BOM.
+
+Checked on style 296 before and after a save that now returns 200: the
+five colourway rows are byte-identical — channels BOTH / 000 ONLY / SY
+ONLY ×3, zones, marks, `photo_url` and `needs_photo` all intact. Nothing
+was saved while the bug was live, so no style carries damage from it.
+
+Eight pins now hold the shape: one DELETE and one colourway loop in
+`write_style`, nothing inside that loop deleting or re-reading, and the
+three pieces that belong in it at the loop's own depth. Restoring the
+pre-fix file fails six of them.
+
 ### Not changed
 
 Everything else the card writes. `onEdit` is overloaded — band, highlight,
@@ -557,7 +588,7 @@ switch are all as they were.
 
 ### Tests
 
-**1,772 assertions, all passing.** 299 mutants, 299 caught. Mutants are
+**1,780 assertions, all passing.** 303 mutants, 303 caught. Mutants are
 reverted from an in-memory copy of the file, never from git.
 
 Three things the runs turned up that the assertions had not:

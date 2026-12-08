@@ -1237,119 +1237,32 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
             # raises the style's, and it is not in the form. Without
             # this line, saving a style would clear every colour's
             # flag — the one bug this whole `kept` map exists for.
+            #
+            # So is `zone`, and it was MISSING until 5 Dec 2026: the
+            # band was read into `kept` and then never written back,
+            # so the INSERT above took the column default and every
+            # save in the editor flattened all three bands into
+            # 'main'. A style with a sample colour and an SY list
+            # came back from one Save with neither, and the Matrix
+            # card lost its rules. Nothing in the editor shows the
+            # band, which is why it went unnoticed.
             cur.execute("""
-                SELECT ws_tag_color, mark, highlight, zone,
-                       product_colorway_id, whs_channel, photo_url,
-                       needs_photo,
-                       reps_color, color_sequence, sell_restriction,
-                       subbed_on, sub_reason
-                  FROM style_colorways WHERE style_id = %s
-            """, (style_id,))
-            kept = {r["ws_tag_color"]: dict(r) for r in cur.fetchall()}
-
-            cur.execute("DELETE FROM style_sizes WHERE style_id = %s", (style_id,))
-            cur.execute("DELETE FROM style_measurements WHERE style_id = %s", (style_id,))
-            cur.execute("DELETE FROM style_colorways WHERE style_id = %s", (style_id,))
-
-            for row in payload.get("sizes") or []:
-                size_id = get_or_create(cur, "sizes", "code", row.get("size"))
-                if size_id:
-                    cur.execute(
-                        "INSERT INTO style_sizes (style_id, size_id, finished_wt_kg,"
-                        " pcs_per_box) VALUES (%s,%s,%s,%s)",
-                        (style_id, size_id, _num(row.get("weight_kg")),
-                         # per size, falling back to the style-level figure
-                         _int(row.get("pcs_per_box")) or values.get("pcs_per_box")),
-                    )
-
-            for order, cw in enumerate(payload.get("colorways") or []):
-                name = _clean(cw.get("name"))
-                if not name:
-                    continue
-                cur.execute(
-                    "INSERT INTO style_colorways (style_id, ws_tag_color, sort_order)"
-                    " VALUES (%s,%s,%s) RETURNING id",
-                    (style_id, name, order),
-                )
-                cw_id = cur.fetchone()["id"]
-                # Put back what the editor never had.
-                prior = kept.get(name)
-                # The channel IS the editor's now, but only when it sent one.
-                # A client that does not know the field must not blank it,
-                # so the key being absent means "leave it alone" while an
-                # empty string means "nobody has said", which is a real
-                # answer and different from BOTH.
-                if "whs_channel" in cw:
-                    channel = _clean(cw.get("whs_channel")) or None
-                    if channel and channel not in WHS_CHANNELS:
-                        raise ValueError(
-                            f"{channel!r} is not a sales channel"
-                            f" — expected one of {', '.join(WHS_CHANNELS)}")
-                else:
-                    channel = prior["whs_channel"] if prior else None
-                if prior:
-                    # photo_url is carried, never taken from the payload: it
-                    # is set by the upload route, the editor has no field for
-                    # it, and a save that read it from the form would blank
-                    # every colourway photo the moment an older client saved.
-                    #
-                    # needs_photo is carried for the same reason: the editor
-                    # raises it with its own request, the way the Matrix
-                    # raises the style's, and it is not in the form. Without
-                    # this line, saving a style would clear every colour's
-                    # flag — the one bug this whole `kept` map exists for.
-                    #
-                    # So is `zone`, and it was MISSING until 5 Dec 2026: the
-                    # band was read into `kept` and then never written back,
-                    # so the INSERT above took the column default and every
-                    # save in the editor flattened all three bands into
-                    # 'main'. A style with a sample colour and an SY list
-                    # came back from one Save with neither, and the Matrix
-                    # card lost its rules. Nothing in the editor shows the
-                    # band, which is why it went unnoticed.
-                    cur.execute("""
-                        UPDATE style_colorways
-                           SET mark = %s, product_colorway_id = %s,
-                               whs_channel = %s, photo_url = %s,
-                               needs_photo = %s, zone = %s, reps_color = %s,
-                               color_sequence = %s, sell_restriction = %s,
-                               subbed_on = %s, sub_reason = %s
-                         WHERE id = %s
-                    """, (prior["mark"], prior["product_colorway_id"],
-                          channel, prior["photo_url"], prior["needs_photo"],
-                          prior["zone"], prior["reps_color"],
-                          prior["color_sequence"], prior["sell_restriction"],
-                          prior["subbed_on"], prior["sub_reason"], cw_id))
-                elif channel:
-                    # A colour added in this same save has no prior row to
-                    # carry anything over from, and would otherwise lose the
-                    # channel it was given on the way in.
-                    cur.execute(
-                        "UPDATE style_colorways SET whs_channel = %s WHERE id = %s",
-                        (channel, cw_id))
-                for slot, line in enumerate(cw.get("bom") or [], start=1):
-                    yarn = _clean(line.get("yarn"))
-                    if not yarn:
-                        continue
-                    if slot > BOM_SLOTS:
-                        break
-                    yarn_id = get_or_create(cur, "yarn_colors", "name", yarn)
-                    part = _clean(line.get("component"))
-                    if part:
-                        part = part.lower()
-                        if part not in GARMENT_PARTS:
-                            raise ValueError(
-                                f"{part!r} is not a part of the garment"
-                                f" — expected one of {', '.join(GARMENT_PARTS)}")
-                    cur.execute(
-                        "INSERT INTO colorway_yarns (colorway_id, slot, yarn_color_id,"
-                        " percent, ends, component) VALUES (%s,%s,%s,%s,%s,%s)",
-                        (cw_id, slot, yarn_id, _num(line.get("percent")),
-                         _num(line.get("ends")), part),
-                    )
-
-            # Resolve "sub to" once every colourway exists, by name within
-            # this style. A colourway cannot be subbed to itself.
+                UPDATE style_colorways
+                   SET mark = %s, product_colorway_id = %s,
+                       whs_channel = %s, photo_url = %s,
+                       needs_photo = %s, zone = %s, reps_color = %s,
+                       color_sequence = %s, sell_restriction = %s,
+                       subbed_on = %s, sub_reason = %s
+                 WHERE id = %s
+            """, (prior["mark"], prior["product_colorway_id"],
+                  channel, prior["photo_url"], prior["needs_photo"],
+                  prior["zone"], prior["reps_color"],
+                  prior["color_sequence"], prior["sell_restriction"],
+                  prior["subbed_on"], prior["sub_reason"], cw_id))
+        elif channel:
+            # A colour added in this same save has no prior row to
+            # carry anything over from, and would otherwise lose the
+            # channel it was given on the way in.
             cur.execute(
                 "UPDATE style_colorways SET whs_channel = %s WHERE id = %s",
                 (channel, cw_id))
