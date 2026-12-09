@@ -111,7 +111,7 @@ async def guard_api(request: Request, call_next):
     only thing anybody had been asked for, and nothing had ever asked for it
     on a read.
     """
-    from .auth import OPERATOR, WRITE_METHODS, read, reader
+    from .auth import WRITERS, WRITE_METHODS, read, reader
 
     path = request.url.path
     guarded = (path.startswith("/api/")
@@ -144,7 +144,12 @@ async def guard_api(request: Request, call_next):
                                         status_code=403)
                 return JSONResponse(
                     {"error": "This token may only read"}, status_code=403)
-        elif writing and role != OPERATOR:
+        # WRITERS, not "is it the operator". Since migration 0049 there are
+        # three signed-in roles and two of them are not called operator, so
+        # reading the name refused every write dani and wayan made. WHICH of
+        # the three may write WHAT is decided further in — see
+        # auth.strip_sections, which the style routes apply.
+        elif writing and role not in WRITERS:
             return JSONResponse(
                 {"error": "Guests can look, but not change anything"},
                 status_code=403)

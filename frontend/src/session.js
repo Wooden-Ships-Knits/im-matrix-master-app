@@ -27,6 +27,8 @@ export const readSession = () => {
     const raw = window.localStorage.getItem(KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed?.token || !parsed?.role) return null;
+    // username rides along for the screens that show who is signed in.
+    // A guest has none; the server sends an empty string.
     // Expired sessions are dropped here so the app asks again rather than
     // sending a token every call just to be told it is stale.
     if (parsed.expires && parsed.expires * 1000 < Date.now()) return null;
@@ -41,7 +43,49 @@ export const writeSession = (session) => {
   } catch { /* a session that cannot be remembered still works for this tab */ }
 };
 
-export const isOperator = (session) => session?.role === 'operator';
+/**
+ * What each role may do, mirroring backend/app/auth.py.
+ *
+ * Mirrored, not authoritative. Every refusal that matters happens at the
+ * API; these decide what the screen offers, so nobody is handed a box that
+ * will throw their typing away with a 403. The two lists have to be kept in
+ * step and frontend/test/sheet.test.mjs fails if they drift.
+ */
+export const WRITERS = ['operator', 'editor', 'checker'];
+// Operator is not here. Filling the editor's sections in is the entering
+// and checking job; operator does everything else.
+export const SECTION_WRITERS = ['editor', 'checker'];
+export const CONFIRMERS = ['checker'];
+
+/** May change anything outside the editor's sections. */
+export const canWrite = (session) => WRITERS.includes(session?.role);
+/** May change the data inside them. */
+export const canEditSections = (session) => SECTION_WRITERS.includes(session?.role);
+/** May confirm a figure somebody else entered. */
+export const canConfirm = (session) => CONFIRMERS.includes(session?.role);
+
+/**
+ * Yellow means it is YOUR turn.
+ *
+ * An empty box is the enterer's turn; a filled one nobody has confirmed is
+ * the checker's. Nobody else can act on either, so nobody else is nagged —
+ * operator and guest see plain white until a field is confirmed, and grey
+ * after. One rule, four views:
+ *
+ *                 empty    entered   confirmed
+ *   editor        yellow   white     grey
+ *   checker       yellow   yellow    grey
+ *   operator      white    white     grey
+ *   guest         white    white     grey
+ *
+ * Grey is the same for everyone because it is a fact about the data rather
+ * than about who is looking: this figure has been checked.
+ */
+export const cellState = (session, { filled, confirmed }) => {
+  if (confirmed) return 'confirmed';
+  if (!filled) return canEditSections(session) ? 'wanted' : 'empty';
+  return canConfirm(session) ? 'wanted' : 'entered';
+};
 
 /**
  * Sign out, on purpose.

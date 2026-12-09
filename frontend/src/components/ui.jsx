@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState }
   from 'react';
-import { Check, CheckCircle2, AlertCircle, ChevronDown } from 'lucide-react';
+import { Check, CheckCircle2, AlertCircle, ChevronDown, ShieldCheck } from 'lucide-react';
+import { cellState } from '../session.js';
 import { roundFixed } from '../format.js';
 
 /* ---------------- Toast ---------------- */
@@ -333,5 +334,62 @@ export function Combo({ value, onChange, options = [], placeholder,
         </div>
       )}
     </div>
+  );
+}
+
+
+/**
+ * A field that says whether anybody has checked it.
+ *
+ * Three states and one rule: yellow means it is YOUR turn. An empty box is
+ * the enterer's turn, a filled one nobody has confirmed is the checker's,
+ * and grey is everyone's "this has been checked". Operator and guest can
+ * act on neither, so they are never nagged — see cellState in session.js
+ * for the table.
+ *
+ * Confirmed means "confirmed AT THIS VALUE". `marks` carries the text that
+ * was approved; a figure edited since no longer matches it and goes back to
+ * wanting a look, without the edit having to be noticed anywhere. That is
+ * also why the confirm button sends the value it can see: whatever is on
+ * screen is what is being approved.
+ *
+ * `field` is the form key, which is also the key in field_marks. Everything
+ * else — the label, the hint, the control — is the ordinary Field.
+ */
+export function MarkedField({
+  section, field, value, marks, session, onConfirm,
+  label, hint, children,
+}) {
+  const mark = marks?.find((m) => m.section === section && m.field === field);
+  const filled = !(value === '' || value == null);
+  // The value as text, the way it was stored: a number typed as 2 and read
+  // back as "2" is the same answer, and must not read as an edit.
+  const confirmed = !!mark && String(mark.value) === String(value ?? '');
+  const state = cellState(session, { filled, confirmed });
+  const may = typeof onConfirm === 'function';
+
+  return (
+    <Field
+      className={`marked is-${state}`}
+      label={label}
+      hint={hint}
+      aside={may && filled ? (
+        <button type="button" className="mark-go"
+          title={confirmed
+            ? `Confirmed by ${mark.confirmed_by}. Press to take that off.`
+            : 'Confirm this figure is right'}
+          onClick={() => onConfirm(field, confirmed ? null : String(value ?? ''))}>
+          <ShieldCheck size={12} aria-hidden="true" />
+          {confirmed ? 'Confirmed' : 'Confirm'}
+        </button>
+      ) : (confirmed ? (
+        // Everyone else is told who checked it, and cannot undo it.
+        <span className="mark-done" title={`Confirmed by ${mark.confirmed_by}`}>
+          <ShieldCheck size={12} aria-hidden="true" /> Checked
+        </span>
+      ) : null)}
+    >
+      {children}
+    </Field>
   );
 }

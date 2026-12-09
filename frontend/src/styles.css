@@ -178,6 +178,19 @@ input, select, textarea { font-family: inherit; color: var(--text); }
 /* The pill and the list under it. The auto margin is here rather than on
    the pill, because it is what holds the pill and the sign-out apart and
    a margin inside this box would push nothing. */
+ /* Back reads as a way out of the page, so it is drawn like the band's
+    own links rather than like Save and Discard, which act on the style. */
+.band-back {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px 7px 11px;
+  background: none; font: inherit; font-size: 0.93rem; font-weight: 600;
+  color: rgba(255, 255, 255, 0.88); cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.26); border-radius: 999px;
+  transition: background 0.14s var(--ease), color 0.14s var(--ease);
+}
+.band-back:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.band-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
 .band-season-box { margin-left: auto; position: relative; }
 .band-season {
   display: inline-flex; align-items: baseline; gap: 10px;
@@ -726,8 +739,21 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
    their captions, and at 280 "CONTENT" lost its last letter. The twenty
    pixels come off a form column that has them to spare at every width
    the panel is two columns at all. */
-.style-panel { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 22px; }
-@media (max-width: 680px) { .style-panel { grid-template-columns: 1fr; } }
+/* 323, not 300: the rule and the 22px before it come out of the column,
+   and the code row still needs its 300 or "CONTENT" loses a letter. */
+.style-panel { display: grid; grid-template-columns: 323px minmax(0, 1fr); gap: 22px; }
+/* The picture and the code identify the garment; the form fills it in.
+   One card held both with nothing between them, so the colour picker at
+   the top of the left column read as the heading of everything to the
+   right of it. */
+.style-panel > :first-child {
+  border-right: 1px solid var(--border); padding-right: 22px;
+}
+@media (max-width: 680px) {
+  .style-panel { grid-template-columns: 1fr; }
+  /* Stacked, the rule would run along the wrong edge. */
+  .style-panel > :first-child { border-right: 0; padding-right: 0; }
+}
 
 .style-photo {
   position: relative; width: 100%; aspect-ratio: 3 / 3.6;
@@ -774,6 +800,15 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 .group-label {
   font-size: 0.82rem; font-weight: 800; letter-spacing: 0.07em;
   text-transform: uppercase; color: var(--muted); margin: 2px 0 8px;
+}
+/* A count of where the colours stand, on the heading's own line rather
+   than a line under it. */
+.group-label.has-note { display: flex; align-items: baseline; gap: 12px; }
+.group-note {
+  margin-left: auto;
+  font-size: 0.78rem; font-weight: 600;
+  text-transform: none; letter-spacing: 0;
+  color: var(--muted);
 }
 .price-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 @media (max-width: 560px) { .price-row { grid-template-columns: 1fr; } }
@@ -1154,14 +1189,49 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
    Which colour the panel is showing, and what it is made of. The dots are
    matched from the yarn name, so they are an aid to scanning and not a colour
    reference — an unmatched name gets a hatched chip rather than a guess. */
-.cw-pick { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-.cw-pick select.input {
-  /* A touch smaller than a form field: this one picks what to look at, it is
-     not something being filled in. */
-  font-weight: 600; font-size: 0.88rem;
-  min-height: 38px; padding: 6px 30px 6px 11px;
+/* The picker, the picture and the reshoot flag share one border, so the
+   control sits on the thing it changes. It was a full-width .input above
+   a 24px gap: the same box as Season and Collection, and the only control
+   on the card with no name on it. Smaller type was the whole of the old
+   signal that it picks rather than fills in, and it did not carry — the
+   first person to use the editor read it as the colour the panel was
+   about and expected Warehouse to follow it. */
+.photo-unit {
+  border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; background: var(--card); margin-bottom: 12px;
 }
-.cw-yarns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.photo-pick {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 11px; background: var(--inset);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem; color: var(--muted);
+}
+.photo-pick > svg { flex: 0 0 auto; }
+.photo-pick-word { flex: 0 0 auto; }
+/* No box of its own: the strip is the box. It still opens, still takes
+   focus, and the chevron is the only thing saying so — which is the
+   amount of saying-so a view switch should do beside six fields that are
+   being filled in. */
+.photo-pick-sel {
+  flex: 1 1 auto; min-width: 0;
+  appearance: none; border: 0; background: none;
+  font: inherit; font-weight: 700; color: var(--text);
+  padding: 2px 20px 2px 0; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%236E6E6E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 2px center;
+}
+.photo-pick-sel:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px;
+}
+.photo-pick-none { font-weight: 700; color: var(--text); }
+/* Inside the unit the frame is the unit's, so the parts lose their own. */
+.photo-unit .style-photo { border: 0; border-radius: 0; }
+.photo-unit .style-photo:has(img) { border: 0; }
+.photo-unit .ed-shot {
+  margin: 0; border: 0; border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.cw-yarns { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .cw-yarns li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cw-dot {
   width: 15px; height: 15px; border-radius: 50%; flex: 0 0 auto;
@@ -3382,15 +3452,21 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 
    It sits on the boxes' own row (7 Dec 2026), where it had been a field
    below them labelled "Channel" — the last of that word in the app. */
+/* A hairline before it, so the row reads "these two boxes come to THIS"
+   rather than offering BOTH as a third thing to click. The rule is the
+   only thing marking it off now that it has no box of its own. */
 .checks-row .chan-readout {
-  align-self: center; padding: 5px 12px; font-size: 0.88rem;
+  align-self: center; font-size: 0.88rem;
+  padding: 5px 0 5px 14px; margin-left: 2px;
+  border-left: 1px solid var(--border);
 }
+/* Derived, not set. It had a border, a fill and a radius, which is this
+   app's drawing of a chip you can press — BOTH and X/S – X/L both read as
+   buttons that would not respond. Now it is weighted text on the row it
+   belongs to, so nothing on the card looks pressable unless it is. */
 .chan-readout {
   display: block;
-  padding: 9px 13px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--inset);
+  padding: 9px 2px;
   font-weight: 700;
   color: var(--text);
   min-height: 1.25rem;
@@ -5829,6 +5905,10 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
 .ed-flag.is-repeat { background: #E3EEF9; color: #23527C; }
 .ed-flag.is-new { background: var(--inset); color: var(--muted); }
 .ed-flag.is-waiting { background: var(--inset); color: var(--border); }
+/* Its own colour, not a shade of the repeat chip: a rollover and a
+   same-half repeat are different facts, and 169 styles carry both at once
+   on one line. */
+.ed-flag.is-rollover { background: #E3EFE9; color: #2F6B5C; }
 .ed-flag.is-tbd { background: #FFF3CD; color: #7A5B00; }
 
 /* Folded season list. A link, not a button with a box: it reveals what
@@ -5846,3 +5926,240 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
   font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em;
   color: var(--muted);
 }
+
+/* ---- A section somebody may only read ----
+   The fieldset shuts the controls; this says why, so a dead box does not
+   read as a broken one. On the heading's line, with the sentence in its
+   tooltip rather than printed under it. */
+.sec-body { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sec-locked {
+  display: inline-flex; align-items: center; gap: 5px;
+  margin-left: 12px; padding: 3px 9px; border-radius: 999px;
+  background: var(--inset); color: var(--muted);
+  font-family: var(--sans); font-size: 0.7rem; font-weight: 800;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  vertical-align: middle;
+}
+/* The BOM section draws its own tabs instead of a heading, so its chip
+   stands on a line of its own above them. */
+.sec-locked-loose { margin: 0 0 10px; }
+/* Grey the controls rather than only stopping them: a box that takes focus
+   and refuses what is typed is worse than one that plainly will not. */
+.sec-body:disabled .input,
+.sec-body:disabled input,
+.sec-body:disabled select,
+.sec-body:disabled textarea { background: var(--inset); color: var(--muted); }
+.sec-body:disabled { opacity: 0.92; }
+
+/* ---- Has anybody checked this figure? ----
+   One rule: yellow means it is YOUR turn. An empty box is the enterer's
+   turn, a filled one nobody has confirmed is the checker's, grey is
+   "checked" for everybody. The colour is on the field, not on the input,
+   so the label and the hint carry it too — a yellow box with a black
+   label reads as an error. */
+.field.marked { border-radius: var(--radius-sm); padding: 8px 10px; margin: -8px -10px; }
+.field.marked.is-wanted { background: #FFF6D8; }
+.field.marked.is-wanted .input { border-color: #E3C566; }
+/* Entered, and not this person's to check. Plain: nothing is being asked. */
+.field.marked.is-entered,
+.field.marked.is-empty { background: transparent; }
+/* Checked. Grey is a fact about the figure rather than about who is
+   looking, so it is the same for all four roles. */
+.field.marked.is-confirmed { background: var(--inset); }
+.field.marked.is-confirmed .input { border-color: var(--border-strong); }
+
+.mark-go, .mark-done {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.mark-done { color: var(--muted); }
+.mark-go {
+  padding: 2px 8px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--card);
+  color: var(--green-deep); font-family: inherit;
+}
+.mark-go:hover { background: var(--inset); }
+.is-confirmed .mark-go { color: var(--muted); border-color: var(--border); }
+
+/* ---- Which columns the sheet draws ----
+   The panel borrows ColumnFilter's parts — .colf-find, .colf-bar,
+   .colf-link, .colf-tick — on purpose: one way to pick things in this app.
+   What it adds is the width and the two columns, because 24 names in one
+   list is a panel taller than the window. */
+.colp { position: relative; display: inline-flex; }
+.colp-btn.on { background: var(--green-deep); }
+.colp-panel {
+  position: fixed; z-index: 60;
+  background: #fff; border: 1.5px solid var(--border); border-radius: 12px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.17);
+  padding: 10px 12px 8px;
+  text-align: left; text-transform: none; font-size: 0.82rem;
+  display: flex; flex-direction: column; max-height: min(560px, 80vh);
+}
+.colp-head { display: flex; align-items: center; gap: 8px; }
+.colp-head .colf-find { margin-top: 0; flex: 1; }
+.colp-shut {
+  flex: none; display: inline-flex; padding: 4px; border: 0; border-radius: 6px;
+  background: none; color: var(--muted); cursor: pointer;
+}
+.colp-shut:hover { color: var(--text); background: rgba(63, 67, 69, 0.1); }
+
+.colp-body { overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.colp-group { margin-bottom: 10px; }
+.colp-group-head {
+  display: flex; align-items: baseline; gap: 10px;
+  border-bottom: 1px solid var(--border); padding-bottom: 3px; margin-bottom: 5px;
+}
+.colp-group-title {
+  font-size: 0.68rem; font-weight: 800; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--muted); flex: 1;
+}
+.colp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; }
+.colp-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 6px; border-radius: 6px; cursor: pointer;
+}
+.colp-row:hover { background: var(--inset); }
+.colp-row.is-fixed { cursor: default; color: var(--muted); margin-bottom: 8px; }
+.colp-row.is-fixed:hover { background: none; }
+.colp-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colp-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; border-top: 1px solid var(--border); margin-top: 2px; padding-top: 7px;
+}
+
+/* ---------------- Browse: the frame, the switch and the sheet ----------
+ *
+ * `.page` caps every screen at 1440px, which suits a form and starves a
+ * spreadsheet: 25 columns inside a 1440px box on a 2560px monitor is a
+ * third of the desk left empty and the sheet scrolling anyway. Browse
+ * takes the whole window; nothing else does.
+ */
+.page-wide { max-width: none; }
+
+/* The view switch, in the band. Dark ground, so it is drawn in the band's
+   own white-on-nothing rather than with the page's borders. */
+.band-switch {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 0.93rem; font-weight: 600; color: rgba(255, 255, 255, 0.88);
+  cursor: pointer; user-select: none;
+}
+.band-switch:hover { color: #fff; }
+.band-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.band-switch-track {
+  position: relative; width: 38px; height: 21px; flex: none;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  transition: background 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+.band-switch-knob {
+  position: absolute; top: 2px; left: 2px; width: 15px; height: 15px;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.85);
+  transition: transform 0.16s var(--ease), background 0.16s var(--ease);
+}
+.band-switch input:checked + .band-switch-track {
+  background: #6FA392; border-color: #8FBCAD;
+}
+.band-switch input:checked + .band-switch-track .band-switch-knob {
+  transform: translateX(17px); background: #fff;
+}
+.band-switch input:focus-visible + .band-switch-track {
+  outline: 2px solid #fff; outline-offset: 2px;
+}
+
+/* The three filters, in the band. They were a card across the top of the
+   page with a Search button in it; nothing is searched for by pressing
+   anything now, so they are drawn as controls rather than as a form —
+   pills on the band's own ground, like Back and the season pill. */
+.band-filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.band-input {
+  font: inherit; font-size: 0.9rem; font-weight: 600; color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px; padding: 7px 15px; min-width: 0;
+  transition: background 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+.band-input:hover {
+  background: rgba(255, 255, 255, 0.17); border-color: rgba(255, 255, 255, 0.42);
+}
+.band-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.band-input::placeholder { color: rgba(255, 255, 255, 0.55); font-weight: 500; }
+select.band-input {
+  appearance: none; cursor: pointer; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+/* The list a select drops is drawn by the system on white, so the white
+   text that reads on the band disappears in it. */
+.band-input option { color: var(--text); background: #fff; font-weight: 500; }
+.band-find { width: 230px; }
+/* Safari draws its own cancel cross on a search input, in its own colour. */
+.band-find::-webkit-search-cancel-button { filter: invert(1) opacity(0.7); }
+
+/* The sheet is its own scroll pane rather than part of the page's scroll:
+   that is what lets the heading row and the style column stay put while
+   you read across 25 columns, which is the whole reason to draw a sheet
+   instead of cards. */
+.sheetview-wrap {
+  /* What is left of the window under the band and the count line. Too
+     tall and the pane runs off the bottom of the screen, which puts a
+     second scrollbar behind the first one; too short and the desk is left
+     empty. Retuned on 9 Dec, when the query card left the page and the
+     sheet started 158px higher up. */
+  max-height: calc(100vh - 232px);
+  min-height: 300px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.sheetview {
+  /* separate, not collapse: a collapsed border does not travel with a
+     sticky cell and the heading row loses its underline on scroll. */
+  border-collapse: separate; border-spacing: 0;
+  font-size: 0.84rem; white-space: nowrap;
+}
+/* On the SECTION, not on the cells. A sticky `th` is held inside its own
+   row box, so it slips away after about 70px and the heading is gone by the
+   second screenful — which looks like it works until somebody scrolls. */
+.sheetview thead { position: sticky; top: 0; z-index: 2; }
+.sheetview th {
+  background: var(--green-deep); color: #fff;
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em;
+  text-transform: uppercase; text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+}
+.sheetview td {
+  padding: 7px 12px; background: #fff;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.sheetview tbody tr:nth-child(even) td { background: #FBFAF7; }
+/* Where one garment ends and the next begins. The name is on every row —
+   a row of a sheet has to stand on its own — so this is what groups them. */
+.sheetview tbody tr.is-first td { border-top: 1px solid var(--border-strong); }
+.sheetview tbody tr:hover td { background: #F4F7F3; }
+.sheetview .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* A column nobody has filled in anywhere. Said rather than hidden: the
+   column belongs there, and a row of dashes with no explanation reads as
+   something broken. */
+.sheetview th.is-bare { color: rgba(255, 255, 255, 0.5); }
+
+/* The style column stays put, so a row read at the far right still says
+   which garment it belongs to. */
+.sheetview .sheetview-style {
+  position: sticky; left: 0; z-index: 1;
+  border-right: 1px solid var(--border);
+  max-width: 360px; overflow: hidden; text-overflow: ellipsis;
+}
+/* The corner cell is held in both directions at once: the section keeps it
+   down the page, this keeps it across. */
+.sheetview th.sheetview-style { z-index: 3; }
+.sheetview-name {
+  color: var(--text); text-decoration: none; font-weight: 600;
+}
+a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
+.sheetview .badge-draft { margin-left: 8px; }
