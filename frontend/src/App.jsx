@@ -2,7 +2,7 @@ import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState } from 
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
-import { readSession, isOperator, SESSION_EXPIRED } from './session.js';
+import { readSession, canWrite, SESSION_EXPIRED } from './session.js';
 import DevBanner from './components/DevBanner.jsx';
 import { useSeason, applySeasonTheme } from './season.js';
 
@@ -126,7 +126,11 @@ export default function App() {
 
   // A guest gets the browse screen and nothing else. The API refuses guest
   // writes regardless; this is so the app does not offer what it cannot do.
-  if (!isOperator(session)) {
+  //
+  // canWrite, not "is the operator": there are three signed-in roles now and
+  // two of them are not called operator. Reading it as a name sent dani and
+  // wayan to the guest screen.
+  if (!canWrite(session)) {
     return (
       <ToastProvider>
         <DevBanner />

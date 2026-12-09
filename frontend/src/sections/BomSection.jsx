@@ -200,7 +200,10 @@ export default function BomSection({ form, update, meta,
         return (
         <div key={i} className="cw-block">
           <div className="cw-head">
-            <Field label={i === 0 ? 'Colorways' : `Colorway ${i + 1}`}>
+            {/* Numbered from one. The first said "Colorways", plural, as
+                if it headed the lot of them rather than naming the first,
+                and the cards below it then started at 2. */}
+            <Field label={`Colorway ${i + 1}`}>
               {/* Upper-cased on the way in: the colourway name is the
                   key the Matrix, the photo routes and save_style all
                   match a colour on. */}

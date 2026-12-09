@@ -13,10 +13,18 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
-## v1.3d — an attribute has one home, and the board leaves the sheet
+## v1.5 — four accounts, and Browse reads as the IM itself
 
-**2026-12-07** · base `5e10f10` · the attribute half is `a5a1119`
-(merged as `86b80bc`); the playground move is in the working tree
+**2026-12-07 to 2026-12-09** · base `5e10f10` · the attribute half is
+`a5a1119` (merged as `86b80bc`); everything after the accounts is in the
+working tree
+
+> **This entry was opened as v1.3d**, for the attribute and playground work
+> alone, and commit `8cfad21` still carries that name. It grew past a point
+> release: the login, the four jobs and the three colours, the sheet view,
+> the filters in the band and the column picker all landed under it. It is
+> v1.5. There is no v1.4 — nothing in the repo ever called itself that, and
+> none is invented here.
 
 The same ten fields — weight, gauge, construction, printed, base body,
 sleeve, length, ply, yarn — were editable in three places: the rows at the
@@ -591,6 +599,331 @@ column. It now rides on an empty span every row carries, after everything
 that varies. Measured at 1500px: five colourways, one of them with no
 links, all five box groups at the same x.
 
+**The Index Matrix drew one measurement column on every style in the
+database.** Its columns came off `form.sizes` — the weights table — and
+all 834 rows in `style_sizes` are S/M, which is the shape the import
+left rather than a statement that 834 garments are made in one size. So
+every style showed `S/M (cm)` and nothing else, and the note above an
+empty grid told the operator to "tick the sizes this style comes in (top
+panel) first" — a panel commented out of `StyleEditor.jsx` some time
+ago. There was no way to get a second column.
+
+The X/L box answers this question properly, so the grid now reads it.
+New in `grading.js`:
+
+```js
+export const gradedSizes = (noXl) => (
+  noXl ? SIZE_ORDER.filter((s) => s !== 'X/L') : [...SIZE_ORDER]);
+```
+
+X/L by name, not `slice(0, -1)`, so a size added to the order later is
+not lopped off instead. A fresh array each call, because `SIZE_ORDER` is
+shared and a caller that sorted what it got would reorder every size in
+the app. The readout beside the X/L box reads the same list rather than
+spelling the sizes out a second time, so the editor cannot say
+`X/S – M/L` over a grid with an X/L column in it.
+
+`style_measurements` is empty — 0 rows on 0 styles — so nothing was
+displaced. Checked end to end on 296: four columns with the box ticked,
+three without, 48 / 50 / 52 / 54 typed across the row, saved, reloaded,
+all four still there. The rows were deleted afterwards and the table is
+back to empty.
+
+Unticking X/L after measurements exist drops the X/L figures the next
+time any value on the grid is edited. Right — the garment is not made in
+that size — but silent. Nothing is at risk while the table is empty;
+worth a confirm step once it is not.
+
+**ROLLOVER, beside EXACT REPEAT.** A style carried straight over from
+the season before now says so. The seasons table runs S25, F25, S26,
+F26 … on consecutive numbers, so an **odd** gap crosses from one half of
+the year to the other and an even one does not — the whole test is
+`(myNumber - r.season_number) % 2`, and a season added later falls in
+line with it without being parsed.
+
+The two are different facts and 151 styles carry both, so they are two
+chips rather than one chip with two words:
+
+| | |
+|---|---|
+| `EXACT REPEAT · F26` | the same garment in the same half of the year |
+| `ROLLOVER · S27` | carried over from the season straight before |
+
+Of the 523 styles that ran before: **151** show both, **220** only
+EXACT REPEAT, **151** only ROLLOVER, **1** neither.
+
+Two decisions behind it. **A crossing season further back is not a
+rollover** — a garment that ran S25 and nothing until F26 was off the
+line in between, which is a re-introduction. That is 19 styles that a
+looser rule would have called rollovers. And **EXACT REPEAT stands down**
+when ROLLOVER is the whole answer, so those 151 rollover-only styles do
+not print the same season twice under two words. It was that looser
+reading — any earlier season at all — that put `EXACT REPEAT · S27` on
+F-season styles and prompted this.
+
+The 1 style with neither is FLAG CREW CHUNKY on F26, which ran in S25:
+crossing, but three steps back. It ran before, so the chip names S25
+rather than leaving the line empty, which would read as a style nobody
+had looked up yet.
+
+**Not changed: the Matrix card.** `SheetCard.jsx` still prints NEW or
+EXACT REPEAT off `last_season`, which is the looser reading. The card is
+what the printed sheet shows, so splitting it is a separate decision.
+
+**A control now looks like what it does, on the style editor.** The box
+at the top of the left column was a view switch — it picks which colour's
+photo the pane shows — drawn as a full-width form field, in the same
+frame as Season and Collection beside it, and it was the only control on
+the card with no name on it. The first person to use the editor read it
+as the colour the whole panel was about and expected Warehouse to follow
+it. Four changes, none of which move a field:
+
+* **The picker, the picture and the reshoot flag share one border**, in
+  that order, and the strip says `Photo of` and the colour. The control
+  now sits on the only thing it changes. A style with no colours reads
+  "Photo of the garment" rather than a disabled box saying "No
+  colourways yet".
+* **A rule divides the picture column from the form.** One card held
+  both with nothing between them, which is what let the picker read as a
+  heading over the fields to its right.
+* **The Warehouse heading counts the colours** — `4 of 5 colours differ`,
+  `all 5 colours match`, `5 colours, none set`. The style's warehouse and
+  a colour's are drawn alike and the style's cascades to the colours;
+  `askChannel` has always said so, but only after the click. Unset is
+  kept apart from agreeing, since most imported colours are unset and
+  "all 5 match" would be a lie about them.
+* **`BOTH` and `X/S – X/L` are no longer chips.** They had a border, a
+  fill and a radius — this app's drawing of something you press — and
+  neither responds to one. They are weighted text now, with a hairline
+  before them so the row reads as adding up to them.
+
+Also: the BOM's first colourway said **Colorways**, plural, as if it
+headed the lot of them, while the cards under it started at 2. It is
+`Colorway 1`.
+
+**The editor says how far up a style is graded.** A **Sizes** group with
+one tick, **X/L**, and a readout that spells out the grade: `X/S – X/L`
+ticked, `X/S – M/L` not. It is its own group rather than a third box on
+the Warehouse row, which is about where a garment goes and how it is
+finished.
+
+It writes `styles.no_xl`, which has existed since 0034 and had no way in
+— the Pricing Matrix card has been reading it to print **NO X/L** all
+along, off a column nothing could set. The column is named for the note,
+and the box is named for the fact, so the two are flipped in one place:
+`checked={!form.no_xl}` reading, `update({ no_xl: !v })` writing. Pinned
+as two separate assertions, because inverting one and not the other looks
+right on screen until somebody presses Save.
+
+All 1,675 styles read `false`, so the box starts ticked everywhere and
+nothing on any card changes until somebody unticks one. Checked on 296
+end to end: untick, Save, reload — the readout holds at `X/S – M/L`,
+the column reads `t`, and the card prints `NO X/L`. Set back to `false`
+afterwards; no style is left off the default.
+
+**The filters moved into the band, and the Query card is gone.** Asked for
+on 9 Dec. It was a panel the width of the screen with a heading, four
+labelled fields and a Search button, sitting above the thing it filtered;
+the page now opens on the list itself, 158px higher up. Season, Collection
+and a *Find a style* box, no labels over them — "All seasons" and "All
+collections" are what the lists say when they are not set, and a label
+above each would be three more words saying what the box already says.
+
+**Colour and the Search button went with it.** There is nothing to press:
+a list searches on pick, and the box searches 350ms after the last
+keystroke, or on Enter. The timer reads the filters through a ref rather
+than through its closure — a search fired 350ms after a keystroke has to
+carry the season picked 100ms ago, and a captured one would quietly undo
+it.
+
+**Collection is a new filter, and it is on all three answers.** The cards,
+the sheet and the CSV take `collection` and filter `col.name`, so what
+downloads is still what is on the screen. The list offered is the season's
+own (`collections_by_season`) because a collection belongs to a season;
+changing the season empties the box rather than leaving S27's BEACH
+standing over F26. S27 BEACH is 43 styles and 102 rows.
+
+**Browse reads as a spreadsheet when the switch is on.** Asked for on 9 Dec.
+The accordion answers "which styles are there"; this answers "what do they say".
+One row per colour, 24 columns beside the style, the style's own figures
+repeated down its colours the way the IM writes them — 696 rows for S27's
+223 styles. The switch is in the band and the choice is remembered per
+browser.
+
+**It keeps every style the count line names.** `export_rows`, which the CSV
+uses, joins sizes and colourways inner — right for a CSV of priced SKUs, and
+wrong under a heading that says how many styles were found: in S27 it drops
+9 of 223, six with no size row and five with no colour. `sheet_rows` joins
+them left and gathers the sizes in a LATERAL beside the row rather than
+multiplying it.
+
+**One row per colour, so a figure that belongs to a SIZE arrives folded.**
+Weight, pieces per box and everything costing derives from them come back as
+a low and a high; equal ends print one number, different ends print a range.
+An X/S and an X/L of the same garment do not weigh the same, and a range
+says so. Every style has exactly one size row today, so every one of them
+prints a single figure.
+
+**The SKU is the editor's rule, not concat's.** `concat()` skips a NULL
+part and hands back `K58W`, which reads as a code and is not one. The column
+is all six parts or empty, the way `derivedSku` in the editor already was —
+and it is empty on all 1,675 styles, because none of them has content, gauge
+and a style number. 14 of the 24 columns are empty everywhere for the same
+kind of reason; their headings are drawn faded rather than hidden, because
+the column belongs there and a column of dashes with no explanation reads as
+a fault.
+
+**`.page-wide` lifts the 1440px cap, on Browse alone.** A form wants a
+column width; 24 columns inside a 1440px box on a wide monitor is a third of
+the desk left empty and the sheet scrolling anyway.
+
+Two things cost real time, both worth writing down:
+
+1. **`.sheet` was taken.** It is the A4 printed sheet — `display: flex`,
+   297mm wide — so the new table's heading and body laid out as two
+   separate flex items and the headings sat over the wrong figures. Every
+   class is `.sheetview` now, and a pin says the table is not called
+   `.sheet`.
+2. **A sticky `th` is held inside its own row box.** It looks pinned until
+   you scroll past the first screenful, then slips away. The stickiness is
+   on `thead`.
+
+And one self-inflicted: **`$$` in a `String.replace` REPLACEMENT means one
+literal `$`**, so a scripted edit silently ate the dollar sign out of
+`fmt$` — and then ate it again out of the fix. Caught by the pin that says
+`$48` is money. Scripted edits to this repository should use
+`split(old).join(new)`.
+
+**Columns picks what the sheet draws.** Asked for on 9 Dec, by way of a
+screenshot of the HR workbook's *Tampilan*. 24 columns is the whole IM and
+most days somebody is reading four. The button sits on the count line, with
+the sheet's own switch and the export beside it, and only when there is a
+sheet to narrow; it says how many are drawn, *Columns 6 of 24*.
+
+The panel groups the 24 the way the IM reads — what it is, where it is
+made, the garment, what it sells for, what it costs to land, how it ships —
+each group with its own All and None, and a box that finds a column by
+name. **Select these** and **Clear these** act on what the box is showing,
+not on all 24, so typing *duty* and pressing Clear these drops the two duty
+columns and leaves the rest alone.
+
+**Nothing picked means every column, and that is not the same as a list of
+all 24.** `null` is stored by removing the key, and picking the last one
+back settles to `null` again. A list naming today's 24 would hide the 25th
+from everybody who had ever opened the panel — which is exactly the bug a
+remembered choice invites. `ColumnFilter`, on the Matrix board, already read
+`null` that way; the picker borrows its parts (`.colf-find`, `.colf-bar`,
+`.colf-link`, `.colf-tick`, `.colf-n`) rather than growing a second set of
+them, and adds two columns of its own because 24 names in one list is taller
+than the screen.
+
+The order is the sheet's, however the ticks were pressed: `settle` filters
+the declared keys by the chosen ones, not the other way round, so a column
+put back lands where it belongs. Style is not in the panel — it is what the
+row is about, and 696 rows with no name on them is not a sheet — so it is
+drawn as a fixed row, ticked and refused.
+
+**Four accounts, and a figure that goes grey once somebody has checked it.**
+Asked for on 8 Dec. Until now there was ONE password and two roles: whoever
+typed it was "operator", whoever did not was a guest. That keeps people out;
+it cannot say who did anything, which is why `done_by` on the checklist is
+typed in by hand. A confirmation that cannot name the person who gave it is
+worth very little, so the accounts had to come first.
+
+`users` (migration **0049**) holds a name, a role, and a PBKDF2-HMAC-SHA256
+digest over 200,000 rounds with 16 random bytes of salt, written
+`pbkdf2_sha256$<rounds>$<salt>$<hash>`. The rounds live in the string, so
+raising the cost later does not strand the rows already written. The stdlib
+and no new dependency.
+
+**No password is in the repository, and none is in the migration.** The table
+is created empty; `backend/scripts/seed_users.py` writes the rows, taking each
+password from a prompt or an environment variable it pops as it reads. A hash
+of these passwords committed anywhere would be worth no more than the words
+themselves — they are short and would fall to a wordlist in seconds.
+
+The four jobs, and the one place that decides what each may do
+(`backend/app/auth.py`):
+
+| role     | may change                                        |
+| -------- | ------------------------------------------------- |
+| operator | everything on a style but the eight sections      |
+| editor   | that, and the sections — the entering job         |
+| checker  | that, and confirming what was entered             |
+| guest    | nothing                                           |
+
+`frontend/src/session.js` holds the same three lists so the screen knows what
+to offer. Two copies on purpose — one is a courtesy, one is the control — and
+the suite fails if they drift apart.
+
+**The sections are shut a whole section at a time.** `<fieldset disabled>`
+around the body of the card, not a prop on each box, so nothing is left
+typeable by having been missed; the heading says **Read only**. And
+`auth.strip_sections` takes those 46 keys out of an operator's payload on the
+way in, so the screen being right is not the only thing standing there.
+
+**`field_marks` (migration 0050) stores the VALUE that was confirmed**, not
+merely that a confirmation happened. So a figure edited afterwards stops being
+confirmed with nothing watching the save path: the question is "does the field
+still say what was approved", which is one comparison and no hook. `value` is
+NOT NULL and `confirmed_by` references `users(username)` — the first thing in
+this app that can say who did something.
+
+An override list, the same shape as `colorway_links`: almost every field has no
+row, and nothing has to be written when a style is first filled in.
+
+**Yellow means it is your turn.** One rule, four views:
+
+```
+                empty    entered   confirmed
+  editor        yellow   white     grey
+  checker       yellow   yellow    grey
+  operator      white    white     grey
+  guest         white    white     grey
+```
+
+Nobody is shown a colour they cannot act on, so the operator and the guest are
+never nagged. Grey is the same for everyone because it is a fact about the
+figure rather than about who is looking.
+
+Wired on **Yarn** only, nine fields, by the user's choice: one section to try
+the flow on before it is repeated eight times. Gauge is deliberately left plain
+— it is read off the Matrix screen, so there would be nothing here to confirm.
+
+Checked end to end in the browser on style 296: the editor sees yellow on the
+empty fields and white on the filled ones; the checker sees yellow on all nine
+and two Confirm buttons; confirming Tension turns it grey for the checker and,
+on reload, for the editor too; the editor then edits Tension and it goes white
+for her and yellow for the checker again, with nothing having been told to
+un-confirm it. The style was restored afterwards — Tension back to `LIHAT
+POLA`, the test's mark deleted, five colourways and the empty measurements
+table untouched.
+
+**Two gates were written the old way first, and both would have hurt.**
+`main.py` asked `role != OPERATOR` on every write, which 403s every save by
+the editor and the checker; `App.jsx` asked `isOperator(session)`, which sends
+them to the guest screen. Both now ask the three-role question. Pinned in both
+directions — the right question present and the old one absent — because the
+mistake reads as correct code.
+
+**And `strip_sections` was briefly destructive.** `write_style` deletes and
+re-inserts the child tables, and an ABSENT payload key meant "wipe", not
+"leave alone" — so taking `sizes` out of an operator's save would have emptied
+that style's size table. `operations` was already guarded; the other three are
+now. Nothing was lost (the style used in testing has no size row, and the
+global count is unchanged), but an operator save on any of the 834 styles that
+has one would have done it. For the same reason `SECTION_COLORWAY_FIELDS` is
+deliberately **empty**: a colourway row is deleted and written again on every
+save and its BOM lines hang off that row, so dropping `bom` would delete the
+yarn lines rather than leave them alone. The BOM section is held by the screen
+alone, listed under *Still open*.
+
+**The shared app password still works, as the operator**, so a browser left
+open before the accounts arrived is not locked out mid-season and the deploy
+need not be timed. It is a way in with no name on it, which is the thing the
+accounts exist to end — take it out once everybody has signed in with their
+own.
+
 **Saving a style failed with a 500, and the cause was a bad merge.**
 Every Save on a style whose colours already existed came back
 "Request failed (500)"; the backend log had
@@ -633,10 +966,32 @@ switch are all as they were.
 
 ### Tests
 
-**1,822 assertions, all passing.** 339 mutants, 339 caught. Mutants are
+**2,055 assertions, all passing.** 514 mutants, 514 caught. Mutants are
 reverted from an in-memory copy of the file, never from git.
 
-Three things the runs turned up that the assertions had not:
+Sheet view brought 37 of those assertions and 23 of the mutants: the cell
+functions read live out of Browse.jsx, the left joins, the SKU rule, and
+both sticky axes. The band filters brought 30 and 20, the collection
+filter pinned in all three queries at once. The Columns picker brought 23
+and 19: that every column is in one of the six sections and none of them is
+empty, both halves of the `null` reading, the order a column comes back in,
+and that the heading row and the body are drawn from the one narrowed list.
+
+Two of those mutants were wrong before they were right. **A renamed section
+*label* survived**, because the pins read the section key and the label is
+only what the panel prints — the mutant that bites is moving a column's
+key, or emptying a section by moving its columns elsewhere. And
+**`colf-find` matched three times** in the picker (`colf-find-input`,
+`colf-find-clear`), so a one-off rename left the substring in place and the
+pin green; the mutant renames every `colf-` at once.
+
+The accounts brought 75 of those assertions and 58 of the mutants, including
+the full four-by-three colour table read live out of `session.js`, both
+halves of each gate, the three presence-guarded DELETEs, and that every field
+the Yarn section offers to confirm is one the server counts as the section’s
+own.
+
+Six things the runs turned up that the assertions had not:
 
 1. **A pin on `onEdit(s, 'needs_photo'` stayed green** when one of the two
    calls was cut, because there are two — one each way. It names both now.
@@ -647,6 +1002,30 @@ Three things the runs turned up that the assertions had not:
    drawing exists was satisfied by the words "The playground:" in a comment
    above the art, so renaming the drawing itself passed. Anchored to the
    start of a line.
+4. **The colour pins named the classes, not the colours.** `.is-wanted`
+   appears twice in the stylesheet — the fill, and the input border under it
+   — so renaming the rule that draws yellow left the selector present and the
+   pin green. They read the `background` value now, and one of them says the
+   three fills are three different colours.
+5. **A bound passed where a count was wanted.** `SECTION_FIELDS` longer than
+   30 survives a key being quietly dropped from the list, which is exactly the
+   change that hands an operator a box she should not have. It is counted: 46.
+6. **A pin against committed hashes matched the migration’s own docstring**,
+   which documents the hash format on purpose. Narrowed to a hash with real
+   rounds in it.
+7. **`indexOf` read "not there" as "first".** The pin that `/rows` is
+   declared before `/{style_id}` compared two indexes, and a renamed route
+   gives −1, which is less than every index. It checks the route exists
+   first.
+8. **A `cut` ran past the function it was reading.** The slice for
+   `export_rows` ended at `related_styles`, and `sheet_rows` sits between
+   them — so the pin that the CSV filters on the collection was satisfied
+   by the SHEET's clause, and survived the clause being cut out of the CSV.
+   It ends at the next function now.
+9. **Two pins named the whole shape of an object.** `useState({ season, q,
+   color, size })` spelled out, to say Browse starts at the chosen season;
+   adding a collection to that object broke a pin about something else
+   entirely. They match the season and leave the rest alone.
 
 ### Still open
 
@@ -659,6 +1038,33 @@ Everything listed under v1.3c, unchanged. Two notes from this work:
    229 distinct values are `BLACK/VERDIGRIS`, `KHAKI/BREAKER WHITE` and a
    dozen more that are plainly colourways typed into the wrong column of
    the workbook. They are offered as suggestions like everything else.
+3. **The app password is the key every token is signed with, and it is
+   committed.** `settings.py` carries `app_password = "operator123"` as its
+   default (commit `dc13272`, before this work) and `.env` does not set
+   `APP_PASSWORD`, so that default is what is running. It signs the HMAC on
+   every session token — including a checker's — and `/login` still accepts it
+   on its own as the operator. Anybody who can read this repository can
+   therefore mint a token for any role and confirm figures under any name,
+   which is the one thing the accounts were added to make impossible. The fix
+   is one line in `.env`: a long random `APP_PASSWORD`, then restart the
+   backend. Every token in circulation dies with the change, so everyone signs
+   in again once — which is the whole cost.
+4. **The four passwords were chosen in chat and are short.** They are stored
+   only as PBKDF2 digests and appear in no file in the repository, but they
+   are guessable and were typed where they could be read. Change them with
+   `seed_users.py` once the team has signed in; the floor in the seeder is 6
+   characters only because these are, and should be raised with them.
+5. **The BOM section is held by the screen alone.** The other seven are shut
+   twice over — dead boxes, and `strip_sections` on the way in. On the BOM
+   only the screen stops an operator, for the reason above
+   `SECTION_COLORWAY_FIELDS`: a colourway row is deleted and written again on
+   every save, so dropping `bom` from the payload would delete the yarn lines.
+   Carrying the prior lines forward by colourway name — the way `photo_url`
+   and the band already are in `write_style`'s `kept` — is what closes it.
+6. **The Content / Gauge / Style # block is still shut for everyone.** It is
+   Novi's, and the note in usage.md says it stays shut "until the app can tell
+   Novi's account from anybody else's". It can now. Giving her an account and
+   opening the block to it is a small piece of work that this makes possible.
 
 ---
 

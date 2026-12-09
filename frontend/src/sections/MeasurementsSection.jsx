@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Field, NumberInput, Combo } from '../components/ui.jsx';
-import { orderSizes, regradeSizes } from '../grading.js';
+import { gradedSizes, orderSizes, regradeSizes } from '../grading.js';
 
 // Every style is measured across and down, and only those two. The grid is
 // fixed rather than a list anyone extends.
@@ -35,7 +35,12 @@ const ATTRIBUTES = [
  * between screens to finish a sentence.
  */
 export default function MeasurementsSection({ form, update, meta }) {
-  const sizes = form.sizes.map((x) => x.size);
+  // The sizes the garment is made in, which the X/L box answers — X/S to
+  // X/L, or X/S to M/L. It used to read form.sizes, the weights table, and
+  // every style in the database has exactly one row there (S/M, from the
+  // import), so the grid drew one column on all 1,675 of them and the note
+  // above it sent people to tick sizes in a panel that no longer exists.
+  const sizes = gradedSizes(form.no_xl);
   const field = (k) => (v) => update({ [k]: v });
   const opts = meta?.options || {};
 
@@ -71,7 +76,6 @@ export default function MeasurementsSection({ form, update, meta }) {
       for (const size of sizes) {
         flat.push({ pom: r.pom, size, value_cm: r.values[size] ?? '' });
       }
-      if (sizes.length === 0) flat.push({ pom: r.pom, size: '', value_cm: '' });
     }
     update({ measurements: flat });
   };
@@ -81,37 +85,28 @@ export default function MeasurementsSection({ form, update, meta }) {
 
   return (
     <div>
-      {sizes.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>
-          Tick the sizes this style comes in (top panel) first — the
-          measurement columns follow the sizes.
-        </p>
-      ) : (
-        <>
-          <table className="meas-table">
-            <thead>
-              <tr>
-                <th style={{ width: '30%' }}>Point of measure</th>
-                {sizes.map((s) => <th key={s}>{s} (cm)</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.pom}>
-                  <td style={{ fontWeight: 600 }}>{r.pom}</td>
-                  {sizes.map((s) => (
-                    <td key={s}>
-                      <NumberInput value={r.values[s] ?? ''} min="0" step="0.01"
-                        decimals={2} aria-label={`${r.pom}, ${s}`}
-                        onChange={(v) => setValue(r.pom, s, v)} />
-                    </td>
-                  ))}
-                </tr>
+      <table className="meas-table">
+        <thead>
+          <tr>
+            <th style={{ width: '30%' }}>Point of measure</th>
+            {sizes.map((s) => <th key={s}>{s} (cm)</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.pom}>
+              <td style={{ fontWeight: 600 }}>{r.pom}</td>
+              {sizes.map((s) => (
+                <td key={s}>
+                  <NumberInput value={r.values[s] ?? ''} min="0" step="0.01"
+                    decimals={2} aria-label={`${r.pom}, ${s}`}
+                    onChange={(v) => setValue(r.pom, s, v)} />
+                </td>
               ))}
-            </tbody>
-          </table>
-        </>
-      )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       <div className="group-label" style={{ marginTop: 30 }}>What this style is</div>
       <div className="form-grid">

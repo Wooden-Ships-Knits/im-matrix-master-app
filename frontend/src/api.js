@@ -42,8 +42,9 @@ async function request(url, options = {}) {
 export const api = {
   // One password for the team, or no password and read-only.
   health: () => request('/api/health'),
-  login: (password) =>
-    request('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) }),
+  login: (username, password) =>
+    request('/api/auth/login',
+      { method: 'POST', body: JSON.stringify({ username, password }) }),
   guest: () => request('/api/auth/guest', { method: 'POST' }),
 
   meta: () => request('/api/meta'),
@@ -58,6 +59,14 @@ export const api = {
     const qs = new URLSearchParams(
       Object.entries(filters).filter(([, v]) => v !== '' && v != null));
     return request(`/api/styles?${qs}`);
+  },
+  // The same list, flattened one row per colourway — what Browse draws
+  // with Sheet view on. Same filters, so the two views answer the same
+  // question and the sheet is the one that shows every column.
+  styleRows: (filters = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(filters).filter(([, v]) => v !== '' && v != null));
+    return request(`/api/styles/rows?${qs}`);
   },
   getStyle: (id) => request(`/api/styles/${id}`),
   // Every name this style and its colourways have gone by.
@@ -101,6 +110,14 @@ export const api = {
   // `{links, candidates}`. Matched on the name by default — the Matrix's
   // own rule, answered once on the server so the editor and the sheet
   // cannot disagree — and overridden by what anyone said by hand.
+  fieldMarks: (id) => request(`/api/styles/${id}/field-marks`),
+  // value null takes a confirmation off. Who confirmed it is read from the
+  // token at the server; there is nothing to send and nothing to forge.
+  setFieldMark: (id, section, field, value) =>
+    request(`/api/styles/${id}/field-mark`, {
+      method: 'POST',
+      body: JSON.stringify({ section, field, value }),
+    }),
   colorwayHistory: (id) => request(`/api/styles/${id}/colorway-history`),
   // Join two colours, or break a name match. `linked` null takes the
   // ruling away rather than saying no: the pair goes back to its names.

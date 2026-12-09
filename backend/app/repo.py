@@ -349,7 +349,8 @@ def load_style(style_id: int) -> dict | None:
             return out
 
 
-def list_styles(season=None, q=None, color=None, size=None, limit=None) -> list[dict]:
+def list_styles(season=None, q=None, color=None, size=None, collection=None,
+                limit=None) -> list[dict]:
     """The browse list: one row per style, newest season first.
 
     The colour and size filters are EXISTS rather than joins. Joining them
@@ -369,11 +370,17 @@ def list_styles(season=None, q=None, color=None, size=None, limit=None) -> list[
                    AS colorway_count
         FROM styles s
         LEFT JOIN seasons se ON se.id = s.season_id
+        LEFT JOIN collections col ON col.id = s.collection_id
         WHERE 1 = 1
     """
     args: list = []
     if season:
         sql += " AND se.code = %s"; args.append(season)
+    # The line sheet's own collection, not the store's. col.name is unique
+    # within a season, and a filter without a season matches that name in
+    # every season it is used in — which is what "all seasons, BEACH" means.
+    if collection:
+        sql += " AND col.name = %s"; args.append(collection)
     if q:
         sql += " AND s.style_name ILIKE %s"; args.append(f"%{q}%")
     if color:
@@ -395,7 +402,8 @@ def list_styles(season=None, q=None, color=None, size=None, limit=None) -> list[
             return [dict(r) for r in cur.fetchall()]
 
 
-def export_rows(season=None, q=None, color=None, size=None) -> list[dict]:
+def export_rows(season=None, q=None, color=None, size=None,
+                collection=None) -> list[dict]:
     """One row per style x size x colourway, the way the IM itself reads.
 
     Same filters as the browse list, so what downloads is what is on screen.
@@ -428,6 +436,8 @@ def export_rows(season=None, q=None, color=None, size=None) -> list[dict]:
     args: list = []
     if season:
         sql += " AND se.code = %s"; args.append(season)
+    if collection:
+        sql += " AND col.name = %s"; args.append(collection)
     if q:
         sql += " AND s.style_name ILIKE %s"; args.append(f"%{q}%")
     if color:
@@ -441,6 +451,115 @@ def export_rows(season=None, q=None, color=None, size=None) -> list[dict]:
             cur.execute(sql, args)
             return [dict(r) for r in cur.fetchall()]
 
+
+def sheet_rows(season=None, q=None, color=None, size=None,
+               collection=None) -> list[dict]:
+    """The browse list as a sheet: one row per style x colourway.
+
+    The same garments the accordion lists, flattened the way the IM reads —
+    every column of a style on the row, repeated down its colours.
+
+    THE JOINS ARE LEFT ON PURPOSE. `export_rows` joins sizes and colourways
+    inner, which is right for a CSV of priced SKUs and wrong here: a style
+    with no size row or no colour would vanish from a list whose own heading
+    says how many styles were found. In S27 that is 9 of 223. They come back
+    with the cells they have no answer for empty, which is what the workbook
+    does too.
+
+    One row per COLOUR, not per size, because that is what the screen it
+    replaces counts. The figures that belong to a size — weight, the box, and
+    everything costing derives from them — are therefore folded across the
+    style's sizes and come back as a low and a high. Equal means one number
+    to print; different means a range, and a range is the truth. Today every
+    style has exactly one size row (S/M), so every pair is equal and every
+    cell prints a single figure.
+
+    `style_code` is assembled here rather than read from v_sku_costing, which
+    is keyed by size: a style with no size row has no row in that view and
+    would lose its SKU, which is the one cell that identifies it.
+    """
+    sql = """
+        SELECT s.id AS style_id, s.status,
+               se.code AS season, s.style_name AS style,
+               -- The same code the editor prints, assembled the same way
+               -- and by the same rule: all six parts or none. concat() alone
+               -- skips a NULL part and hands back "K58W", which reads as a
+               -- code and is not one — most styles are missing content,
+               -- gauge or the number. A typed sku_code wins, as it does
+               -- there; the column is empty on all 1,675 styles today.
+               COALESCE(NULLIF(s.sku_code, ''),
+                   CASE WHEN se.cat_code IS NOT NULL
+                         AND se.season_number IS NOT NULL
+                         AND cc.code IS NOT NULL
+                         AND s.gauge IS NOT NULL
+                         AND se.style_letter IS NOT NULL
+                         AND s.style_number IS NOT NULL
+                        THEN concat(se.cat_code, se.season_number, cc.code,
+                                    s.gauge, se.style_letter, s.style_number)
+                   END) AS sku,
+               cw.ws_tag_color AS colorway,
+               col.name AS collection,
+               s.whs_channel, s.finishing_location,
+               cc.code AS content, s.gauge AS gauge_code, s.style_number,
+               s.hs_code, s.duty_category, s.ship_via, s.packing_method,
+               s.whls_line_price_usd, s.whls_retail_price_usd,
+               s.final_sale_price_usd, s.final_sample_price_usd,
+               sz.sizes,
+               sz.wt_lo, sz.wt_hi, sz.pcs_lo, sz.pcs_hi,
+               sz.cost_lo, sz.cost_hi, sz.duty_lo, sz.duty_hi,
+               sz.dhl_lo, sz.dhl_hi, sz.landed_lo, sz.landed_hi
+        FROM styles s
+        LEFT JOIN seasons se       ON se.id = s.season_id
+        LEFT JOIN style_colorways cw ON cw.style_id = s.id
+        LEFT JOIN collections col  ON col.id = s.collection_id
+        LEFT JOIN content_codes cc ON cc.id = s.content_code_id
+        LEFT JOIN LATERAL (
+            SELECT string_agg(z.code, ', ' ORDER BY z.sort_order) AS sizes,
+                   min(ss.finished_wt_kg) AS wt_lo,
+                   max(ss.finished_wt_kg) AS wt_hi,
+                   min(ss.pcs_per_box) AS pcs_lo,
+                   max(ss.pcs_per_box) AS pcs_hi,
+                   min(v.total_all_costs_usd) AS cost_lo,
+                   max(v.total_all_costs_usd) AS cost_hi,
+                   min(v.duty_to_usa) AS duty_lo,
+                   max(v.duty_to_usa) AS duty_hi,
+                   min(v.dhl_volumetric_usd) AS dhl_lo,
+                   max(v.dhl_volumetric_usd) AS dhl_hi,
+                   min(v.landed_dhl_volumetric_usd) AS landed_lo,
+                   max(v.landed_dhl_volumetric_usd) AS landed_hi
+              FROM style_sizes ss
+              JOIN sizes z ON z.id = ss.size_id
+              LEFT JOIN v_sku_costing v ON v.style_id = s.id
+                                       AND v.size_id = z.id
+                                       AND v.colorway_id = cw.id
+             WHERE ss.style_id = s.id
+        ) sz ON true
+        WHERE 1 = 1
+    """
+    args: list = []
+    if season:
+        sql += " AND se.code = %s"; args.append(season)
+    if collection:
+        sql += " AND col.name = %s"; args.append(collection)
+    if q:
+        sql += " AND s.style_name ILIKE %s"; args.append(f"%{q}%")
+    # On the colour, not EXISTS on the style: asking for BLACK in a sheet of
+    # colours means the BLACK rows, not every colour of every style that has
+    # one. This is the one filter that reads differently here than it does on
+    # the accordion, and it is the reading the sheet makes true.
+    if color:
+        sql += " AND cw.ws_tag_color ILIKE %s"; args.append(f"%{color}%")
+    if size:
+        sql += (" AND EXISTS (SELECT 1 FROM style_sizes ss2"
+                "              JOIN sizes z2 ON z2.id = ss2.size_id"
+                "              WHERE ss2.style_id = s.id AND z2.code = %s)")
+        args.append(size)
+    sql += (" ORDER BY se.season_number DESC NULLS LAST, s.style_name,"
+            " cw.sort_order NULLS FIRST")
+    with pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(sql, args)
+            return [dict(r) for r in cur.fetchall()]
 
 def related_styles(style_id: int) -> list[dict]:
     """The same garment in other seasons, newest first.
@@ -641,6 +760,75 @@ def set_colorway_link(style_id: int, colorway: str, other_style_id: int,
                     DO UPDATE SET linked = EXCLUDED.linked, updated_at = now()
                 """, (style_id, name, other_style_id, other, linked))
     return colorway_history(style_id)
+
+
+# ------------------------------------------------------------- field marks
+#
+# A confirmation is a row; everything else is derived. See migration 0050.
+
+# The sections whose fields may be confirmed. Yarn first and so far only —
+# the flow is proved on one screen before it is repeated on eight.
+MARKABLE_SECTIONS = ("yarn",)
+
+
+def field_marks(style_id: int) -> list[dict]:
+    """Every confirmation on this style, newest first.
+
+    The VALUE confirmed comes back with it. The client compares that against
+    what the field says now: equal means still confirmed, different means
+    somebody has edited it since and it wants looking at again. Deciding it
+    here would mean this function knowing the shape of every section's form,
+    which is the client's business.
+    """
+    with pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""
+                SELECT section, field, value, confirmed_by, confirmed_at
+                  FROM field_marks WHERE style_id = %s
+                 ORDER BY confirmed_at DESC
+            """, (style_id,))
+            return [dict(r) for r in cur.fetchall()]
+
+
+def set_field_mark(style_id: int, section: str, field: str,
+                   value: str | None, by: str) -> list[dict]:
+    """Confirm a field at the value it holds, or take the confirmation off.
+
+    `value` None takes it off — a checker undoing their own yes. Anything
+    else records that this is what was approved.
+
+    Confirming is an upsert rather than an insert, so a field edited and
+    confirmed again moves to the new value and the new time instead of
+    failing on the key.
+    """
+    section = (section or "").strip().lower()
+    field = (field or "").strip()
+    if section not in MARKABLE_SECTIONS:
+        raise ValueError(f"{section!r} is not a section that takes marks")
+    if not field:
+        raise ValueError("Which field?")
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM styles WHERE id = %s", (style_id,))
+            if cur.fetchone() is None:
+                raise LookupError("No such style")
+            if value is None:
+                cur.execute(
+                    "DELETE FROM field_marks"
+                    " WHERE style_id = %s AND section = %s AND field = %s",
+                    (style_id, section, field))
+            else:
+                cur.execute("""
+                    INSERT INTO field_marks
+                        (style_id, section, field, value, confirmed_by)
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (style_id, section, field) DO UPDATE
+                       SET value = EXCLUDED.value,
+                           confirmed_by = EXCLUDED.confirmed_by,
+                           confirmed_at = now()
+                """, (style_id, section, field, str(value), by))
+    return field_marks(style_id)
+
 
 
 def link_styles(style_id: int, other_id: int) -> None:
@@ -1366,9 +1554,28 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
     """, (style_id,))
     weights = {r["size_id"]: r for r in cur.fetchall()}
 
-    cur.execute("DELETE FROM style_sizes WHERE style_id = %s", (style_id,))
-    cur.execute("DELETE FROM style_measurements WHERE style_id = %s", (style_id,))
-    cur.execute("DELETE FROM style_colorways WHERE style_id = %s", (style_id,))
+    # Each of these is cleared and written again from the payload, so the
+    # key being ABSENT has to mean "leave this table alone" rather than
+    # "empty it". It is how `operations` has always been handled two
+    # hundred lines down (`if "operations" in payload`), and it is what the
+    # carry-forward of photo_url and needs_photo above is for: a client
+    # that does not know about a thing must not destroy it.
+    #
+    # Not hypothetical. auth.strip_sections takes `sizes` and
+    # `measurements` out of an operator's save, because those belong to the
+    # editor's sections — and before this guard that save emptied both
+    # tables for the style instead of leaving them as they were.
+    #
+    # An empty LIST still clears, which is how the last colourway or the
+    # last size is removed. Absent and empty are different answers.
+    if "sizes" in payload:
+        cur.execute("DELETE FROM style_sizes WHERE style_id = %s", (style_id,))
+    if "measurements" in payload:
+        cur.execute("DELETE FROM style_measurements WHERE style_id = %s",
+                    (style_id,))
+    if "colorways" in payload:
+        cur.execute("DELETE FROM style_colorways WHERE style_id = %s",
+                    (style_id,))
 
     for row in payload.get("sizes") or []:
         size_id = get_or_create(cur, "sizes", "code", row.get("size"))

@@ -20,12 +20,32 @@ something again.
 
 ## 1. Getting in
 
-One team password, typed on the login page. Ask whoever set the machine up.
+**A username and a password, your own.** There are four kinds of account,
+and which one you have decides what you can change:
+
+| Account      | May change                                           |
+| ------------ | ---------------------------------------------------- |
+| **operator** | everything on a style except the eight sections      |
+| **editor**   | that, and the sections — this is the entering job    |
+| **checker**  | that, and confirming a figure somebody else entered  |
+| **guest**    | nothing                                              |
+
+The eight sections are the tiles down the style editor: Index Matrix, Yarn,
+Operations, Packaging, Shipping, Costing, Pricing and the BOM. An operator
+sees them and cannot type in them — the heading says **Read only** and the
+boxes are dead. Everything else on the style — its name, season,
+collections, warehouse, colours, the photo, the X/L grade — an operator
+fills in like anybody else.
+
+Ask whoever set the machine up for an account. Nobody shares one: the point
+of them is that a confirmed figure can name the person who confirmed it.
 
 **Continue as guest** gives a read-only Browse and nothing else, and lasts
-twelve hours. It is for showing somebody the range without giving them the
-password. The check is on the server, so a guest cannot change anything by
+twelve hours. It is for showing somebody the range without giving them an
+account. The check is on the server, so a guest cannot change anything by
 finding a hidden button.
+
+Signing in lasts twelve hours, then asks again. The season you picked stays.
 
 Two sites look identical:
 
@@ -34,7 +54,6 @@ Two sites look identical:
 - the one with **no band** is the real one.
 
 If you are typing real work into a page with a red band, stop and move.
-
 ---
 
 ## 2. The front door
@@ -396,12 +415,64 @@ below, each with print, export and delete.
 
 ## 4. Browse
 
+**The filters are in the band**: the season, the collection, and a box to
+find a style by name. There is no Search button and nothing to press —
+picking from either list searches at once, and typing searches when you
+stop typing. Enter does not wait.
+
+**A collection belongs to a season**, so the list offers that season's own.
+Changing the season empties the collection box rather than leaving a name
+in it that the new season has never used. With **All seasons** picked the
+list offers every collection name there has been, and matches it wherever
+it was used.
+
+**Export CSV downloads what is on the screen** — the same season, the same
+collection, the same name search.
+
+
 The list of every style in the season, to look one up. Search by style name
 or by colourway, open it, or delete it.
 
 **Delete removes the style and all of its colourways, BOM lines and
 measurements, and cannot be undone.** It asks first, and it is the one
 thing in PDM that no undo reaches.
+
+---
+
+## 4b. Sheet view
+
+**The switch is in the band, beside the wordmark.** On, the list of cards
+becomes a spreadsheet: one row per colour, every column the IM carries, the
+style's own figures repeated down its colours the way the workbook writes
+them. Off, the cards come back. It stays where you left it, in this browser.
+
+**The style column and the heading row stay put** while you read across, so
+a row at the far right still says which garment it is. The style name is a
+link — press it to open the editor.
+
+**The count line says both numbers**: *223 styles found · 696 rows*. There
+are more rows than styles because a style with five colours is five rows.
+
+**A column with nothing in it anywhere has a faded heading.** Nothing is
+hidden — the column is in the workbook and an empty one is a real answer —
+but a column of dashes with no explanation reads as a fault. Today 14 of
+the 24 are faded: the prices, and everything costing works out from them,
+are not in the database yet (§9).
+
+**Columns** is on the count line, beside Export CSV, and only when the
+sheet is on. It is the workbook's *Tampilan*: tick the columns you want to
+read and the rest leave the frame. The 24 are grouped the way the IM reads
+— what it is, where it is made, the garment, what it sells for, what it
+costs to land, how it ships — each group with **All** and **None**, and the
+box at the top finds a column by name. **Select these** and **Clear these**
+act on what the box is showing, so *duty* then Clear these drops both duty
+columns and nothing else. The button says how many are drawn — *Columns 6
+of 24* — and the choice stays where you left it, in this browser. Style is
+not in the list: it is what the row is about.
+
+Export CSV downloads the same filtered styles. It is not the same shape —
+it is one row per style, size and colourway, and it leaves out a style with
+no size row or no colour. The sheet keeps every style the count line names.
 
 ---
 
@@ -422,16 +493,38 @@ both: the bands, the highlights, the pens, the yarn and weight badges.
 **The style name opens the form.** It is what everybody calls the
 garment and what every other screen looks it up by.
 
-**The SKU code is top of the left column, above the colour tag, and
+**Back is in the band, beside Save.** It goes where you came from —
+Browse, the Matrix, another style — and asks first if there is unsaved
+work.
+
+**The picture, the colour it is of, and the reshoot flag are one block.**
+The strip across the top says **Photo of** and the colour it is showing;
+change it and the picture below changes, along with the yarns under the
+block. It changes nothing else. It used to be a plain box floating above
+the picture, drawn like Season and Collection and carrying no label, and
+it was read as "the colour this whole panel is about" — picking a colour
+was expected to bring up that colour's Warehouse. Everything to the right
+of the rule belongs to the style, whatever colour the picture is showing.
+
+**The SKU code is top of the left column, above the picture, and
 nobody can type in it.** The code and the colour tag are what identify
 the garment; the form beside them is what is being filled in. Content,
 Gauge and Style # are Novi's, and until the app can tell Novi's account
 from anybody else's the block is shut for everyone. The code still shows
 on every style.
 
-**Two flags, on the Style label's line.** **EXACT REPEAT · F25** means
-the garment ran before, and names the most recent season it ran in;
-**NEW** means it did not. A season linked *forward* does not count —
+**Flags on the Style label's line.** **EXACT REPEAT · F25** means the
+garment ran before **in the same half of the year** — F27 from F26, S27
+from S26 — and names that season. **ROLLOVER · S27** means it was
+carried straight over from the season before this one, which crosses the
+halves. They are different facts and a style can carry both: 151 do.
+**NEW** means it never ran.
+
+A crossing season further back is neither. A garment that ran in S25 and
+nothing until F26 was off the line in between, so it is a
+re-introduction, not a rollover; the repeat flag names the season it did
+run in rather than leaving the line blank. One style is in that state
+today. A season linked *forward* does not count —
 something that has not run yet is not a repeat of anything, which is the
 rule Matrix Master uses too. **TBD** appears beside them when the style
 name or any colour is still undecided; hover it to see which.
@@ -441,6 +534,54 @@ and where the garment is finished. Clicking any of them asks first:
 nothing is written until you answer, so *Leave it* leaves the boxes
 exactly as they were. The warehouse prompt says what it will do to the
 colours, because they follow the style.
+
+**The Warehouse heading counts the colours.** *4 of 5 colours differ*,
+*all 5 colours match*, *5 colours, none set* — each colour has a
+warehouse of its own on the BOM, and this says where they stand before
+you touch anything.
+
+**The Index Matrix has a column per size.** X/S, S/M, M/L and X/L, or
+X/S to M/L when the X/L box is unticked — it follows that box, so the
+columns and the readout beside it always agree. It used to read the
+weights table instead, where every style in the database has one row
+(S/M), so every style showed a single column.
+
+**Sizes is one tick: X/L.** Ticked, the style is made up to X/L, and the
+readout beside it says **X/S – X/L**. Untick it and the style stops at
+M/L — the readout says **X/S – M/L**, and the Pricing Matrix card
+starts printing **NO X/L** on that style. It is the same fact written two
+ways: the editor says how far the style goes, the card prints the
+exception, and they read one column. Nothing is asked before it is
+written, because unlike the warehouse boxes it cascades to nothing.
+
+Every style in the database is currently made to X/L, so the box starts
+ticked on all of them.
+
+**Yellow means it is your turn, on the Yarn section.** Each figure on it
+is drawn in one of three states:
+
+- **yellow** — somebody has to do something, and that somebody is you.
+  Entering, an empty box is yellow. Checking, a box with something in it
+  that nobody has confirmed is yellow.
+- **white** — nothing is being asked of you. The same box reads white to
+  anyone who cannot act on it, so an operator and a guest are never nagged.
+- **grey** — checked. A **Checked** chip beside it names who confirmed it.
+
+A checker gets a **Confirm** button on every filled figure; pressing it
+turns the box grey for everybody. Pressing it again on a grey box takes
+the confirmation off.
+
+**Editing a confirmed figure un-confirms it.** What was stored is the
+value that was approved, so changing the figure makes it yellow again for
+the checker without anybody having to remember to un-tick anything. Change
+it back to exactly what was confirmed and it goes grey again — nothing was
+forgotten, the approval simply applies to that answer.
+
+Gauge is not one of these. It is read off the Matrix screen, not typed
+here, so there is nothing on this screen to confirm.
+
+The other seven sections have no colours on them yet. Yarn is first so the
+flow can be tried on one section before it is repeated eight times.
 
 **One name or two.** Tick **Different SY name** and the box above becomes
 **Style-000**, with **Style-SY** under it — the same pair as
@@ -566,7 +707,7 @@ pending a decision on which rule the circles should follow.
 
 ## 9. Known gaps
 
-Things that are empty rather than broken, as of 3 December 2026:
+Things that are empty rather than broken, as of 9 December 2026:
 
 - **Yarn prices per style.** One style is linked to a material, so anything
   downstream of raw material cost comes back blank. Weights, labour, admin,
@@ -578,6 +719,15 @@ Things that are empty rather than broken, as of 3 December 2026:
   print with mostly blank rows. Fill them in on the style editor's
   **Index Matrix** section.
 - **Measurements and trims.** Both tables exist and both are empty.
+- **The BOM is held by the screen alone.** The other seven sections are
+  shut for an operator twice over: the boxes are dead, and the server drops
+  those fields from the save even if something sends them anyway. On the BOM
+  only the first of those is true — adding, renaming or removing a colour and
+  its yarn lines is stopped by the screen and not yet by the server. Nothing
+  reaches it from the app; it is listed because the other seven do not depend
+  on that being true.
+- **The colours are on Yarn only.** The other seven sections draw no yellow,
+  white or grey yet.
 - **Photographs.** Being filled in. A frame with a shirt outline in it has
   no photograph yet; a frame with alt text in it means the photos are not
   reaching your machine, which is a different problem — report that one.

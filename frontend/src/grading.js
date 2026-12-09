@@ -12,6 +12,24 @@
  */
 export const SIZE_ORDER = ['X/S', 'S/M', 'M/L', 'X/L'];
 
+/**
+ * The sizes a style is actually made in.
+ *
+ * Every style starts at X/S; the X/L box in the editor says where it stops.
+ * Ticked — `no_xl` false, which is all 1,675 styles today — it runs to X/L;
+ * unticked it stops at M/L and the Pricing Matrix card prints NO X/L.
+ *
+ * One list, so the readout beside the box and the measurement columns on the
+ * Index Matrix cannot disagree about how many sizes a garment comes in.
+ *
+ * NOT read from style_sizes. That table holds weights and pieces per box, and
+ * every one of its 834 rows is S/M — an artefact of the import, not a
+ * statement that 834 garments are made in one size. Reading it is what left
+ * the measurement grid with a single column on every style in the database.
+ */
+export const gradedSizes = (noXl) => (
+  noXl ? SIZE_ORDER.filter((s) => s !== 'X/L') : [...SIZE_ORDER]);
+
 const GRADE = { 'S/M': 1, 'M/L': 1.1, 'X/L': 1.21 };
 
 export const gradeOf = (size, xsFactor) =>

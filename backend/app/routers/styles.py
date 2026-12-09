@@ -3,10 +3,10 @@ import csv
 import io
 from datetime import date
 
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
-from .. import repo
+from .. import auth, repo
 
 router = APIRouter(prefix="/api/styles", tags=["styles"])
 
@@ -17,12 +17,31 @@ def list_styles(
     q: str | None = Query(None),
     color: str | None = Query(None),
     size: str | None = Query(None),
+    collection: str | None = Query(None),
     # Only the typeahead passes this. Browse wants the whole list, so the
     # default stays unlimited rather than silently truncating that page.
     limit: int | None = Query(None, ge=1, le=500),
 ):
     return repo.list_styles(
-        season=season, q=q, color=color, size=size, limit=limit)
+        season=season, q=q, color=color, size=size, collection=collection,
+        limit=limit)
+
+
+@router.get("/rows")
+def sheet_rows(
+    season: str | None = Query(None),
+    q: str | None = Query(None),
+    color: str | None = Query(None),
+    size: str | None = Query(None),
+    collection: str | None = Query(None),
+):
+    """The same list as `GET /api/styles`, flattened one row per colourway.
+
+    What Sheet view on Browse draws. Declared before /{style_id} so the
+    router does not read "rows" as an id, the same reason export.csv is.
+    """
+    return repo.sheet_rows(season=season, q=q, color=color, size=size,
+                           collection=collection)
 
 
 @router.get("/export.csv")
@@ -31,13 +50,15 @@ def export_csv(
     q: str | None = Query(None),
     color: str | None = Query(None),
     size: str | None = Query(None),
+    collection: str | None = Query(None),
 ):
     """The filtered list as a CSV, one row per style x size x colourway.
 
     Declared before /{style_id} so the router does not read "export.csv" as an
     id and answer 422.
     """
-    rows = repo.export_rows(season=season, q=q, color=color, size=size)
+    rows = repo.export_rows(season=season, q=q, color=color, size=size,
+                            collection=collection)
     buf = io.StringIO()
     if rows:
         writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
@@ -118,6 +139,40 @@ def colorway_history(style_id: int):
     return repo.colorway_history(style_id)
 
 
+@router.get("/{style_id}/field-marks")
+def field_marks(style_id: int):
+    """Which of this style's fields have been confirmed, and at what value.
+
+    Readable by anybody signed in, including a guest: grey means checked
+    whoever is looking, and a reader who cannot see which figures are
+    settled is reading a screen that tells them less than the paper did.
+    """
+    return repo.field_marks(style_id)
+
+
+@router.post("/{style_id}/field-mark")
+def field_mark(style_id: int, payload: dict = Body(...),
+               who: dict = Depends(auth.require_checker)):
+    """Confirm a field at the value it holds, or take that back.
+
+    `{section, field, value}`. A null value takes the confirmation off.
+
+    The name on the confirmation comes from the TOKEN, never from the body:
+    a confirmation that the sender gets to sign is not a confirmation. This
+    is the one route that refuses an editor as well as an operator — see
+    auth.require_checker.
+    """
+    value = payload.get("value")
+    try:
+        return repo.set_field_mark(
+            style_id, payload.get("section") or "", payload.get("field") or "",
+            None if value is None else str(value), who["username"])
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/{style_id}/names")
 def name_history(style_id: int):
     """What this style and its colourways have been called before."""
@@ -194,7 +249,13 @@ def unlink(style_id: int):
 
 
 @router.post("", status_code=201)
-def create_style(payload: dict = Body(...)):
+def create_style(payload: dict = Body(...),
+                 role: str = Depends(auth.require_operator)):
+    # An operator fills in the style panel and not the sections, so the
+    # sections' own fields come out of the payload before it is written.
+    # The editor disables those boxes; this is the half that holds when
+    # the request did not come from the editor.
+    payload = auth.strip_sections(payload, role)
     try:
         new_id = repo.save_style(payload)
     except ValueError as exc:
@@ -203,7 +264,9 @@ def create_style(payload: dict = Body(...)):
 
 
 @router.put("/{style_id}")
-def update_style(style_id: int, payload: dict = Body(...)):
+def update_style(style_id: int, payload: dict = Body(...),
+                 role: str = Depends(auth.require_operator)):
+    payload = auth.strip_sections(payload, role)
     try:
         repo.save_style(payload, style_id)
     except LookupError as exc:

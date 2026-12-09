@@ -1003,8 +1003,8 @@ is(/needs_photo/.test(cut(npEd, 'function toForm(', 'export default function')),
    false, 'it is not part of the form, so it cannot look like unsaved work');
 is(/className=\{`ed-shot\$\{wantsShot \? ' on' : ''\}`\}/.test(npEd), true,
    'the row is drawn, and it says which state it is in');
-is(npEd.indexOf('ed-shot') < npEd.indexOf('<div className="style-photo">'),
-   true, 'above the photo it is about');
+is(npEd.indexOf('ed-shot') > npEd.indexOf('<div className="style-photo">'),
+   true, 'under the photo it is about, in the same frame');
 is(/\.ed-shot\.on \{\n\s*background: var\(--chan-sy\)/.test(css), true,
    'in the same red the Matrix uses for it');
 
@@ -1354,8 +1354,12 @@ is(/^pillow==/m.test(pfReq), true, 'Pillow is pinned in the image');
 // 177px at 1100 (measured with a headless-Chrome harness on the real
 // stylesheet). Grid tracks refuse to shrink below their content unless told.
 console.log('\n-- the editor fits --');
-is(/\.style-panel \{ display: grid; grid-template-columns: 300px minmax\(0, 1fr\)/.test(css),
+is(/\.style-panel \{ display: grid; grid-template-columns: 323px minmax\(0, 1fr\)/.test(css),
    true, 'the form column is allowed to shrink below its content');
+// 323 is 300 of code row plus the rule between the columns and its 22px
+// of air. Narrower and the SKU captions start losing letters.
+is(/\.style-panel > :first-child \{\n\s*border-right: 1px solid var\(--border\); padding-right: 22px;/
+   .test(css), true, 'the picture column is ruled off from the form');
 is(/\.editor-grid > \* \{ min-width: 0; \}/.test(css), true,
    'and so are the editor\u2019s two cards');
 // The pair became one row on 8 Dec: finishing joined the warehouse
@@ -2096,15 +2100,24 @@ is(/<CheckBox small className="field-switch"\n\s*label="Different SY name"/
 // it sits where that field appears. Moved there 7 Dec 2026.
 is(/placeholder="e\.g\. MAUI CHUNKY CREW COTTON"[\s\S]{0,200}?<CheckBox small className="field-switch"/
    .test(snEd), true, 'below the box it belongs to');
-// The label's line carries the flags and nothing else. The switch has
-// to stay off it: a label with both would be the question and an answer
-// about a different question on one line.
-is(/<Field label=\{syNameOpen \? 'Style-000' : 'Style'\}\n\s*aside=\{\(\n\s*<div className="ed-flags">/
-   .test(snEd), true, 'the label carries the flags beside it');
-const snAside = cut(snEd, 'aside={(', 'placeholder="e.g. MAUI CHUNKY CREW COTTON"');
-is(/<\/div>\n\s*\)\}>/.test(snAside), true,
-   'and the flags are the whole of it');
-is(/field-switch/.test(snAside), false, 'with the SY switch not in it');
+// The column reads what the garment IS, then what it is called: the
+// tags, the season, the name. The tags used to hang off the Style
+// label; with two of them there — EXACT REPEAT and ROLLOVER — a row of
+// chips on one field's label read as a note about that box.
+is(/<Field label=\{syNameOpen \? 'Style-000' : 'Style'\}>/.test(snEd), true,
+   'the Style label carries nothing beside it');
+is(/aside=\{\(/.test(snEd), false, 'the aside is gone altogether');
+const snHead = cut(snEd, '<div className="ed-flags">', 'placeholder="e.g. MAUI CHUNKY CREW COTTON"');
+is(snHead.indexOf('<Field label="Season">')
+   < snHead.indexOf("<Field label={syNameOpen ? 'Style-000' : 'Style'}>"), true,
+   'the season sits above the name');
+is(/ed-flags/.test(
+     cut(snEd, '<div className="ed-flags">', '<Field label="Season">')), true,
+   'and the tags above the season, at the head of the column');
+// The SY switch stays inside the Style field, under the box it opens.
+// Among the tags it would read as another fact about the garment.
+is(/field-switch/.test(cut(snEd, '<div className="ed-flags">', '<Field label="Season">')),
+   false, 'with the SY switch not among them');
 // A `.check` is a <label>. As a child of the column it would stretch,
 // making the whole empty strip beside it a click target.
 is(/\.field-switch \{[^}]*align-self: flex-start/.test(css), true,
@@ -2206,8 +2219,10 @@ const csPair = cut(csEd, '<div className="editor-where">',
                    '{/* <Field label="Color" hint=');
 is(/Collection-000[\s\S]*Collection-SY/.test(csPair), true,
    'both in one row of their own, 000 first');
+// The season now sits above the NAME, so the slice ends there rather
+// than at the collections two fields further down.
 const csSeason = cut(csEd, '<div className="editor-where editor-season">',
-                     '{/* The two collections on one row');
+                     '{/* The name. It is what everybody calls the garment');
 is(/<Field label="Season">/.test(csSeason) && !/Collection/.test(csSeason), true,
    'the season has the row above to itself');
 // A four-character code in a box the width of the panel reads as a
@@ -3642,10 +3657,10 @@ is(/\{indexes\.length > 0 && \(\n\s*<section className="home-section">\n\s*<h2 c
 const browseSrc = fs.readFileSync('frontend/src/pages/Browse.jsx', 'utf8');
 is(/const season = useSeason\(\);/.test(browseSrc), true,
    'Browse reads the chosen season');
-is(/useState\(\{ season, q: '', color: '', size: '' \}\)/g.test(browseSrc), true,
-   'and starts its filter there');
-is((browseSrc.match(/useState\(\{ season, q: '', color: '', size: '' \}\)/g) || []).length,
-   2, 'both the filter and what the export sends');
+const startsAtSeason = browseSrc.match(
+  /useState\(\n?\s*\{ season, q: '',[^}]*\}\)/g) || [];
+is(startsAtSeason.length > 0, true, 'and starts its filter there');
+is(startsAtSeason.length, 2, 'both the filter and what the export sends');
 is(/<option value="">All seasons<\/option>/.test(browseSrc), true,
    'with every season still one pick away');
 // Picking a season on Browse is picking the season: leaving it local
@@ -5373,7 +5388,7 @@ console.log('\n-- warehouse --');
 const whEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const whBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
 
-is(/<div className="group-label">Warehouse<\/div>/.test(whEd), true,
+is(/<div className="group-label has-note">\n\s*Warehouse\n/.test(whEd), true,
    'the style’s two boxes are headed Warehouse');
 is(/<span className="cw-chan-label">Warehouse<\/span>/.test(whBom), true,
    'and so is a colour’s own pair, because it is the same fact');
@@ -6145,7 +6160,7 @@ is(/\{syNameOpen && \(\n\s*<Field label="Style-SY">/.test(rvEd), true,
    'the second field is what makes the first one a pair');
 
 // -- 1. finishing joins the warehouse boxes --
-const rvRow = cut(rvEd, '<div className="group-label">Warehouse</div>',
+const rvRow = cut(rvEd, '<div className="group-label has-note">',
                   '<PastSeasons');
 is(/<div className="checks-row">[\s\S]*<label className="chan-finish">/.test(rvRow),
    true, 'finishing sits inside the warehouse row');
@@ -6174,24 +6189,24 @@ is(/onCancel=\{\(\) => setAskWhs\(null\)\}/.test(rvEd), true,
 
 // -- 3. the code block is Novi's, and shut --
 // Moved again on 8 Dec, to the head of the LEFT column: the code and
-// the colour tag are what identify the garment, and the form beside
-// them is what is being filled in. Order inside the panel is what is
-// pinned — the panel opens on the code, then the colour picker.
+// the picture are what identify the garment, and the form beside them
+// is what is being filled in. Order inside the panel is what is pinned
+// — the panel opens on the code, then the picture and its controls.
 const rvLeft = cut(rvEd, '<section className="card card-pad style-panel">',
-                   '{/* Above the picture it is about');
-is(rvLeft.indexOf('<div className="sku-block is-locked">')
-   < rvLeft.indexOf('<div className="cw-pick">'), true,
-   'the SKU block opens the left column, above the colour tag');
+                   '<div className="photo-unit">');
+is(rvLeft.includes('<div className="sku-block is-locked">'), true,
+   'the SKU block opens the left column, above the picture');
 is(rvLeft.includes('<div className="sku-block is-locked">'), true,
    'and it is in that column at all');
 // Not left behind in the form as well: two copies of one code block
 // could show two different codes on one screen.
 is((rvEd.match(/<div className="sku-block is-locked">/g) || []).length, 1,
    'exactly one of it');
-// The name opens the form column, before the season and the collections.
-is(rvEd.indexOf("<Field label={syNameOpen ? 'Style-000' : 'Style'}")
-   < rvEd.indexOf('<Field label="Season">'), true,
-   'and the style name is the first thing in the form');
+// The season opens the form column now, and the tags above it: what the
+// garment is comes before what it is called.
+is(rvEd.indexOf('<Field label="Season">')
+   < rvEd.indexOf("<Field label={syNameOpen ? 'Style-000' : 'Style'}>"), true,
+   'and the season comes before the style name');
 const rvSku = cut(rvEd, '<div className="sku-block is-locked">', '<Field label="Season">');
 is((rvSku.match(/disabled title=\{CODE_LOCK\}/g) || []).length, 3,
    'all three typeable parts are shut, with the same reason on each');
@@ -6241,9 +6256,11 @@ is(/r\.season_number < myNumber/.test(rvFlag), true,
 is(/isTbd\(form\.name\)/.test(rvFlag), true, 'a provisional style name counts as TBD');
 is(/\(form\.colorways \|\| \[\]\)\.filter\(\(cw\) => isTbd\(cw\.name\)\)/.test(rvFlag),
    true, 'and so does any colour nobody has settled');
-is(/EXACT REPEAT \\u00b7 \$\{ranBefore\[0\]\.season\}/.test(rvEd), true,
+// Named off repeatOf since ROLLOVER arrived: ranBefore[0] is simply the
+// last season the garment ran in, which the chip no longer claims to be.
+is(/EXACT REPEAT \\u00b7 \$\{repeatOf\.season\}/.test(rvEd), true,
    'the flag names the season it ran in');
-is(/ranBefore\.length \? ' is-repeat' : ' is-new'/.test(rvEd), true,
+is(/repeatOf \? ' is-repeat' : ' is-new'/.test(rvEd), true,
    'and says NEW when there is none');
 // Rows arrive newest first (related_styles orders season_number DESC),
 // so the first earlier one is the most recent earlier one.
@@ -6482,6 +6499,723 @@ is(rcBom.indexOf('className="cw-links"') < rcBom.indexOf('className="cw-gap"'), 
    'and after the list, or the list would be pushed to the far end too');
 is(/\.cw-links \{[^}]*align-self: flex-start/.test(rcCss), true,
    'the list sits level with the field label, not on the box’s baseline');
+
+// ---- How far up a style is graded ----
+// A style is made to X/L or it stops at M/L. The column that has always
+// held this is called no_xl, because the Pricing Matrix prints NO X/L on
+// the card and the column was named for the note. So the box says the
+// fact and the column says the exception, and the two are flipped in one
+// place — here — rather than in both the card and the IM import.
+console.log('\n-- how far up a style is graded --');
+const xlEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const xlCard = fs.readFileSync('frontend/src/sections/PriceCard.jsx', 'utf8');
+// Sliced from the box, not from the label: the file still holds a
+// commented-out Sizes group from before the per-size ticks went, and a
+// pin anchored on the words would be satisfied by dead text.
+const xlSizes = cut(xlEd, '<CheckBox label="X/L"', '<PastSeasons');
+
+is(/no_xl: false,/.test(cut(xlEd, 'const emptyForm = (season', 'function toForm')),
+   true, 'a style starts graded to X/L, which is what nearly all of them are');
+is(/f\.no_xl = !!s\.no_xl;/.test(xlEd), true,
+   'and a loaded one takes the column as true-or-false, never as a null');
+// Both halves of the flip, or a save turns the answer over. Pinned apart
+// because inverting one and not the other is the mistake that would look
+// right on screen until somebody pressed Save.
+is(/<CheckBox label="X\/L" checked=\{!form\.no_xl\}/.test(xlSizes), true,
+   'the box is ticked when the column is false');
+is(/onChange=\{\(v\) => update\(\{ no_xl: !v \}\)\} \/>/.test(xlSizes), true,
+   'and ticking it writes the column false');
+// The readout spells out the grade, so nobody has to know what a tick
+// leaves off the end. It names the ends of gradedSizes rather than two
+// written-out strings — see the measurement-grid block below, which draws
+// its columns off the same list.
+is(/gradedSizes\(form\.no_xl\)\[0\]/.test(xlSizes), true,
+   'the readout names the sizes themselves, both ways round');
+is(/title=\{'Ticked: this style is made up to X\/L\./.test(xlSizes), true,
+   'what the tick means is a tooltip, not a line printed under the label');
+
+// Its own group. The Warehouse row is where a garment goes and how it is
+// finished; how big it is made is a third subject, and a third box on
+// that row would read as a fourth warehouse.
+is(/<div className="group-label">Sizes<\/div>\n\s*<div className="checks-row">\n\s*<CheckBox label="X\/L"/
+   .test(xlEd), true, 'the box is headed Sizes and sits on a row of its own');
+is(cut(xlEd, '<div className="group-label has-note">',
+       '{/* How far up the style is graded').includes('no_xl'), false,
+   'and nothing about the grade is wired into the Warehouse group');
+// One column, read in two places. If the card stopped reading it the
+// screen and the printed card could disagree about the same style.
+is(/\{ key: 'no_xl', label: 'NO X\/L', note: true \}/.test(xlCard), true,
+   'the Pricing Matrix card prints NO X/L off that same column');
+
+// ---- a control looks like what it does ----
+// One person's first hour in the editor: picking a colour from the box at
+// the top of the left column was expected to bring up that colour's
+// Warehouse. It brings up that colour's PHOTO. The box was a view switch
+// drawn as a form field — full-width .input, the same frame as Season and
+// Collection, and the only control on the card carrying no name — so it
+// read as the heading of everything beside it.
+console.log('\n-- a control looks like what it does --');
+const uiEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const uiCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const uiBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
+const uiUnit = cut(uiEd, '<div className="photo-unit">', '{matrixHref && (');
+
+is(/<div className="photo-pick">/.test(uiUnit), true,
+   'the picker is part of the photo frame');
+is(uiUnit.indexOf('className="photo-pick"')
+   < uiUnit.indexOf('<div className="style-photo">'), true,
+   'on top of the picture it switches');
+is(/<span className="photo-pick-word">Photo of<\/span>/.test(uiUnit), true,
+   'and it says what it is picking, which it never did before');
+// The old drawing is what caused this, so it must not come back.
+is(/<select className="input" aria-label="Which photo"/.test(uiEd), false,
+   'it is no longer drawn as a field being filled in');
+is(/<div className="cw-pick">/.test(uiEd), false, 'nor floating above the frame');
+is(/className="photo-pick-sel"/.test(uiUnit), true,
+   'it has a drawing of its own');
+// A style with no colours had a disabled box reading "No colourways yet",
+// which is a broken-looking control standing in for a plain fact.
+is(/\? <span className="photo-pick-none">the garment<\/span>/.test(uiUnit), true,
+   'with no colours yet it names the garment instead of disabling itself');
+is(/No colourways yet/.test(uiEd), false, 'and the dead-end wording is gone');
+// The reshoot flag is about this picture too, so it is in the same frame.
+is(uiUnit.indexOf('ed-shot') > uiUnit.indexOf('<div className="style-photo">'),
+   true, 'the reshoot flag closes the frame, under the picture');
+
+// One border round the three of them, and none on the parts.
+is(/\.photo-unit \{\n\s*border: 1px solid var\(--border\); border-radius: var\(--radius\);/
+   .test(uiCss), true, 'the unit carries the frame');
+is(/\.photo-unit \.style-photo \{ border: 0; border-radius: 0; \}/.test(uiCss), true,
+   'so the picture drops its own');
+is(/\.photo-unit \.ed-shot \{\n\s*margin: 0; border: 0; border-top: 1px solid var\(--border\);/
+   .test(uiCss), true, 'and the flag keeps only the line that joins it on');
+// Without this it is a box inside a box inside a box.
+is(/\.photo-pick-sel \{[^}]*border: 0; background: none;/.test(uiCss), true,
+   'the select itself has no box: the strip is the box');
+
+// ---- the picture column is ruled off from the form ----
+// The two belong to different things — one identifies the garment, the
+// other is what is being filled in — and they sat in one undivided card.
+is(/\.style-panel > :first-child \{\n\s*border-right: 1px solid var\(--border\); padding-right: 22px;/
+   .test(uiCss), true, 'a rule between the picture column and the form');
+is(/\.style-panel > :first-child \{ border-right: 0; padding-right: 0; \}/.test(uiCss),
+   true, 'and none of it once they stack into one column');
+
+// ---- where the colours stand, before anybody clicks ----
+// The style's warehouse and a colour's are drawn alike, and the style's
+// cascades to the colours. askChannel says so — after the click.
+const uiNote = cut(uiEd, 'const cwEffective =', 'const whsCollections');
+is(/effectiveChannel\(\n\s*cw\.whs_channel, channelOf\(form\.sell_sy, form\.sell_000\)\)/
+   .test(uiNote), true, 'a colour of a one-channel style counts as following it');
+is(/cwDiffer > 0 \? `\$\{cwDiffer\} of \$\{cwTotal\} colours differ`/.test(uiNote), true,
+   'colours that disagree are counted');
+is(/cwSet === 0 \? `\$\{cwTotal\} colours, none set`/.test(uiNote), true,
+   'none filled in is not the same as all agreeing');
+is(/cwSet < cwTotal \? `\$\{cwTotal - cwSet\} of \$\{cwTotal\} colours not set`/.test(uiNote),
+   true, 'and nor is some filled in');
+is(/cwTotal === 0 \? ''/.test(uiNote), true,
+   'a style with no colours says nothing rather than "all 0 colours match"');
+is(/<span className="group-note"\n\s*title=\{'Every colour has a warehouse of its own/
+   .test(uiEd), true, 'and the cascade is spelled out on hover, not in a line below');
+
+// ---- a readout is not a chip ----
+// BOTH and X/S – X/L had a border, a fill and a radius: this app's
+// drawing of something you press.
+is(/\.chan-readout \{\n\s*display: block;\n\s*padding: 9px 2px;/.test(uiCss), true,
+   'the readout has no box of its own');
+is(/\.chan-readout \{[^}]*border: 1px solid var\(--border\)/.test(uiCss), false,
+   'no border');
+is(/\.chan-readout \{[^}]*background: var\(--inset\)/.test(uiCss), false, 'no fill');
+is(/\.checks-row \.chan-readout \{[^}]*border-left: 1px solid var\(--border\);/
+   .test(uiCss), true,
+   'a hairline marks it off instead, so the row reads as adding up to it');
+
+// ---- Back ----
+// The editor opens from Browse, from the Matrix and from another style,
+// so there is no one screen above it to send people to.
+is(/<button type="button" className="band-back" onClick=\{goBack\}>/.test(uiEd), true,
+   'the band has a way out of the page');
+// Ends on the next thing in the file, not on '\n  };' — indexOf looks
+// from the top, and the first of those is a long way above goBack.
+const uiBack = cut(uiEd, 'const goBack = () => {',
+                   '// Where this style sits on the Matrix');
+is(/window\.history\.length > 1 \? -1 : '\/'/.test(uiBack), true,
+   'it is the browser’s own back, and the front door when there is none');
+is(/if \(dirty\) leaveTo\(to\); else navigate\(to\);/.test(uiBack), true,
+   'and unsaved work still asks before it goes');
+
+// ---- the colourways are numbered from one ----
+is(/<Field label=\{`Colorway \$\{i \+ 1\}`\}>/.test(uiBom), true,
+   'every colourway is numbered');
+is(/'Colorways' :/.test(uiBom), false,
+   'the first no longer heads the lot of them while the rest start at 2');
+
+// ---- ROLLOVER, beside EXACT REPEAT ----
+// Two different facts about the same garment, and 169 styles carry both:
+// EXACT REPEAT is the same garment in the same half of the year (F27 from
+// F26), ROLLOVER is it carried straight over from the season before
+// (F27 from S27). The seasons table runs S25, F25, S26, F26 … on
+// consecutive numbers, so an odd gap crosses halves and an even one does
+// not — which is the whole of the test.
+console.log('\n-- ROLLOVER --');
+const roEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const roCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const roLogic = cut(roEd, 'const sameHalf = ranBefore.filter(', '  const tbdNames');
+
+is(/\(myNumber - r\.season_number\) % 2 === 0/.test(roLogic), true,
+   'an even gap is the same half of the year');
+is(/ranBefore\.find\(\(r\) => myNumber - r\.season_number === 1\)/.test(roLogic), true,
+   'and a rollover is the season one step back, not any crossing one');
+// The decision that cost the most to get wrong: a crossing season three
+// steps back is a re-introduction, so it must not be found here.
+is(/% 2 === 1/.test(roLogic), false,
+   'any odd gap is NOT a rollover — the garment was off the line between');
+is(/const repeatOf = sameHalf\[0\] \|\| \(rolledFrom \? null : ranBefore\[0\]\) \|\| null;/
+   .test(roLogic), true,
+   'EXACT REPEAT names the same half, stands down for a plain rollover, '
+   + 'and still names a season for the one garment with neither');
+
+// Both chips on one line, repeat first because it names the older season.
+is(/\{\(linked === null \|\| repeatOf \|\| !ranBefore\.length\) && \(/.test(roEd), true,
+   'the repeat chip is absent when ROLLOVER is the whole answer');
+is(/\{rolledFrom && \(\n\s*<span className="ed-flag is-rollover"/.test(roEd), true,
+   'and the rollover chip is drawn when there is one');
+is(/\{`ROLLOVER \\u00b7 \$\{rolledFrom\.season\}`\}/.test(roEd), true,
+   'it names the season rolled over from');
+is(roEd.indexOf('EXACT REPEAT \\u00b7') < roEd.indexOf('ROLLOVER \\u00b7'), true,
+   'repeat first, rollover second — oldest season to newest');
+// NEW still means never ran, and must not be reached by a rollover-only
+// style now that the first chip can stand down.
+is(/: repeatOf\n\s*\? `EXACT REPEAT \\u00b7 \$\{repeatOf\.season\}`\n\s*: 'NEW'/
+   .test(roEd), true, 'NEW is still only a style with nothing behind it');
+// The chip said "most recently in X" while X was whatever ran last. It
+// no longer names the last season, so it no longer claims to.
+is(/`Ran in \$\{sameHalf\[0\]\.season\}, the same half`/.test(roEd), true,
+   'the tooltip says what the chip now means');
+is(/`Ran before, most recently in \$\{repeatOf\.season\}`/.test(roEd), true,
+   'and keeps the old wording for the one style that has nothing else true');
+is(/title=\{`Carried over from \$\{rolledFrom\.season\},`/.test(roEd), true,
+   'the rollover chip says what a rollover is');
+
+is(/\.ed-flag\.is-rollover \{ background: #E3EFE9; color: #2F6B5C; \}/.test(roCss), true,
+   'and wears its own colour, not a shade of the repeat chip');
+
+// ---- the measurement grid has a column per size ----
+// It drew ONE on every style in the database: the columns were read off
+// form.sizes, the weights table, and all 834 rows in style_sizes are S/M
+// — the shape the import left, not a statement that 834 garments come in
+// one size. The note above the empty grid then sent people to tick sizes
+// in a panel that had been commented out.
+console.log('\n-- the measurement grid follows the X/L box --');
+const { gradedSizes } = await import('../src/grading.js');
+const msSrc = fs.readFileSync('frontend/src/sections/MeasurementsSection.jsx', 'utf8');
+const msEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const msGrade = fs.readFileSync('frontend/src/grading.js', 'utf8');
+
+is(gradedSizes(false), ['X/S', 'S/M', 'M/L', 'X/L'],
+   'a style made up to X/L is graded for four sizes');
+is(gradedSizes(true), ['X/S', 'S/M', 'M/L'],
+   'and one that stops at M/L for three');
+// The box is what says so, and false is its resting state — every style
+// in the database reads that way.
+is(gradedSizes(undefined), ['X/S', 'S/M', 'M/L', 'X/L'],
+   'a style with nothing recorded is graded to X/L, like all 1,675 of them');
+// X/L by name, not by position: a size added to the order later must not
+// be cut off instead.
+is(/SIZE_ORDER\.filter\(\(s\) => s !== 'X\/L'\)/.test(msGrade), true,
+   'it drops X/L by name rather than lopping off the end of the list');
+// Returned fresh each time — SIZE_ORDER is shared, and a caller that
+// sorts or splices what it gets would reorder every size in the app.
+is(gradedSizes(false) === gradedSizes(false), false, 'a new array every call');
+
+is(/const sizes = gradedSizes\(form\.no_xl\);/.test(msSrc), true,
+   'the grid draws a column per size the garment is made in');
+is(/form\.sizes\.map\(\(x\) => x\.size\)/.test(msSrc), false,
+   'and not one per row of the weights table');
+is(/Tick the sizes this style comes in/.test(msSrc), false,
+   'the note pointing at a panel that is not there is gone');
+is(/sizes\.length === 0/.test(msSrc), false,
+   'and with it the empty case, which can no longer happen');
+// The readout beside the box and the columns are the same list, so the
+// editor cannot say X/S – M/L over a grid with an X/L column in it.
+is(/gradedSizes\(form\.no_xl\)\[0\]/.test(msEd), true,
+   'the readout names the first size off that same list');
+is(/gradedSizes\(form\.no_xl\)\.at\(-1\)/.test(msEd), true, 'and the last');
+is(/'X\/S \\u2013 M\/L' : 'X\/S \\u2013 X\/L'/.test(msEd), false,
+   'rather than spelling them out a second time');
+
+console.log('\n-- the four accounts, and what each may change --');
+// Added 8 Dec 2026 with migrations 0049/0050. Until then there was one
+// password: whoever typed it was "operator", whoever did not was a guest.
+// Nothing could say WHO entered a figure, which is what a confirmation has
+// to be able to say.
+const authPy = fs.readFileSync('backend/app/auth.py', 'utf8');
+const gateMain = fs.readFileSync('backend/app/main.py', 'utf8');
+const sessGate = fs.readFileSync('frontend/src/session.js', 'utf8');
+const usersMig = fs.readFileSync(
+  'backend/migrations/versions/0049_users.py', 'utf8');
+const marksMig = fs.readFileSync(
+  'backend/migrations/versions/0050_field_marks.py', 'utf8');
+const { cellState, canWrite, canEditSections, canConfirm,
+        WRITERS: jsWriters, SECTION_WRITERS: jsSectionWriters,
+        CONFIRMERS: jsConfirmers } = await import('../src/session.js');
+
+// The role names are compared below by lower-casing the Python constant
+// names, which is only honest if each constant holds exactly that.
+for (const name of ['OPERATOR', 'EDITOR', 'CHECKER', 'GUEST']) {
+  is(new RegExp(`^${name} = "${name.toLowerCase()}"$`, 'm').test(authPy), true,
+     `${name} is spelled "${name.toLowerCase()}" on the server`);
+}
+// Every role the server will accept is one the database will store. A role
+// signed into a token that the CHECK rejects is an account that can log in
+// and never be written.
+const pyRoles = (name) => {
+  const m = new RegExp(`^${name} = \\(([^)]*)\\)`, 'm').exec(authPy);
+  return m ? m[1].split(',').map((s) => s.trim().toLowerCase())
+    .filter(Boolean) : null;
+};
+is(pyRoles('ROLES'), ['operator', 'editor', 'checker', 'guest'],
+   'four roles, and no more');
+for (const role of pyRoles('ROLES')) {
+  is(new RegExp(`'${role}'`).test(
+    cut(usersMig, 'CHECK (role IN (', '))')), true,
+     `the users table will store a ${role}`);
+}
+
+// The browser decides what to OFFER from the same lists the server decides
+// what to ALLOW from. They are two copies on purpose — one is a courtesy,
+// one is the control — so this is the thing that stops them drifting.
+is(jsWriters, pyRoles('WRITERS'), 'the browser and the server agree on who may write');
+is(jsSectionWriters, pyRoles('SECTION_WRITERS'), 'and on who may fill the sections in');
+is(jsConfirmers, pyRoles('CONFIRMERS'), 'and on who may confirm');
+is(jsSectionWriters.includes('operator'), false,
+   'operator is NOT a section writer, which is the whole point of the role');
+is(jsConfirmers.includes('editor'), false,
+   'and an editor cannot sign off her own entry');
+
+const roles = ['operator', 'editor', 'checker', 'guest'];
+const asked = (fn) => roles.map((role) => fn({ role }));
+is(asked(canWrite), [true, true, true, false],
+   'everyone signed in but a guest may change the style panel');
+is(asked(canEditSections), [false, true, true, false],
+   'the sections are the editor and the checker only');
+is(asked(canConfirm), [false, false, true, false], 'confirming is the checker alone');
+is([canWrite(null), canEditSections(null), canConfirm(null)],
+   [false, false, false], 'and nobody signed in may do any of it');
+
+console.log('\n-- yellow means it is your turn --');
+// The rule the whole three-colour screen rests on. Read as a table: the
+// three states of a field across the four people who might be looking.
+const seen = (role) => [
+  cellState(role && { role }, { filled: false, confirmed: false }),
+  cellState(role && { role }, { filled: true, confirmed: false }),
+  cellState(role && { role }, { filled: true, confirmed: true }),
+];
+is(seen('editor'), ['wanted', 'entered', 'confirmed'],
+   'the person entering: yellow where nothing is typed yet');
+is(seen('checker'), ['wanted', 'wanted', 'confirmed'],
+   'the person checking: yellow until she has said yes');
+is(seen('operator'), ['empty', 'entered', 'confirmed'],
+   'operator is never nagged — she cannot act on either colour');
+is(seen('guest'), ['empty', 'entered', 'confirmed'], 'nor is a guest');
+is(seen(null), ['empty', 'entered', 'confirmed'], 'nor is nobody');
+// Grey is a fact about the figure, not about who is reading it.
+is(new Set(roles.map((role) => seen(role)[2])), new Set(['confirmed']),
+   'a checked figure reads the same to all four');
+is(cellState({ role: 'checker' }, { filled: false, confirmed: true }),
+   'confirmed', 'and a confirmation outranks an empty box rather than hiding it');
+
+console.log('\n-- the gates that would have locked the wrong people out --');
+// Both of these were written as "is it the operator" first, which 403'd
+// every write by the editor and sent the checker to the guest screen.
+is(/writing and role not in WRITERS/.test(gateMain), true,
+   'a write is refused by role not being a writer');
+is(/writing and role != OPERATOR/.test(gateMain), false,
+   'not by its not being the operator');
+const appSrc = fs.readFileSync('frontend/src/App.jsx', 'utf8');
+is(/if \(!canWrite\(session\)\)/.test(appSrc), true,
+   'the editor screens open for anyone who may write');
+is(/isOperator/.test(appSrc + sessGate), false,
+   'and the old one-role question is gone from the app and the session');
+
+console.log('\n-- what an operator save may not carry --');
+// strip_sections is the half that does not depend on the screen being
+// right: an operator's payload arrives with the sections' fields taken out
+// however it was sent.
+is(/if role in SECTION_WRITERS:\n        return payload/.test(authPy), true,
+   'an editor or checker payload is passed through whole');
+is(/if k not in SECTION_FIELDS/.test(authPy), true,
+   'anybody else loses the fields the sections own');
+const sectionFields = (cut(authPy, 'SECTION_FIELDS = frozenset({', '})')
+  .match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
+// Counted, not bounded: a key quietly dropped from this list is a box an
+// operator can overwrite, and the save that does it looks like any other.
+is(sectionFields.length, 46, "the eight sections own 46 keys between them");
+// Taking a key out means "leave it alone" — but write_style deletes and
+// rewrites the child tables, and an ABSENT key used to mean "wipe it".
+// Dropping `sizes` from an operator's save would have emptied the size
+// table of any of the 834 styles that has one.
+const repoMarks = fs.readFileSync('backend/app/repo.py', 'utf8');
+for (const [key, table] of [['sizes', 'style_sizes'],
+  ['measurements', 'style_measurements'], ['colorways', 'style_colorways']]) {
+  is(new RegExp(`if "${key}" in payload:\\n        cur\\.execute\\(\\s*\\n?`
+    + `\\s*"DELETE FROM ${table}`).test(repoMarks), true,
+     `${table} is only emptied when the save actually carries ${key}`);
+}
+// And nothing inside a colourway is taken out, because a colourway row is
+// deleted and written again on every save: dropping `bom` would delete the
+// yarn lines rather than leave them.
+is(/SECTION_COLORWAY_FIELDS = frozenset\(\)/.test(authPy), true,
+   'so the BOM section is held by the screen alone, on purpose');
+
+console.log('\n-- the Yarn section is marked field by field --');
+const yarnSrc = fs.readFileSync('frontend/src/sections/YarnSection.jsx', 'utf8');
+const marked = [...yarnSrc.matchAll(/\{\.\.\.mark\('([a-z_]+)'\)\}/g)]
+  .map((m) => m[1]);
+is(marked.length, 9, 'nine figures on it can be confirmed');
+is(marked.filter((k) => !sectionFields.includes(k)), [],
+   'and the server counts every one of them as the section’s own');
+// Gauge is read off the Matrix screen. Confirming a figure nobody can type
+// here would be a box that cannot be answered.
+is(/<Field label="Gauge" hint="From Matrix">/.test(yarnSrc), true,
+   'gauge stays a plain field');
+is(marked.includes('gauge'), false, 'because it is not entered here to check');
+
+console.log('\n-- a confirmation is of a VALUE, not of a field --');
+// This is what makes an edit un-confirm a figure with nothing watching the
+// save path: what was approved is stored, and compared against what the
+// box says now.
+const uiMark = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+is(/String\(mark\.value\) === String\(value \?\? ''\)/.test(uiMark), true,
+   'still confirmed means the field still says what was approved');
+is(/value\s+text   NOT NULL/.test(marksMig), true,
+   'so the value is never missing from a mark');
+is(/SET value = EXCLUDED\.value/.test(repoMarks), true,
+   'confirming again moves the mark to the new figure');
+is(/ON CONFLICT \(style_id, section, field\) DO UPDATE/.test(repoMarks), true,
+   'rather than failing on the key');
+is(/PRIMARY KEY \(style_id, section, field\)/.test(marksMig), true,
+   'one mark per field of per section of a style');
+is(/confirmed_by text   NOT NULL REFERENCES users\(username\)/.test(marksMig),
+   true, 'and it names a real account, which done_by on the checklist cannot');
+
+console.log('\n-- who signed it is not up to the sender --');
+const routeSrc = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+const markRoute = cut(routeSrc, '@router.post("/{style_id}/field-mark")',
+                      '@router.get("/{style_id}/names")');
+is(/Depends\(auth\.require_checker\)/.test(markRoute), true,
+   'confirming refuses an editor as well as an operator');
+is(/who\["username"\]/.test(markRoute), true,
+   'the name on it comes from the token');
+is(/payload\.get\("(?:by|username|confirmed_by)"\)/.test(markRoute), false,
+   'and never from the body, which would make it a signature anyone can forge');
+is(/if who\["role"\] not in CONFIRMERS/.test(authPy), true,
+   'and the check is against the confirmers, not against one name');
+// Reading them is open: grey means checked whoever is looking.
+is(/Depends/.test(cut(routeSrc, '@router.get("/{style_id}/field-marks")',
+                      '@router.post("/{style_id}/field-mark")')), false,
+   'but anybody may read which figures are settled, a guest included');
+
+console.log('\n-- signing in with a name --');
+const loginRoute = fs.readFileSync('backend/app/routers/auth.py', 'utf8');
+const usersPy = fs.readFileSync('backend/app/users.py', 'utf8');
+is((loginRoute.match(/"That username and password do not match"/g) || []).length,
+   2, 'one message for a wrong name and for a wrong password');
+is(/users\.verify\(given_pass, "pbkdf2_sha256\$200000\$"/.test(loginRoute), true,
+   'and the same work spent on a name that does not exist');
+is(/username, role, expires, signature = raw\.rsplit\(":", 3\)/.test(authPy),
+   true, 'a token is read from the right, so a name may hold a colon');
+is(/payload = f"\{username\}:\{role\}:\{expires\}"/.test(authPy), true,
+   'and the name is signed with it, not carried beside it');
+is(/authorization: str \| None = Header\(default=None\)/.test(loginRoute), true,
+   '/me reads the header rather than defaulting it to the word None');
+is(/hmac\.compare_digest/.test(usersPy), true,
+   'a password is compared in constant time');
+is(/except Exception:\n        return False/.test(usersPy), true,
+   'and a row written by some other scheme is a no, not a way in and not a 500');
+is(/password = "/.test(
+  fs.readFileSync('backend/scripts/seed_users.py', 'utf8')), false,
+   'no password is written down in the seeder');
+is(/INSERT INTO users/.test(usersMig), false,
+   'the table is created empty, so no account is committed with it');
+is(/pbkdf2_sha256\$\d+\$/.test(usersMig), false,
+   'and no hash either \u2014 these passwords would fall to a wordlist');
+
+const loginSrc = fs.readFileSync('frontend/src/pages/Login.jsx', 'utf8');
+is(/id="user"/.test(loginSrc), true, 'the sign-in box asks for a username');
+is(/disabled=\{busy \|\| !username \|\| !password\}/.test(loginSrc), true,
+   'and will not submit half of an answer');
+const apiMark = fs.readFileSync('frontend/src/api.js', 'utf8');
+is(/login: \(username, password\) =>/.test(apiMark), true, 'and sends both');
+is(/field-marks`\)/.test(apiMark), true, 'the marks are fetched');
+is(/field-mark`/.test(apiMark), true, 'and set');
+
+console.log('\n-- the sections are shut for the wrong account --');
+const edLock = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+is(/<fieldset className="sec-body" disabled=\{!mayEditSections\}>/.test(edLock),
+   true, 'a whole section at a time, so no box is left typeable by accident');
+is(/const mayEditSections = canEditSections\(session\);/.test(edLock), true,
+   'and the question asked is whether this account fills the sections in');
+is(/api\.fieldMarks\(id\)/.test(edLock), true, 'the marks arrive with the style');
+is(/api\.fieldMarks\(saved\.id\)/.test(edLock), true,
+   'and again after a save, when an edit may have un-confirmed something');
+is(/onConfirm: id && canConfirm\(session\) \? confirmField : null/.test(edLock),
+   true, 'the confirm button is handed only to a checker, and only once saved');
+const cssMarks = fs.readFileSync('frontend/src/styles.css', 'utf8');
+// The colours themselves, not just the class names: a rule renamed out of
+// use leaves the selector elsewhere in the file and reads as present.
+const fill = (sel) => (new RegExp(
+  sel.replace(/[.]/g, "\\.") + " \\{ background: ([^;]+);").exec(cssMarks)
+  || [])[1];
+is(fill(".field.marked.is-wanted"), "#FFF6D8", "your turn is filled yellow");
+is(/\.field\.marked\.is-entered,\n\.field\.marked\.is-empty \{ background: transparent; \}/
+  .test(cssMarks), true,
+   "entered and not-your-business are the same plain white");
+is(fill(".field.marked.is-confirmed"), "var(--inset)",
+   "and checked is the grey the app already uses for a settled panel");
+is(new Set([fill(".field.marked.is-wanted"), "transparent",
+            fill(".field.marked.is-confirmed")]).size, 3,
+   "three states, three fills \u2014 none of them the same colour");
+
+console.log('\n-- Browse, as a sheet --');
+// Added 9 Dec 2026. The accordion answers "which styles are there"; this
+// answers "what do they say", one row per colour, the way the IM reads.
+const sheetBrowse = fs.readFileSync('frontend/src/pages/Browse.jsx', 'utf8');
+const sheetRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const sheetRoute = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+const sheetCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const sheetApi = fs.readFileSync('frontend/src/api.js', 'utf8');
+
+// The cells are read live, the way the sheet rules are: these are plain
+// functions of a row and nothing in them needs React.
+const { span, SHEET_COLS } = await import(
+  'data:text/javascript,' + encodeURIComponent(
+    cut(sheetBrowse, 'const fmt$ =', '// Which view Browse opens in')
+    + '\nexport { span, SHEET_COLS };'));
+
+is(SHEET_COLS.length, 24, 'twenty-four columns beside the style');
+is(new Set(SHEET_COLS.map((c) => c.key)).size, 24, 'each with a key of its own');
+// One list, read by the heading row and by the body. Written out twice is
+// how a column ends up over the wrong figures.
+is((sheetBrowse.match(/drawnCols\.map\(\(c\) => \(/g) || []).length, 2,
+   'the heading and the body are drawn from the one list');
+
+console.log('\n-- a figure that belongs to a size, on a row that is a colour --');
+is(span(0.249, 0.249, (v) => Number(v).toFixed(3)), '0.249',
+   'ends that agree print as one number');
+is(span(0.21, 0.47, (v) => Number(v).toFixed(3)), '0.210 – 0.470',
+   'and ends that differ print as the range, because that is the truth');
+is(span(null, null, String), '—', 'nothing recorded is a dash');
+// The zero trap: 0 is an answer and null is not, and `||` cannot tell them
+// apart. A box that holds no pieces would read as blank under the wrong test.
+is(span(0, 0, String), '0', 'zero is a figure, not a blank');
+
+const cell = (key, row) => SHEET_COLS.find((c) => c.key === key).cell(row);
+is(cell('wt', { wt_lo: 0.249, wt_hi: 0.249 }), '0.249', 'the weight column folds the sizes');
+is(cell('colorway', { colorway: '' }), '—', 'a colour with no name is a dash');
+is(cell('whls', { whls_line_price_usd: 48 }), '$48', 'money is money');
+is(cell('whls', { whls_line_price_usd: null }), '—', 'and no price is a dash, not $0');
+is(SHEET_COLS.filter((c) => c.num).length, 10,
+   'ten columns are figures and set to the right');
+
+console.log('\n-- the sheet keeps every style the list counted --');
+const sheetSql = cut(sheetRepo, 'def sheet_rows(', 'def related_styles(');
+// export_rows joins these inner, which is right for a CSV of priced SKUs
+// and wrong under a heading that says how many styles were found: in S27
+// it drops 9 of 223 — 6 with no size row, 5 with no colour.
+is(/LEFT JOIN style_colorways cw/.test(sheetSql), true,
+   'a style with no colour still has a row');
+is(/FROM style_sizes ss\n              JOIN sizes z/.test(sheetSql), true,
+   'and its sizes are gathered beside it rather than multiplying it');
+is(/(?<!LEFT )JOIN style_colorways/.test(sheetSql), false,
+   'nothing in the sheet query joins a colourway inner');
+// One row per colour, so the figures that belong to a size arrive folded.
+for (const [lo, hi] of [['wt_lo', 'wt_hi'], ['pcs_lo', 'pcs_hi'],
+  ['cost_lo', 'cost_hi'], ['landed_lo', 'landed_hi']]) {
+  is(new RegExp(`min\\([a-z_.]+\\) AS ${lo},`).test(sheetSql)
+     && new RegExp(`max\\([a-z_.]+\\) AS ${hi}`).test(sheetSql), true,
+     `${lo.replace('_lo', '')} comes back as a low and a high`);
+}
+// The code the editor prints, or nothing. concat() alone skips a NULL part
+// and hands back "K58W", which reads as a code and is not one — no style in
+// the database has all six parts today.
+is(/COALESCE\(NULLIF\(s\.sku_code, ''\),/.test(sheetSql), true,
+   'a typed code wins, as it does in the editor');
+is(/CASE WHEN se\.cat_code IS NOT NULL/.test(sheetSql), true,
+   'and the assembled one is all six parts or none');
+is((sheetSql.match(/IS NOT NULL/g) || []).length >= 6, true,
+   'every part of it tested, not just the first');
+
+const rowsAt = sheetRoute.indexOf('@router.get("/rows")');
+is(rowsAt >= 0, true, 'the sheet has a route of its own');
+is(rowsAt >= 0 && rowsAt < sheetRoute.indexOf('@router.get("/{style_id}")'), true,
+   'declared before /{style_id}, or "rows" reads as an id and answers 422');
+is(/styleRows: \(filters = \{\}\) => \{/.test(sheetApi), true, 'the client asks for it');
+is(/\/api\/styles\/rows\?/.test(sheetApi), true, 'at the route that answers');
+
+console.log('\n-- the switch, the frame and the two views --');
+is(/{!sheet && results\?\.map\(\(s\) => \(/.test(sheetBrowse), true,
+   'the cards are not drawn under the sheet');
+is(/\{sheet && results\?\.length > 0 && \(rows === null/.test(sheetBrowse), true,
+   'and the sheet is not drawn without them');
+is(/localStorage\.setItem\(SHEET_KEY/.test(sheetBrowse), true,
+   'which view you are in is remembered');
+is(/<main className="page page-wide">/.test(sheetBrowse), true,
+   'Browse takes the whole window');
+is(/\.page-wide \{ max-width: none; \}/.test(sheetCss), true,
+   'which is the 1440px cap lifted, on this screen only');
+is(/\.page \{[^}]*max-width: 1440px/.test(sheetCss), true,
+   'and still on every other');
+// The bug this cost an hour of: a sticky `th` is held inside its own row
+// box and slips away after about 70px — the heading looks pinned until
+// somebody scrolls past the first screenful.
+is(/\.sheetview thead \{ position: sticky; top: 0;/.test(sheetCss), true,
+   'the heading row is pinned on the section, not on the cells');
+is(/\.sheetview th \{\n  background/.test(sheetCss), true,
+   'and the cells carry no stickiness of their own');
+is(/\.sheetview \.sheetview-style \{\n  position: sticky; left: 0;/.test(sheetCss), true,
+   'the style column stays put while you read across');
+// .sheet is the A4 print sheet: display:flex, 297mm wide. A table under
+// that class lays its heading and its body out as two separate flex items,
+// which draws a heading whose columns do not line up with the figures.
+is(/className="sheet"/.test(sheetBrowse), false,
+   'and none of it is called .sheet, which is the printed page');
+is(/\.sheet \{\n  width: 297mm/.test(sheetCss), true,
+   'that one being still where it was');
+
+console.log('\n-- the filters moved into the band --');
+// 9 Dec 2026. They were a Query card across the top of the page: a panel
+// the width of the screen and a Search button, to hold three controls
+// above the thing they filter. Colour and the button went with it.
+const bandBrowse = fs.readFileSync('frontend/src/pages/Browse.jsx', 'utf8');
+const bandCssTwo = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const bandRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const bandRoute = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+
+is(/query-card|query-grid|query-title/.test(bandBrowse), false, 'the card is gone');
+is(/btn-search/.test(bandBrowse), false, 'and the Search button with it');
+is(/Any colorway/.test(bandBrowse), false, 'the colour box is gone too');
+is((bandBrowse.match(/className="band-input/g) || []).length, 3,
+   'three controls in the band');
+is((bandBrowse.match(/<select className="band-input"/g) || []).length, 2,
+   'two of them lists');
+is(/placeholder="Find a style"/.test(bandBrowse), true, 'and one a search box');
+// No labels over them: the empty value of each list is its name, and the
+// third says what it is in its placeholder.
+is(/<option value="">All seasons<\/option>/.test(bandBrowse), true,
+   'the season list says what it is when it is not set');
+is(/<option value="">All collections<\/option>/.test(bandBrowse), true, 'and so does the collection list');
+// A select drops a list the system draws on white, so white text in it
+// cannot be read.
+is(/\.band-input option \{ color: var\(--text\); background: #fff;/.test(bandCssTwo),
+   true, 'the list a select drops is drawn in ink, not in the band’s white');
+
+console.log('\n-- with no button, typing is what searches --');
+is(/setTimeout\(\(\) => \{\n      if \(typed === filtersRef\.current\.q\) return;/.test(bandBrowse),
+   true, 'a pause after the last keystroke searches');
+is(/\}, 350\);/.test(bandBrowse), true, 'after 350ms');
+is(/return \(\) => clearTimeout\(t\);/.test(bandBrowse), true,
+   'and the one before it is called off, so eleven letters are one search');
+// The trap this ref exists for: a search fired 350ms after a keystroke
+// must carry the season picked 100ms ago, not the one that was in the
+// closure when the key went down.
+is(/const filtersRef = useRef\(filters\);/.test(bandBrowse), true,
+   'the timer reads the filters as they stand');
+is(/\{ \.\.\.filtersRef\.current, q: typed \}/.test(bandBrowse), true,
+   'rather than the ones it was created with');
+is(/if \(e\.key !== 'Enter'\) return;/.test(bandBrowse), true,
+   'and Enter does not wait the pause out');
+// A collection belongs to one season (collections.season_id), so one
+// picked in S27 cannot stay in the box when the season changes.
+is(/const next = \{ \.\.\.filters, season: code, collection: '' \};/.test(bandBrowse),
+   true, 'changing the season empties the collection');
+is(/meta\?\.collections_by_season\?\.\[filters\.season\]/.test(bandBrowse), true,
+   'the collection list is the season’s own');
+is(/: \(meta\?\.collections \|\| \[\]\);/.test(bandBrowse), true,
+   'and every name there has been when no season is picked');
+
+console.log('\n-- and the same filter reaches all three answers --');
+// The cards, the sheet and the CSV answer one question. A filter added to
+// two of the three is a download that quietly differs from the screen.
+for (const [fn, upto] of [['def list_styles(', 'def export_rows('],
+  ['def export_rows(', 'def sheet_rows('],
+  ['def sheet_rows(', 'def related_styles(']]) {
+  const bodyTwo = cut(bandRepo, fn, upto);
+  is(/if collection:\n        sql \+= " AND col\.name = %s"/.test(bodyTwo), true,
+     `${fn.slice(4, -1)} filters on the collection`);
+  is(/LEFT JOIN collections col/.test(bodyTwo), true, 'and has the join to do it with');
+}
+for (const [from, to] of [['@router.get("")', '@router.get("/rows")'],
+  ['@router.get("/rows")', '@router.get("/export.csv")'],
+  ['@router.get("/export.csv")', '@router.get("/lookup")']]) {
+  const route = cut(bandRoute, from, to);
+  is(/collection: str \| None = Query\(None\)/.test(route), true,
+     `${from} takes a collection`);
+  is(/collection=collection/.test(route), true, 'and hands it to the query');
+}
+
+console.log('\n-- which columns the sheet draws --');
+// 9 Dec 2026. 24 columns is the whole IM and most days somebody is
+// reading four.
+const pickSrc = fs.readFileSync('frontend/src/components/ColumnPicker.jsx', 'utf8');
+const pickBrowse = fs.readFileSync('frontend/src/pages/Browse.jsx', 'utf8');
+const pickCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+
+const { SHEET_GROUPS } = await import(
+  'data:text/javascript,' + encodeURIComponent(
+    cut(pickBrowse, 'export const SHEET_GROUPS = [', 'const SHEET_COLS = [')
+      .replace('export const', 'const')
+    + '\nexport { SHEET_GROUPS };'));
+
+is(SHEET_GROUPS.length, 6, 'six sections to pick from');
+// Every column is in one of them, or it is in the list and in no panel.
+const grouped = SHEET_COLS.filter(
+  (c) => SHEET_GROUPS.some(([g]) => g === c.group));
+is(grouped.length, SHEET_COLS.length, 'and every column belongs to one');
+is(new Set(SHEET_COLS.map((c) => c.group)).size, 6, 'none of them empty');
+
+// null is "all of them", not a list of every key: the columns are declared
+// in code, and a list written today would hide a column added tomorrow
+// from everybody who had ever opened this panel.
+is(/const draws = \(k\) => shown === null \|\| shown\.includes\(k\);/.test(pickSrc),
+   true, 'nothing picked means every column');
+is(/next\.length === keys\.length \? null : keys\.filter/.test(pickSrc), true,
+   'and picking them all is back to that, not a list that names them');
+// Kept in the sheet's own order however the ticks were pressed.
+is(/keys\.filter\(\(k\) => next\.includes\(k\)\)/.test(pickSrc), true,
+   'a column put back lands where it belongs, not at the end');
+is(/if \(keys === null\) window\.localStorage\.removeItem\(COLS_KEY\)/
+  .test(pickBrowse), true, 'and "all of them" is stored as nothing at all');
+is(/return Array\.isArray\(parsed\) \? parsed : null;/.test(pickBrowse), true,
+   'anything else in that key reads as all of them');
+
+// The panel narrows with the search, and so do the two "these" buttons.
+is(/columns\.filter\(\(c\) => c\.label\.toLowerCase\(\)\.includes\(q\)\)/.test(pickSrc),
+   true, 'the box finds a column by name');
+is(/const theirs = matching\.filter\(\(c\) => c\.group === g\)/.test(pickSrc), true,
+   'and a section’s All covers what the search is showing');
+is(/const allMatching = matching\.length > 0 && matching\.every/.test(pickSrc), true,
+   'so does Select these');
+
+is(/const drawnCols = useMemo\(/.test(pickBrowse), true, 'the sheet draws the chosen ones');
+is((pickBrowse.match(/drawnCols\.map/g) || []).length, 2,
+   'in the heading and in the body both');
+is(/SHEET_COLS\.map\(\(c\) => \(/.test(pickBrowse), false,
+   'and nothing draws the whole list any more');
+// The style column is not in the panel: it is what the row is about, and a
+// sheet of 696 rows with no name on them is not a sheet.
+is(/fixedLabel="Style"/.test(pickBrowse), true, 'the style column cannot be turned off');
+is(/<input type="checkbox" className="sr-only" checked disabled readOnly \/>/
+  .test(pickSrc), true, 'and says so by being ticked and refused');
+is(/\{sheet && \(\n\s*<ColumnPicker/.test(pickBrowse), true,
+   'the button is there when there is a sheet to narrow');
+
+// It borrows ColumnFilter's parts rather than growing a second set.
+for (const cls of ['colf-find', 'colf-bar', 'colf-link', 'colf-tick', 'colf-n']) {
+  is(pickSrc.includes(cls), true, `it reuses .${cls}`);
+}
+is(/\.colp-grid \{ display: grid; grid-template-columns: 1fr 1fr;/.test(pickCss),
+   true, 'and adds two columns of its own, since 24 names in one list is too tall');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
