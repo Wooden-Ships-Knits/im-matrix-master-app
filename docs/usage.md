@@ -1,7 +1,7 @@
 # PDM — how to use it
 
-**For the team at PT In Fashion.** Written 2026-12-03, against the app as it
-stands that day.
+**For the team at PT In Fashion.** Written 2026-12-03 and kept up since.
+This is the app at **v1.5a**, 10 December 2026.
 
 PDM is the IM MASTER and Matrix Master workbooks, rebuilt as a website. One
 row per style per season, with its colourways, yarn, weights and prices. The
@@ -73,6 +73,10 @@ when it is your turn, the checker presses the badge on its corner, and it
 goes grey. Edit it afterwards and the confirmation drops — what was
 approved was that value, not that box.
 
+**Content and Gauge are yellow while they are empty**, for the two accounts
+that type them. Gauge goes white once it is in and stays white: nobody
+confirms a gauge.
+
 ### Who may do what
 
 | | operator | editor | checker | guest |
@@ -83,7 +87,8 @@ approved was that value, not that box.
 | Link a past season | ✓ | — | — | — |
 | SKU — Content · Gauge | — | ✓ | ✓ | — |
 | SKU — Style # | — | — | ✓ | — |
-| The eight sections | — | ✓ | ✓ | — |
+| Index Matrix · BOM · Yarn · Operations | — | ✓ | ✓ | — |
+| Packaging · Shipping · Costing · Pricing · Salesforce Sync | — | reads | ✓ | — |
 | Confirm a figure (yellow → grey) | — | — | ✓ | — |
 | **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | — |
 | Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | — |
@@ -722,11 +727,21 @@ are typed**, by the data entry and checking accounts, the two that fill the
 sections in. They save with the rest of the form, so Save, the
 unsaved-work prompt and ⌘Z treat them as ordinary fields.
 
-**Content cannot be set yet.** The app looks a content code up in its own
-table and that table is empty, so a code typed there would be dropped on
-Save — the cell says so on hover rather than taking the typing. It is also
-why no style has a complete SKU on any screen: the content part is the one
-missing everywhere. Loading the content codes is what unblocks it. The section tiles
+**Content and Gauge are yellow until they are typed.** Both are boxes for
+the data entry and checking accounts, on the folded line and on the open
+card. An empty one is yellow and blank — there is no grey letter in it
+suggesting an answer.
+
+- **Content** takes any code: type `C`, `CPE`, `Y`. It is kept in capitals
+  however it was typed. The list under the box is the codes that have been
+  typed before, so the first person to use a code types it and everybody
+  after can pick it. Once it is in, it is white for the data entry account
+  and still yellow for the checker, who presses the badge on its corner;
+  then it is grey for everybody. The badge is there once there is a code
+  to confirm.
+- **Gauge** goes white as soon as it is in.
+
+**While the card is folded,** the section tiles
 become a single row under it and the section you are filling in moves up
 into the room. **»** brings it back. Nothing is lost by folding: it changes
 what is on screen, not what the style is, and the choice is remembered in
@@ -767,6 +782,33 @@ for the same reason — those columns came across from the workbook empty.
 That is the backlog drawn rather than described: fill a box and its yellow
 goes as you type.
 
+**A section with a yellow box in it has a yellow button.** So you can see
+which of the nine still want something without opening each one. In
+Windows View the tile is yellow; the tile you are on stays dark and its
+name turns yellow. In Tablet View the dock tab is outlined in yellow, and
+the tab you are in is filled yellow. Fill the last yellow box in a section
+and its button goes back to plain as you type. It is the same rule as the
+boxes: yellow means it is **your** turn, so two accounts looking at one
+style can see different buttons lit.
+
+**On the BOM, a colour's yarn lines are entered and then checked.** A
+colour with no yarn line has a yellow **+ yarn line** button. Press it and
+the new line's yarn box is yellow until a yarn is picked. Once a yarn is
+in, the line is white for the data entry account — its part is done — and
+every box of that colour's list turns yellow for the checking account,
+with **Confirm** beside *Yarns / BOM*. Confirmed, the list goes grey for
+everybody and says who checked it. Change a yarn, a percentage, the ends
+or the part afterwards and it is yellow for the checker again: what was
+confirmed is the list as it read at the time. The colour is confirmed
+under its name, so a colour renamed after the check wants checking again.
+
+**The data entry account types in four sections and reads the other
+five.** Index Matrix, BOM, Yarn and Operations are open to it. Packaging,
+Shipping, Costing, Pricing and Salesforce Sync say **Read only** beside
+their name, their boxes are grey, and their buttons are never yellow for
+that account — a box you cannot type in is not asking you anything. The
+checking account can still type in all nine.
+
 Three things are deliberately **not** asked, because an empty one is an
 answer rather than a gap:
 
@@ -776,8 +818,8 @@ answer rather than a gap:
   already, and a shut box keeps the app's grey — the yellow means *you*
   can answer this.
 
-The content code is a fourth: it cannot be saved yet, so a yellow box
-there would be asking for something Save then drops.
+The SKU's **Style #** is a fourth. **Content** and **Gauge** beside it
+are asked for: both are yellow while they are empty.
 
 **The picture, the colour it is of, and the reshoot flag are one block.**
 The strip across the top says **Photo of** and the colour it is showing;
@@ -788,12 +830,12 @@ it was read as "the colour this whole panel is about" — picking a colour
 was expected to bring up that colour's Warehouse. Everything to the right
 of the rule belongs to the style, whatever colour the picture is showing.
 
-**The SKU code is top of the left column, above the picture, and
-nobody can type in it.** The code and the colour tag are what identify
-the garment; the form beside them is what is being filled in. Content,
-Gauge and Style # are Novi's, and until the app can tell Novi's account
-from anybody else's the block is shut for everyone. The code still shows
-on every style.
+**The SKU code is top of the left column, above the picture.** The code
+and the colour tag are what identify the garment; the form beside them is
+what is being filled in. Content and Gauge are typed by the data entry
+and checking accounts, and Style # by the checking account alone — the
+table in section 1 says who. The code shows on every style, whoever is
+looking.
 
 **Flags on the Style label's line.** **EXACT REPEAT · F25** means the
 garment ran before **in the same half of the year** — F27 from F26, S27
@@ -1125,8 +1167,20 @@ Things that are empty rather than broken, as of 10 December 2026:
   its yarn lines is stopped by the screen and not yet by the server. Nothing
   reaches it from the app; it is listed because the other seven do not depend
   on that being true.
-- **The colours are on Yarn only.** The other seven sections draw no yellow,
-  white or grey yet.
+- **Checked-and-grey is on Yarn and on the BOM's yarn lines only.** The
+  other sections draw yellow for an empty box and have nothing to confirm
+  yet.
+- **Two figures are shut for the data entry account by the screen
+  alone.** Pieces per box (Packaging) and the pre-component weight
+  (Costing) are saved in the same rows as the size weights, which that
+  account does type. The server takes every other figure of the five
+  read-only sections out of its save; those two it cannot tell apart yet.
+- **A content code typed for the first time brings no duty category.**
+  The app keeps the code and offers it to the next style, but it does not
+  know yet which duty category goes with it. That comes when the book's
+  list of codes is loaded, and a code already typed is filled in then.
+- **A content code typed wrongly and saved stays on the list.** Nothing
+  on the screen takes a code off. Report it and it is removed by hand.
 - **Tablet View has not been on the tablet yet.** It was checked in a
   desktop browser set to the size of the Redmi Pad 2 Pro's screen, and a
   desktop browser has no on-screen keyboard. Whether a list clears the

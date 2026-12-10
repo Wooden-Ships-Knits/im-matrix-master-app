@@ -75,10 +75,22 @@ export const MATRIX_WRITERS = ['operator'];
 // goes out is what the rest of the work is timed against.
 export const PLAN_WRITERS = ['operator'];
 
+// And WHICH sections, since 10 Dec 2026: "Editor dont have to input
+// anything in Shipping, Costing, Pricing, Salesforce Sync, Pacakging. so
+// make it disable and view only." The data entry account fills in the
+// four that say what the garment is made of and how long it takes, and
+// reads the other five. The checking account is not narrowed: it was not
+// asked for, and somebody still has to be able to type a price.
+export const EDITOR_SECTIONS = ['measurements', 'bom', 'yarn', 'operations'];
+
 /** May change anything outside the editor's sections. */
 export const canWrite = (session) => WRITERS.includes(session?.role);
 /** May change the data inside them. */
 export const canEditSections = (session) => SECTION_WRITERS.includes(session?.role);
+/** May change the data inside THIS one. */
+export const canEditSection = (session, key) => (
+  canEditSections(session)
+  && (session.role !== 'editor' || EDITOR_SECTIONS.includes(key)));
 /** May confirm a figure somebody else entered. */
 export const canConfirm = (session) => CONFIRMERS.includes(session?.role);
 /** May change the style itself, as opposed to the figures about it. */

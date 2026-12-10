@@ -338,6 +338,46 @@ CHECKER_FIELDS = frozenset({"style_number"})
 # are in write_style's `kept` — is what would close it.
 SECTION_COLORWAY_FIELDS = frozenset()
 
+# ------------------------------------------------- the editor's own four
+#
+# Asked for on 10 Dec 2026: "Editor dont have to input anything in Shipping,
+# Costing, Pricing, Salesforce Sync, Pacakging. so make it disable and view
+# only." The data entry account fills in the Index Matrix, the BOM, the yarn
+# and the operations, and reads the rest. The checking account is not
+# narrowed — it was not asked for.
+#
+# Mirrored in frontend/src/session.js, which is what shuts the boxes. This
+# is the half that holds when the request did not come from the screen.
+EDITOR_SECTIONS = ("measurements", "bom", "yarn", "operations")
+
+# What the other five own and none of the editor's four writes. Taken out
+# of an editor's save the way the sections are taken out of an operator's:
+# an absent key means "leave this as it was".
+#
+# Two keys are costing figures and are deliberately NOT here, because the
+# editor's own sections write them:
+#
+#   xs_weight_factor  the x0.9 / x0.92 switch on the Yarn section
+#   sizes             the S/M weight is typed on the Index Matrix and the
+#                     other sizes are graded from it on Yarn
+#
+# Known gap, and the same kind as the BOM's above: pieces per box
+# (Packaging) and the pre-component weight (Costing) ride inside those same
+# `sizes` rows, so for those two the screen stops an editor and the server
+# does not. Salesforce Sync stores nothing, so there is nothing to take out.
+EDITOR_READS = frozenset({
+    # Packaging
+    "bagging_method", "box_depth_cm", "box_height_cm", "box_labeling",
+    "box_length_cm", "packing_in_box", "packing_method", "polybag_sticker",
+    # Shipping
+    "duty_category", "hang_tag", "hs_code", "notes", "ship_via",
+    "special_instructions",
+    # Costing
+    "admin_pct", "finishing_home_price_idr",
+    # Pricing
+    "retail_price", "sample_price", "sy_sale_price", "wholesale_price",
+})
+
 
 def strip_sections(payload: dict, role: str) -> dict:
     """The payload with the sections' own fields taken out, for a role that
@@ -356,7 +396,13 @@ def strip_sections(payload: dict, role: str) -> dict:
     removing one, and its BOM lines — is BOM-section work and is not stopped
     here, for the reasons above SECTION_COLORWAY_FIELDS. The screen stops it;
     the server does not yet.
+
+    And since 10 Dec 2026 an editor loses the five sections that account
+    only reads (EDITOR_READS), by the same taking-out. A checker's payload
+    is still passed through whole.
     """
+    if role == EDITOR:
+        return {k: v for k, v in payload.items() if k not in EDITOR_READS}
     if role in SECTION_WRITERS:
         return payload
     out = {k: v for k, v in payload.items() if k not in SECTION_FIELDS}

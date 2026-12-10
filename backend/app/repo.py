@@ -781,7 +781,12 @@ def set_colorway_link(style_id: int, colorway: str, other_style_id: int,
 # yarn figure is. It is not a section of the editor — it is the strip on
 # the style panel — but it is the same question asked of the same table,
 # and a second table would be a second answer.
-MARKABLE_SECTIONS = ("yarn", "sku")
+# "bom" joined on 10 Dec 2026: a colour's yarn lines are entered and then
+# checked as ONE answer. `field` is the colour's name, the key every other
+# screen matches a colour on, and `value` is the whole list as text
+# (frontend/src/wants.js, bomSignature) — so a line edited since the check
+# no longer matches it, the same way an edited figure does not.
+MARKABLE_SECTIONS = ("yarn", "sku", "bom")
 
 
 def field_marks(style_id: int) -> list[dict]:
@@ -1440,15 +1445,23 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
             values[col] = _clean(raw)
     # The content code decides the duty category, and with it every
     # duty and landed figure (schema.md §2.3).
+    #
+    # A code `content_codes` has not seen is LEARNED, not dropped — asked
+    # for on 10 Dec 2026. Until then an unknown code was written as NULL,
+    # and the table has no rows, so the Content cell could not be typed in
+    # at all and no style in the book had a whole SKU. Kept in upper case:
+    # it is how the book writes them, and it is the spelling the seed's
+    # ON CONFLICT (code) will meet when the real list is loaded. A learned
+    # code has no duty category until then, so the style's duty figures
+    # stay as blank as they were with no code at all.
+    #
+    # The costing preview runs this and rolls back, so a code half typed
+    # is not learned — only one that was saved.
     if "content_code" in payload:
         code = _clean(payload.get("content_code"))
-        content_id = None
-        if code:
-            cur.execute("SELECT id FROM content_codes WHERE upper(code) = upper(%s)",
-                        (code,))
-            row = cur.fetchone()
-            content_id = row["id"] if row else None
-        values["content_code_id"] = content_id
+        values["content_code_id"] = (
+            get_or_create(cur, "content_codes", "code", code.upper())
+            if code else None)
     # The yarn price drives material cost, and with it landed and margin.
     if "material" in payload:
         values["material_id"] = _material_id(cur, payload.get("material"), season_id)

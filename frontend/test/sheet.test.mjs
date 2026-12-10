@@ -6301,8 +6301,13 @@ is(/disabled=\{!mayEditStyleNo\}\n\s*title=\{CODE_LOCK\.style_number\}/.test(rvS
 // is a cell that changed hands without anybody deciding it should.
 is((rvSku.match(/disabled=\{!may/g) || []).length, 3,
    'and those are the only three the block asks about');
-is(/disabled=\{!mayEditCode \|\| !hasContentCodes\}/.test(rvSku), true,
-   'and content by who is looking AND by whether there is a list to pick from');
+// 10 Dec 2026: by who is looking, and by nothing else. It was also shut
+// while `content_codes` had no rows, because Save dropped a code it did
+// not know. Save learns the code now (repo.py), so nothing is waited for.
+is(/disabled=\{!mayEditCode\} title=\{CODE_LOCK\.content\}/.test(rvSku), true,
+   'and content by who is looking, and by nothing else');
+is(/hasContentCodes/.test(rvEd), false,
+   'no cell waits for the list of codes any more');
 is(/const CODE_LOCK = \{\n\s*content:/.test(rvEd), true,
    'and each has a reason of its own');
 is(/is-locked/.test(rvEd), false,
@@ -6945,7 +6950,7 @@ console.log('\n-- what an operator save may not carry --');
 // right: an operator's payload arrives with the sections' fields taken out
 // however it was sent.
 is(/if role in SECTION_WRITERS:\n        return payload/.test(authPy), true,
-   'an editor or checker payload is passed through whole');
+   'a checker payload is passed through whole (and an editor\u2019s, less five sections)');
 is(/if k not in SECTION_FIELDS/.test(authPy), true,
    'anybody else loses the fields the sections own');
 const sectionFields = (cut(authPy, 'SECTION_FIELDS = frozenset({', '})')
@@ -7071,7 +7076,9 @@ is(/field-mark`/.test(apiMark), true, 'and set');
 
 console.log('\n-- the sections are shut for the wrong account --');
 const edLock = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
-is(/<fieldset className="sec-body" disabled=\{!mayEditSections\}>/.test(edLock),
+// `mayEditThis` since 10 Dec 2026: the data entry account types in four of
+// the nine, so the question is asked of the section that is open.
+is(/<fieldset className="sec-body" disabled=\{!mayEditThis\}>/.test(edLock),
    true, 'a whole section at a time, so no box is left typeable by accident');
 is(/const mayEditSections = canEditSections\(session\);/.test(edLock), true,
    'and the question asked is whether this account fills the sections in');
@@ -7100,12 +7107,15 @@ const boxFill = (new RegExp(
   + "\\.field\\.marked\\.is-wanted \\.combo \\.input,\\n"
   + "\\.field\\.is-wanted > \\.input,\\n"
   + "\\.field\\.is-wanted \\.combo \\.input,\\n"
+  // The price box, since 10 Dec 2026: one step inside the field, behind
+  // its $, where the direct-child selector above walked past it.
+  + "\\.field\\.is-wanted > \\.price-input > \\.input,\\n"
   + "\\.input\\.is-wanted \\{\\n"
   + "  background: ([^;]+);").exec(cssMarks) || [])[1];
 is(boxFill, "#FFFF00", "your turn is the box itself, filled bright yellow");
 is(fill(".field.marked.is-wanted"), "transparent",
    "and nothing behind the label, which is not what is being asked for");
-is(/\.field\.marked\.is-wanted \.input:disabled,\n\.field\.is-wanted > \.input:disabled,\n\.input\.is-wanted:disabled \{ background: var\(--inset\); \}/
+is(/\.field\.marked\.is-wanted \.input:disabled,\n\.field\.is-wanted > \.input:disabled,\n\.field\.is-wanted > \.price-input > \.input:disabled,\n\.input\.is-wanted:disabled \{ background: var\(--inset\); \}/
   .test(cssMarks), true,
    "a box nobody can type in keeps the app's grey — it is not asking");
 is(/\.field\.marked\.is-entered,\n\.field\.marked\.is-empty \{ background: transparent; \}/
@@ -7885,16 +7895,20 @@ is(/<span className="strip-cell fixed" title="Style letter — the season's">/
 // is panel work, and they had been gated on the sections by mistake.
 // The card has a gauge Combo of its own, locked. The pin has to be the
 // STRIP’s, or breaking this one leaves the other holding it up.
-is(/<span className="strip-cell" title="Gauge code">\n\s*<Combo value=\{form\.gauge_code\} onChange=\{field\('gauge_code'\)\}/
+// 10 Dec 2026: the cell carries a state now — yellow while it is empty.
+is(/<span className=\{`strip-cell strip-mark is-\$\{gaugeState\}`\}\n\s*title="Gauge code">\n\s*<Combo value=\{form\.gauge_code\} onChange=\{field\('gauge_code'\)\}/
   .test(foldEd), true, 'the gauge is typed here');
 is(/<TextInput value=\{form\.style_number\}\n\s*onChange=\{field\('style_number'\)\}/
   .test(foldEd), true, 'and the style number');
-is(/\{mayEditCode && \(meta\?\.contentCodes \|\| \[\]\)\.length > 0 \?/.test(foldEd),
-   true,
-   'content only where there is a list to pick from — save_style looks the'
-   + ' code up and writes NULL when it finds nothing, and the table is empty');
-is(/No content codes have been loaded yet/.test(foldEd), true,
-   'and the cell says so rather than taking typing and dropping it');
+// 10 Dec 2026, reversed on request ("content also editable by the
+// editor"): content is typed here too, list or no list. It was a read
+// chip while `content_codes` had no rows, because save_style wrote NULL
+// for a code it did not know. Save learns the code now.
+is(/\{mayEditCode \? \(\n\s*<span\n\s*className=\{`strip-cell strip-mark is-\$\{contentState\}`\}\n\s*title="Content code">\n\s*<Combo value=\{form\.content_code\} onChange=\{setContentCode\}/
+  .test(foldEd), true,
+   'content is typed here, whether or not there is a list to pick from');
+is(/No content codes have been loaded yet/.test(foldEd), false,
+   'and no cell turns typing away for want of a list');
 is(/field\('gauge_code'\)/.test(foldEd) && /field\('style_number'\)/.test(foldEd),
    true, 'written through field, which is update — so ⌘Z and Save see them');
 // A code typed by hand beats the parts everywhere else.
@@ -8454,9 +8468,9 @@ is(/wanted[\s\S]{0,80}?<span className="hint">/.test(waField), false,
 // -- the colour, and where it sits --
 // On the input, not on the field: a tint behind a black label colours
 // the question instead of the answer and reads as an error.
-is(/\.field\.is-wanted > \.input,\n\.field\.is-wanted \.combo \.input,\n\.input\.is-wanted \{\n\s*background: #FFFF00; border-color: #E0C200;\n\}/
+is(/\.field\.is-wanted > \.input,\n\.field\.is-wanted \.combo \.input,\n\.field\.is-wanted > \.price-input > \.input,\n\.input\.is-wanted \{\n\s*background: #FFFF00; border-color: #E0C200;\n\}/
   .test(cssSrcEarly), true, 'the yellow is inside the box, not behind the label');
-is(/\.field\.is-wanted > \.input:disabled,\n\.input\.is-wanted:disabled \{ background: var\(--inset\); \}/
+is(/\.field\.is-wanted > \.input:disabled,\n\.field\.is-wanted > \.price-input > \.input:disabled,\n\.input\.is-wanted:disabled \{ background: var\(--inset\); \}/
   .test(cssSrcEarly), true,
   'a box you cannot type in is not asking, so it keeps the grey');
 // Direct child. `.field .input` would reach into a nested field — the
@@ -8520,9 +8534,15 @@ is(/Nobody has said where this garment sells/.test(waEd), true,
 // is a question to the person on this card; asked of a column nobody
 // has ever filled it is a report about the import, and a card yellow in
 // four places teaches people to ignore yellow.
-// The SKU strip's gauge and style number carry no yellow: they are empty
-// on 1,674 styles each, and a card yellow in four places teaches people
-// to ignore yellow.
+// The SKU strip's style number carries no yellow: it is empty on 1,674
+// styles, and a card yellow in four places teaches people to ignore
+// yellow.
+//
+// The GAUGE carried none either, for the same reason, until 10 Dec 2026 —
+// reversed on request: "also highlight yellow this when empty … so Gauce
+// and Content in SKU". It is entered and never confirmed, so it has two
+// colours where content has three: yellow while it is empty and the
+// reader's to type, plain once it is in.
 //
 // The CONTENT cell is the exception, and it is a different yellow. Since
 // 9 Dec 2026 it is entered by the data entry account and confirmed by the
@@ -8530,18 +8550,23 @@ is(/Nobody has said where this garment sells/.test(waEd), true,
 // cellState) rather than the "empty and matters" one — the same colour
 // saying the same thing, decided by whose turn it is rather than by
 // whether the box is blank.
-const waStrip = cut(waEd, '<span className="strip-cell" title="Gauge code">',
+const waStrip = cut(waEd, 'title="Style letter — the season\'s">',
                     '<span className="sku-cap">Content</span>');
 is(waStrip.length > 300, true, 'the strip slice is the strip');
-is(/is-wanted|wanted=/.test(waStrip), false,
-   'the gauge and the style number ask for nothing: empty on 1,674 styles'
-   + ' each, and nobody on this card can answer for the import');
+is(/is-wanted|wanted=|gaugeState/.test(waStrip), false,
+   'the style number asks for nothing: empty on 1,674 styles, and only'
+   + ' the checking account can answer for it');
+is(/mayEditStyleNo \? \(/.test(waStrip), true,
+   'and the slice is the one with the style number in it');
 is(/className=\{`strip-cell strip-mark is-\$\{contentState\}`\}/.test(waEd), true,
    'the content cell carries the sections\u2019 four states instead');
-// And it asks nobody at all while the codes are not loaded: a yellow box
-// wanting something Save will drop is the worst of the four.
-is(/const contentState = !hasContentCodes \? 'empty' :/.test(waEd), true,
-   'and asks nobody while there is no list to pick from');
+// 10 Dec 2026: it asked nobody while the codes were not loaded, because a
+// yellow box wanting something Save would drop was the worst of the four.
+// Save keeps the code now, so the cell asks.
+is(/const contentState = cellState\(session, \{/.test(waEd), true,
+   'and asks whether or not there is a list to pick from');
+is(/const gaugeState = !gaugeBlank \? 'entered' : \(mayEditCode \? 'wanted' : 'empty'\);/
+  .test(waEd), true, 'the gauge asks while it is empty, of whoever can type it');
 // Finishing is a select on the warehouse row, not a Field, so it could
 // only be painted by hand. 1,675 of 1,675 are unset.
 const waFin = cut(waEd, '<label className="chan-finish">', '<PastSeasons');
@@ -8553,8 +8578,13 @@ is(/is-wanted/.test(waFin), false,
 // time; a fourth added without one of these blocks trips this line.
 is((waEd.match(/wanted=\{/g) || []).length, 2,
    'two fields ask, and both are pinned above');
-is((waEd.match(/' is-wanted'/g) || []).length, 1,
+// Three since 10 Dec 2026, and still one on the card: the other two are
+// the section buttons, which carry the sections' yellow and ask nothing
+// of the card.
+is((waEd.match(/' is-wanted'/g) || []).length, 3,
    'and one readout, which is the third and last');
+is((waEd.match(/wanted\.includes\(key\) \? ' is-wanted' : ''/g) || []).length, 2,
+   'the other two being the tiles and the dock');
 
 
 // ---- the pen shuts the colour's own SY box ----
@@ -9047,9 +9077,9 @@ is((ppEd.match(/\{mayEditPanel \? \(\n\s*<span className="strip-cell/g) || []).l
    'no cell of the code is the panel’s');
 is(/\{mayEditStyleNo \? \(\n\s*<span className="strip-cell wide"/.test(ppEd), true,
    'the style number is the checker’s');
-is(/\{mayEditCode && \(meta\?\.contentCodes/.test(ppEd), true,
+is(/\{mayEditCode \? \(\n\s*<span\n\s*className=\{`strip-cell strip-mark is-\$\{contentState\}`\}/.test(ppEd), true,
    'content is the data entry account’s');
-is(/\{mayEditCode \? \(\n\s*<span className="strip-cell" title="Gauge code">/.test(ppEd),
+is(/\{mayEditCode \? \(\n\s*<span className=\{`strip-cell strip-mark is-\$\{gaugeState\}`\}\n\s*title="Gauge code">/.test(ppEd),
    true, 'and so is the gauge');
 is(/const mayEditCode = mayEditSections;/.test(ppEd), true,
    'which is the same question the sections ask');
@@ -9082,7 +9112,7 @@ const ccEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const ccRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
 
 // -- the same table the Yarn section confirms into --
-is(/MARKABLE_SECTIONS = \("yarn", "sku"\)/.test(ccRepo), true,
+is(/MARKABLE_SECTIONS = \("yarn", "sku", "bom"\)/.test(ccRepo), true,
    'the SKU strip may be confirmed, like the Yarn section');
 // A second table would be a second answer to "has anybody checked this".
 is(/field_marks/.test(ccRepo), true, 'into the one field_marks table');
@@ -9103,23 +9133,31 @@ is(/\(\) => confirmField\(field, was, false, section\), null, null,\n\s*\(\) => 
 // -- confirmed AT THIS VALUE --
 // A code edited since no longer matches the one that was approved, and
 // goes back to wanting a look without the edit having to be noticed.
-is(/const contentConfirmed = !!contentMark\n\s*&& String\(contentMark\.value\) === String\(form\.content_code \?\? ''\);/
+is(/const contentConfirmed = contentFilled && !!contentMark\n\s*&& String\(contentMark\.value\) === String\(form\.content_code\);/
   .test(ccEd), true, 'a code edited since is no longer confirmed');
 is(/m\.section === 'sku' && m\.field === 'content_code'/.test(ccEd), true,
    'and the mark it compares against is the SKU one, not the Yarn one');
 
 // -- the four views, and the fifth state --
-is(/const contentState = !hasContentCodes \? 'empty' : cellState\(session, \{/
+// 10 Dec 2026: the fifth state is gone. It was "no list to pick from, so
+// nobody is asked" — Save learns a typed code now, so there are four.
+is(/const contentState = cellState\(session, \{\n\s*filled: contentFilled,\n\s*confirmed: contentConfirmed,\n\s*\}\);/
   .test(ccEd), true,
-  'nobody is asked for a code there is no list to pick from');
-is(/filled: !\(form\.content_code === '' \|\| form\.content_code == null\),/.test(ccEd),
+  'the cell asks by whose turn it is, list or no list');
+is(/const contentFilled = !\(form\.content_code === '' \|\| form\.content_code == null\);/.test(ccEd),
    true, 'and empty is empty, by the same test the sections use');
-is(/\.strip-mark\.is-wanted,\n\.strip-mark\.is-wanted \.input \{\n\s*background: #FFFF00; border-color: #E0C200;\n\}/
+// 10 Dec 2026: the BOX is painted, not the cell round it. The cell was
+// too, and the first time the yellow was ever drawn it was a square with
+// a rounded box inside it.
+is(/\n\.strip-mark\.is-wanted \.input \{ background: #FFFF00; border-color: #E0C200; \}/
   .test(cssSrcEarly), true, 'your turn is the app’s one yellow');
-is(/\.strip-mark\.is-confirmed \{ background: var\(--inset\); border-color: var\(--border-strong\); \}/
+is(/\n\.strip-mark\.is-confirmed \.input \{ background: var\(--inset\); border-color: var\(--border-strong\); \}/
   .test(cssSrcEarly), true, 'checked is the grey the sections use');
-is(/\.strip-mark\.is-entered,\n\.strip-mark\.is-empty \{ background: transparent; \}/
-  .test(cssSrcEarly), true, 'and the other two are plain');
+is(/\.strip-mark\.is-(entered|empty)/.test(cssSrcEarly), false,
+   'and the other two are plain, by having no rule at all');
+is(/\.strip-mark\.is-(wanted|confirmed)\s*[,{]/.test(cssSrcEarly), false,
+   'the cell round the box is never painted: a square behind a rounded'
+   + ' box shows its corners');
 
 // -- the badge --
 // Offered to a checker on a style that exists. There is nothing to
@@ -9127,8 +9165,11 @@ is(/\.strip-mark\.is-entered,\n\.strip-mark\.is-empty \{ background: transparent
 // Counted, not matched once. The SKU strip is drawn TWICE — the folded
 // one-line version and the open block — and a pin that finds either is a
 // pin the other can be opened behind.
-is((ccEd.match(/\{id && canConfirm\(session\) \? \(\n\s*<button type="button"/g) || []).length,
-   2, 'only a checker is handed the yes, in both drawings of the strip');
+// 10 Dec 2026: and only for a code that is there. The cell could not be
+// filled in until this day, so the yes was being offered on nothing.
+is((ccEd.match(/\{id && canConfirm\(session\) && contentFilled \? \(\n\s*<button type="button"/g) || []).length,
+   2, 'only a checker is handed the yes, in both drawings of the strip,'
+   + ' and only for a code that is there');
 is((ccEd.match(/<span className="strip-confirm is-done"/g) || []).length, 2,
    'and both say who gave it to everybody else');
 is(/<span className="strip-confirm is-done"/.test(ccEd), true,
@@ -9325,7 +9366,7 @@ is(/\{!readOnly && \(\n\s*<button type="button" className="btn btn-ghost rpb-pri
   .test(rpBoard), true, 'nor Print, which records that it was printed');
 
 // ---- Tablet View ----
-// Asked for on 11 Dec 2026: a "Windows View / Tablet View" switch in the
+// Asked for on 10 Dec 2026: a "Windows View / Tablet View" switch in the
 // front door's bar, and the editor optimised for the tablet the data entry
 // account works on — a Redmi Pad 2 Pro, entering the Index Matrix, the
 // BOM, the yarn and the operation minutes.
@@ -9614,7 +9655,7 @@ is(tvKeys.slice(0, 4), ['measurements', 'bom', 'yarn', 'operations'],
    'the Index Matrix, the BOM, the yarn and the operations are the first four');
 is(tvKeys.length, 9, 'of nine');
 const tvDockJsx = cut(tvEd, '<nav className="dock"', '</nav>');
-is(/role="tab"\n\s*aria-selected=\{section === key\}\n\s*className=\{`dock-tab\$\{section === key \? ' on' : ''\}`\}\n\s*onClick=\{\(\) => openSection\(key\)\}>/
+is(/role="tab"\n\s*aria-selected=\{section === key\}\n\s*className=\{`dock-tab\$\{section === key \? ' on' : ''\}[^`]*`\}\n\s*title=\{[^\n]*\}\n\s*onClick=\{\(\) => openSection\(key\)\}>/
   .test(tvDockJsx), true, 'a tab in the dock opens its section, and the one open is marked');
 is(/<button type="button" className=\{`dock-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving\}/
   .test(tvDockJsx), true, 'Save is last in the dock, and filled in only while there is something to save');
@@ -9674,6 +9715,578 @@ is(/let floor = vv \? vv\.offsetTop \+ vv\.height : window\.innerHeight;/.test(t
    'and the keyboard’s top edge is one whenever it is up');
 is(/if \(!tablet \|\| !vv\) return undefined;/.test(tvEd), true,
    'none of it listens for a keyboard in Windows View');
+
+// ---- the editor's four, and where the yellow is ----
+// Asked for on 10 Dec 2026, in one message: the data entry account types
+// in the Index Matrix, the BOM, the yarn and the operations and only reads
+// the other five; and a section with a yellow box in it says so on the
+// button that opens it, on the tiles and on the dock.
+console.log('\n-- the data entry account fills in four sections --');
+const efSess = await import('../src/session.js');
+const efAuth = fs.readFileSync('backend/app/auth.py', 'utf8');
+const efEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const efCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const efNine = [...cut(efEd, 'const SECTIONS = [', '\n];')
+  .matchAll(/\{ key: '(\w+)', label:/g)].map((m) => m[1]);
+const efFour = ['measurements', 'bom', 'yarn', 'operations'];
+const efFive = efNine.filter((k) => !efFour.includes(k));
+is(efSess.EDITOR_SECTIONS, efFour, 'the four, by name');
+is((efAuth.match(/^EDITOR_SECTIONS = \(([^)]*)\)$/m) || ['', ''])[1]
+  .match(/"[a-z]+"/g).map((s) => s.slice(1, -1)), efSess.EDITOR_SECTIONS,
+   'and the server names the same four');
+is(efNine.slice(0, 4), efSess.EDITOR_SECTIONS,
+   'which are the first four buttons, so the ones typed in are together');
+is(efFive, ['packaging', 'shipping', 'costing', 'pricing', 'salesforce'],
+   'the five that were asked to be read only are what is left');
+const efWho = (role) => (role ? { role, token: 't' } : null);
+is(efNine.filter((k) => efSess.canEditSection(efWho('editor'), k)), efFour,
+   'the data entry account may type in exactly those');
+is(efNine.filter((k) => efSess.canEditSection(efWho('checker'), k)), efNine,
+   'the checking account in all nine: it was not asked to be narrowed');
+for (const role of ['operator', 'guest', null]) {
+  is(efNine.filter((k) => efSess.canEditSection(efWho(role), k)), [],
+     `${role || 'nobody signed in'} in none, as before`);
+}
+is(efSess.canEditSection(efWho('editor'), 'no-such-section'), false,
+   'and a section nobody has heard of is shut, not open');
+
+// The screen.
+is(/const mayEditThis = canEditSection\(session, section\);/.test(efEd), true,
+   'the editor asks about the section that is open, not about sections');
+is(/<fieldset className="sec-body" disabled=\{!mayEditThis\}>/.test(efEd), true,
+   'and shuts that one whole');
+is(/<fieldset className="sec-body" disabled=\{!mayEditSections\}>/.test(efEd), false,
+   'the old question, which opened all nine to the data entry account, is gone');
+is(/\{!mayEditThis && \(\n\s*<span className="sec-locked"\n\s*title=\{mayEditSections \? SECTION_NOT_YOURS : SECTIONS_LOCKED\}>/
+  .test(efEd), true, 'the Read only chip is on it, with the sentence that fits who is reading');
+const efNotYours = (efEd.match(/const SECTION_NOT_YOURS = ([\s\S]*?);\n/) || ['', ''])[1];
+for (const word of ['Index Matrix', 'BOM', 'yarn', 'operations']) {
+  is(efNotYours.includes(word), true, `which names ${word} as one that is theirs`);
+}
+// The Costing section's typing is in a card BESIDE the section, outside
+// the fieldset. Shutting the section and leaving the card is no shut at all.
+is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{mayEditSections && !mayEditThis\}>\n\s*<CostingInput /
+  .test(efEd), true, 'the costing card is shut with it');
+is(/disabled=\{mayEditSections && !mayEditThis\}/.test(efEd), true,
+   'for an account that fills sections in — the operator’s card is as it was');
+
+// The server. The screen is the courtesy; this is the control.
+const efReads = (cut(efAuth.slice(efAuth.indexOf('EDITOR_READS = frozenset({')),
+  'EDITOR_READS = frozenset({', '})').match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
+const efOwned = (cut(efAuth, 'SECTION_FIELDS = frozenset({', '})')
+  .match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
+is(efReads.length, 20, 'twenty keys are taken out of a data entry save');
+is(new Set(efReads).size, efReads.length, 'each listed once');
+is(efReads.filter((k) => !efOwned.includes(k)), [],
+   'every one of them a key the sections own — the panel is not this list’s business');
+is(/if role == EDITOR:\n        return \{k: v for k, v in payload\.items\(\) if k not in EDITOR_READS\}\n    if role in SECTION_WRITERS:\n        return payload/
+  .test(efAuth), true, 'taken out for the data entry account, and for nobody else on that line');
+// What the four sections write must never be in that list: a key taken
+// out of the save is a figure the data entry account types and loses.
+const efSrc = (name) => fs.readFileSync(`frontend/src/sections/${name}.jsx`, 'utf8');
+const efWrites = (src) => {
+  const keys = new Set();
+  for (const m of src.matchAll(/field\('([a-z_0-9]+)'\)/g)) keys.add(m[1]);
+  for (const m of src.matchAll(/mark\('([a-z_0-9]+)'\)/g)) keys.add(m[1]);
+  for (const m of src.matchAll(/\n  \['([a-z_0-9]+)', '/g)) keys.add(m[1]);
+  for (const m of src.matchAll(/update\(\{([\s\S]*?)\}\)/g)) {
+    for (const k of m[1].matchAll(/(?:^|[\s,{(])([a-z_][a-z_0-9]*):/g)) keys.add(k[1]);
+  }
+  return [...keys];
+};
+const efTheirs = ['MeasurementsSection', 'BomSection', 'YarnSection', 'OperationsSection']
+  .flatMap((n) => efWrites(efSrc(n)));
+is(efTheirs.includes('measurements') && efTheirs.includes('sizes')
+   && efTheirs.includes('xs_weight_factor') && efTheirs.includes('colorways')
+   && efTheirs.includes('operations') && efTheirs.includes('tension')
+   && efTheirs.includes('distressed'), true,
+   'the reading of what the four write finds what they write');
+is(efTheirs.filter((k) => efReads.includes(k)), [],
+   'and none of it is taken out of the save');
+for (const key of ['sizes', 'xs_weight_factor']) {
+  is(efReads.includes(key), false,
+     `${key} least of all: a costing figure by name, and written on the Yarn section`);
+}
+// And the other way: the list is about the five and nothing else.
+const efNotTheirs = ['PackagingSection', 'ShippingSection', 'PricingSection', 'CostingInput']
+  .flatMap((n) => efWrites(efSrc(n)));
+is(efReads.filter((k) => !efNotTheirs.includes(k)), [],
+   'every key taken out is one a read-only section would have written');
+
+console.log('\n-- a section with a yellow box in it says so on its button --');
+const efWants = await import('../src/wants.js');
+const efFull = () => ({
+  no_xl: false, sell_000: true, sell_sy: true,
+  gauge: '3G', construction: 'MACHINE KNIT', matrix_construction: 'JERSEY',
+  print_placement: 'NO', based_body: 'B', bottom_type: 'T', bottom_rib: 'R',
+  similar_style_past: 'S', distressed: 'NO', sleeve_category: 'C',
+  sleeve_length: 'L', length_category: 'L', ply: 2, yarn_type: 'YCA',
+  sizes: ['X/S', 'S/M', 'M/L', 'X/L'].map((size) => (
+    { size, weight_kg: 0.3, pcs_per_box: 20 })),
+  measurements: efWants.POMS.flatMap((pom) => ['X/S', 'S/M', 'M/L', 'X/L']
+    .map((size) => ({ pom, size, value_cm: 50 }))),
+  colorways: [{ name: 'BLACK', bom: [{ yarn: 'YCA BLACK - 001', percent: 100, ends: 2 }] }],
+  knit_minutes_dev: 70, material: 'COTTON', tension: 'T', total_ends: '2',
+  composition_care: 'C', color_sequence: 'S', logo_label: 'L', details: 'D',
+  operations: [{ code: 'LINK', minutes: '' }],
+  bagging_method: 'B', polybag_sticker: 'P', packing_method: 'M',
+  packing_in_box: 'F', box_labeling: 'L', box_length_cm: 60, box_depth_cm: 40,
+  box_height_cm: 30,
+  ship_via: 'SEA', hs_code: '6110', duty_category: '345', hang_tag: 'T',
+  special_instructions: 'AS USUAL', notes: '',
+  wholesale_price: 40, retail_price: 100, sy_sale_price: '', sample_price: 20,
+});
+const efYellow = (form, role, marks = []) => efNine.filter(
+  (k) => efWants.sectionWants(k, form, { session: efWho(role), marks }));
+const efWith = (patch) => ({ ...efFull(), ...patch });
+is(efYellow(efFull(), 'editor'), [], 'a style with everything filled in has no yellow button');
+is(efYellow(efFull(), 'checker'), ['bom', 'yarn'],
+   'but for the checking account two are: a yarn list and nine figures nobody has confirmed');
+is(efYellow(efWith({ gauge: '' }), 'editor'), ['measurements'],
+   'one empty box on the Index Matrix lights the Index Matrix');
+is(efYellow(efWith({ ply: 0 }), 'editor'), [], '0 is an answer, not an empty box');
+is(efYellow(efWith({ ply: null }), 'editor'), ['measurements'], 'null is empty');
+// Every plain key, one at a time: a key in the list that the function
+// does not read would pass every other line here.
+for (const [sec, keys] of Object.entries(efWants.ASKED)) {
+  is(keys.filter((k) => !efYellow(efWith({ [k]: '' }), 'checker').includes(sec)), [],
+     `every box ${sec} asks for lights it when empty`);
+}
+is(efWants.MARKED.yarn.filter(
+  (k) => !efYellow(efWith({ [k]: '' }), 'editor').includes('yarn')), [],
+   'and every figure on the yarn section does, for the account that enters it');
+const efMeas = (drop) => efFull().measurements.filter((m) => !drop(m));
+is(efYellow(efWith({ measurements: efMeas((m) => m.size === 'M/L' && m.pom === efWants.POMS[1]) }), 'editor'),
+   ['measurements'], 'one size not measured at one point lights it');
+is(efYellow(efWith({ measurements: efMeas((m) => m.size === 'X/L') }), 'editor'),
+   ['measurements'], 'X/L counts on a style graded to X/L');
+is(efYellow(efWith({ no_xl: true, measurements: efMeas((m) => m.size === 'X/L') }), 'editor'),
+   [], 'and not on one that stops at M/L, where the grid draws no such column');
+is(efYellow(efWith({ measurements: [...efFull().measurements,
+  { pom: efWants.POMS[0], size: 'S/M', value_cm: '' }] }), 'editor'), ['measurements'],
+   'the last row for a size wins, as it does on the grid');
+is(efYellow(efWith({ sizes: efFull().sizes.map((x) => (
+  x.size === 'S/M' ? { ...x, weight_kg: '' } : x)) }), 'editor'), ['measurements'],
+   'no S/M weight lights it');
+is(efYellow(efWith({ sizes: efFull().sizes.filter((x) => x.size !== 'S/M') }), 'editor'),
+   ['measurements'], 'and so does no S/M row at all');
+is(efYellow(efWith({ colorways: [efFull().colorways[0], { name: '', bom: [{ yarn: 'YCA BLACK - 001', percent: 100, ends: 2 }] }] }), 'editor'), ['bom'],
+   'a colour with no name lights the BOM');
+is(efYellow(efWith({ colorways: [{ ...efFull().colorways[0], sub_to: 'NAVY', sub_reason: '' }] }), 'editor'),
+   ['bom'], 'and a substituted colour that does not say why');
+is(efYellow(efWith({ colorways: [{ ...efFull().colorways[0], sub_to: 'NAVY', sub_reason: 'short' }] }), 'editor'),
+   [], 'not one that does');
+is(efYellow(efWith({ colorways: [{ ...efFull().colorways[0], sub_to: '', sub_reason: '' }] }), 'editor'),
+   [], 'and not a reason nobody is asked for');
+is(efYellow(efWith({ colorways: [] }), 'editor'), [], 'no colours at all is not a yellow box');
+// The yarn section is entered and then checked, so whose turn it is
+// depends on who is looking.
+const efMark = (value) => [{ section: 'yarn', field: 'tension', value, confirmed_by: 'wayan' }];
+const efAllMarks = (form) => [
+  ...efWants.MARKED.yarn.map((field) => (
+    { section: 'yarn', field, value: String(form[field]), confirmed_by: 'wayan' })),
+  ...(form.colorways || []).map((cw) => ({ section: 'bom', field: efWants.bomKey(cw),
+    value: efWants.bomSignature(cw.bom), confirmed_by: 'wayan' })),
+];
+is(efYellow(efFull(), 'checker', efAllMarks(efFull())), [],
+   'all nine confirmed: nothing on the yarn is anybody’s turn');
+is(efYellow(efFull(), 'checker', efAllMarks(efFull()).slice(1)), ['yarn'],
+   'one left unconfirmed is the checking account’s turn');
+is(efYellow(efFull(), 'editor', []), [], 'and not the data entry account’s: it is filled in');
+is(efYellow(efFull(), 'checker', efAllMarks(efFull()).map((m) => (
+  m.field === 'tension' ? { ...m, section: 'sku' } : m))), ['yarn'],
+   'a check filed under another section is not a check on this figure');
+is(efYellow(efWith({ tension: 'NEW' }), 'checker', efAllMarks(efFull())), ['yarn'],
+   'a figure edited since it was confirmed wants a look again');
+is(efYellow(efWith({ tension: '' }), 'editor', efMark('T')), ['yarn'],
+   'and emptied, it is the data entry account’s turn again');
+is(efYellow(efFull(), 'checker', null), ['bom', 'yarn'],
+   'marks still on their way read as none, exactly as the boxes do');
+// Operations, Costing and Salesforce ask for nothing.
+is(efYellow(efWith({ operations: [{ code: 'LINK', minutes: '' }, { code: 'FIN', minutes: null }] }), 'checker',
+  efAllMarks(efFull())), [], 'an empty minute means the standard: Operations is never lit');
+// The five the data entry account only reads are never lit for it,
+// whatever is empty in them: a box it cannot type in is not asking.
+const efBare = { ...efFull(), bagging_method: '', ship_via: '', wholesale_price: '',
+  retail_price: '', sample_price: '', sizes: efFull().sizes.map((x) => ({ ...x, pcs_per_box: '' })) };
+is(efYellow(efBare, 'editor'), [],
+   'packaging, shipping and pricing all empty: no yellow button for the data entry account');
+is(efYellow(efBare, 'checker', efAllMarks(efBare)), ['packaging', 'shipping', 'pricing'],
+   'and three for the checking account, which can still type in them');
+for (const role of ['operator', 'guest', null]) {
+  is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], tension: '' }, role), [],
+     `${role || 'nobody signed in'} is never asked: none of the nine is theirs`);
+}
+is(efYellow(efWith({ sizes: efFull().sizes.map((x) => (
+  x.size === 'X/L' ? { ...x, pcs_per_box: '' } : x)) }), 'checker', efAllMarks(efFull())),
+   ['packaging'], 'pieces per box, a box per size');
+is(efYellow(efWith({ sell_000: false, wholesale_price: '' }), 'checker', efAllMarks(efFull())),
+   [], 'a price is not asked for a channel the style does not sell on');
+is(efYellow(efWith({ sell_sy: true, retail_price: '' }), 'checker', efAllMarks(efFull())),
+   ['pricing'], 'and is asked where it does');
+is(efYellow(efWith({ sy_sale_price: '', notes: '' }), 'checker', efAllMarks(efFull())),
+   [], 'the sale price and the notes are never asked: an empty one is an answer');
+is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), false,
+   'no form yet is no yellow');
+
+// The mirror. wants.js repeats what the sections paint, so every yellow
+// box in a section file has to be one it knows. A `wanted=` or a
+// MarkedField added to a section trips the count here, and the fix is to
+// teach wants.js the new box, not to change the number.
+const efAsks = {
+  MeasurementsSection: 8, BomSection: 2, PackagingSection: 9, ShippingSection: 5,
+  PricingSection: 3, YarnSection: 0, OperationsSection: 0, CostingSection: 0,
+  CostingInput: 0, SalesforceSyncSection: 0, Blueprint: 0,
+};
+for (const [name, n] of Object.entries(efAsks)) {
+  is((efSrc(name).match(/wanted=\{/g) || []).length, n,
+     `${name} asks ${n} time${n === 1 ? '' : 's'}, and wants.js knows each`);
+}
+for (const name of Object.keys(efAsks)) {
+  is((efSrc(name).match(/<MarkedField /g) || []).length, name === 'YarnSection' ? 9 : 0,
+     `${name}: ${name === 'YarnSection' ? 'nine checked figures' : 'no checked figures'}`);
+}
+const efAsked = (name) => [...efSrc(name).matchAll(/ask\(form\.([a-z_0-9]+),/g)].map((m) => m[1]);
+const efAttr = [...efSrc('MeasurementsSection').matchAll(/\n  \['([a-z_]+)', '/g)].map((m) => m[1]);
+is(efAttr.length, 9, 'the Index Matrix lists nine attributes');
+is([...efAsked('MeasurementsSection'), ...efAttr].sort(), [...efWants.ASKED.measurements].sort(),
+   'the Index Matrix’s plain keys are the ones wants.js reads');
+is(efAsked('PackagingSection').sort(), [...efWants.ASKED.packaging].sort(), 'Packaging’s too');
+is(efAsked('ShippingSection').sort(), [...efWants.ASKED.shipping].sort(), 'and Shipping’s');
+is(efAsked('PricingSection').sort(), ['retail_price', 'sample_price', 'wholesale_price'],
+   'Pricing asks for three prices');
+is(efWants.ASKED.pricing, ['sample_price'], 'one of them always');
+const efWantsSrc = fs.readFileSync('frontend/src/wants.js', 'utf8');
+is(/\(!!form\.sell_000 && blank\(form\.wholesale_price\)\)\n\s*\|\| \(!!form\.sell_sy && blank\(form\.retail_price\)\)/
+  .test(efWantsSrc), true, 'and two only where the style sells, as the section does');
+is(/wanted=\{sellsWholesale && ask\(form\.wholesale_price,/.test(efSrc('PricingSection'))
+   && /wanted=\{sellsSy && ask\(form\.retail_price,/.test(efSrc('PricingSection')), true,
+   'which is how the section asks them');
+is([...efSrc('YarnSection').matchAll(/<MarkedField \{\.\.\.mark\('([a-z_]+)'\)\}/g)].map((m) => m[1]),
+   efWants.MARKED.yarn, 'the yarn section’s nine, in its own order');
+for (const [name, form] of [['MeasurementsSection', 'wanted={ask(r.values[s],'],
+  ['MeasurementsSection', 'wanted={ask(smWeight,'],
+  ['MeasurementsSection', 'wanted={ask(form[key], why)}'],
+  ['BomSection', 'wanted={ask(cw.name,'], ['BomSection', 'wanted={ask(cw.sub_reason,'],
+  ['PackagingSection', 'wanted={ask(x.pcs_per_box,']]) {
+  is(efSrc(name).split(form).length - 1, 1, `${name} still asks by ${form.slice(8, -1)}`);
+}
+is(/\{cw\.sub_to && \(\n\s*<Field label="Reason"/.test(efSrc('BomSection')), true,
+   'the reason is only drawn on a colour that was substituted');
+is(JSON.parse((efSrc('MeasurementsSection').match(/const POMS = (\[[^\]]*\]);/) || ['', '[]'])[1]
+  .replace(/'/g, '"')), efWants.POMS, 'the two points of measure are the grid’s own two');
+is(/const mark = marks\?\.find\(\(m\) => m\.section === section && m\.field === field\);/
+  .test(fs.readFileSync('frontend/src/components/ui.jsx', 'utf8'))
+   && /const confirmed = !!mark && String\(mark\.value\) === String\(value \?\? ''\);/
+  .test(fs.readFileSync('frontend/src/components/ui.jsx', 'utf8'))
+   && /const confirmed = !!mark && String\(mark\.value\) === String\(value \?\? ''\);/
+  .test(efWantsSrc), true, 'confirmed means confirmed at this value, in the box and on the button alike');
+is(/if \(!form \|\| !canEditSection\(session, key\)\) return false;/.test(efWantsSrc), true,
+   'a section this account cannot type in is asked nothing');
+
+// The buttons.
+is(/const wanted = SECTIONS\.map\(\(\{ key \}\) => key\)\n\s*\.filter\(\(key\) => sectionWants\(key, form, \{ session, marks \}\)\);/
+  .test(efEd), true, 'the editor works the nine out from the form, the account and the marks');
+is(/className=\{`tile \$\{section === key \? 'active' : ''\}\$\{wanted\.includes\(key\) \? ' is-wanted' : ''\}`\}/
+  .test(efEd), true, 'a tile carries it, in Windows View');
+is(/className=\{`dock-tab\$\{section === key \? ' on' : ''\}\$\{wanted\.includes\(key\) \? ' is-wanted' : ''\}`\}/
+  .test(efEd), true, 'and a dock tab, in Tablet View');
+is((efEd.match(/title=\{wanted\.includes\(key\) \? WAITING : undefined\}/g) || []).length, 2,
+   'both say why on hover, and say nothing when there is nothing');
+
+// The colours. One yellow: the box's own.
+const efBox = (efCss.match(/\.input\.is-wanted \{\n  background: (#[0-9A-F]{6});/) || [])[1];
+is(efBox, '#FFFF00', 'the box is #FFFF00');
+is(new RegExp(`\\.tile\\.is-wanted,\\n\\.tile\\.is-wanted:hover \\{\\n  background: ${efBox}; border-color: #E0C200; color: var\\(--text\\);`)
+  .test(efCss), true, 'a tile with a yellow box in its section is the same yellow, hovered or not');
+is(new RegExp(`\\.tile\\.active\\.is-wanted,\\n\\.tile\\.active\\.is-wanted:hover \\{\\n  background: var\\(--primary\\); border-color: ${efBox}; color: ${efBox};\\n  box-shadow: inset 0 0 0 2px ${efBox};`)
+  .test(efCss), true, 'the tile you are on keeps its dark slab and takes the yellow as ink and a frame');
+is(efCss.indexOf('.tile.active {') < efCss.indexOf('.tile.is-wanted,'), true,
+   'written after the plain active tile, which it has to out-rank');
+is(new RegExp(`\\.dock-tab\\.is-wanted \\{\\n  background: rgba\\(255, 255, 0, 0\\.14\\); color: ${efBox};\\n  box-shadow: inset 0 0 0 2px ${efBox};`)
+  .test(efCss), true, 'on the dock it is yellow ink and an outline');
+is(new RegExp(`\\.dock-tab\\.on\\.is-wanted \\{\\n  background: ${efBox}; color: var\\(--band-dark\\); box-shadow: none;`)
+  .test(efCss), true, 'and the slab itself on the tab you are in');
+is(efCss.indexOf('.dock-tab.on {') < efCss.indexOf('.dock-tab.is-wanted {')
+   && efCss.indexOf('.dock-tab:active {') < efCss.indexOf('.dock-tab.is-wanted {'), true,
+   'after the plain tab’s own rules');
+// The price box is one step inside its field, behind the $. The yellow
+// walked past it until 10 Dec 2026: Pricing asked for three prices and
+// painted none, which showed the day its button went yellow.
+const efUi = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+is(/<div className=\{`price-input\$\{rest\.disabled \? ' is-disabled' : ''\}`\}>\n\s*<span className="currency">\$<\/span>\n\s*<input className="input"/
+  .test(efUi), true, 'a price box sits inside .price-input, after its $');
+is(/\.field\.is-wanted > \.price-input > \.input,\n\.input\.is-wanted \{\n  background: #FFFF00;/
+  .test(efCss), true, 'and the yellow reaches it there');
+is((efSrc('PricingSection').match(/<PriceInput /g) || []).length, 4,
+   'four price boxes on Pricing, three of them asked for');
+// A shut section has no yellow in it — or its button would be lying by
+// saying nothing.
+is(/\.sec-body:disabled \.field\.is-wanted \.input,\n\.sec-body:disabled \.field\.marked\.is-wanted \.input,\n\.sec-body:disabled \.input\.is-wanted \{\n  background: var\(--inset\); border-color: var\(--border\);/
+  .test(efCss), true, 'a box in a shut section keeps the grey, a Combo’s included');
+is(efCss.indexOf('.input.is-wanted {\n  background: #FFFF00') < efCss.indexOf('.sec-body:disabled .field.is-wanted .input,'),
+   true, 'said after the yellow, so it is the last word');
+
+// ---- a colour's yarn lines: entered, then checked ----
+// Asked for on 10 Dec 2026: "for the BOM section when the Colorways has no
+// yarn line, mark it as Yellow. when entered, it goes white. then later
+// for checker, it goes yellow."
+console.log('\n-- a colour\u2019s yarn lines are entered, then checked --');
+const { bomKey, bomSignature, bomState } = efWants;
+const byLine = [{ yarn: 'YCA BLACK - 001', percent: 60, ends: 2, component: 'body' },
+  { yarn: 'YST NAVY - 204', percent: 40, ends: 1, component: '' }];
+const byCw = (patch = {}) => ({ name: 'BLACK', bom: byLine, ...patch });
+const byMark = (cw, patch = {}) => ({ section: 'bom', field: bomKey(cw),
+  value: bomSignature(cw.bom), confirmed_by: 'wayan', ...patch });
+// What a list says, as one text.
+is(bomSignature(byLine), 'YCA BLACK - 001|60|2|body\nYST NAVY - 204|40|1|',
+   'a list reads as its yarns, in order, with what a save keeps of each');
+is(bomSignature([]), '', 'no lines is nothing');
+is(bomSignature(null), '', 'and so is no list at all');
+is(bomSignature([{ yarn: '', percent: 50, ends: 2 }, { yarn: '   ' }]), '',
+   'a line with no yarn picked is nothing either: a save drops it');
+is(bomSignature([{ yarn: '', percent: 1 }, ...byLine]), bomSignature(byLine),
+   'so a blank line among the others changes nothing');
+is(bomSignature([{ yarn: ' yca black - 001 ', percent: '60.0', ends: '2', component: 'BODY' },
+  { yarn: 'YST NAVY - 204', percent: '40', ends: 1, component: null }]), bomSignature(byLine),
+   'typed or read back from the server, the same list is the same text');
+is(bomSignature([...byLine].reverse()) === bomSignature(byLine), false,
+   'the order counts: it is the slot');
+is(bomSignature(byLine.map((l, i) => (i ? l : { ...l, percent: 61 }))) === bomSignature(byLine), false,
+   'a changed percentage is a changed list');
+is(bomSignature(byLine.map((l, i) => (i ? l : { ...l, ends: 3 }))) === bomSignature(byLine), false,
+   'and a changed end count');
+is(bomSignature(byLine.map((l, i) => (i ? l : { ...l, component: 'sleeve' }))) === bomSignature(byLine), false,
+   'and a yarn moved to another part of the garment');
+is(bomSignature(byLine.map((l) => ({ ...l, note: 'x' }))), bomSignature(byLine),
+   'a note is not stored, so it is not part of what was checked');
+is(bomSignature([{ yarn: 'A', percent: 0, ends: '' }]), 'A|0||',
+   '0 is a figure and an empty box is not');
+is(bomKey({ name: '  breaker white ' }), 'BREAKER WHITE',
+   'a mark is filed under the colour\u2019s name, as every screen spells it');
+is(bomKey({}), '', 'and a colour with no name has nowhere to file one');
+// The four states, by who is looking. Yellow is "wanted".
+const byStates = (cw, marks) => ['editor', 'checker', 'operator', 'guest']
+  .map((role) => bomState(cw, efWho(role), marks));
+is(byStates(byCw({ bom: [] }), []), ['wanted', 'wanted', 'empty', 'empty'],
+   'no yarn line: yellow for the two accounts that fill sections in');
+is(byStates(byCw({ bom: [{ yarn: '', percent: '', ends: '', note: '' }] }), []),
+   ['wanted', 'wanted', 'empty', 'empty'], 'a line drawn and no yarn picked is still none');
+is(byStates(byCw(), []), ['entered', 'wanted', 'entered', 'entered'],
+   'entered: white for the data entry account, yellow for the checking one');
+is(byStates(byCw(), [byMark(byCw())]), ['confirmed', 'confirmed', 'confirmed', 'confirmed'],
+   'confirmed: grey for everybody');
+is(byStates(byCw({ bom: byLine.slice(0, 1) }), [byMark(byCw())]),
+   ['entered', 'wanted', 'entered', 'entered'],
+   'a line taken off since the check: it wants a look again');
+is(byStates(byCw(), [byMark(byCw(), { section: 'yarn' })])[1], 'wanted',
+   'a check filed under another section is not a check on this list');
+is(byStates(byCw(), [byMark(byCw({ name: 'NAVY' }))])[1], 'wanted',
+   'nor is one on another colour');
+is(byStates(byCw({ name: 'black ' }), [byMark(byCw())])[1], 'confirmed',
+   'the name is matched the way it is stored, whatever case it was typed in');
+is(byStates(byCw({ name: '' }), [byMark(byCw({ name: '' }))])[1], 'wanted',
+   'a colour with no name cannot be confirmed: there is nothing to file it under');
+is(byStates(byCw({ bom: [] }), [byMark(byCw({ bom: [] }))]), ['wanted', 'wanted', 'empty', 'empty'],
+   'and nothing entered cannot be confirmed, whatever a stale mark says');
+is(byStates(byCw(), null)[1], 'wanted', 'marks still on their way read as none');
+// And the section's button follows the same function.
+const byForm = (colorways) => efWith({ colorways });
+// The nine yarn figures confirmed, so these lines read the BOM alone. One
+// mark per colour, as the table's key allows.
+const byYarnMarks = efAllMarks(efFull()).filter((m) => m.section === 'yarn');
+is(efYellow(byForm([byCw(), byCw({ name: 'NAVY', bom: [] })]), 'editor'), ['bom'],
+   'one colour with no yarn line lights the BOM for the data entry account');
+is(efYellow(byForm([byCw(), byCw({ name: 'NAVY' })]), 'editor'), [],
+   'every colour entered: the BOM goes plain for it');
+is(efYellow(byForm([byCw(), byCw({ name: 'NAVY' })]), 'checker', byYarnMarks),
+   ['bom'], 'and lights for the checking account, which has two lists to look at');
+is(efYellow(byForm([byCw(), byCw({ name: 'NAVY' })]), 'checker',
+  [...byYarnMarks, byMark(byCw()), byMark(byCw({ name: 'NAVY' }))]),
+   [], 'until both are confirmed');
+is(efYellow(byForm([byCw(), byCw({ name: 'NAVY' })]), 'checker',
+  [...byYarnMarks, byMark(byCw())]), ['bom'], 'one of two is not both');
+is(efYellow(byForm([byCw({ bom: [] })]), 'operator'), [],
+   'the operator is never asked for a yarn line');
+
+// The section draws from that function rather than from a copy of it.
+const byBom = efSrc('BomSection');
+is(/import \{ bomKey, bomSignature, bomState \} from '\.\.\/wants\.js';/.test(byBom), true,
+   'the BOM section reads the state out of wants.js, so the button and the boxes share it');
+is(/cwPast = null, cwLink = null,\n  marks = null, session = null, onConfirm = null \}\) \{/.test(byBom), true,
+   'and is handed the marks, the account and the confirm');
+is(/const yarns = bomState\(cw, session, marks\);\n\s*const yarnsIn = bomSignature\(cw\.bom\);\n\s*const yarnsKey = bomKey\(cw\);/
+  .test(byBom), true, 'one state per colour, with the text and the key it is confirmed under');
+is(/const turn = yarns !== 'wanted' \? ''\n\s*: \(yarnsIn \? ' bom-wants-check' : ' bom-wants-yarn'\);/.test(byBom), true,
+   'yellow is one of two things: nothing entered, or entered and unchecked');
+is(/className=\{`cw-block\$\{turn\}\$\{yarns === 'confirmed' \? ' bom-checked' : ''\}`\}>/.test(byBom), true,
+   'and the colour\u2019s card carries which');
+is(/className=\{`btn-chip\$\{yarns === 'wanted' && cw\.bom\.length === 0 \? ' is-wanted' : ''\}`\}/.test(byBom), true,
+   'with no line at all, the button that makes one is the yellow thing');
+is(/\{onConfirm && yarnsIn && yarnsKey \? \(\n\s*<button type="button" className="mark-go"/.test(byBom), true,
+   'Confirm is offered to whoever was handed it, on a list with something in it and a name to file it under');
+is(/onClick=\{\(\) => onConfirm\(yarnsKey,\n\s*yarns === 'confirmed' \? null : yarnsIn, true, 'bom'\)\}>/.test(byBom), true,
+   'it confirms the list as it reads now, under the bom section, and a second press takes it off');
+is(/\) : \(yarns === 'confirmed' \? \(\n\s*<span className="mark-done" title=\{`Confirmed by \$\{yarnsMark\.confirmed_by\}`\}>/
+  .test(byBom), true, 'everybody else is told who checked it');
+is((byBom.match(/bomState\(/g) || []).length, 1, 'the state is worked out in one place in the section');
+is(/const confirmField = async \(field, value, track = true, section = 'yarn'\) => \{/.test(efEd), true,
+   'the editor\u2019s confirm takes the section as its fourth argument');
+// The server has to take a mark for the section, or Confirm answers 400.
+const byRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom"\)$/m.test(byRepo), true,
+   'the server takes a mark under bom');
+// The part of the garment has to survive a reload, or a list confirmed
+// with parts on it reads as edited the next time the style is opened —
+// and, before 10 Dec 2026, the next Save wrote every part away.
+is(/bom: \(cw\.bom \|\| \[\]\)\.map\(\(b\) => \(\{\n\s*yarn: b\.yarn \?\? '', percent: b\.percent \?\? '', ends: b\.ends \?\? '', note: b\.note \?\? '',\n[\s\S]{0,400}?component: b\.component \?\? '',\n\s*\}\)\),/
+  .test(efEd), true, 'a yarn line keeps its part of the garment when the style is opened');
+// The colours.
+is(new RegExp(`\\.cw-block\\.bom-wants-yarn \\.bom-row \\.combo \\.input,\\n\\.cw-block\\.bom-wants-check \\.bom-row \\.input \\{\\n  background: ${efBox}; border-color: #E0C200;`)
+  .test(efCss), true, 'nothing entered: the yarn box. Entered and unchecked: every box of the list. The box\u2019s own yellow');
+is(new RegExp(`\\.btn-chip\\.is-wanted,\\n\\.btn-chip\\.is-wanted:hover \\{\\n  background: ${efBox}; color: var\\(--text\\);`)
+  .test(efCss), true, 'and the button, hovered or not');
+is(/\.cw-block\.bom-checked \.bom-row \.input \{\n  background: transparent; border-color: var\(--border-strong\);/
+  .test(efCss), true, 'a checked list sinks into its card');
+
+// ---- gauge and content on the SKU strip ----
+// Asked for on 10 Dec 2026, with a picture of the folded strip and a red
+// box round its third and fourth cells: "also highlight yellow this when
+// empty. content also editable by the editor. so Gauce and Content in SKU".
+//
+// Two cells, two rules. The gauge is entered and never confirmed, so it
+// is yellow while it is empty and plain once it is in. Content is entered
+// and then confirmed, so it has the sections' turns. And content could not
+// be typed at all: the cell waited for a list of codes that has no rows,
+// because Save wrote NULL for a code it did not know. Save learns it now.
+console.log('\n-- gauge and content on the SKU strip --');
+const skEd = efEd;
+// What is drawn, without the boxes that are commented out.
+const skLive = skEd.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+const skRoles = ['editor', 'checker', 'operator', 'guest'];
+
+// -- the gauge --
+const skGaugeExpr = (skEd.match(/\n  const gaugeState = (.+);\n/) || [])[1] || 'null';
+const skGauge = new Function('gaugeBlank', 'mayEditCode', `return ${skGaugeExpr};`);
+is(skGauge(true, true), 'wanted', 'an empty gauge asks whoever can type it');
+is(skGauge(false, true), 'entered',
+   'once it is in it asks nothing — nobody confirms a gauge, so there is no second turn');
+is(skGauge(true, false), 'empty', 'an account that cannot type it is not asked');
+is(skGauge(false, false), 'entered', 'and reads a gauge that is there as plain');
+const skBlankExpr = (skEd.match(/\n  const gaugeBlank = (.+);\n/) || [])[1] || 'null';
+const skBlank = new Function('form', `return ${skBlankExpr};`);
+is([{ gauge_code: '' }, { gauge_code: null }, {}, { gauge_code: '3' }, { gauge_code: '0' }, { gauge_code: 0 }]
+  .map(skBlank), [true, true, true, false, false, false],
+   'empty is blank or missing; a character typed is an answer, and 0 is a character');
+is(/<span className=\{`strip-cell strip-mark is-\$\{gaugeState\}`\}\n\s*title="Gauge code">\n\s*<Combo value=\{form\.gauge_code\}/
+  .test(skLive), true, 'the folded strip draws it on the cell');
+is(/<div className=\{`sku-part strip-mark is-\$\{gaugeState\}`\}>\n\s*<Combo value=\{form\.gauge_code\} onChange=\{field\('gauge_code'\)\}/
+  .test(skLive), true, 'and the open card on its own');
+is((skLive.match(/is-\$\{gaugeState\}/g) || []).length, 2,
+   'the strip is drawn twice, and both drawings carry it');
+is(/<span className="strip-cell is-read" title="Gauge code">/.test(skLive), true,
+   'the read chip carries no mark: it cannot be typed in, so it asks nothing');
+
+// -- content: whose turn it is, list or no list --
+const skBody = cut(skEd, '  const contentFilled = ', '  /* Typed in upper case');
+const skContent = new Function('form', 'marks', 'session', 'cellState',
+  `${skBody}\n  return { contentFilled, contentConfirmed, contentState };`);
+const skSay = (role, code, marks = []) => skContent(
+  { content_code: code }, marks, efWho(role), efSess.cellState).contentState;
+const skYes = (value, section = 'sku') => [
+  { section, field: 'content_code', value, confirmed_by: 'wayan' }];
+is(skRoles.map((r) => skSay(r, '')), ['wanted', 'wanted', 'empty', 'empty'],
+   'an empty content cell asks both accounts that can type it, and neither that cannot');
+is(skRoles.map((r) => skSay(r, null)), ['wanted', 'wanted', 'empty', 'empty'],
+   'a style that has never had one reads the same as one that was cleared');
+is(skRoles.map((r) => skSay(r, 'C')), ['entered', 'wanted', 'entered', 'entered'],
+   'entered: white for the account that typed it, and the checker’s turn');
+is(skRoles.map((r) => skSay(r, 'C', skYes('C'))),
+   ['confirmed', 'confirmed', 'confirmed', 'confirmed'], 'confirmed: grey for everybody');
+is(skSay('checker', 'CPE', skYes('C')), 'wanted',
+   'a code edited since is not the one that was confirmed');
+is(skSay('editor', '', skYes('')), 'wanted',
+   'nothing cannot be confirmed: an empty cell with a yes on it would be grey, and empty is what the strip asks for');
+is(skSay('editor', 'C', skYes('C', 'yarn')), 'entered',
+   'a yes filed under another section is not this cell’s');
+is(skBody.includes('contentCodes') || skBody.includes('meta'), false,
+   'and none of it looks at the list of codes — the cell asks whether or not there is one');
+is(/hasContentCodes|No content codes have been loaded/.test(skEd), false,
+   'no cell waits for a list any more, or says it is waiting');
+
+// -- content: a box --
+is(/\{mayEditCode \? \(\n\s*<span\n\s*className=\{`strip-cell strip-mark is-\$\{contentState\}`\}\n\s*title="Content code">\n\s*<Combo value=\{form\.content_code\} onChange=\{setContentCode\}\n\s*options=\{meta\?\.contentCodes \|\| \[\]\} \/>/
+  .test(skLive), true,
+   'on the folded strip it is a box for whoever fills the sections in, and for nothing else');
+is(/<div className=\{`sku-part strip-mark is-\$\{contentState\}`\}>\n\s*<Combo value=\{form\.content_code\} onChange=\{setContentCode\}\n\s*options=\{meta\?\.contentCodes \|\| \[\]\}\n\s*disabled=\{!mayEditCode\} title=\{CODE_LOCK\.content\} \/>/
+  .test(skLive), true, 'on the open card it is shut by who is looking, and by nothing else');
+is((skLive.match(/<Combo value=\{form\.content_code\}/g) || []).length, 2,
+   'two drawings, two boxes');
+// What makes an empty list typeable: a Combo takes a value that is not on
+// its list unless it is told not to, and neither of these is told.
+is(/export function Combo\(\{ value, onChange, options = \[\], placeholder,\n\s*allowNew = true,/
+  .test(efUi), true, 'a Combo takes a value that is not on its list');
+is(/onChange=\{\(e\) => \{ setQuery\(e\.target\.value\); setOpen\(true\); if \(allowNew\) onChange\(e\.target\.value\); \}\}/
+  .test(efUi), true, 'as it is typed, without having to be picked');
+// In upper case, because that is how it is kept: a "c" confirmed and read
+// back as "C" would be an edit nobody made.
+const skSetExpr = (skEd.match(/\n  const setContentCode = (.+);\n/) || [])[1] || 'null';
+const skWrote = [];
+const skSet = new Function('field', `return ${skSetExpr};`)(
+  (k) => (v) => { skWrote.push([k, v]); });
+['cpe', 'C', 'Ype', '', null, undefined].forEach((v) => skSet(v));
+is(skWrote, [['content_code', 'CPE'], ['content_code', 'C'], ['content_code', 'YPE'],
+  ['content_code', ''], ['content_code', ''], ['content_code', '']],
+   'typed in upper case, through field — so Save, the unsaved-work prompt and ⌘Z see it — and clearing it clears it');
+is((skLive.match(/field\('content_code'\)/g) || []).length, 1,
+   'and that is the only place the code is written from');
+
+// -- and nothing grey in an empty cell --
+// Asked for the same day, once the yellow was on screen: "let's not put
+// place holder there … like C and number 3 in the Content Gauce". A grey C
+// on a yellow box reads as a code somebody typed.
+const skBoxes = [...skLive.matchAll(/<Combo value=\{form\.(content_code|gauge_code)\}[\s\S]*?\/>/g)];
+is(skBoxes.map((m) => m[1]), ['content_code', 'gauge_code', 'content_code', 'gauge_code'],
+   'four boxes: the two cells, in the two drawings');
+is(skBoxes.filter((m) => /placeholder/.test(m[0])).map((m) => m[1]), [],
+   'and none of them suggests an answer');
+is(/<span\n\s*className=\{`strip-cell strip-mark is-\$\{contentState\}`\}\n\s*title="Content code">/.test(skLive)
+  && /<span className=\{`strip-cell strip-mark is-\$\{gaugeState\}`\}\n\s*title="Gauge code">/.test(skLive),
+   true, 'what each cell is, is on its tooltip');
+is(/<span className="sku-cap">Content<\/span>/.test(skLive)
+  && /<span className="sku-cap">Gauge<\/span>/.test(skLive), true,
+   'and under it on the open card');
+
+// -- the server keeps a code it has not seen --
+const skSave = cut(byRepo, '    if "content_code" in payload:',
+                   '    # The yarn price drives material cost');
+is(/^    if "content_code" in payload:\n        code = _clean\(payload\.get\("content_code"\)\)\n        values\["content_code_id"\] = \(\n            get_or_create\(cur, "content_codes", "code", code\.upper\(\)\)\n            if code else None\)\n$/
+  .test(skSave), true,
+   'a typed code is found, or made if it is not there, in upper case; a blank clears the style’s');
+is(/SELECT id FROM content_codes WHERE/.test(byRepo), false,
+   'nothing looks a code up and writes NULL when it is missing any more');
+is(/where = f"lower\(btrim\(\{column\}\)\) = lower\(btrim\(%s\)\)"/.test(byRepo), true,
+   'found whatever its case and the spaces round it, so one code is one row');
+// A code half typed is not learned: the costing preview runs the save on
+// every pause in typing, and puts all of it back.
+const skCost = fs.readFileSync('backend/app/costing.py', 'utf8');
+is(/repo\.write_style\(cur, payload, style_id\)\n\s*out = _style\(cur, style_id\)\n\s*finally:\n\s*conn\.rollback\(\)/
+  .test(skCost), true, 'the preview runs the same save and rolls it back, so only a code that was saved is learned');
+// When the real list is loaded it has to meet a learned code, not collide
+// with it.
+const skSeed = fs.readFileSync('backend/scripts/seed_s27.py', 'utf8');
+is(/"INSERT INTO content_codes \(code, description, material_family,"\n\s*" duty_category_id\) VALUES \(%s,%s,%s,%s\)"\n\s*" ON CONFLICT \(code\) DO UPDATE SET description = EXCLUDED\.description,"/
+  .test(skSeed), true, 'the seed fills a learned code in, by its code');
+const skCodes = [...cut(skSeed, 'CONTENT = [', 'BOXES = [').matchAll(/\("([^"]+)", "/g)]
+  .map((m) => m[1]);
+is(skCodes.length, 11, 'eleven codes in the book');
+is(skCodes.filter((c) => c !== c.toUpperCase()), [],
+   'all of them upper case, which is the spelling a learned one is kept in');
+// And the account that types them is allowed to save them.
+is(['content_code', 'gauge_code'].filter((k) => !efOwned.includes(k)), [],
+   'both cells are the sections’ to save');
+is(['content_code', 'gauge_code'].filter((k) => efReads.includes(k)), [],
+   'and neither is taken out of a data entry save');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

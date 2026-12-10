@@ -8,8 +8,9 @@ import {
 } from '../channel.js';
 import { readSeason } from '../season.js';
 import { readView, shortBelow, useView } from '../view.js';
-import { canConfirm, canEditPanel, canEditSections, cellState,
-         readSession } from '../session.js';
+import { canConfirm, canEditPanel, canEditSection, canEditSections,
+         cellState, readSession } from '../session.js';
+import { sectionWants } from '../wants.js';
 import { roundFixed } from '../format.js';
 import { gradedSizes } from '../grading.js';
 import { derivedSkuOf } from '../sku.js';
@@ -44,6 +45,16 @@ import NameHistory from '../sections/NameHistory.jsx';
    does, not only what it does not. */
 const PANEL_LOCKED = 'The style itself is the operator account\u2019s \u2014 its'
   + ' name, season, warehouse, photo and code. Yours fills in the sections.';
+
+/* The two sentences behind the "Read only" chip on a section. Which one
+   depends on who is reading: an account that fills in no section at all,
+   or the data entry account on one of the five it only reads. */
+const SECTIONS_LOCKED = 'This part is filled in by the data entry and'
+  + ' checking accounts. Yours can change everything else on the style.';
+const SECTION_NOT_YOURS = 'Yours fills in the Index Matrix, the BOM, the'
+  + ' yarn and the operations. This part is here to read.';
+/* And the one on a section's button when there is a yellow box inside. */
+const WAITING = 'Something in this section is waiting for you';
 
 const SECTIONS = [
   { key: 'measurements', label: 'Index Matrix', icon: Ruler },
@@ -151,7 +162,7 @@ const niceField = (key) => String(key || '')
  * because storage throws in a private window, and an editor that cannot
  * remember the choice simply opens with the card showing.
  *
- * Until somebody chooses, the VIEW chooses (view.js, 11 Dec 2026): open at
+ * Until somebody chooses, the VIEW chooses (view.js, 10 Dec 2026): open at
  * a desk, as it always was, and folded on a tablet. The card is the
  * operator's and read-only to the account that works on the tablet, and
  * open it stood a screen and a half between that account and the first
@@ -270,6 +281,11 @@ function toForm(s) {
     subbed_on: cw.subbed_on ?? '',
     bom: (cw.bom || []).map((b) => ({
       yarn: b.yarn ?? '', percent: b.percent ?? '', ends: b.ends ?? '', note: b.note ?? '',
+      // The part of the garment, set on the Blueprint tab. It was left
+      // out of this list until 10 Dec 2026, so a style opened again read
+      // every yarn as "Whole garment" and the next Save wrote that over
+      // the part that had been stored.
+      component: b.component ?? '',
     })),
   }));
   f.operations = (s.operations || []).map((o) => ({
@@ -328,6 +344,12 @@ export default function StyleEditor() {
   const [meta, setMeta] = useState(null);
   const [form, setForm] = useState(emptyForm());
   const [section, setSection] = useState('bom');
+  /* And WHICH of the nine, since 10 Dec 2026: the data entry account
+     fills in four and reads the other five (session.js, EDITOR_SECTIONS).
+     The server takes the same five out of that account's save
+     (auth.EDITOR_READS), so this is the courtesy and that is the
+     control. */
+  const mayEditThis = canEditSection(session, section);
   const [folded, setFolded] = useState(readFold);
   const fold = (shut) => { setFolded(shut); writeFold(shut); };
   // Tablet View (view.js). The stylesheet does most of it; what needs the
@@ -425,6 +447,13 @@ export default function StyleEditor() {
   // fetched, so a field does not flash "nobody has looked at this" on the
   // way to "confirmed".
   const [marks, setMarks] = useState(null);
+  /* Which of the nine still have a yellow box in them (wants.js), for
+     the buttons that open them: the tiles at a desk, the dock on a
+     tablet. Asked for on 10 Dec 2026, so the backlog can be read off the
+     nine without opening each. Worked out from the form rather than
+     looked for on screen — only one section is drawn at a time. */
+  const wanted = SECTIONS.map(({ key }) => key)
+    .filter((key) => sectionWants(key, form, { session, marks }));
   const [deleting, setDeleting] = useState(false);
   const [costing, setCosting] = useState([]);
   // v_style_costing for this style (migration 0039): undefined while it
@@ -979,19 +1008,33 @@ export default function StyleEditor() {
      Yarn section uses — section "sku" rather than "yarn". Confirmed means
      confirmed AT THIS VALUE: a code edited since no longer matches the one
      that was approved and goes back to wanting a look. */
-  const hasContentCodes = (meta?.contentCodes || []).length > 0;
+  const contentFilled = !(form.content_code === '' || form.content_code == null);
   const contentMark = (marks || []).find(
     (m) => m.section === 'sku' && m.field === 'content_code');
-  const contentConfirmed = !!contentMark
-    && String(contentMark.value) === String(form.content_code ?? '');
+  /* Only a code can be confirmed. An empty cell with a yes on it would be
+     grey, and an empty cell is the one thing this strip is asking for. */
+  const contentConfirmed = contentFilled && !!contentMark
+    && String(contentMark.value) === String(form.content_code);
   /* And the one rule the eight sections already draw by: yellow means it
      is YOUR turn. Empty is the enterer's, filled-and-unconfirmed is the
      checker's, grey is everybody's "this has been checked". Operator and
-     guest are never nagged about it — the cell is not theirs. */
-  const contentState = !hasContentCodes ? 'empty' : cellState(session, {
-    filled: !(form.content_code === '' || form.content_code == null),
+     guest are never nagged about it — the cell is not theirs.
+
+     10 Dec 2026: asked whether or not there is a list to pick from. It
+     was drawn plain while `content_codes` was empty, because Save dropped
+     a code it did not know. Save learns it now, so the cell asks. */
+  const contentState = cellState(session, {
+    filled: contentFilled,
     confirmed: contentConfirmed,
   });
+  /* Typed in upper case, because that is how it is kept: a "c" confirmed
+     and read back as "C" would be an edit nobody made. */
+  const setContentCode = (v) => field('content_code')(String(v ?? '').toUpperCase());
+  /* The gauge is entered and never confirmed, so it has two colours and
+     not three: yellow while it is empty and yours to type, plain once it
+     is in. cellState would keep it yellow for the checker for ever. */
+  const gaugeBlank = form.gauge_code === '' || form.gauge_code == null;
+  const gaugeState = !gaugeBlank ? 'entered' : (mayEditCode ? 'wanted' : 'empty');
 
   /**
    * The style's channel, and the colourways that follow it down.
@@ -1337,9 +1380,15 @@ export default function StyleEditor() {
 
                         Written through `field`, which is `update` — so
                         Save, the unsaved-work prompt and ⌘Z see them like
-                        any other field. No captions: the strip is one line,
-                        and the placeholder says what the cell is while it
-                        is empty, which is most of the time. */}
+                        any other field. No captions: the strip is one line.
+
+                        And no placeholder in content or gauge, asked for on
+                        10 Dec 2026: "let's not put place holder there". A
+                        grey C and a grey 3 were what said which cell was
+                        which while it was empty — and once the empty cell
+                        went yellow they read as a code somebody had typed.
+                        The cell's place in the six says what it is, and its
+                        tooltip does. */}
                     <span className="strip-sku">
                       <span className="strip-cell fixed" title="Category — the season's">
                         {seasonRow?.cat_code || '—'}
@@ -1347,38 +1396,34 @@ export default function StyleEditor() {
                       <span className="strip-cell fixed" title="Season number — the season's">
                         {seasonRow?.season_number ?? '—'}
                       </span>
-                      {/* Only where there is a list to pick from.
-                          `save_style` looks a content code up in
-                          `content_codes` and writes NULL when it finds
-                          nothing — and that table is EMPTY, so a box here
-                          would take typing and throw it away on Save. It is
-                          also why no style in the book has a complete SKU:
-                          the content part cannot be set at all until the
-                          codes are loaded. Said on the cell rather than
-                          left to be discovered one style at a time. */}
-                      {mayEditCode && (meta?.contentCodes || []).length > 0 ? (
+                      {/* A box for whoever fills the sections in, list or
+                          no list — 10 Dec 2026. It was a read chip while
+                          `content_codes` had no rows, because `save_style`
+                          wrote NULL for a code it did not know and a box
+                          would have taken typing and thrown it away. Save
+                          learns the code now, so the list it picks from is
+                          the codes people have typed. */}
+                      {mayEditCode ? (
                         <span
                           className={`strip-cell strip-mark is-${contentState}`}
                           title="Content code">
-                          <Combo value={form.content_code} onChange={field('content_code')}
-                            options={meta?.contentCodes || []} placeholder="C" />
+                          <Combo value={form.content_code} onChange={setContentCode}
+                            options={meta?.contentCodes || []} />
                         </span>
                       ) : (
                         <span className={`strip-cell is-read strip-mark is-${contentState}`}
-                          title={(meta?.contentCodes || []).length === 0
-                            ? 'No content codes have been loaded yet, so this'
-                              + ' part of the code cannot be set'
-                            : 'Content code'}>
+                          title="Content code">
                           {form.content_code || '—'}
                         </span>
                       )}
                       {/* The checker's yes, beside the cell it is about.
-                          Offered only to a checker, and only on a style
+                          Offered only to a checker, only on a style
                           that exists — there is nothing to attach a
-                          confirmation to until there is a row. Everybody
+                          confirmation to until there is a row — and only
+                          once there is a code to say yes to. Everybody
                           else sees the state in the cell's own colour and
                           is told who gave it. */}
-                      {id && canConfirm(session) ? (
+                      {id && canConfirm(session) && contentFilled ? (
                         <button type="button"
                           className={`strip-confirm${contentConfirmed ? ' is-on' : ''}`}
                           title={contentConfirmed
@@ -1400,10 +1445,13 @@ export default function StyleEditor() {
                           <ShieldCheck size={11} aria-hidden="true" />
                         </span>
                       ) : null}
+                      {/* Yellow while it is empty and yours to type —
+                          asked for on 10 Dec 2026. */}
                       {mayEditCode ? (
-                        <span className="strip-cell" title="Gauge code">
+                        <span className={`strip-cell strip-mark is-${gaugeState}`}
+                          title="Gauge code">
                           <Combo value={form.gauge_code} onChange={field('gauge_code')}
-                            options={meta?.options?.gauge || []} placeholder="3" />
+                            options={meta?.options?.gauge || []} />
                         </span>
                       ) : (
                         <span className="strip-cell is-read" title="Gauge code">
@@ -1475,19 +1523,14 @@ export default function StyleEditor() {
                           a cell that is not in a section. The colour says
                           whose turn it is; the badge beside it is the yes.
 
-                          Still shut while `content_codes` is empty,
-                          whoever is looking: save_style looks the code up
-                          and writes NULL when it finds nothing, so a box
-                          here would take typing and throw it away. */}
+                          Open whether or not `content_codes` has rows
+                          (10 Dec 2026): Save learns a code it has not
+                          seen, where it used to write NULL. */}
                       <div className={`sku-part strip-mark is-${contentState}`}>
-                        <Combo value={form.content_code} onChange={field('content_code')}
-                          options={meta?.contentCodes || []} placeholder="C"
-                          disabled={!mayEditCode || !hasContentCodes}
-                          title={!hasContentCodes
-                            ? 'No content codes have been loaded yet, so this'
-                              + ' part of the code cannot be set'
-                            : CODE_LOCK.content} />
-                        {id && canConfirm(session) ? (
+                        <Combo value={form.content_code} onChange={setContentCode}
+                          options={meta?.contentCodes || []}
+                          disabled={!mayEditCode} title={CODE_LOCK.content} />
+                        {id && canConfirm(session) && contentFilled ? (
                             <button type="button"
                               className={`strip-confirm${contentConfirmed ? ' is-on' : ''}`}
                               title={contentConfirmed
@@ -1512,10 +1555,11 @@ export default function StyleEditor() {
                         <span className="sku-cap">Content</span>
                       </div>
                       {/* The gauge, entered by the data entry account.
-                          Not confirmed — only the content part is. */}
-                      <div className="sku-part">
+                          Not confirmed — only the content part is. Yellow
+                          while it is empty, plain once it is in. */}
+                      <div className={`sku-part strip-mark is-${gaugeState}`}>
                         <Combo value={form.gauge_code} onChange={field('gauge_code')}
-                          options={meta?.options?.gauge || []} placeholder="3"
+                          options={meta?.options?.gauge || []}
                           disabled={!mayEditCode} title={CODE_LOCK.gauge} />
                         <span className="sku-cap">Gauge</span>
                       </div>
@@ -2041,7 +2085,8 @@ export default function StyleEditor() {
                   {SECTIONS.map(({ key, label, icon: Icon }) => (
                     <button key={key} type="button" role="tab"
                       aria-selected={section === key}
-                      className={`tile ${section === key ? 'active' : ''}`}
+                      className={`tile ${section === key ? 'active' : ''}${wanted.includes(key) ? ' is-wanted' : ''}`}
+                      title={wanted.includes(key) ? WAITING : undefined}
                       onClick={() => setSection(key)}>
                       <Icon size={30} strokeWidth={1.7} />
                       {label}
@@ -2054,8 +2099,14 @@ export default function StyleEditor() {
                   typed here, the breakdown in the Costing section follows. */}
               {costingCard && (
                 <section className="card card-pad costing-input-card">
-                  <CostingInput form={form} update={update} meta={meta} chain={shownChain}
-                    live={!!liveChain} dirty={dirty} onSection={setSection} />
+                  {/* The Costing section's typing is in this card, so
+                      this is what "view only" has to shut for the data
+                      entry account. Asked only of an account that fills
+                      sections in: the operator's card is left as it was. */}
+                  <fieldset className="sec-body" disabled={mayEditSections && !mayEditThis}>
+                    <CostingInput form={form} update={update} meta={meta} chain={shownChain}
+                      live={!!liveChain} dirty={dirty} onSection={setSection} />
+                  </fieldset>
                 </section>
               )}
               </div>
@@ -2071,11 +2122,9 @@ export default function StyleEditor() {
               {section !== 'bom' && (
                 <h2 className="card-title">
                   {SECTIONS.find((s) => s.key === section).label}
-                  {!mayEditSections && (
+                  {!mayEditThis && (
                     <span className="sec-locked"
-                      title={'This part is filled in by the data entry and'
-                        + ' checking accounts. Yours can change everything'
-                        + ' else on the style.'}>
+                      title={mayEditSections ? SECTION_NOT_YOURS : SECTIONS_LOCKED}>
                       <Lock size={12} aria-hidden="true" /> Read only
                     </span>
                   )}
@@ -2090,8 +2139,8 @@ export default function StyleEditor() {
 
                   The chip goes on the heading rather than a line under
                   it, and the sentence lives in its tooltip. */}
-              <fieldset className="sec-body" disabled={!mayEditSections}>
-                {section === 'bom' && !mayEditSections && (
+              <fieldset className="sec-body" disabled={!mayEditThis}>
+                {section === 'bom' && !mayEditThis && (
                   <div className="sec-locked sec-locked-loose"
                     title={'This part is filled in by the data entry and'
                       + ' checking accounts.'}>
@@ -2124,7 +2173,8 @@ export default function StyleEditor() {
             {SECTIONS.map(({ key, label, icon: Icon }) => (
               <button key={key} type="button" role="tab"
                 aria-selected={section === key}
-                className={`dock-tab${section === key ? ' on' : ''}`}
+                className={`dock-tab${section === key ? ' on' : ''}${wanted.includes(key) ? ' is-wanted' : ''}`}
+                title={wanted.includes(key) ? WAITING : undefined}
                 onClick={() => openSection(key)}>
                 <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
                 <span>{label}</span>

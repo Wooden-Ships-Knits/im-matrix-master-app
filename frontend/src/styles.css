@@ -4694,16 +4694,19 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 
    The yellow is the app's one yellow — see "a box that is empty and
    matters". It is repeated here rather than added to that selector list
-   because this is a <span>, not an .input, and lumping them together
-   would mean one rule that paints both a box and a chip. */
-.strip-mark.is-wanted,
-.strip-mark.is-wanted .input {
-  background: #FFFF00; border-color: #E0C200;
-}
-.strip-mark.is-confirmed { background: var(--inset); border-color: var(--border-strong); }
-/* Entered, and not this person's to check. Plain: nothing is being asked. */
-.strip-mark.is-entered,
-.strip-mark.is-empty { background: transparent; }
+   because the state is on the cell and the box is inside it.
+
+   10 Dec 2026: the BOX is painted and the cell round it is not. Both
+   were, which nobody had seen — the content cell could not be filled in
+   or asked for until this day — and a square cell behind a rounded box
+   shows its four corners, and on the open card took the caption with it.
+   The gauge cell carries the mark too now: yellow while it is empty,
+   plain once it is in, and never the grey, because nobody confirms it.
+
+   Entered and empty have no rule, which is the point of them: plain means
+   nothing is being asked. */
+.strip-mark.is-wanted .input { background: #FFFF00; border-color: #E0C200; }
+.strip-mark.is-confirmed .input { background: var(--inset); border-color: var(--border-strong); }
 
 /* The checker's yes, beside the cell. A glyph and nothing else: the strip
    is one line and a word on it would push the code onto two. */
@@ -6626,12 +6629,19 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 .field.marked.is-wanted .combo .input,
 .field.is-wanted > .input,
 .field.is-wanted .combo .input,
+.field.is-wanted > .price-input > .input,
 .input.is-wanted {
   background: #FFFF00; border-color: #E0C200;
 }
+/* The price box, since 10 Dec 2026. It sits one step inside the field —
+   PriceInput wraps it with its $ — so the direct-child selector walked
+   past it, and the three prices the Pricing section asks for had the
+   tooltip and never the colour. Found when the section's button went
+   yellow and nothing in the section was. */
 /* A box you cannot type in is not asking, so it keeps the app's grey. */
 .field.marked.is-wanted .input:disabled,
 .field.is-wanted > .input:disabled,
+.field.is-wanted > .price-input > .input:disabled,
 .input.is-wanted:disabled { background: var(--inset); }
 
 /* The warehouse sum, when nobody has said. It is not a box to type in, so
@@ -6641,8 +6651,65 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
   background: #FFFF00; border-color: #E0C200; color: var(--text);
 }
 
+/* And a section that is shut asks for nothing. The fieldset greys its
+   boxes (.sec-body:disabled), but the yellow's own selectors out-rank
+   that — a Combo's box most of all, which is not the field's direct
+   child and so missed the :disabled rule above. Said once more, a step
+   stronger, so a section an account only reads has no yellow in it and
+   none on its button. */
+.sec-body:disabled .field.is-wanted .input,
+.sec-body:disabled .field.marked.is-wanted .input,
+.sec-body:disabled .input.is-wanted {
+  background: var(--inset); border-color: var(--border);
+}
+
+/* ---- a colour's yarn lines: entered, then checked ----
+   Asked for on 10 Dec 2026: "when the Colorways has no yarn line, mark it
+   as Yellow. when entered, it goes white. then later for checker, it goes
+   yellow." The Yarn section's rule on a list instead of a box, one state
+   for the colour's whole BOM (wants.js, bomState).
+
+   No line at all is no box to paint, so the yellow goes on the button
+   that makes one. A line with no yarn picked is yellow on its yarn box.
+   Entered and not yet checked, every box of the list is yellow — for the
+   checking account, and for nobody else. */
+.cw-block.bom-wants-yarn .bom-row .combo .input,
+.cw-block.bom-wants-check .bom-row .input {
+  background: #FFFF00; border-color: #E0C200;
+}
+.btn-chip.is-wanted,
+.btn-chip.is-wanted:hover {
+  background: #FFFF00; color: var(--text); box-shadow: inset 0 0 0 1px #E0C200;
+}
+/* Checked. The colour's card is already the app's grey, so a checked
+   list sinks into it and keeps only its outline. */
+.cw-block.bom-checked .bom-row .input {
+  background: transparent; border-color: var(--border-strong);
+}
+.bom-label .mark-go, .bom-label .mark-done { margin-left: 10px; vertical-align: 1px; }
+
+/* ---- a section that still has a yellow box in it ----
+   Asked for on 10 Dec 2026: "if the yellow highlight exist in that
+   section, make the selection on that section got yellow highlight."
+   The same yellow, on the button that opens the section (wants.js says
+   which), so the backlog can be read off the nine without opening them.
+
+   Two things have to stay readable at once: where you ARE and where the
+   yellow IS. The tile you are on keeps its dark slab — the one mark of
+   "here" — and takes the yellow as ink and a frame. The dock does the
+   same thing the other way up, on dark cloth (Tablet View, below). */
+.tile.is-wanted,
+.tile.is-wanted:hover {
+  background: #FFFF00; border-color: #E0C200; color: var(--text);
+}
+.tile.active.is-wanted,
+.tile.active.is-wanted:hover {
+  background: var(--primary); border-color: #FFFF00; color: #FFFF00;
+  box-shadow: inset 0 0 0 2px #FFFF00;
+}
+
 /* ================= Tablet View =================
-   Asked for on 11 Dec 2026: "currently is good for windows… not optimized
+   Asked for on 10 Dec 2026: "currently is good for windows… not optimized
    for tablet user", so the data entry account can work on a tablet — a
    Redmi Pad 2 Pro, 12.1 inches, 2560x1600, Chrome on Android — entering
    the Index Matrix, the BOM, the yarn and the operation minutes.
@@ -7014,6 +7081,17 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 }
 .dock-tab:active { background: rgba(255, 255, 255, 0.1); }
 .dock-tab.on { background: var(--bg); color: var(--band-dark); font-weight: 700; }
+/* A section with a yellow box in it (wants.js). On the dock's dark cloth
+   the yellow is ink and an outline until you are in that section, and
+   then it is the slab: the one filled tab is still where you are, and its
+   colour says whether anything in it is waiting. */
+.dock-tab.is-wanted {
+  background: rgba(255, 255, 0, 0.14); color: #FFFF00;
+  box-shadow: inset 0 0 0 2px #FFFF00;
+}
+.dock-tab.on.is-wanted {
+  background: #FFFF00; color: var(--band-dark); box-shadow: none;
+}
 .dock-tab:focus-visible,
 .dock-save:focus-visible { outline: 2px solid #fff; outline-offset: -3px; box-shadow: none; }
 .dock-save {

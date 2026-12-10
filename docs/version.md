@@ -2,6 +2,8 @@
 
 Newest first. A version is cut when the project changes phase, not on a schedule.
 
+**Current version: v1.5a.**
+
 ---
 
 > **A gap in this file.** It records v0.1 and then nothing until v1.1. The app
@@ -13,11 +15,377 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ---
 
+## v1.5a — Tablet View, and yellow that leads to the empty box
+
+**2026-12-10** · base `ce9ed78` · Tablet View is `b79e0da`; everything
+after it is in the working tree
+
+> **Moved here, not rewritten.** Tablet View, the yellow buttons, the
+> data entry account's four sections and the BOM's yarn lines were first
+> written into v1.5, and commit `b79e0da` carries the first of them there.
+> All of it came after the merge `ce9ed78`, which is where v1.5 ends, so it
+> is this entry's. The words are the ones it was written in.
+
+v1.5 gave the data entry account its sections. This is that account on
+the device it works on — a Redmi Pad 2 Pro — and the yellow carried the
+rest of the way to it: onto the button that opens a section with an empty
+box in it, onto a colour with no yarn, and onto the two cells of the SKU
+code that account types. All of it was asked for on 10 Dec 2026.
+
+### Changed
+
+**Tablet View, and a switch for it on the front door.** Asked for on
+10 Dec: "currently is good for windows. but i think it's not optimized
+for tablet user", for Dani, the data entry account, typing in the Index
+Matrix, BOM, Yarn and Operations sections on a Redmi Pad 2 Pro — 12.1",
+2560 x 1600, taken here as 1280 x 800 CSS pixels.
+
+Measured before anything was drawn, as that account on an 820 x 1,180
+touch screen held upright. The section to type in began **1,656px** down
+the page, under a style card that account cannot edit. The band was 185px,
+three lines of it. Boxes were set at 15.5px. On the BOM, 76 of the 87
+things to press were under 44px. The front door was 1,670px tall.
+
+So three things, on the front door and the style editor and nowhere else:
+
+- **The work starts at the top.** The style card opens folded in Tablet
+  View and its one line sticks to the top of the screen. The section now
+  begins at **186px** and the band is one line, 65px.
+- **The sections are at the edge of the screen.** A dock takes the place
+  of the Select Section tiles: along the bottom when the tablet is
+  upright, a 100px rail down the left when it is turned, with the four
+  sections that account fills in first. Save is the last button in it and
+  is filled only while there is unsaved work. The band's Save is not
+  drawn, so there is one on the screen.
+- **Fingers, not a pointer.** A box in a section is 52px tall at 17px.
+  Nothing to press is under 44px but the two 40px colour-link buttons.
+  Hover lifts are off. Enter goes to the next box and the keyboard's key
+  says Next; a Combo keeps Enter for its list, and is scrolled up when
+  touched until its list clears the keyboard and the dock.
+
+The front door fits one screen both ways up — 1,170 of 1,170 upright and
+700 of 700 turned — with all thirteen boards on it and the bar on one
+line.
+
+`view.js` is `season.js` again: a localStorage key, an attribute on
+`<html>`, `useSyncExternalStore`. **Told beats guessed.** A kept choice
+wins; with none, a coarse pointer is taken for a tablet, and nothing is
+written, so the guess can still change. The fold follows the same rule:
+with no kept choice the card is folded in Tablet View and open at the
+desk.
+
+**Windows View draws no attribute at all**, and every rule in the tablet
+block begins `:root[data-view="tablet"]`, `.dock` or `.view-switch`. The
+suite parses the block and fails on a rule that does not. Checked in the
+browser as well: in Windows View on the same screen the section is still
+at 1,656px, the tiles and the band's Save are there, and Enter does
+nothing.
+
+**Not changed: the Matrix sheets, Browse and the reports.** The rules that
+fatten the corner of the band are scoped to the front door's bar and the
+editor's band, so the Matrix bar keeps its 52px.
+
+**A section with a yellow box in it has a yellow button.** Asked for on
+10 Dec, with a picture of the dock: "if the yellow highlight exist in that
+section, make the selection on that section got yellow highlight. apply
+for tablet and windows version view." On the tiles and on the dock.
+
+Only one section is drawn at a time, so the other eight have no boxes to
+look at. `wants.js` works it out from the form instead: the plain keys a
+section asks for, the yarn section's nine checked figures by whose turn
+each is, and the boxes that are not one key — a measurement per size, a
+name per colour, pieces per box per size, a price only where the style
+sells. That makes it a mirror of what the sections paint, and a mirror
+drifts, so the suite counts every `wanted=` and every MarkedField in the
+section files and fails when one is added that `wants.js` does not know.
+
+Two things have to read at once: where you are, and where the yellow is.
+The button you are on keeps its slab. On the tiles a lit one is yellow,
+and the one you are on stays dark with the yellow as ink and a frame. On
+the dock's dark cloth it is the other way up: a lit tab is yellow ink and
+an outline, and the tab you are in is the yellow slab.
+
+**The data entry account types in four sections and reads five.** Asked
+for in the same message: "Editor dont have to input anything in Shipping,
+Costing, Pricing, Salesforce Sync, Pacakging. so make it disable and view
+only." `canEditSection` asks about the section that is open rather than
+about sections, and the fieldset, the Read only chip and the yellow all
+follow it. The Costing section's typing is in a card beside the section,
+outside that fieldset, so the card is shut with it.
+
+On the server `strip_sections` takes twenty keys out of an editor's save —
+`EDITOR_READS`, what those five own and none of the editor's four writes —
+the way the sections are taken out of an operator's. The checking account
+is not narrowed: it was not asked for.
+
+**And the yellow had two leaks, which the buttons found.** A Combo's box
+in a shut section stayed yellow, because the rule that greys a shut box
+reached only a field's direct child. And the three prices the Pricing
+section asks for had never been yellow at all: `PriceInput` wraps its box
+with the $, so the same direct-child selector walked past it. Both showed
+up as a button and a section disagreeing, in the browser, and both are
+fixed in the stylesheet. The first one changes what the operator sees:
+Shipping drew three yellow boxes for an account that cannot type in
+them, and now draws none.
+
+Checked in a browser as all three accounts, in both views, on one style:
+for each of the nine sections the button is yellow exactly when a box in
+it is drawn yellow. For the data entry account the five have no box that
+can be typed in and no yellow, and the four are as they were. For the
+operator nothing is lit.
+
+**A colour's yarn lines are entered, then checked.** Asked for on 10 Dec,
+on a picture of two colours with no yarn: "for the BOM section when the
+Colorways has no yarn line, mark it as Yellow. when entered, it goes
+white. then later for checker, it goes yellow." The Yarn section's rule,
+on a list instead of a box.
+
+One state for the colour's whole list, not one per line: a BOM is right or
+wrong as a list, and 60/40 is not two figures somebody can check one at a
+time. `bomState` in `wants.js` works it out, and the BOM section draws
+from that same function — so this part of `wants.js` is not a mirror, and
+the section's button and its boxes cannot disagree.
+
+- **None entered** has no box to paint, so the yellow goes on the
+  **+ yarn line** button. A line drawn with no yarn picked is yellow on
+  its yarn box, and the button hands the yellow on.
+- **Entered** is white for the data entry account and yellow, every box
+  of the list, for the checking one, with Confirm on the list's heading.
+- **Confirmed** is grey for everybody. The colour's card is already the
+  app's grey, so a checked list sinks into it and keeps its outline.
+
+The mark is a row in `field_marks` like any other: section `bom`, the
+colour's name as the field, and the list as text for the value — each
+line's yarn, percentage, ends and part, in slot order. So a line edited
+since the check no longer matches it and wants a look again, with nothing
+on the save path having to notice. `"60"`, `"60.0"` and `60` are one
+answer and a yarn's case is not an edit, or a list would read as changed
+because it had been reloaded. `MARKABLE_SECTIONS` gained `bom`; nothing
+else on the server moved.
+
+**And a yarn's part of the garment was being lost.** `toForm` built each
+yarn line from four keys and `component` was not one of them, so a style
+opened again read every yarn as "Whole garment", and the next Save wrote
+that over the part the Blueprint tab had stored. Found because a check
+taken on a list with parts on it would have read as edited at the next
+reload. No yarn line exists in the local database, so nothing here was
+lost to it; the live one should be looked at.
+
+Checked in a browser on a style with two colours and no yarn: the data
+entry account in both views, the checking account, the operator. Yellow
+button, yellow box, white once a yarn is in, the BOM's own button
+following each step; for the checker yellow, Confirm, grey, then yellow
+again after a figure is changed, and a yes taken back. The confirm was
+answered in the browser, so no mark was written.
+
+**Gauge and Content are yellow while they are empty.** Asked for on
+10 Dec, on a picture of the folded line with a red box round its third
+and fourth cells: "also highlight yellow this when empty … so Gauce and
+Content in SKU". Two cells and two rules, because they are entered the
+same way and finished differently. Content is entered by the data entry
+account and confirmed by the checking one, so it has the sections' turns:
+yellow empty, white once entered, yellow again for the checker, grey
+once confirmed. The gauge is entered and never confirmed, so it has two
+colours — yellow while it is empty and the reader's to type, plain once
+it is in. `cellState` would have kept it yellow for the checker for ever,
+which is why the gauge has a line of its own (`gaugeState`) rather than
+borrowing content's. Drawn in both drawings of the code, the folded line
+and the block on the open card. The operator is asked for neither: the
+cells are not that account's.
+
+This turns round something v1.5 decided on purpose — "the gauge and the
+style number ask for nothing: empty on 1,674 styles each". The gauge asks
+now. The style number still does not; it was not in the red box.
+
+**Content takes typing, and Save keeps what was typed.** Asked for in the
+same message: "content also editable by the editor". The account was
+already allowed. What shut the cell was the data: `save_style` looked a
+code up in `content_codes` and wrote NULL when it was not there, the
+table has 0 rows, and so the cell was a read chip that said why on hover
+— v1.5's "one of the three cannot be filled in at all". Save learns the
+code now (`get_or_create`, in upper case) and the cell is a box, list or
+no list. The list it offers is the codes people have typed.
+
+Three things keep that from making a mess. The code is put in upper case
+as it is typed (`setContentCode`), not only as it is stored, because a
+"c" confirmed and read back as "C" would be an edit nobody made. The
+costing preview runs the same save on every pause in typing and rolls it
+back, so a code half typed is not learned — only one that was saved. And
+`seed_s27.py` writes the book's eleven codes `ON CONFLICT (code) DO
+UPDATE`, so the real list will fill a learned code in rather than collide
+with it. Until then a learned code has no duty category, which is what
+the style had with no code at all.
+
+**Only a code can be confirmed.** The check mark beside Content was
+offered to the checker on every saved style, an empty cell included —
+unseen, because the cell could never be filled. It is offered once there
+is a code, and a mark left against an empty value no longer counts: an
+empty cell with a yes on it would be grey, and empty is the one thing the
+cell is asking for.
+
+**The yellow is on the box, not on the cell round it.** `.strip-mark`
+painted both. Nobody had seen it drawn — content was never asked for
+while there was no list — and the first time it was, it was a yellow
+square with a rounded box inside it, and on the open card it took the
+caption with it. The box alone is painted now, in the yellow and in the
+checked grey. "Entered" and "empty" have no rule at all, which is what
+plain means.
+
+**And no grey letter in an empty cell.** Asked for as soon as the yellow
+was on screen: "let's not put place holder there … like C and number 3 in
+the Content Gauce". The placeholders were what said which cell was which
+on the folded line, and on a yellow box they read as a code somebody had
+typed. An empty cell is yellow and blank. Its place in the six says what
+it is, its tooltip does, and on the open card the caption under it. The
+style number keeps its 795: it was not asked about, and it is not yellow.
+
+### Tests
+
+**3,067 assertions, all passing.** 1,154 mutants, 1,154 caught. v1.5
+ended at 2,724 and 879. After Tablet View it was 2,852 and 962, after the
+yellow buttons 2,978 and 1,038, after the BOM's yarn lines 3,025 and
+1,078. Mutants are reverted from an in-memory copy of the file, never
+from git.
+
+Tablet View brought 129 of those assertions and 83 of the mutants. The
+suite counted 2,723 on `feat/dev-environment` before them, one under the
+2,724 recorded on `fix/multi`; where the one went was not traced. Run
+rather than read: which view a device gets, with and without a kept
+choice; the store against a stubbed `window`; how far a box has to move
+for its list; the fold's default; and Enter, walked across fake boxes
+including a Combo that had already taken it. Read: every selector in the
+tablet block, the rail's 100px against the page's 100px, and that there
+is one Save on the screen in either view.
+
+And in a browser, as the data entry account with a touch screen at
+800 x 1,170 and 1,280 x 700: 81 checks, all passing. The one Save it
+presses is stopped before it leaves the browser, so nothing was written
+to the database.
+
+The yellow buttons and the editor's four brought 126 assertions and 76
+mutants. `wants.js` is run, not read: one box emptied at a time for every
+plain key, a size left unmeasured, the last row winning, a figure
+confirmed and then edited, a check filed under another section, and each
+of the three accounts that must never be lit. The server's list is read
+against the section files, both ways: nothing the four sections write is
+in it, and everything in it is something a read-only section would have
+written. And a second browser run, as the data entry, checking and
+operator accounts in both views: 134 checks, all passing (130 until the
+BOM's yarn lines began to ask), with every request that is not a read
+stopped in the browser.
+
+The BOM's yarn lines brought 47 assertions and 40 mutants. The text a
+list is confirmed at is run through every way two readings of one list
+can differ and every way two lists can look alike; the four states are
+run for all four accounts, including the stale mark on an empty list and
+the colour with no name. A third browser run, on a style with two colours
+and no yarn: 40 checks, all passing.
+
+The SKU cells brought 42 assertions and 76 mutants. The two rules are
+lifted out of the editor's source and run, not read: the gauge's for
+every pairing of empty and allowed, content's for all four roles against
+an empty cell, an entered one, a confirmed one, a code edited since, a
+yes on nothing and a yes filed under another section. What the box writes
+is run too, against a stand-in for `field`. Fifteen older pins were
+turned round or re-aimed, each with the date and the sentence that asked
+for it — they had been holding the cell shut, and the gauge plain, on
+purpose.
+
+The save itself was run, on the real code and the real database:
+`write_style` on two styles inside one transaction that was then rolled
+back. A code the table had never seen was kept, trimmed and in upper
+case; a second style typing it another way got the same row; a blank
+cleared one style's code and not the other's; a save that did not mention
+the code left it alone. 14 checks, and the table had 0 rows again
+afterwards. The costing preview was asked for one style with a learned
+code and without: the same figures, and nothing learned.
+
+And a fourth browser run: 144 checks, all passing. The data entry account
+in Windows View and in Tablet View both ways up, on the folded line and
+on the open card; the checking account on both, through a yes, an edit,
+the code put back and the yes taken off; the operator on both. The check
+mark was answered in the browser and every other write refused there. The
+guest is not in the run: that account is sent to Browse and never reaches
+the editor.
+
+### Still open
+
+Everything listed under v1.5, except its note 6 — the block it calls shut
+was opened on 9 Dec, and Content with it today. And from this work:
+
+1. **Tablet View has not been on the tablet.** Everything above was
+   measured in a desktop browser with a touch screen switched on, at the
+   size the Redmi Pad 2 Pro is taken to be. A desktop browser has no
+   on-screen keyboard, so the part that lifts a Combo clear of it is
+   checked against the dock and against arithmetic, not against a
+   keyboard. The 1280 x 800 is from the panel's 2560 x 1600 at a pixel
+   ratio of 2, which is the usual one and is not confirmed.
+2. **Tablet View stops at the editor.** The Matrix sheets, Browse and the
+   reports are drawn as they are at a desk. They are for reading on a
+   tablet, not for the job it was asked for.
+3. **The folded style line nests a `<div>` in a `<p>`.** React says so in
+   the console in development. It was there before Tablet View, it draws
+   correctly, and the strip's markup is pinned, so it was left.
+4. **The Distressed list offers style and colour names** — "Anchor
+   striped Crew", "AVIATOR BLUE". The same wrong-column typing as the
+   Matrix construction in note 2 under v1.5, seen while testing the Index Matrix.
+5. **Only the checking account can now type a price, a carton or a
+   tariff code.** The operator fills in no section and the data entry
+   account reads those five, so Packaging, Shipping, Costing and Pricing
+   have one account that can enter them. That is what was asked; whether
+   it is who should be entering them is a question for the team.
+6. **Two figures of the five are held by the screen alone.** Pieces per
+   box and the pre-component weight are saved inside the `sizes` rows,
+   and the data entry account's own sections write those rows — the S/M
+   weight on the Index Matrix, the grading on Yarn. The server cannot
+   take `sizes` out of that account's save without taking its own work
+   with it. Carrying the two columns forward per size in `write_style`
+   is what would close it.
+7. **A shut Costing section probably cannot switch finishing.** The
+   FAF / FAH tabs are buttons inside the fieldset, and a shut fieldset
+   shuts every button in it — which would have been true for the
+   operator since the accounts landed, and now for the data entry
+   account too. Reasoned, not seen: no style in the local database has
+   two finishings, so the tabs are not drawn here. The section has
+   nothing to type in; leaving its fieldset open is the fix if they turn
+   out to be dead.
+8. **The style card still shows a yellow Collection-SY to an account
+   that cannot type in it.** The same leak as the Combo in a shut
+   section, on the card's own fieldset. Not touched: the ask was about
+   the sections.
+9. **A colour's check is filed under its name.** Rename a colour and its
+   yarn lines want checking again, and the old mark stays in the table
+   under the old name. It is how `colorway_links` is keyed and for the
+   same reason — `write_style` deletes and re-inserts the colourway rows,
+   so an id does not outlive a save.
+10. **Only the BOM tab draws the three colours.** The Blueprint tab shows
+    the same lines one part at a time and paints none of them, so a list
+    is entered or confirmed from the BOM tab.
+11. **A code learned from typing has no duty category.** `seed_s27.py`
+    holds the book's eleven, each with its family and its duty category,
+    and this database has none of them. Until the list is loaded a style
+    with a typed code costs out exactly as it did with none. Who keeps
+    that list is not decided.
+12. **A mistyped code stays on the list.** `CPEE`, saved, is a code from
+    then on and is offered to every style after. Nothing in the app takes
+    one off and nothing limits what a code may look like. The checker's
+    yes is the guard, and it is on the style, not on the list.
+13. **On the folded line, Content and Gauge say what they are only on
+    hover.** Without the grey C and 3 an empty one is a blank yellow box,
+    known by its place in the six, and a tablet has no hover. The open
+    card has the captions. It is what was asked; it is listed because
+    Tablet View starts with the card folded.
+14. **A code reads in the case it was typed until the box is left.** The
+    Combo draws what is being typed. What is kept is in capitals from the
+    first key, and the box shows that as soon as it closes.
+
+---
+
 ## v1.5 — four accounts, and Browse reads as the IM itself
 
 **2026-12-07 to 2026-12-10** · base `5e10f10` · the attribute half is
-`a5a1119` (merged as `86b80bc`); everything after the accounts is in the
-working tree
+`a5a1119` (merged as `86b80bc`); everything after the accounts came in
+with the merge `ce9ed78`, which is where this entry ends
 
 > **This entry was opened as v1.3d**, for the attribute and playground work
 > alone, and commit `8cfad21` still carries that name. It grew past a point
@@ -984,57 +1352,6 @@ switch. And against the live routes, with a token minted per role: six
 different writes, 403 for editor and checker on every one, 200 on the
 read for all four roles including guest.
 
-**Tablet View, and a switch for it on the front door.** Asked for on
-10 Dec: "currently is good for windows. but i think it's not optimized
-for tablet user", for Dani, the data entry account, typing in the Index
-Matrix, BOM, Yarn and Operations sections on a Redmi Pad 2 Pro — 12.1",
-2560 x 1600, taken here as 1280 x 800 CSS pixels.
-
-Measured before anything was drawn, as that account on an 820 x 1,180
-touch screen held upright. The section to type in began **1,656px** down
-the page, under a style card that account cannot edit. The band was 185px,
-three lines of it. Boxes were set at 15.5px. On the BOM, 76 of the 87
-things to press were under 44px. The front door was 1,670px tall.
-
-So three things, on the front door and the style editor and nowhere else:
-
-- **The work starts at the top.** The style card opens folded in Tablet
-  View and its one line sticks to the top of the screen. The section now
-  begins at **186px** and the band is one line, 65px.
-- **The sections are at the edge of the screen.** A dock takes the place
-  of the Select Section tiles: along the bottom when the tablet is
-  upright, a 100px rail down the left when it is turned, with the four
-  sections that account fills in first. Save is the last button in it and
-  is filled only while there is unsaved work. The band's Save is not
-  drawn, so there is one on the screen.
-- **Fingers, not a pointer.** A box in a section is 52px tall at 17px.
-  Nothing to press is under 44px but the two 40px colour-link buttons.
-  Hover lifts are off. Enter goes to the next box and the keyboard's key
-  says Next; a Combo keeps Enter for its list, and is scrolled up when
-  touched until its list clears the keyboard and the dock.
-
-The front door fits one screen both ways up — 1,170 of 1,170 upright and
-700 of 700 turned — with all thirteen boards on it and the bar on one
-line.
-
-`view.js` is `season.js` again: a localStorage key, an attribute on
-`<html>`, `useSyncExternalStore`. **Told beats guessed.** A kept choice
-wins; with none, a coarse pointer is taken for a tablet, and nothing is
-written, so the guess can still change. The fold follows the same rule:
-with no kept choice the card is folded in Tablet View and open at the
-desk.
-
-**Windows View draws no attribute at all**, and every rule in the tablet
-block begins `:root[data-view="tablet"]`, `.dock` or `.view-switch`. The
-suite parses the block and fails on a rule that does not. Checked in the
-browser as well: in Windows View on the same screen the section is still
-at 1,656px, the tiles and the band's Save are there, and Enter does
-nothing.
-
-**Not changed: the Matrix sheets, Browse and the reports.** The rules that
-fatten the corner of the band are scoped to the front door's bar and the
-editor's band, so the Matrix bar keeps its 52px.
-
 **The style card is the operator's, and only the operator's.** Asked for
 on 9 Dec: "this part can only be edited by the operator. block an edit for
 editor and checker." The split was half-built. `strip_sections` had taken
@@ -1721,26 +2038,10 @@ switch are all as they were.
 
 ### Tests
 
-**2,852 assertions, all passing.** 962 mutants, 962 caught. Before
-Tablet View it was 2,724 and 879 — and 2,756 and 909 before that, until
-Shortcuts was reverted on the day it was built and the 32 assertions and
-30 mutants about it went with the row. Mutants are reverted from an
-in-memory copy of the file, never from git.
-
-Tablet View brought 129 of those assertions and 83 of the mutants. The
-suite counted 2,723 on `feat/dev-environment` before them, one under the
-2,724 recorded on `fix/multi`; where the one went was not traced. Run
-rather than read: which view a device gets, with and without a kept
-choice; the store against a stubbed `window`; how far a box has to move
-for its list; the fold's default; and Enter, walked across fake boxes
-including a Combo that had already taken it. Read: every selector in the
-tablet block, the rail's 100px against the page's 100px, and that there
-is one Save on the screen in either view.
-
-And in a browser, as the data entry account with a touch screen at
-800 x 1,170 and 1,280 x 700: 81 checks, all passing. The one Save it
-presses is stopped before it leaves the browser, so nothing was written
-to the database.
+**2,724 assertions, all passing.** 879 mutants, 879 caught. It was 2,756
+and 909 until Shortcuts was reverted on the day it was built, and the 32
+assertions and 30 mutants about it went with the row. Mutants are reverted
+from an in-memory copy of the file, never from git.
 
 Sheet view brought 37 of those assertions and 23 of the mutants: the cell
 functions read live out of Browse.jsx, the left joins, the SKU rule, and
@@ -1944,22 +2245,6 @@ Everything listed under v1.3c, unchanged. Two notes from this work:
    Novi's, and the note in usage.md says it stays shut "until the app can tell
    Novi's account from anybody else's". It can now. Giving her an account and
    opening the block to it is a small piece of work that this makes possible.
-7. **Tablet View has not been on the tablet.** Everything above was
-   measured in a desktop browser with a touch screen switched on, at the
-   size the Redmi Pad 2 Pro is taken to be. A desktop browser has no
-   on-screen keyboard, so the part that lifts a Combo clear of it is
-   checked against the dock and against arithmetic, not against a
-   keyboard. The 1280 x 800 is from the panel's 2560 x 1600 at a pixel
-   ratio of 2, which is the usual one and is not confirmed.
-8. **Tablet View stops at the editor.** The Matrix sheets, Browse and the
-   reports are drawn as they are at a desk. They are for reading on a
-   tablet, not for the job it was asked for.
-9. **The folded style line nests a `<div>` in a `<p>`.** React says so in
-   the console in development. It was there before Tablet View, it draws
-   correctly, and the strip's markup is pinned, so it was left.
-10. **The Distressed list offers style and colour names** — "Anchor
-    striped Crew", "AVIATOR BLUE". The same wrong-column typing as the
-    Matrix construction in note 2, seen while testing the Index Matrix.
 
 ---
 

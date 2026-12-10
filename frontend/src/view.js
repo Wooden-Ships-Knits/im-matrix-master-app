@@ -1,7 +1,7 @@
 /**
  * Which hand the app is cut for: a mouse at a desk, or a finger on a tablet.
  *
- * Asked for on 11 Dec 2026. PDM was built at a desk and is good there; the
+ * Asked for on 10 Dec 2026. PDM was built at a desk and is good there; the
  * data entry account works on a tablet — a Redmi Pad 2 Pro, 12.1 inches,
  * Chrome on Android — entering the Index Matrix, the BOM, the yarn and the
  * operation minutes with the garment beside it. A screen drawn for a

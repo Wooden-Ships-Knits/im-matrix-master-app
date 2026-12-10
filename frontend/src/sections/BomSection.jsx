@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link2, Unlink, X } from 'lucide-react';
+import { Link2, ShieldCheck, Unlink, X } from 'lucide-react';
 import { ask, Field, NumberInput, Combo, CheckBox } from '../components/ui.jsx';
 import { channelOf, channelParts, effectiveChannel,
          styleAllows } from '../channel.js';
 import { SY_STOPPED_LABEL, stoppedForSy } from '../systop.js';
+import { bomKey, bomSignature, bomState } from '../wants.js';
 import Blueprint, { PARTS, PART_LABEL } from './Blueprint.jsx';
 
 const emptyLine = () => ({ yarn: '', percent: '', ends: '', note: '' });
@@ -19,7 +20,8 @@ const emptyColorway = () => ({
  * so it is edited once per colorway.
  */
 export default function BomSection({ form, update, meta,
-  cwPast = null, cwLink = null }) {
+  cwPast = null, cwLink = null,
+  marks = null, session = null, onConfirm = null }) {
   const colorways = form.colorways;
   // Two ways of reading one list. The BOM tab is every yarn of a colourway;
   // the Blueprint tab is every yarn of one PART of a colourway, picked off
@@ -208,8 +210,25 @@ export default function BomSection({ form, update, meta,
         // and not yet saved reads as new until the save lands — which is
         // what it is to every other screen until then.
         const ran = cwPast?.links?.[(cw.name || '').trim().toUpperCase()] || [];
+        // The yarn lines are entered and then checked, like a figure on
+        // the Yarn section — asked for on 10 Dec 2026. One state for the
+        // colour's whole list (wants.js, bomState), which is also what
+        // lights the section's button, so the two cannot disagree.
+        //
+        //   none entered   yellow for whoever fills sections in
+        //   entered        white for the data entry account, yellow for
+        //                  the checking one
+        //   confirmed      grey for everybody
+        const yarns = bomState(cw, session, marks);
+        const yarnsIn = bomSignature(cw.bom);
+        const yarnsKey = bomKey(cw);
+        const yarnsMark = yarns === 'confirmed'
+          ? marks.find((m) => m.section === 'bom' && m.field === yarnsKey) : null;
+        const turn = yarns !== 'wanted' ? ''
+          : (yarnsIn ? ' bom-wants-check' : ' bom-wants-yarn');
         return (
-        <div key={i} className="cw-block">
+        <div key={i}
+          className={`cw-block${turn}${yarns === 'confirmed' ? ' bom-checked' : ''}`}>
           <div className="cw-head">
             {/* Numbered from one. The first said "Colorways", plural, as
                 if it headed the lot of them rather than naming the first,
@@ -403,7 +422,28 @@ export default function BomSection({ form, update, meta,
             </div>
           </div>
 
-          <div className="bom-label">Yarns / BOM (same for every size)</div>
+          <div className="bom-label">
+            Yarns / BOM (same for every size)
+            {/* The Yarn section's two marks, on the list's own heading.
+                Only a checker is handed onConfirm, and only on a saved
+                style; a colour with no name has nothing to file it
+                under. What is confirmed is the list as it reads now. */}
+            {onConfirm && yarnsIn && yarnsKey ? (
+              <button type="button" className="mark-go"
+                title={yarns === 'confirmed'
+                  ? `Confirmed by ${yarnsMark.confirmed_by}. Press to take that off.`
+                  : 'Confirm these yarn lines are right'}
+                onClick={() => onConfirm(yarnsKey,
+                  yarns === 'confirmed' ? null : yarnsIn, true, 'bom')}>
+                <ShieldCheck size={12} aria-hidden="true" />
+                {yarns === 'confirmed' ? 'Confirmed' : 'Confirm'}
+              </button>
+            ) : (yarns === 'confirmed' ? (
+              <span className="mark-done" title={`Confirmed by ${yarnsMark.confirmed_by}`}>
+                <ShieldCheck size={12} aria-hidden="true" /> Checked
+              </span>
+            ) : null)}
+          </div>
 
           <div className="bom-row bom-head" aria-hidden="true">
             <span>Yarn</span>
@@ -439,7 +479,14 @@ export default function BomSection({ form, update, meta,
             </div>
           ))}
 
-          <button type="button" className="btn-chip" onClick={() => addLine(i)}>
+          {/* No line at all is no box to paint, so the yellow goes on
+              the button that makes one. With a line drawn, the empty
+              yarn box carries it instead (styles.css). */}
+          <button type="button"
+            className={`btn-chip${yarns === 'wanted' && cw.bom.length === 0 ? ' is-wanted' : ''}`}
+            title={yarns === 'wanted' && cw.bom.length === 0
+              ? 'This colour has no yarn line yet' : undefined}
+            onClick={() => addLine(i)}>
             + yarn line
           </button>
 
