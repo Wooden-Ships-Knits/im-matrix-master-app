@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CirclePlus, Play, Pencil, Trash2, Download, ClipboardList, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { ConfirmDialog, useToast } from '../components/ui.jsx';
 import { useSeason, writeSeason, readSeason, applySeasonTheme } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
-import SignOut from '../components/SignOut.jsx';
+import BandRight from '../components/BandRight.jsx';
 import ColumnPicker from '../components/ColumnPicker.jsx';
+// The funnel the Matrix grid has had since the bands went on: sort, search,
+// tick what to keep. Same component, same null-means-all, so the two tables
+// are narrowed the same way by the same hands.
+import ColumnFilter from '../components/ColumnFilter.jsx';
+import { compare, passesFilters, valuesFor } from '../attrs.js';
+import { csvOf, download } from '../csv.js';
 
 const fmt$ = (v) => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
 const fmtKg = (v) => (v == null ? '—' : Number(v).toFixed(3));
@@ -137,6 +143,12 @@ export default function Browse({ readOnly = false }) {
   const [sheet, setSheet] = useState(readSheetView);
   const [rows, setRows] = useState(null);
   // null is every column. See readCols.
+  // { [column key]: string[] } — the values kept. A key that is absent is
+  // a column with no filter, which is not the same as one keeping every
+  // value it can see today: a style added tomorrow has to appear without
+  // anybody clearing anything.
+  const [sheetFilters, setSheetFilters] = useState({});
+  const [sheetSort, setSheetSort] = useState(null);
   const [cols, setCols] = useState(readCols);
 
   // All seasons means no season, and the app says so in colour.
@@ -239,9 +251,88 @@ export default function Browse({ readOnly = false }) {
    * the database yet (usage.md §9).
    */
   // What the sheet actually draws, in the sheet's own order.
+  // Every column the sheet can be narrowed by, the style included: it is
+  // the one column that is always drawn, and "show me these four garments"
+  // is a question the sheet gets asked.
+  const filterCols = useMemo(
+    () => [{ key: 'style', label: 'Style' },
+      ...SHEET_COLS.map((c) => ({ key: c.key, label: c.label }))],
+    []);
+
   const drawnCols = useMemo(
     () => (cols === null ? SHEET_COLS : SHEET_COLS.filter((c) => cols.includes(c.key))),
     [cols]);
+
+  /**
+   * What a sheet cell SAYS, which is what the funnel has to offer.
+   *
+   * Not the column underneath it: WT KG is two numbers folded into "0,244 –
+   * 0,310" and the prices are formatted, so a filter built on the stored
+   * value would list values that appear nowhere on the screen being
+   * filtered. The dash is read as blank, because that is what it means —
+   * and "(Blank)" is a real choice here, the same as on the grid: which
+   * colours still have no warehouse is the question this sheet gets asked.
+   */
+  const sheetText = useCallback((r, key) => {
+    if (key === 'style') return r.style || '';
+    const col = SHEET_COLS.find((c) => c.key === key);
+    if (!col) return '';
+    const shown = col.cell(r);
+    return shown === '—' ? '' : String(shown ?? '');
+  }, []);
+
+  // Filtered, then sorted. One column at a time, like the spreadsheet.
+  const sheetRows = useMemo(() => {
+    const kept = (rows || []).filter(
+      (r) => passesFilters(r, sheetFilters, null, sheetText));
+    if (!sheetSort) return kept;
+    return [...kept].sort((x, y) => compare(
+      sheetText(x, sheetSort.key), sheetText(y, sheetSort.key), sheetSort.dir));
+  }, [rows, sheetFilters, sheetSort, sheetText]);
+
+  // What each column still has to offer, counted over the rows the OTHER
+  // columns allow — narrowing one narrows the next, as a spreadsheet does.
+  const sheetOptions = useMemo(
+    () => (sheet && rows ? valuesFor(rows, filterCols, sheetFilters, sheetText) : {}),
+    [sheet, rows, filterCols, sheetFilters, sheetText]);
+
+  const setSheetFilter = (key, kept) => setSheetFilters((was) => {
+    const next = { ...was };
+    // Absent, not an empty list: "no filter" has one spelling, so the
+    // funnel and the row count cannot disagree about whether there is one.
+    if (kept === null) delete next[key]; else next[key] = kept;
+    return next;
+  });
+
+  const headFunnel = (key, label) => (
+    <ColumnFilter
+      label={label}
+      values={sheetOptions[key] || []}
+      selected={Array.isArray(sheetFilters[key]) ? sheetFilters[key] : null}
+      onChange={(kept) => setSheetFilter(key, kept)}
+      sort={sheetSort?.key === key ? sheetSort.dir : null}
+      onSort={(dir) => setSheetSort(dir ? { key, dir } : null)} />
+  );
+
+  /**
+   * The sheet as a file: the columns left on screen, the rows the funnels
+   * left in them, in the order they were sorted, with the text that is
+   * drawn in them.
+   *
+   * The card list still downloads the server's CSV, which is a different
+   * question — one row per style, size and colourway, every column there
+   * is. This one answers "give me what I am looking at", which is what a
+   * filtered sheet is for.
+   */
+  const exportSheet = () => {
+    const cols = [{ key: 'style', label: 'Style' },
+      ...drawnCols.map((c) => ({ key: c.key, label: c.label }))];
+    const text = csvOf(
+      cols.map((c) => c.label),
+      sheetRows.map((r) => cols.map((c) => sheetText(r, c.key))));
+    const when = new Date().toISOString().slice(0, 10);
+    download(`im-${(applied.season || 'all').toLowerCase()}-sheet-${when}.csv`, text);
+  };
 
   const bareCols = useMemo(() => {
     const out = new Set(SHEET_COLS.map((c) => c.key));
@@ -353,7 +444,7 @@ export default function Browse({ readOnly = false }) {
           {/* Here as well as on the front door, because a guest never
               sees the front door: this is the whole app for them, and
               without it "Continue as guest" lasts twelve hours. */}
-          <SignOut />
+          <BandRight />
         </div>
       </header>
 
@@ -368,7 +459,11 @@ export default function Browse({ readOnly = false }) {
             <p className="result-count">
               {results.length} style{results.length === 1 ? '' : 's'} found
               {sheet && rows !== null
-                && ` · ${rows.length} row${rows.length === 1 ? '' : 's'}`}
+                && ` · ${sheetRows.length} row${sheetRows.length === 1 ? '' : 's'}`}
+              {/* Both numbers while a funnel is on: a count that quietly
+                  changed would read as rows having gone missing. */}
+              {sheet && rows !== null && sheetRows.length !== rows.length
+                && ` of ${rows.length}`}
             </p>
             {sheet && (
               <ColumnPicker
@@ -376,14 +471,42 @@ export default function Browse({ readOnly = false }) {
                 groups={SHEET_GROUPS}
                 shown={cols}
                 fixedLabel="Style"
-                onChange={(next) => { setCols(next); writeCols(next); }} />
+                onChange={(next) => {
+                setCols(next);
+                writeCols(next);
+                // A filter on a column nobody can see is a filter nobody
+                // can find, and the row count would be short for no reason
+                // the screen gives. Hiding a column clears its funnel.
+                if (next !== null) {
+                  setSheetFilters((was) => Object.fromEntries(
+                    Object.entries(was).filter(
+                      ([k]) => k === 'style' || next.includes(k))));
+                  setSheetSort((s) => (
+                    s && s.key !== 'style' && !next.includes(s.key) ? null : s));
+                }
+              }} />
             )}
-            <a className="btn-chip export"
-              href={`/api/styles/export.csv?${new URLSearchParams(
-                Object.entries(applied).filter(([, v]) => v)).toString()}`}
-              title="One row per style, size and colourway, matching these filters">
-              <Download size={16} /> Export CSV
-            </a>
+            {/* Two different questions under one word, and which one you
+                are asking is which view you are in. On the cards it is the
+                server's: every column, one row per style, size and
+                colourway. On the sheet it is the sheet — because the
+                funnels narrow by what the cells SAY, and a download that
+                ignored them would hand somebody the whole season after
+                they had cut it to four rows. */}
+            {sheet ? (
+              <button type="button" className="btn-chip export"
+                onClick={exportSheet}
+                title="The sheet as it stands — these columns, these rows">
+                <Download size={16} /> Export CSV
+              </button>
+            ) : (
+              <a className="btn-chip export"
+                href={`/api/styles/export.csv?${new URLSearchParams(
+                  Object.entries(applied).filter(([, v]) => v)).toString()}`}
+                title="One row per style, size and colourway, matching these filters">
+                <Download size={16} /> Export CSV
+              </a>
+            )}
           </div>
         )}
 
@@ -394,7 +517,20 @@ export default function Browse({ readOnly = false }) {
               <Play size={16} fill="currentColor"
                 className={`caret ${openId === s.id ? 'open' : ''}`} />
               {s.season && <span className="acc-season">{s.season}</span>}
-              <span className="acc-name">{s.name}</span>
+              {/* Single click opens the colours, double click opens the
+                  style — the pair the Matrix cards and the Salesforce list
+                  already use, so the hand knows it before it is told. The
+                  pencil is still there for the hand that does not.
+                  A guest is sent nowhere: the editor is not theirs, which
+                  is also why the pencil is not drawn for them. */}
+              <span className="acc-name"
+                title={readOnly ? undefined : `${s.name} — double-click to open it`}
+                onDoubleClick={readOnly ? undefined : (ev) => {
+                  ev.stopPropagation();
+                  navigate(`/edit/${s.id}`);
+                }}>
+                {s.name}
+              </span>
               <span className="acc-count">({s.colorway_count} colorway{s.colorway_count === 1 ? '' : 's'})</span>
               <span className="acc-actions" onClick={(e) => e.stopPropagation()}>
                 {s.status === 'draft' && <span className="badge-draft">DRAFT</span>}
@@ -472,24 +608,32 @@ export default function Browse({ readOnly = false }) {
               <table className="sheetview">
                 <thead>
                   <tr>
-                    <th className="sheetview-style">Style</th>
+                    <th className="sheetview-style">
+                      <span className="colf-head">
+                        <span>Style</span>
+                        {headFunnel('style', 'Style')}
+                      </span>
+                    </th>
                     {drawnCols.map((c) => (
                       <th key={c.key}
                         className={`${c.num ? 'num' : ''}${bareCols.has(c.key) ? ' is-bare' : ''}`.trim() || undefined}
                         title={bareCols.has(c.key)
                           ? 'Nothing entered in this column yet' : undefined}>
-                        {c.label}
+                        <span className="colf-head">
+                          <span>{c.label}</span>
+                          {headFunnel(c.key, c.label)}
+                        </span>
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => {
+                  {sheetRows.map((r, i) => {
                     // The first row of a garment carries the rule above it.
                     // The name is on every row all the same, the way the
                     // workbook writes it: a row of a sheet has to say what
                     // it is about on its own, or it cannot be copied out.
-                    const first = i === 0 || rows[i - 1].style_id !== r.style_id;
+                    const first = i === 0 || sheetRows[i - 1].style_id !== r.style_id;
                     return (
                       <tr key={`${r.style_id}-${r.colorway || i}`}
                         className={first ? 'is-first' : undefined}>

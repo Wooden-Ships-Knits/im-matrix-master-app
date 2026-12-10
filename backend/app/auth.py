@@ -2,14 +2,24 @@
 
 Four jobs, each with an account of its own (`users`, migration 0049):
 
-  operator  reads everything and fills in the style panel — the name, the
-            season, the warehouse, the colours. NOT the data inside the
-            editor's sections.
-  editor    everything operator may do, and the sections too. This is the
-            person entering the figures.
+  operator  reads everything, fills in the style panel — the name, the
+            season, the collections, the warehouse, the sizes, the photo,
+            the linked seasons — arranges the Matrix sheets, and keeps the
+            release plan. ONLY operator, all three: 9 and 10 Dec 2026.
+            None of the SKU code: its three typed parts are the other two
+            accounts'.
+  editor    reads everything and fills the editor's sections in. This is
+            the person entering the figures.
   checker   everything editor may do, and confirming what was entered. A
             confirmed field goes grey and stops asking to be looked at.
   guest     reads, and nothing else. No password.
+
+The two halves of the style screen belong to different jobs and the split is
+symmetrical: `strip_sections` takes the sections out of an operator's save,
+`strip_panel` takes the panel out of an editor's or a checker's. It was NOT
+symmetrical until 9 Dec 2026 — editor and checker could rename a style, move
+its season, retick its warehouse and delete it outright, which is the one
+thing the panel is for.
 
 A password is compared on the server and never sent to the browser. What the
 browser holds is a token saying who it is, what job they have and when it
@@ -50,6 +60,31 @@ WRITERS = (OPERATOR, EDITOR, CHECKER)
 SECTION_WRITERS = (EDITOR, CHECKER)
 # May confirm a field somebody else entered.
 CONFIRMERS = (CHECKER,)
+# May change the style PANEL — what the garment is, as opposed to the
+# figures it is costed on. Operator alone, since 9 Dec 2026: the panel is
+# the operator's job the way the sections are the editor's, and before this
+# it was the half nobody owned.
+PANEL_WRITERS = (OPERATOR,)
+# May arrange the MATRIX — the sheets themselves. The cards' order, the
+# pens and highlighters, the colourway bands, the notes in the legend, the
+# availability columns. Asked for on 10 Dec 2026: "Operator job is to work
+# on in the Matrices", and an editor may look at the sheets and change
+# nothing on them.
+#
+# Its own list rather than PANEL_WRITERS reused. The two are the same
+# today and they are two decisions: the style card is one job, arranging
+# the book is another, and "editors may rearrange the Matrix" has to be
+# one line to change rather than a question about what else moves with it.
+MATRIX_WRITERS = (OPERATOR,)
+# May change the RELEASE PLAN — the dates, the notes, the board and the
+# photographs on it. Asked for on 10 Dec 2026, the same breath as the
+# Matrix. Everybody reads it: when a garment goes out is something the
+# whole team works against.
+#
+# Its own list again, for the same reason as the one above: three jobs
+# that happen to belong to one account today, and three lines to change
+# rather than one that moves all of them.
+PLAN_WRITERS = (OPERATOR,)
 # Not a role a person can have: a standing token issued to another system,
 # which may read and may not write. There is no password behind it and no
 # expiry on it, so it is kept in the environment rather than signed — see
@@ -180,6 +215,58 @@ def require_checker(authorization: str | None = Header(default=None)) -> dict:
     return who
 
 
+def require_matrix_writer(
+        authorization: str | None = Header(default=None)) -> dict:
+    """For the Matrix sheets: the order, the pens, the bands, the notes.
+
+    Reading them is everybody's — the sheets are how the team sees the
+    season, and an editor filling in a style's figures needs to find it on
+    the sheet first. Changing them is the operator's job.
+    """
+    who = _who(authorization)
+    if who["role"] not in MATRIX_WRITERS:
+        raise HTTPException(
+            403, "Arranging the Matrix — the order, the pens, the bands and"
+                 " the notes — is the operator account's. Yours fills in the"
+                 " sections.")
+    return who
+
+
+def require_plan_writer(
+        authorization: str | None = Header(default=None)) -> dict:
+    """For the release plan: the dates, the notes, the board, the photos.
+
+    Reading it is everybody's — when a garment goes out is what the rest
+    of the work is timed against.
+    """
+    who = _who(authorization)
+    if who["role"] not in PLAN_WRITERS:
+        raise HTTPException(
+            403, "The release plan — its dates, notes and board — is the"
+                 " operator account's. Yours fills in the sections.")
+    return who
+
+
+def require_panel_writer(
+        authorization: str | None = Header(default=None)) -> dict:
+    """For the things that ARE the style, rather than figures about it.
+
+    Making one, deleting one, its photograph and the seasons it is linked
+    to. A save is not here: a save carries both halves, and the panel half
+    is dropped from it by `strip_panel` so an editor's section work still
+    lands. These four have no section half to let through.
+
+    The message says which account does it rather than only saying no.
+    """
+    who = _who(authorization)
+    if who["role"] not in PANEL_WRITERS:
+        raise HTTPException(
+            403, "The style itself — its name, season, warehouse, photo and"
+                 " whether it exists — is the operator account's. Yours fills"
+                 " in the sections.")
+    return who
+
+
 # --------------------------------------------------------------- the sections
 #
 # What the eight sections of the style editor own, by the key it arrives under
@@ -211,7 +298,30 @@ SECTION_FIELDS = frozenset({
     "admin_pct", "finishing_home_price_idr", "xs_weight_factor", "sizes",
     # Pricing
     "retail_price", "sample_price", "sy_sale_price", "wholesale_price",
+    # Two parts of the SKU strip. They sit on the style panel and are NOT
+    # panel work: asked for on 9 Dec 2026. The code is the book's own
+    # numbering rather than what the garment is, so it follows the figures
+    # and not the card it is drawn on.
+    #
+    # `gauge_code` is the single character inside the code (styles.gauge).
+    # It is NOT `gauge`, two lines up, which is the Index Matrix's GG
+    # machine (styles.gauge_detail) — two different columns, both in this
+    # list, both the data entry account's.
+    #
+    # Content is also CONFIRMED, by the checking account. The gauge is not:
+    # it was not asked for, and a confirmation nobody asked for is a second
+    # thing to keep in step for nothing.
+    "content_code", "gauge_code",
 })
+
+# The checking account's alone — not the operator's, not the editor's.
+# Asked for on 9 Dec 2026. The style number is the last part of the code
+# that identifies the garment, and it is the one figure the person who
+# checks the book is trusted with on their own.
+#
+# Kept OUT of SECTION_FIELDS on purpose: these are not section work, and
+# putting them there would hand them to the editor as well.
+CHECKER_FIELDS = frozenset({"style_number"})
 
 # Nothing inside a colourway is taken out, and the colourway list is not
 # either. Two reasons, and both of them are about not destroying anything:
@@ -257,3 +367,55 @@ def strip_sections(payload: dict, role: str) -> dict:
             for cw in out["colorways"]
         ]
     return out
+
+
+# Everything a save carries that the SECTIONS do not own is the panel: the
+# name, the season, the two collections, the warehouse flags, the X/L grade,
+# the photo, the three typed parts of the SKU and the status. Named by what
+# is left over rather than listed again, so a column added to the panel
+# tomorrow is covered without anybody remembering this file.
+#
+# `colorways` is the exception, and it is kept. The BOM section is the
+# editor's and lives inside that list — colour names, yarn lines, a
+# colour's own channel — so dropping it would take the editor's own work
+# with it. The known gap this leaves is the same one SECTION_COLORWAY_FIELDS
+# already describes from the other side: the screen stops an editor touching
+# a colour's warehouse, and the server does not.
+PANEL_KEEPS = frozenset({"colorways"})
+
+
+def strip_panel(payload: dict, role: str) -> dict:
+    """The payload with the style's own fields taken out, for a role that
+    may not write them.
+
+    The mirror of `strip_sections`, and taken out the same way rather than
+    refused: `write_style` reads an absent key as "leave this as it was", so
+    an editor saving the Index Matrix still saves it, and the name and the
+    season come back exactly as they were.
+
+    Both are applied to every save. An operator loses the sections, an
+    editor and a checker lose the panel, and nobody loses both — a role
+    that is in neither list cannot reach here, because the middleware has
+    already refused a guest.
+    """
+    if role in PANEL_WRITERS:
+        return payload
+    # CHECKER_FIELDS passes here for everybody and is taken away again by
+    # strip_checker_only, which is the one place that decides who owns it.
+    # Two rules in one comprehension is how a field ends up belonging to
+    # nobody.
+    return {k: v for k, v in payload.items()
+            if k in SECTION_FIELDS or k in PANEL_KEEPS or k in CHECKER_FIELDS}
+
+
+def strip_checker_only(payload: dict, role: str) -> dict:
+    """The payload with the checker's own fields taken out, for everyone else.
+
+    The third strip, and the narrowest. It runs after the other two and
+    takes back what they let through, so a field here belongs to the
+    checking account whatever else a role may write — including an
+    operator, who owns the rest of the panel it sits on.
+    """
+    if role in CONFIRMERS:
+        return payload
+    return {k: v for k, v in payload.items() if k not in CHECKER_FIELDS}

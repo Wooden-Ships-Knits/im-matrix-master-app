@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useSeason, seasonName } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
-import SignOut from '../components/SignOut.jsx';
+import BandRight from '../components/BandRight.jsx';
 import { ConfirmDialog } from '../components/ui.jsx';
 import { mountSpecBuilder, scratchPolaDoc, exampleState } from '../spec/builder.js';
 
@@ -45,7 +45,7 @@ function Band({ title }) {
           {title && <span className="card-title tab on">{title}</span>}
         </div>
         <SeasonTag />
-        <SignOut />
+        <BandRight />
       </div>
     </header>
   );

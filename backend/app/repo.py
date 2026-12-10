@@ -282,6 +282,14 @@ def load_style(style_id: int) -> dict | None:
                        -- it. The BOM section marks the sample colour with
                        -- it; save_style carries it over untouched.
                        cw.zone,
+                       -- The pen the colour's name is written in on the
+                       -- Matrix card. Read only here, like the band: it
+                       -- is set on that screen and save_style carries it
+                       -- over untouched. The editor needs it because
+                       -- blue and red say THIS COLOUR IS NOT TO BE SOLD
+                       -- ON SY (systop.js), and the colour's own SY box
+                       -- cannot be offered while one of them is on it.
+                       cw.mark,
                        t.ws_tag_color AS sub_to
                 FROM style_colorways cw
                 LEFT JOIN style_colorways t ON t.id = cw.subbed_to_colorway_id
@@ -768,7 +776,12 @@ def set_colorway_link(style_id: int, colorway: str, other_style_id: int,
 
 # The sections whose fields may be confirmed. Yarn first and so far only —
 # the flow is proved on one screen before it is repeated on eight.
-MARKABLE_SECTIONS = ("yarn",)
+# "sku" joined on 9 Dec 2026: the content part of the code is entered by
+# the data entry account and confirmed by the checking one, the same way a
+# yarn figure is. It is not a section of the editor — it is the strip on
+# the style panel — but it is the same question asked of the same table,
+# and a second table would be a second answer.
+MARKABLE_SECTIONS = ("yarn", "sku")
 
 
 def field_marks(style_id: int) -> list[dict]:
@@ -1425,7 +1438,6 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
             values[col] = _flag(raw)
         else:
             values[col] = _clean(raw)
-    values["status"] = _clean(payload.get("status")) or "draft"
     # The content code decides the duty category, and with it every
     # duty and landed figure (schema.md §2.3).
     if "content_code" in payload:
@@ -1440,12 +1452,28 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
     # The yarn price drives material cost, and with it landed and margin.
     if "material" in payload:
         values["material_id"] = _material_id(cur, payload.get("material"), season_id)
-    values["season_id"] = season_id
-    values["collection_id"] = collection_id
-    if not values.get("style_name"):
-        raise ValueError("Style name is required")
-
     is_new = style_id is None
+    # These four were written on EVERY save, whatever the payload held —
+    # which broke the contract the FLAT loop above keeps, that a key the
+    # client did not send is left alone. A save that omitted them blanked
+    # the season, dropped the collection, marked the style a draft and was
+    # refused for having no name.
+    #
+    # Nothing omitted them until 9 Dec 2026, when `strip_panel` started
+    # taking the style's own fields out of an editor's save. The first
+    # editor save after that would have emptied the season off the style it
+    # was only trying to enter a measurement on.
+    #
+    # A creation still needs all of them: there is no stored value to leave
+    # alone, and the columns behind three of the four are NOT NULL.
+    if is_new or "season" in payload:
+        values["season_id"] = season_id
+    if is_new or "collection" in payload:
+        values["collection_id"] = collection_id
+    if is_new or "status" in payload:
+        values["status"] = _clean(payload.get("status")) or "draft"
+    if is_new and not values.get("style_name"):
+        raise ValueError("Style name is required")
     if style_id and values.get("style_name"):
         # Read before the UPDATE below overwrites it — afterwards the
         # old spelling is gone and there is nothing to record.

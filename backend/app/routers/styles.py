@@ -224,8 +224,13 @@ def colorway_link(style_id: int, payload: dict = Body(...)):
 
 
 @router.post("/{style_id}/link")
-def link(style_id: int, payload: dict = Body(...)):
-    """Declare this style and another the same garment."""
+def link(style_id: int, payload: dict = Body(...),
+         who: dict = Depends(auth.require_panel_writer)):
+    """Declare this style and another the same garment.
+
+    Panel work: Linked seasons is on the style card, and what a garment is
+    a repeat of is a fact about the garment rather than a figure on it.
+    """
     other = payload.get("style_id")
     if not other:
         raise HTTPException(status_code=400, detail="style_id is required")
@@ -239,7 +244,7 @@ def link(style_id: int, payload: dict = Body(...)):
 
 
 @router.post("/{style_id}/unlink")
-def unlink(style_id: int):
+def unlink(style_id: int, who: dict = Depends(auth.require_panel_writer)):
     """Split this style out onto a product of its own."""
     try:
         repo.unlink_style(style_id)
@@ -250,12 +255,18 @@ def unlink(style_id: int):
 
 @router.post("", status_code=201)
 def create_style(payload: dict = Body(...),
-                 role: str = Depends(auth.require_operator)):
-    # An operator fills in the style panel and not the sections, so the
-    # sections' own fields come out of the payload before it is written.
-    # The editor disables those boxes; this is the half that holds when
-    # the request did not come from the editor.
+                 who: dict = Depends(auth.require_panel_writer)):
+    # Making a style IS the panel: a new one is a name and a season and
+    # nothing else, and both of those are the operator's. An editor or a
+    # checker is refused outright rather than having the payload emptied,
+    # which would create a style with no name.
+    #
+    # The sections still come out, because an operator does not fill those
+    # in either. The editor disables those boxes; this is the half that
+    # holds when the request did not come from the editor.
+    role = who["role"]
     payload = auth.strip_sections(payload, role)
+    payload = auth.strip_checker_only(payload, role)
     try:
         new_id = repo.save_style(payload)
     except ValueError as exc:
@@ -266,7 +277,14 @@ def create_style(payload: dict = Body(...),
 @router.put("/{style_id}")
 def update_style(style_id: int, payload: dict = Body(...),
                  role: str = Depends(auth.require_operator)):
+    # Both halves, every save. A save carries the whole form whoever sent
+    # it, so each role loses the half that is not its own: the sections
+    # from an operator, the style's own fields from an editor or a
+    # checker. An absent key means "leave this as it was", so what is
+    # dropped comes back exactly as it was rather than being blanked.
     payload = auth.strip_sections(payload, role)
+    payload = auth.strip_panel(payload, role)
+    payload = auth.strip_checker_only(payload, role)
     try:
         repo.save_style(payload, style_id)
     except LookupError as exc:
@@ -295,7 +313,14 @@ def update_operations(style_id: int, payload: dict = Body(...)):
 
 
 @router.delete("/{style_id}")
-def delete_style(style_id: int):
+def delete_style(style_id: int,
+                 who: dict = Depends(auth.require_panel_writer)):
+    """Remove a style and everything on it.
+
+    The button is at the foot of the style panel, and the panel is the
+    operator's. Until 9 Dec 2026 any signed-in account could do this, which
+    made the most destructive thing in the app the least guarded.
+    """
     gone = repo.delete_style(style_id)
     if gone is None:
         raise HTTPException(status_code=404, detail="Style not found")

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Field, NumberInput, Combo } from '../components/ui.jsx';
+import { ask, Field, NumberInput, Combo } from '../components/ui.jsx';
 import { gradedSizes, orderSizes, regradeSizes } from '../grading.js';
 
 // Every style is measured across and down, and only those two. The grid is
@@ -8,17 +8,29 @@ const POMS = ['Lebar / Width', 'Tinggi / Length'];
 
 // Collected here, stored on the style. Free text with suggestions rather than
 // fixed lists — the workbooks never state the vocabulary, so it learns it.
+//
+// The third item is what the box says when it is empty and yellow. One
+// per field: "this is empty" is the box repeating what the box shows, and
+// the only thing worth saying is what READS it.
 const ATTRIBUTES = [
-  ['print_placement', 'Printed'],
-  ['based_body', 'Base body'],
-  ['bottom_type', 'Bottom type'],
-  ['bottom_rib', 'Bottom rib'],
-  ['similar_style_past', 'Similar style from past season'],
-  ['distressed', 'Distressed'],
-  ['sleeve_category', 'Sleeve category'],
-  ['sleeve_length', 'Sleeve length'],
-  ['length_category', 'Length category'],
+  ['print_placement', 'Printed',
+    'The Matrix sheet prints this, and the card\u2019s attribute rows read it'],
+  ['based_body', 'Base body',
+    'The body this style is built on \u2014 printed on the Matrix sheet'],
+  ['bottom_type', 'Bottom type', 'Printed on the Matrix sheet'],
+  ['bottom_rib', 'Bottom rib', 'Printed on the Matrix sheet'],
+  ['similar_style_past', 'Similar style from past season',
+    'The garment this one was built from, if there was one'],
+  ['distressed', 'Distressed', 'Printed on the Matrix sheet'],
+  ['sleeve_category', 'Sleeve category', 'Printed on the Matrix sheet'],
+  ['sleeve_length', 'Sleeve length', 'Printed on the Matrix sheet'],
+  ['length_category', 'Length category', 'Printed on the Matrix sheet'],
 ];
+
+// Yellow means it is your turn: this box is empty and something reads
+// it. `ask` is in components/ui.jsx, beside the Field it feeds — every
+// section asks the same question of a different key. Asked for on 9 Dec,
+// for every part of the editor rather than the few fields it started on.
 
 /**
  * The Index Matrix: point-of-measure grid per size, and what the garment is.
@@ -98,8 +110,16 @@ export default function MeasurementsSection({ form, update, meta }) {
               <td style={{ fontWeight: 600 }}>{r.pom}</td>
               {sizes.map((s) => (
                 <td key={s}>
+                  {/* A <td> is not a field, so the yellow goes straight on
+                      the box. Every one of these is empty on every style
+                      in the book — the import carried no measurements at
+                      all — which is exactly the backlog the colour is for
+                      on this screen. */}
                   <NumberInput value={r.values[s] ?? ''} min="0" step="0.01"
                     decimals={2} aria-label={`${r.pom}, ${s}`}
+                    wanted={ask(r.values[s],
+                      `${r.pom} at ${s} \u2014 the Index Matrix measures every`
+                      + ' size, and the sheet prints them')}
                     onChange={(v) => setValue(r.pom, s, v)} />
                 </td>
               ))}
@@ -110,11 +130,17 @@ export default function MeasurementsSection({ form, update, meta }) {
 
       <div className="group-label" style={{ marginTop: 30 }}>What this style is</div>
       <div className="form-grid">
-        <Field label="GG (machine)" hint="Shown on the Yarn screen too">
+        <Field label="GG (machine)" hint="Shown on the Yarn screen too"
+          wanted={ask(form.gauge,
+            'The machine the garment is knitted on \u2014 the Matrix sheet'
+            + ' prints it and the Yarn screen reads it')}>
           <Combo value={form.gauge} onChange={field('gauge')}
             options={opts.gauge_detail || []} placeholder="e.g. 3G + 3GP" />
         </Field>
-        <Field label="Construction" hint="Shown on the Yarn screen too">
+        <Field label="Construction" hint="Shown on the Yarn screen too"
+          wanted={ask(form.construction,
+            'How the garment is made \u2014 the knit method, not the stitch'
+            + ' pattern in the box beside it')}>
           <Combo value={form.construction} onChange={field('construction')}
             options={opts.construction || []} placeholder="e.g. MACHINE KNIT" />
         </Field>
@@ -125,7 +151,11 @@ export default function MeasurementsSection({ form, update, meta }) {
             field anywhere until the card's attribute rows stopped being
             editable. */}
         <Field label="Construction (Matrix)"
-          hint="The stitch pattern — shown on the Matrix sheet">
+          hint="The stitch pattern — shown on the Matrix sheet"
+          wanted={ask(form.matrix_construction,
+            'The stitch pattern the Matrix sheet prints. It is the'
+            + ' most filled-in attribute in the book and this style has'
+            + ' none.')}>
           <Combo value={form.matrix_construction}
             onChange={field('matrix_construction')}
             options={opts.matrix_construction || []}
@@ -133,22 +163,29 @@ export default function MeasurementsSection({ form, update, meta }) {
         </Field>
         <Field label="Weight S/M (kg)"
           hint={sm ? 'The other sizes are graded from this'
-            : 'Entering it ticks S/M; the other sizes are graded from this'}>
+            : 'Entering it ticks S/M; the other sizes are graded from this'}
+          wanted={ask(smWeight,
+            'Every other size is graded from this one, and the costing'
+            + ' weighs the yarn on it')}>
           <NumberInput value={smWeight ?? ''} min="0" step="0.001" decimals={3}
             onChange={setSmWeight} placeholder="e.g. 0.240" />
         </Field>
 
-        {ATTRIBUTES.map(([key, label]) => (
-          <Field key={key} label={label}>
+        {ATTRIBUTES.map(([key, label, why]) => (
+          <Field key={key} label={label} wanted={ask(form[key], why)}>
             <Combo value={form[key]} onChange={field(key)}
               options={opts[key] || []} />
           </Field>
         ))}
 
-        <Field label="Ply" hint="Whole number">
+        <Field label="Ply" hint="Whole number"
+          wanted={ask(form.ply, 'How many ends the yarn is spun to \u2014'
+            + ' printed on the Matrix sheet')}>
           <NumberInput value={form.ply} min="0" step="1" onChange={field('ply')} />
         </Field>
-        <Field label="Yarn" hint="YCA, YST, YAC…">
+        <Field label="Yarn" hint="YCA, YST, YAC…"
+          wanted={ask(form.yarn_type, 'Which yarn the garment is knitted'
+            + ' from \u2014 printed on the Matrix sheet')}>
           <Combo value={form.yarn_type} onChange={field('yarn_type')}
             options={meta?.yarnTypes || []} placeholder="e.g. YCA" />
         </Field>

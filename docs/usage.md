@@ -23,19 +23,81 @@ something again.
 **A username and a password, your own.** There are four kinds of account,
 and which one you have decides what you can change:
 
-| Account      | May change                                           |
+| Account      | In one line                                          |
 | ------------ | ---------------------------------------------------- |
-| **operator** | everything on a style except the eight sections      |
-| **editor**   | that, and the sections — this is the entering job    |
+| **operator** | the style itself — what the garment IS               |
+| **editor**   | the eight sections — the figures about it            |
 | **checker**  | that, and confirming a figure somebody else entered  |
-| **guest**    | nothing                                              |
+| **guest**    | nothing — a read-only Browse                         |
 
-The eight sections are the tiles down the style editor: Index Matrix, Yarn,
-Operations, Packaging, Shipping, Costing, Pricing and the BOM. An operator
-sees them and cannot type in them — the heading says **Read only** and the
-boxes are dead. Everything else on the style — its name, season,
-collections, warehouse, colours, the photo, the X/L grade — an operator
-fills in like anybody else.
+The style editor has two halves and they belong to different jobs.
+
+**The style card** on the left is the operator's: the name, the season, the
+two collections, the warehouse boxes, the finishing, the sizes, the
+photograph, the linked seasons, and whether the style exists at all. An
+editor and a checker see it, and the form is shut with a **Read only** chip
+on it.
+
+**The eight sections** — Index Matrix, Yarn, Operations, Packaging,
+Shipping, Costing, Pricing and the BOM — are the editor's and the
+checker's. An operator sees them and cannot type in them, with the same
+chip the other way round.
+
+**The Matrix sheets are the operator's too.** Everybody reads them — they
+are how the team sees the season, and you have to find a style on a sheet
+before you can go and fill it in. Arranging them is the operator's job: the
+running order, the pens and highlighters, the colourway bands, the notes in
+the legend, the availability columns, adding a style and removing one. An
+editor and a checker see the sheet with no handles on it at all.
+
+**And so is the release plan.** Everybody reads it — when a garment goes
+out is what the rest of the work is timed against. Keeping it is the
+operator's job: the dates, the notes, the board, the photographs on it,
+and the sync. An editor and a checker see the plan with the notes as text
+and nothing to drag.
+
+**None of the SKU code's three typed cells is the operator's**, because
+the code is the book's own numbering rather than what the garment is:
+
+| Cell | Typed by |
+| --- | --- |
+| **Content** | the **editor**, and confirmed by the **checker** |
+| **Gauge** | the **editor** |
+| **Style #** | the **checker**, alone |
+
+Cat, Season and Style come from the season and nobody types them. So the
+operator fills in the card and types no part of the code on it.
+
+Content is confirmed the same way a Yarn figure is: the cell goes yellow
+when it is your turn, the checker presses the badge on its corner, and it
+goes grey. Edit it afterwards and the confirmation drops — what was
+approved was that value, not that box.
+
+### Who may do what
+
+| | operator | editor | checker | guest |
+|---|---|---|---|---|
+| Read every board and sheet | ✓ | ✓ | ✓ | Browse only |
+| Make a style · delete one | ✓ | — | — | — |
+| The style card, and its photo | ✓ | — | — | — |
+| Link a past season | ✓ | — | — | — |
+| SKU — Content · Gauge | — | ✓ | ✓ | — |
+| SKU — Style # | — | — | ✓ | — |
+| The eight sections | — | ✓ | ✓ | — |
+| Confirm a figure (yellow → grey) | — | — | ✓ | — |
+| **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | — |
+| Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | — |
+| **Keep the release plan** — dates, notes, the board, its photos | ✓ | — | — | — |
+| Read the release plan | ✓ | ✓ | ✓ | — |
+| Spec & Pola · Checklist · Reports · Salesforce list | ✓ | ✓ | ✓ | — |
+| Change own password | ✓ | ✓ | ✓ | — |
+| Create or change other accounts | — | — | — | — |
+
+Accounts are made with `seed_users.py` on the machine, not in the app.
+There is no admin account.
+
+Every refusal is on the **server**. A button that is not drawn is a
+courtesy; a request that gets round it is answered 403.
 
 Ask whoever set the machine up for an account. Nobody shares one: the point
 of them is that a confirmed figure can name the person who confirmed it.
@@ -56,6 +118,32 @@ Two sites look identical:
 If you are typing real work into a page with a red band, stop and move.
 ---
 
+### Who you are signed in as
+
+**Your name is in the top right corner of the band, on every screen and
+at every width.** It is the
+answer to "why will this field not let me type" — an editor and a checker
+see the same screen and may do different things to it, and the name says
+which you are. Hovering it says the role as well.
+
+Press it for:
+
+- **Change password** — your own. It asks for your current one first: a
+  session is twelve hours long and lives in the browser, so a screen you
+  walked away from would otherwise be enough for somebody to take the
+  account over. You stay signed in afterwards.
+- **Sign out.** No confirmation — it costs a password to undo, and the
+  screens that hold unsaved work ask before they let you leave anyway.
+
+A guest sees **Guest** and the way out, and nothing about passwords: a
+guest session has no account behind it to change.
+
+If you signed in with the old shared password rather than a name of your
+own, there is no account there either — the menu says so rather than
+quietly making one.
+
+---
+
 ## 2. The front door
 
 Pick a **season** first. Everything else is built one season at a time, and
@@ -67,8 +155,16 @@ Then the boards:
 | | |
 |---|---|
 | **Matrices** | Master · SY-AV · Pricing · 000-AV · Shoot · Sales Historical · Playground |
-| **Colour** | Color Board — a **separate app**, at color-board.pt-infashion.com |
-| **Indexes** | Browse |
+| **Design** | Yarn — a **separate app**, at color-board.pt-infashion.com · Spec & Pola |
+| **Planning** | Release Plan |
+| **Misc.** | Browse · Margins · Salesforce Sync |
+
+The rows are about what a board is FOR. **Design** is where somebody
+decides what the garment is — the yarn it is knitted from and the spec and
+pola it is cut to. **Planning** is when things happen. **Misc.** is what is
+genuinely none of those. The names changed on 9 Dec 2026: Design was
+called Colour when it held the colour board alone, and Spec & Pola and
+Release Plan were both filed under Misc., which said nothing about either.
 
 Two things worth knowing about this screen:
 
@@ -110,6 +206,15 @@ want. **S / M / L** sets how big they are drawn. The **×** on a card takes
 it off the board, and **Clear** empties it. Double-click a card to open the
 style.
 
+**Every card carries its place in the board** — 1, 2, 3 — on a strip above
+the picture, where the Matrix Master draws its own card numbers. Move a
+card and they all renumber at once. It is the position on this board and
+nothing else: no style is numbered and no sheet is touched.
+
+**Print** puts the board on paper as it stands, numbers and all. The bar,
+the layout underneath and the handles on the cards are left off; what
+prints is the arrangement, which is the thing being discussed.
+
 **Nothing on the board changes anything.** Moving a card here does not move
 it on a sheet, does not renumber anything and does not touch the style. That
 is the point — it is where an arrangement gets worked out before it goes on
@@ -118,7 +223,7 @@ a sheet.
 **It is kept in your browser, not on the server.** It is still there after a
 reload and after closing the laptop. It is **yours alone** — a colleague
 opening the playground sees their own empty board, and clearing your browser
-data clears it. One board per season. It does not print.
+data clears it. One board per season.
 
 ---
 
@@ -134,9 +239,15 @@ as well as a season.
 The same bar on every sheet. Left to right along the second line:
 
 - **what the cards carry** — on Matrix Master only: *Checklist*,
-  *Attributes*, *Editing*. Turn **Editing** off and the sheet is a sheet:
-  no pens, no remove buttons, nothing to knock. That is how to show it to
-  somebody who should not be changing it.
+  *Attributes*, *Notes*, *Editing*. Turn **Editing** off and the sheet is a
+  sheet: no pens, no remove buttons, nothing to knock. That is how to show
+  it to somebody who should not be changing it.
+
+  **Notes** is the strip under each photograph — *SEND TO PB* and the rest.
+  It is drawn on every card whether or not that style has a note, because
+  taking it off the empty ones would leave the names in a row sitting at
+  different heights. On a sheet where a handful of styles carry a note,
+  untick it and every card loses a line.
 
   **Attributes** has a caret beside it. Open it and tick only the rows you
   want — gauge alone, or ply and yarn — and every card drops the rest. The
@@ -347,9 +458,8 @@ in, which nobody can read a column by.
   of today's numbers — so a block you have reset keeps following the Master
   as the Master changes.
 - **Undo**: ⌘Z (Ctrl+Z on Windows), or the Undo button on the block the last
-  move happened in. Twenty deep. It is an "oops", not a history — it is
-  forgotten when you change sheet, season or collection, and when you close
-  the page.
+  move happened in. The same ⌘Z as everywhere else now — §4c — so it also
+  reaches the cell, the pen and the rename you did before the drag.
 
 **Photos.** Hover a frame for **Add photo**, or **Replace** where that
 colour already has one of its own. The first colour of a style shows the
@@ -376,6 +486,26 @@ already the list of colours with no photograph at all.
 **blue** on its Matrix Master card and it is discontinued for SY; **red**
 and it is on hold for SY. Either one takes it off this sheet, and off what
 any other system pulls from PDM for SY — which is the point of the mark.
+The colour stays on the Matrix Master card in that pen, so the sheet the
+team works on says what happened to it while the sheet of what is for sale
+simply stops showing it.
+
+**Those two are the only pens you apply by hand**, and they work on any
+colourway, in any band of the card. The **A** beside a name walks through
+them: red, blue, then back to the colour the data gives it. Purple — year
+round — came off the hand pens on 9 Dec: it follows from the rollover rule
+rather than from somebody painting it.
+
+**And the colour's own SY box follows the pen.** In the style editor, a
+colourway pencilled blue or red has its **SY** tick taken off and shut,
+with the pen named beside it — *Discontinued for SY*, *Held for SY* — in
+the colour it is written in on the card. Its **000** box is untouched: a
+colour held for SY still goes to wholesale, which is the whole reason the
+two are separate boxes.
+
+Nothing is written when that happens. The colour's stored channel is left
+exactly as it was, so rubbing the pen out on the Matrix card brings the
+tick straight back. The pen is changed on that card and nowhere else.
 **The name on SY-AV is the store's.** Tick **Different SY name** in the
 style editor and type the name the garment is listed under on the web
 store, and SY-AV shows that instead of the line-sheet name. **000-AV,
@@ -459,6 +589,28 @@ but a column of dashes with no explanation reads as a fault. Today 14 of
 the 24 are faded: the prices, and everything costing works out from them,
 are not in the database yet (§9).
 
+**Every heading has a funnel**, the way the workbook does. Press it to
+sort the sheet A → Z or Z → A on that column, search the values in it, and
+tick the ones to keep. **Select these** and **Clear these** act on what the
+search is showing. **Show all in this column** takes the filter off.
+
+- **What a column offers is what its cells SAY**, not what the row holds
+  underneath — WT KG offers *0,244*, the figure on the screen.
+- **(Blank) is a real choice.** The dash in a cell is a blank here, and
+  "which colours still have no warehouse" is a question this sheet is asked.
+- **Narrowing one column narrows the next**, as a spreadsheet does: pick
+  BEACH in Collection and Colorway then offers only BEACH's colours.
+- **The count line says both numbers** while a funnel is on — *52 rows of
+  696* — so rows never look like they have quietly gone missing.
+- **Hiding a column with the Columns button clears its funnel.** A filter
+  on a column nobody can see is a filter nobody can find.
+- **Export CSV is the sheet.** In sheet view the button downloads exactly
+  what is in front of you: these columns, these rows, in this order, with
+  the text the cells show. Filter to four rows and you get four rows.
+  Switch the sheet off and the same button goes back to the server's CSV —
+  one row per style, size and colourway, every column — which is a
+  different question and still the right one for the card list.
+
 **Columns** is on the count line, beside Export CSV, and only when the
 sheet is on. It is the workbook's *Tampilan*: tick the columns you want to
 read and the rest leave the frame. The 24 are grouped the way the IM reads
@@ -470,9 +622,64 @@ columns and nothing else. The button says how many are drawn — *Columns 6
 of 24* — and the choice stays where you left it, in this browser. Style is
 not in the list: it is what the row is about.
 
-Export CSV downloads the same filtered styles. It is not the same shape —
-it is one row per style, size and colourway, and it leaves out a style with
-no size row or no colour. The sheet keeps every style the count line names.
+Export CSV, in sheet view, downloads the sheet itself. With the sheet off
+it is the server's own CSV instead: one row per style, size and colourway,
+which is not the same shape and leaves out a style with no size row or no
+colour. The sheet keeps every style the count line names.
+
+---
+
+**Double-click a style name to open it.** One click opens the colours
+under it, two open the style in the editor — the same pair as a card on the
+Matrix Master layout. The pencil at the right of the row does the same
+thing for the hand that would rather press a button. A guest is sent
+nowhere: the editor is not theirs.
+
+---
+
+## 4c. Taking something back
+
+**The two arrows in the top right corner** undo and redo, on every screen.
+Each is off when there is nothing for it to do, and hovering says what it
+would take back or put forward — *Undo the pen on OATMEAL*. **⌘Z** does the
+same thing (Ctrl+Z on Windows), and **⇧⌘Z** or **Ctrl+Y** goes forward
+again. A toast says what happened: *Undone — the pen on OATMEAL*.
+
+It reaches:
+
+| where | what it takes back |
+| --- | --- |
+| Matrix Master, SY-AV, 000-AV | a card dragged to a new place, a block put back to the Matrix Master order, a cell, a pen or highlighter on a colourway name, a colourway renamed, a colourway dragged into another band, a note written in the Legend |
+| the style editor | a field you have changed and not yet saved, a figure you confirmed as checker, the NEED NEW PHOTO flag |
+| the design sheet | the markers on a garment |
+
+**Inside a text box it is the box's own undo**, which is the one you are
+asking for while the caret is still in there — it takes back what you
+typed, letter by letter. Leave the field and ⌘Z takes back the whole
+change to it instead. Typing is one step, not one per letter.
+
+**A box you have not typed in does not hold it.** Clicking a colourway
+name to read it puts the caret in a field and changes nothing, and ⌘Z
+there went nowhere: the browser had no edit to take back and PDM had
+stood aside for it. Now it takes back the pen you clicked a moment
+earlier, which is what you meant.
+
+**Twenty deep, and only for this visit.** It is an "oops", not a history.
+The list is emptied when you move to another screen, when you change sheet,
+season or collection, when you save in the style editor, and when you close
+the page — a ⌘Z that reached back to this morning would be undoing
+something nobody is thinking about any more.
+
+**It does not reach a delete.** Removing a style, removing a colourway and
+uploading a photograph are not one request away from being back, so nothing
+is recorded for them and ⌘Z does nothing. Deleting still asks first.
+
+**Redo goes as far forward as you came back**, and no further: doing
+anything new ends the road you did not take, which is how every undo stack
+works. A step that cannot be put forward again is never offered — the Redo
+button stays off rather than doing nothing when pressed. The Spec & Pola
+drawing board keeps its own undo and redo, which it has had since it was
+built.
 
 ---
 
@@ -493,9 +700,75 @@ both: the bands, the highlights, the pens, the yarn and weight badges.
 **The style name opens the form.** It is what everybody calls the
 garment and what every other screen looks it up by.
 
+**« folds the card away.** The button is in the top right corner of the
+style card. Pressed, the whole card — the picture, the warehouse boxes,
+the sizes — becomes one line: the season, the style name and the **SKU**,
+which is all you need to know you are on the right garment.
+
+**The SKU on that line is the six cells it is made of** — category, season
+number, content, gauge, style letter, style number — in the same order as
+the block on the open card. The first, second and fifth come from the
+season and are read by everybody. **Content, gauge and the style number
+are typed**, by the data entry and checking accounts, the two that fill the
+sections in. They save with the rest of the form, so Save, the
+unsaved-work prompt and ⌘Z treat them as ordinary fields.
+
+**Content cannot be set yet.** The app looks a content code up in its own
+table and that table is empty, so a code typed there would be dropped on
+Save — the cell says so on hover rather than taking the typing. It is also
+why no style has a complete SKU on any screen: the content part is the one
+missing everywhere. Loading the content codes is what unblocks it. The section tiles
+become a single row under it and the section you are filling in moves up
+into the room. **»** brings it back. Nothing is lost by folding: it changes
+what is on screen, not what the style is, and the choice is remembered in
+this browser.
+
+**One Save, and it leaves the status alone.** The band had Save and Save
+draft; the green Save went on 9 Dec to make room for undo and redo. What is
+left saves the style as it is — a draft stays a draft, an active style
+stays active. Nothing about a garment changes because somebody pressed
+Save. (There is no longer a way to park an active style as a draft from
+this screen.)
+
 **Back is in the band, beside Save.** It goes where you came from —
 Browse, the Matrix, another style — and asks first if there is unsaved
 work.
+
+**A yellow box is asking you a question.** The same yellow the eight
+sections use, and it means the same thing there: this one is your turn.
+On the style card it marks a box that is **empty while something else on
+screen has made it matter**. Hover it and it says which:
+
+- **Collection-SY**, when the style is ticked for SY. A garment on the
+  store sits in a collection there; 878 of the 878 styles that sell on SY
+  have none yet. A style that is not sold on SY is not asked — there is no
+  store page for it, and its box is locked anyway.
+- **Style-SY**, as soon as *Different SY name* is ticked. The tick is the
+  question; untick it and the yellow goes with the field.
+- **The Warehouse line**, when neither SY nor 000 is ticked. It is not a
+  box to type in, so the word itself carries the colour. No style in the
+  book is stored that way — both boxes start ticked — so this one appears
+  when *you* have just unticked both, which turns the garment off
+  everywhere. The colours, the sheets and the prices all follow it.
+
+**And every section asks the same way.** Open the Index Matrix and all
+eight measurement boxes are yellow, because not one style in the book has
+been measured. Shipping, Packaging and Pricing read almost entirely yellow
+for the same reason — those columns came across from the workbook empty.
+That is the backlog drawn rather than described: fill a box and its yellow
+goes as you type.
+
+Three things are deliberately **not** asked, because an empty one is an
+answer rather than a gap:
+
+- **Notes**, anywhere. Nobody is waiting on a note.
+- **Sale Price**. A garment with none is a garment that is not on sale.
+- **A price for a channel the style does not sell on.** That box is shut
+  already, and a shut box keeps the app's grey — the yellow means *you*
+  can answer this.
+
+The content code is a fourth: it cannot be saved yet, so a yellow box
+there would be asking for something Save then drops.
 
 **The picture, the colour it is of, and the reshoot flag are one block.**
 The strip across the top says **Photo of** and the colour it is showing;
@@ -624,6 +897,92 @@ Two things you can say by hand, for the times the names are wrong:
 
 A link you made survives a rename. Renaming the colour in the box above
 carries it across.
+
+There are two Salesforce screens, and they ask different questions.
+**Salesforce Sync**, on the front door under **Misc.**, lists the STYLES of
+the season — the same rows as Browse, with a tick on each — for saying
+which garments belong in the shop at all. Find narrows the list, and All,
+None and Sample act on what the search is showing, not on the whole season.
+
+**Sample**, **SY-AV** and **000-AV** each pick one answer in a press, and
+leave everything else out:
+
+| button | picks |
+| --- | --- |
+| **Sample** | every **Rep Sample** colour — the rep run, which is a different job from the season |
+| **SY-AV** | every colour that sells on SY, minus the ones a pen has stopped |
+| **000-AV** | every colour that sells on 000 |
+
+A colour pencilled blue or red on its Matrix card is **not** picked by
+SY-AV, the same way the SY-AV sheet does not show it: the button is named
+after that sheet, and sending Salesforce a variant the sheet calls
+unavailable is the one thing it must not do. Its channel still reads SY
+ONLY or BOTH on the row, because that IS its channel — hover it and the
+row says which pen is holding it back. 000-AV is untouched.
+
+A colour on **BOTH** is picked by either of the last two, because it sells
+on both. A style left with nothing is unticked altogether, rather than
+sitting there ticked with every colour struck through. **All** puts
+everything back, colours included.
+
+**Each row says which channel it sells on**: the style's warehouse beside
+its name, and each colour's own channel beside the colour. **SY in red,
+000 in pink, BOTH in black.** A colour of a one-channel garment reads as
+that channel even where nobody has filled its own column in — there is
+nowhere else for it to go. Where nobody has said at all, it says so in
+words: empty is not the same as BOTH.
+
+**Press a style and it opens to its colours**, one row each, **and each
+colour has a tick of its own** — so a garment can go with three of its five
+colours. A colour that sits in the top band of the Matrix Master card —
+above the thin black line — carries a **Rep Sample** button.
+
+**That button is its own switch, not a second face of the tick.** Green
+with white letters means the colour goes as the rep’s sample; pressed again
+it goes as an ordinary colour. The tick beside it answers a different
+question — whether the colour goes at all — and the two move
+independently.
+
+**It starts off, and only Sample turns it on.** Nothing is a sample until
+somebody says so. **Sample** in the bar says so for a whole season at once:
+every rep sample picked, and every mark lit. **All**, **None**, **SY-AV**
+and **000-AV** put every mark out again — they are not the rep run, and a
+mark still lit from a press before them would say they were.
+
+**A rep sample’s SKU will carry `-S` on the end** when it goes to
+Salesforce. That is why the mark is worth setting now, before the
+connection exists.
+
+**The style's tick is the master switch.** Leave a style out and its colour
+ticks go grey and stop working, because a garment nobody is sending has no
+colours to send. Tick it back and the colours you had left out are still
+left out. The count line says both numbers — *223 of 223 styles picked · 1
+colour left out* — and the colour number only appears when there is one.
+
+The style's tick is beside the row rather than in it, so leaving a style
+out does not also open it. **Double-click the name to open the style** in
+the editor — the same pair as a card on the Matrix Master layout: one click
+for the colours, two for the garment.
+Nothing is stored: a choice kept before anybody has agreed what it means is
+a choice that will be wrong.
+
+**Salesforce Sync** in the style editor is the other half: the tenth tile,
+after the eight that say what the garment is. It has the same three
+buttons — **All**, **None** and **Sample** — and the same **Rep Sample**
+mark, asked of one garment instead of a season.
+
+**A sample is the S/M.** The mark is offered on a rep colour in that size
+only: the same colour in a bigger size is an ordinary variant, which can
+still be sent — it just is not the sample. **Marked, the variant code
+gains `-S` after the size** — *BREAKER WHITE-S/M-S* — so what is on the
+screen is what Salesforce would be told. It lists the style's **variants** — every colour in every size
+it is graded to — with the code each would carry, and a tick for the ones
+that belong in the shop. **All** and **None** pick the lot or clear it.
+
+**Nothing is sent anywhere yet.** The screen is built and the connection is
+not, which the page says at the top and the Send button says on hover. It
+is here so the list can be argued about before anything can write to
+Salesforce. A style with no SKU is told why its variants have no names.
 
 ---
 

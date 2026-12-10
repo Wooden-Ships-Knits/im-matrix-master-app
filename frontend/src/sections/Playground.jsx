@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronDown, ChevronRight, GripVertical, LayoutGrid, Search, Shirt, X,
+  ChevronDown, ChevronRight, GripVertical, LayoutGrid, Printer, Search, Shirt, X,
 } from 'lucide-react';
 import { api } from '../api.js';
 import {
@@ -181,7 +181,12 @@ export default function Playground({ season, onOpen, collapsible = true }) {
   };
 
   return (
-    <section className={`card pg${open ? ' is-open' : ''}`} ref={box}>
+    <section
+      // is-page: on its own screen the board IS the page, and the print
+      // rules let it through. As a panel on the Matrix screen it is a
+      // scratch pad beside somebody else’s sheet and stays off the paper.
+      className={`card pg${open ? ' is-open' : ''}${collapsible ? '' : ' is-page'}`}
+      ref={box}>
       <div className="pg-head">
         {collapsible ? (
           <button type="button" className="pg-toggle" onClick={toggle}
@@ -248,6 +253,20 @@ export default function Playground({ season, onOpen, collapsible = true }) {
               )}
             </div>
 
+            <div className="pg-right">
+            {/* The board as it stands, numbers and all. It prints what is
+                on screen rather than opening a sheet of its own: the board
+                IS the arrangement being discussed, and a second rendering
+                of it is a second thing to keep in step. The bar, the shelf
+                and the card handles are left off the paper. */}
+            {cards.length > 0 && (
+              <button type="button" className="btn-chip ghost pg-print"
+                title="Print the board as it stands"
+                onClick={() => window.print()}>
+                <Printer size={14} aria-hidden="true" /> Print
+              </button>
+            )}
+
             {/* How big the cards are drawn. A board of forty wants
                 smaller cards than a board of six, and which it is
                 changes through the afternoon. */}
@@ -269,6 +288,7 @@ export default function Playground({ season, onOpen, collapsible = true }) {
                 Clear
               </button>
             )}
+            </div>
           </>
         )}
       </div>
@@ -291,7 +311,7 @@ export default function Playground({ season, onOpen, collapsible = true }) {
               for one above. Then push the cards into the arrangement you
               want.
             </p>
-          ) : cards.map((c) => (
+          ) : cards.map((c, i) => (
             <figure
               key={c.id}
               className={`pg-card${dragging === c.id ? ' dragging' : ''}${
@@ -324,6 +344,14 @@ export default function Playground({ season, onOpen, collapsible = true }) {
               }}
               onDoubleClick={() => onOpen?.(c)}
               title={`Drag to move · double-click to open ${c.name}`}>
+              {/* The card's place in the board, which is the whole point
+                  of pushing them about. Above the picture, not on it: that
+                  is where the Matrix Master's number strip sits, so a board
+                  held up beside a sheet reads the same way — and nothing of
+                  the garment is covered. It is the position, not a style
+                  number; nothing here is written to a style. */}
+              <div className="pg-no" aria-hidden="true">{i + 1}</div>
+              <span className="sr-only">{`Position ${i + 1}`}</span>
               <div className="pg-shot">
                 {c.image_path
                   ? <img src={c.image_path} alt={c.name}

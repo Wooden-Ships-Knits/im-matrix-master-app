@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
-import SignOut from '../components/SignOut.jsx';
+import BandRight from '../components/BandRight.jsx';
 import { useSeason } from '../season.js';
 import Playground from '../sections/Playground.jsx';
 
@@ -27,7 +27,7 @@ export default function PlaygroundBoard() {
         <div className="band-row">
           <Wordmark />
           <SeasonTag />
-          <SignOut />
+          <BandRight />
         </div>
       </header>
 

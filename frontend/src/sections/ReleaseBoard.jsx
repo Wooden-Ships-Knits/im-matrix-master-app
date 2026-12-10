@@ -63,7 +63,21 @@ const readLib = () => {
 };
 const keepLib = (w) => { try { localStorage.setItem(LIB_KEY, String(w)); } catch { /* fine */ } };
 
-export default function ReleaseBoard({ season, onChanged }) {
+/**
+ * `readOnly` is the board for an account that may not keep the plan —
+ * editor and checker, since 10 Dec 2026.
+ *
+ * Done by handing the blocks NOTHING, the way the Matrix does it: a
+ * StyleBlock already draws its note as text when it has no `onNote`, and
+ * cannot reorder its colours without an `onReorder`, because the print
+ * sheet needed exactly that. So the read-only board is the print sheet's
+ * own behaviour, on screen, with the bar and the layout left alone.
+ *
+ * Dragging is the one that needs saying twice: withholding `onDragStart`
+ * is what stops a move, and every drop reads a drag that started here, so
+ * no drag means no place and no remove either.
+ */
+export default function ReleaseBoard({ season, onChanged, readOnly = false }) {
   const toast = useToast();
   const [board, setBoard] = useState(null);
   const [query, setQuery] = useState('');
@@ -400,7 +414,7 @@ export default function ReleaseBoard({ season, onChanged }) {
             <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />
             Not planned yet only
           </label>
-          {placed.length === 0 && (
+          {placed.length === 0 && !readOnly && (
             <button type="button" className="btn btn-ghost" disabled={seeding} onClick={seed}>
               {seeding ? 'Filling…' : 'Fill once from the sheet’s INDEX'}
             </button>
@@ -409,7 +423,7 @@ export default function ReleaseBoard({ season, onChanged }) {
         <ul className="rpb-lib-list">
           {shown.map((s) => (
             <LibraryItem key={s.style_id} s={s} times={times[s.style_id] || 0}
-              onDragStart={(e) => startDrag(e, s.style_id, null)} />
+              onDragStart={readOnly ? null : (e) => startDrag(e, s.style_id, null)} />
           ))}
           {shown.length === 0 && <li className="result-count">No style matches.</li>}
         </ul>
@@ -491,10 +505,14 @@ export default function ReleaseBoard({ season, onChanged }) {
                 {r.updated_at && r.printed_at && r.updated_at > r.printed_at && (
                   <span className="rpb-stale">changed since it was printed</span>
                 )}
+                {/* Printing records that it was printed, which is a write
+                    — so it goes with the rest of them. */}
+                {!readOnly && (
                 <button type="button" className="btn btn-ghost rpb-print" onClick={() => print(r)}
                   disabled={!!printing} title="Print this release, every collection">
                   <Printer size={15} /> Print
                 </button>
+                )}
               </div>
               {zones.length > 1 && (
                 <nav className="rpb-ctabs" role="tablist" aria-label={`Collections of ${r.name}`}
@@ -522,20 +540,27 @@ export default function ReleaseBoard({ season, onChanged }) {
                           return (
                             <StyleBlock key={p.style_id} s={s} gone={p.gone} heads={heads} release={releaseIds}
                               picks={picks[`${p.release_key}|${p.style_id}`]}
-                              onPickDouble={(slot, url) => pickDouble(p.release_key, p.style_id, slot, url)}
+                              onPickDouble={readOnly ? null
+                                : (slot, url) => pickDouble(p.release_key, p.style_id, slot, url)}
                               releaseKey={p.release_key} marks={marks}
                               order={orders[`${p.release_key}|${p.style_id}`]}
-                              onReorder={(colours) => reorder(p.release_key, p.style_id, colours)}
+                              onReorder={readOnly ? null
+                                : (colours) => reorder(p.release_key, p.style_id, colours)}
                               note={notes[`${p.release_key}|${p.style_id}`]}
-                              onNote={(note) => saveNote(p.release_key, p.style_id, note)}
+                              onNote={readOnly ? null
+                                : (note) => saveNote(p.release_key, p.style_id, note)}
                               headNotes={[0, 1].map((k) => headNotes[`${p.release_key}|${p.style_id}|${k}`])}
-                              onHeadNote={(slot, note) => saveHeadNote(p.release_key, p.style_id, slot, note)}
+                              onHeadNote={readOnly ? null
+                                : (slot, note) => saveHeadNote(p.release_key, p.style_id, slot, note)}
                               menu={menu?.release === p.release_key && menu?.styleId === p.style_id ? menu : null}
-                              onMenu={(colour) => setMenu(colour
+                              onMenu={readOnly ? null : (colour) => setMenu(colour
                                 ? { release: p.release_key, styleId: p.style_id, colour } : null)}
-                              onLegend={(colour, legend) => setLegend(p.release_key, p.style_id, colour, legend)}
-                              onDragStart={(e) => startDrag(e, p.style_id, p.release_key)}
-                              onRemove={() => remove(p.style_id, p.release_key)} />
+                              onLegend={readOnly ? null
+                                : (colour, legend) => setLegend(p.release_key, p.style_id, colour, legend)}
+                              onDragStart={readOnly ? null
+                                : (e) => startDrag(e, p.style_id, p.release_key)}
+                              onRemove={readOnly ? null
+                                : () => remove(p.style_id, p.release_key)} />
                           );
                         }} />
                       {items.length === 0 && <div className="rpb-drop">Drop styles here</div>}
@@ -675,8 +700,9 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
   return (
     <li className={`rpb-sblock${gone ? ' is-gone' : ''}`}
       data-style={s.style_id} data-double={s.double_photos?.length ? '1' : '0'}
-      style={{ '--n': cols }} draggable={!printOnly && !writing}
-      onDragStart={printOnly ? undefined : onDragStart}>
+      style={{ '--n': cols }}
+      draggable={!printOnly && !writing && !!onDragStart}
+      onDragStart={printOnly ? undefined : (onDragStart || undefined)}>
       {/* The handle: the style moves by its bar, now that its cells move on their own. */}
       {!printOnly && (
         <div className="rpb-sblock-bar"
@@ -684,8 +710,10 @@ function StyleBlock({ s, gone, releaseKey, marks, menu, onMenu, onLegend, onDrag
             : `Drag ${s.name} to another release or collection`}>
           <GripVertical size={14} aria-hidden="true" />
           <span>{s.name}</span>
-          <button type="button" className="rpb-sblock-x" aria-label={`Take ${s.name} off`}
-            title={`Take ${s.name} off this release`} onClick={onRemove}><X size={13} /></button>
+          {onRemove && (
+            <button type="button" className="rpb-sblock-x" aria-label={`Take ${s.name} off`}
+              title={`Take ${s.name} off this release`} onClick={onRemove}><X size={13} /></button>
+          )}
         </div>
       )}
       <div className={`rpb-sblock-grid${heads ? ' has-head' : ''}`}>

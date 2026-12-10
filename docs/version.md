@@ -794,6 +794,710 @@ literal `$`**, so a scripted edit silently ate the dollar sign out of
 `$48` is money. Scripted edits to this repository should use
 `split(old).join(new)`.
 
+**Indexes is called Misc.** The row holds a release plan, a margin board
+and a Salesforce list now, and not one of them is an index of anything.
+The export and the key the card order is stored under keep the old name:
+renaming either throws away the order every person has already dragged
+their cards into, which is a real cost for a word written in one place.
+
+**Salesforce Sync is a board of its own, beside them.** Asked for on
+9 Dec, interface only. It lists the STYLES of the season the way Browse
+does — season pill, name, how many colours — with a tick on each, for
+saying which garments belong in the shop at all. The editor’s tile is the
+other half of the same question, one style at a time, in variants.
+
+**Every row says which channel it sells on, in colour.** Asked for on
+9 Dec: SY red, 000 pink, BOTH black, on the style’s warehouse beside its
+name and on each colour’s own channel. A colour reads through
+`effectiveChannel`, so a colour of a one-channel garment reads as that
+channel while its own column is still empty — which is the state most of
+the 3,582 colourways are in. Nothing said is said in words rather than
+drawn as BOTH; empty is not an answer.
+
+The red is `--chan-sy` as it stands. The pink is NOT `--chan-000`:
+#ED70F8 is a fill behind black text on the cards, and as small bold
+capitals on white it is about 2:1 — a word you hunt for rather than read.
+It is that pink darkened until it carries itself, and the weight does half
+the work, the way the pens do.
+
+**SY-AV and 000-AV pick what sells where**, beside Sample. On S27: SY-AV
+leaves 114 of the 223 styles, 000-AV 166. A colour on BOTH is picked by
+either, because it sells on both. The three buttons turned out to be one
+piece of work asked three questions — keep what passes, drop what does
+not, drop the styles left with nothing — so there is one `pickOnly` and
+three one-line questions over it.
+
+**Sample picks the rep run in one press.** Every colour in the top band
+and nothing else, with the styles that have none left out altogether — a
+ticked style with every colour struck through is one going nowhere while it
+looks like it is. On S27 it comes to 164 of the 223 styles, one colour
+each. The sample run is a different job from the season and the band on the
+card already says which colours it is; picking them by hand is two hundred
+clicks.
+
+It cost All its old meaning. All picked the styles, which was right while a
+style was the only thing with a tick; after Sample it would have handed
+back 223 styles with most of their colours still struck through, which
+reads as a broken button. All means everything of these styles now, colours
+included.
+
+**And every colour has a tick of its own**, so a garment can go with three
+of its five colours. Held as exceptions again, keyed by the style AND the
+colour: BREAKER WHITE is on forty garments and leaving it out of one is not
+leaving it out of the rest. The style’s tick is the master switch — while
+a style is left out its colour ticks are disabled rather than merely
+unticked, because a control that changes nothing is worse than one that is
+plainly not available, and the ticks say why on hover. Ticking the style
+back brings its own exceptions with it.
+
+**Double-clicking a name opens the style**, on the Salesforce list and on
+Browse’s card list both. Asked for on 9 Dec. One click for the colours, two
+for the garment — the same pair as a card on the Matrix Master layout, so
+the hand already knows it. On Browse a guest gets neither the handler nor
+the hint, for the same reason the pencil is not drawn for them. The two clicks of a
+double click toggle the row open and shut on the way, which is a flicker
+nobody sees because the page changes underneath it.
+
+**Two hand pens, and they work everywhere.** Asked for on 9 Dec. The pens
+used to depend on the band — red and blue below the red rule, purple
+between the rules — which left the middle band unable to say "do not sell
+this on SY" at all, about colours that sell on SY like any other. Red and
+blue are offered in every band now, and they are the only two: both say the
+same KIND of thing, and both take the colour off SY-AV while leaving it on
+the Master card in that pen.
+
+**Purple left the hand pens**, for the same reason magenta did on 2 Dec: a
+fact the data already holds must not also be something somebody paints on.
+"Year round" follows from the rollover rule. It stays in COLORWAY_MARKS
+because the server still accepts a row carrying it, and `penOf` draws a
+hand pen only where its band offers one — so a stored purple falls back to
+what the data says rather than painting a name nobody can repaint. One row
+in the whole book carries a hand pen at all, and it is blue, so nothing on
+any sheet changed colour.
+
+**A sample is the S/M, and its code says so.** Asked for on 9 Dec. The
+mark is offered on a rep colour in that size alone — a sample is a garment
+to be carried and shown rather than a size run — and a marked variant
+draws its code with `-S` after the size: BREAKER WHITE-S/M-S. The screen
+shows the code that would go rather than one a reader has to finish in
+their head. Both the size and the suffix are named in `sku.js`, because
+each is a decision rather than a fact about the data: when either changes,
+it changes once.
+
+**And the editor’s section caught up.** It was built before any of this
+and still had All and None alone: no Sample button and no mark, on the
+screen where somebody is actually looking at one garment. It has both now,
+the same model and the same component — marks empty until Sample lights
+them, All and None putting them out. A variant carries `rep` from its
+colourway’s band, read once in `variantsOf` rather than looked up again by
+each screen that lists variants.
+
+**Rep Sample is a switch, and its own one.** Asked for on 9 Dec: green
+with white letters when it is on. Whether a colour goes at all and whether
+it goes as the rep’s sample are two questions, and the answers come apart —
+a colour can be sent without being the sample, and the sample of a garment
+nobody is sending this season is still the sample. So the mark has a list
+of its own and the tick cannot move it.
+
+The list holds what IS a sample, which is the opposite of the ticks and
+right for the opposite reason: a tick absent means "going, like everything
+else", and a mark absent means "nobody has said this is the sample". The
+marks therefore start off, and the only thing that lights them is
+**Sample** — the button that means the rep run. All, None, SY-AV and 000-AV
+put every mark out as they move the ticks: they are not saying "this is the
+rep run", and a mark left lit from a press before them would be the page
+saying it for them. One function moves the marks for all five buttons, so
+there is one place where that rule lives.
+
+Which colours ARE rep samples is not editable here: that is the band they
+sit in on the Matrix Master card, a fact about the garment.
+
+Written down for whoever builds the connection: **a rep sample’s SKU goes
+to Salesforce with `-S` on the end.** It is on the page, on the mark’s own
+hover, and in usage.md — three places somebody might be standing.
+
+**The release plan went with it.** Asked for in the same breath on 10 Dec
+2026. All eleven routes that change it take `require_plan_writer`,
+counted off the router like the Matrix's nine — including the photo
+upload, which takes a multipart form and would have been missed by a
+gate added to the JSON routes alone. `PLAN_WRITERS` is a third list
+beside the other two: three jobs that belong to one account today, and
+three lines to change rather than one that moves all of them.
+
+The board is the interesting half. Its blocks already drew their notes as
+text with no `onNote`, and could not reorder their colours with no
+`onReorder`, because the PRINT sheet needed exactly that — so the
+read-only board is the print sheet's own behaviour, on screen, with the
+bar and the layout left alone. Withholding `onDragStart` is what stops a
+MOVE: every drop reads a drag that started here, so no drag start means
+no place and no remove either. Print goes too, because printing records
+that it was printed.
+
+**Shortcuts, on the front door — built and taken back out the same day.**
+Asked for on 10 Dec: "add a Short Cut section in home page. the team can
+move their most use widget there." Built as a row at the top that took a
+card from any of the four under it, held per browser like the card order,
+with a × on each card to take it off. Reverted within the hour: "dragging
+is useless because some widget are out of the screen."
+
+Which is the thing to answer before trying again. The front door is
+taller than the screen — four rows of cards under a band and a season
+panel — so dragging a card from the bottom row to a row at the top is a
+drag past the edge of the window, and the browser will not scroll for a
+drag it is already carrying. A pin has to be something pressed ON the
+card where it stands, not somewhere the card has to be carried to.
+
+Taking it out put the "within a section only" rule back to one line: it
+was the only place that rule did not apply.
+
+**And so is the Matrix.** Asked for on 10 Dec 2026: "for Editor they can
+go to Matrices Page but can't make an edit. Operator job is to work on in
+the Matrices." Reading the sheets stays everybody's — they are how the
+team sees the season, and an editor filling a style's figures in has to
+find it on a sheet first.
+
+All nine routes that change a sheet take `require_matrix_writer`, counted
+off the router rather than listed in a pin, so a tenth cannot arrive
+without one. No GET was given it: a gate on the sheet itself would take
+the Matrix away from the people it is drawn for.
+
+`MATRIX_WRITERS` is its own list rather than `PANEL_WRITERS` reused. The
+two are the same today and they are two decisions — the style card is one
+job, arranging the book is another — so "editors may rearrange the
+Matrix" is one line to change rather than a question about what else
+moves with it. There is a mutant for collapsing them.
+
+On screen it is done by handing the cards NOTHING rather than by a flag
+they check. A card draws a handle because it was given something to call,
+so a proxy object of nulls draws the sheet with no handles at all —
+including handles added to the card later, which a flag threaded through
+twenty props would not cover. `onOpen` is the exception and stays:
+opening a style is reading, and the editor is where their own job is.
+Dragging has nothing on screen to withhold, so it is withheld at
+`dragFor`. The Editing switch, the add slot, the parked tray and the
+Matrix-Master-order button go with it, and an empty season says who fills
+it rather than offering a box that answers 403.
+
+Checked in the browser under all three accounts: 914 draggable elements
+for the operator and **0** for the other two, no add slot, no Editing
+switch. And against the live routes, with a token minted per role: six
+different writes, 403 for editor and checker on every one, 200 on the
+read for all four roles including guest.
+
+**The style card is the operator's, and only the operator's.** Asked for
+on 9 Dec: "this part can only be edited by the operator. block an edit for
+editor and checker." The split was half-built. `strip_sections` had taken
+the sections off an operator since the accounts landed, and nothing had
+ever been taken off anybody else — so an editor could rename a style, move
+its season, retick its warehouse, replace its photograph and delete it
+outright, which is everything the panel exists for.
+
+`strip_panel` is the mirror, and it is named by what is LEFT OVER rather
+than by a second list: the panel is everything the sections do not own, so
+a column added to the card tomorrow is covered without anybody remembering
+`auth.py`. Taken out of the save rather than refused, the way
+`strip_sections` already worked — `write_style` reads an absent key as
+"leave this as it was", so an editor saving the Index Matrix still saves
+it and the name comes back exactly as it was. `colorways` is kept, or the
+BOM section would go with the panel.
+
+Four things have no section half to let through and are refused outright
+instead: **making** a style, **deleting** one, its **photograph**, and the
+**seasons it is linked to**. Deleting was the worst of them — until today
+any signed-in account could do it, which made the most destructive thing
+in the app the least guarded, and the Attributes grid on the Matrix was a
+second door to it.
+
+**And `write_style` had a hole the strip walked straight into.** Four
+things were written on EVERY save whatever the payload held: the season,
+the collection, the status and the name check. That broke the contract the
+rest of the function keeps — a key the client did not send is left alone —
+and nothing had ever omitted them, so nothing had ever shown it. The first
+editor save after `strip_panel` landed would have **emptied the season off
+the style it was only trying to enter a measurement on**, dropped its
+collection and marked it a draft, which takes it off every sheet. All four
+now ask whether this is a creation first. There is a pin apiece.
+
+Checked by minting a token per role from the app's own signer and running
+the real routes: an editor's save carrying a rename, a season move, an
+unticked SY box, two collections and a draft flag came back 200 with the
+style **byte-identical** — and its section field written.
+
+**None of the SKU code's three typed cells is the card's.** Asked for
+later the same day, in two goes: "CONTENT can be edited by Editor and
+confirmed by Checker. for STYLE # it only can be edited by Checker", then
+"CONTENT and GAUGE can be editted by Editor". They sit on the style card
+but they are the book's own numbering rather than what the garment is, so
+the operator fills in the card and types no part of the code on it.
+
+`gauge_code` is the single character inside the code (`styles.gauge`). It
+is NOT `gauge`, which is the Index Matrix's GG machine
+(`styles.gauge_detail`) — two different columns, both in SECTION_FIELDS
+now, both the data entry account's, and a pin that cannot tell them apart
+would pass with either one dropped.
+
+Content and the gauge join `SECTION_FIELDS` — entered by the data entry account,
+confirmed by the checking one, which is the sections' own pattern on a
+cell that is not in a section. It confirms into the same `field_marks`
+table the Yarn section uses, under a second markable section, `sku`: a
+second table would be a second answer to "has anybody checked this". The
+cell carries the sections' four states, so yellow there means what yellow
+means everywhere else.
+
+The style number needed a rule of its own. It is not the operator's and
+not the editor's, so it is neither panel nor section: `CHECKER_FIELDS`,
+and a third strip that runs after the other two and takes back what they
+let through. Three rules in three functions rather than two conditions in
+one comprehension, which is how a field ends up belonging to nobody.
+
+**The block stopped being shut for everyone.** It carried a note saying
+only Novi sets the code and that the rights model to allow it did not
+exist — "PDM has roles, not per-field permissions". It has them now, for
+these three cells, so the note is gone and each cell says whose it is
+instead. `.sku-block.is-locked` was renamed `.is-code`: the rules under it
+were always about the drawing, and a class called is-locked on a block
+somebody can type in is a lie. The grey moved to `:disabled`, because on
+every input it also greyed the cells the account OWNS.
+
+Content is still shut for everybody while `content_codes` is empty, and it
+is drawn plain rather than yellow while it is: a box asking for something
+Save will drop is worse than one that says nothing.
+
+**The yellow went everywhere, which is what was asked.** It had landed
+on three fields of the style card; the ask was "apply the yellow
+highlight cell for empty part in every part of the Style editor page …
+apply the logic to all case", and the Index Matrix — eight measurement
+boxes, white — was the answer to whether three was enough.
+
+Every section asks now. One `ask(value, why)` in components/ui.jsx,
+because six sections ask the same question of a different key and six
+copies of "what is empty" is six chances to disagree. It hands back the
+REASON rather than `true`, so the box says on hover what is waiting for
+it, and **0 is an answer**: a carton 0 cm deep is wrong, but it is not
+unanswered, and painting it would be the app arguing with the typist.
+
+`NumberInput` carries the class itself now, for boxes with no field round
+them — the Index Matrix measures a garment in a table and a `<td>` is not
+a field, and neither is the label round pieces-per-box. The class is
+merged after `{...rest}` rather than hard-coded before it, which is what
+let a caller knock `input` off entirely.
+
+The three yellows were given ONE declaration while this landed.
+`.field.marked.is-wanted` (a section figure nobody has checked),
+`.field.is-wanted` (a field the screen is asking for) and
+`.input.is-wanted` (a lone box) each keep their own selector, because
+they mark three different things — but the colour is written once, so it
+cannot drift between them.
+
+**What it is NOT asked of**, each because an empty one is an answer:
+**Notes** anywhere (nobody is waiting on a note), the **Sale Price** (a
+garment with none is not on sale), and a **price for a channel the style
+does not sell on** (that box is shut, and a shut box keeps the grey). The
+content code stays out for the older reason: its table is empty, so the
+box would be asking for something Save then drops.
+
+Measured the same day, and it is why this reads as a backlog rather than
+a rash: `style_measurements` holds **0 rows for 1,675 styles**;
+`pcs_per_box` 0 of 834 size rows; `hs_code`, `duty_category`, `hang_tag`,
+every box figure and every price 0 of 1,675; the packing fields 10 of
+1,675; `similar_style_past` 110. Those columns came across from the
+workbook empty, and until today nothing on the screen said so.
+
+**The browser found what the build could not.** `PricingSection` called
+`ask` without importing it — `npm run build` is clean on an undefined
+global, and the section died on open with "ask is not defined". There is
+a pin per section now that a file calling `ask` must import it.
+
+**Four rows on the front door.** Asked for on 9 Dec: **Colour became
+Design** and took **Spec & Pola** with it, and **Release Plan** got a row
+of its own called **Planning**. Misc. keeps the three that really are
+miscellaneous — Browse, Margins and the Salesforce list.
+
+Spec & Pola was never a list you work THROUGH, which is what the Misc.
+row started as; it belongs beside the other screen where somebody decides
+what the garment is. A row of one is worth having when the row is a KIND:
+the release plan sat between a style list and a margin board, which said
+nothing about it, and the next thing anybody asks the app about dates now
+has somewhere to go.
+
+Design is the one row that mixes a board inside PDM with one outside it,
+so the card is drawn from what the board carries — `href` leaves the app,
+`page` does not — rather than being written out twice. The storage key
+was renamed with the row, unlike `indexes`, which keeps its old name
+because people have dragged four cards into an order under it: this row
+held ONE card, so there was no order to throw away, and a row called
+Design whose code says `colour` is a trap for whoever reads it next.
+
+**The pen now shuts the colour's own SY box.** Asked for on 9 Dec: blue
+means discontinued for SY and red means held for SY, so the colourway's
+Warehouse pair in the editor cannot go on offering SY. The sheet had
+behaved that way since 5 Dec — SY-AV drops the colour on the mark — and
+the editor still drew the tick, which was the editor contradicting the
+sheet about the same garment.
+
+Drawn off, never written off. `sell` is still the stored channel and is
+what both boxes do their arithmetic on, so rubbing the pen out brings the
+colour back exactly as it was — and it is how the server already reads
+it: `_colour_filter` drops the colour on the MARK and leaves
+`whs_channel` alone. Checked end to end on style 619, the one row in the
+book that carries a hand pen: the editor draws SY off and shut, and a
+Save with nothing changed leaves pen, channel, band and order
+byte-identical.
+
+The pen had to reach the editor first. `mark` is the Matrix card's own
+column and the style load had never sent it; it goes down beside `zone`
+and is read-only for the same reason — `write_style` puts the stored one
+back whatever the payload carries, so no save from this screen can
+repaint a colour.
+
+**Said in words, not only in a shut box.** The row names the pen beside
+the Warehouse boxes, in the colour the card writes it in. It sat out on
+the head row with Rep Sample first, which pushed the Warehouse pair onto
+a line of its own — on the one kind of row that most wants reading in a
+glance — so it moved inside the Warehouse group.
+
+**And the Salesforce list's SY-AV button obeys it too.** The button is
+named after the sheet; picking a colour the sheet drops would send
+Salesforce a variant it calls unavailable. 000-AV is untouched, because a
+colour stopped for SY still goes to wholesale. `stoppedForSy` is one
+function in `systop.js` now, read by the editor, the Salesforce list and
+the Matrix sheet alike — the sheet had been naming the two pens itself.
+
+**Yellow reached the style card.** Asked for on 9 Dec: mark the empty
+boxes that matter. The eight sections already had the colour and it
+already meant *this one is your turn*, so the card borrows the meaning
+rather than inventing a second one — same yellow, same place (inside the
+box, not behind the label), and a hover that says why this one is asking.
+The two rules are written separately, `.field.marked.is-wanted` for the
+sections and `.field.is-wanted` for the card, so neither reaches into the
+other’s markup.
+
+Three cases, and all three are a box that is empty **while something else
+on screen has made it matter**: Collection-SY on a style ticked for SY,
+Style-SY once *Different SY name* is ticked, and the Warehouse sum when
+neither box is. The last is a readout rather than a field, so the colour
+goes on the word.
+
+**It is deliberately not applied to everything.** The ask was "apply the
+logic to all case", and the data says that cannot mean every field.
+Counted on the live database the same day: `finishing_location` is empty
+on **1,675 of 1,675** styles, `gauge` on 1,674, `style_number` on 1,674,
+`collection_sy` on **878 of the 878** that sell on SY, and `collection_id`
+is set on all of them. Switching on the first three paints every card
+yellow in four places at once, which is a report about the import rather
+than a question anybody standing on that card can answer — and a colour
+that is always on says nothing. The content code is worse: its table is
+empty, so a yellow box would be asking for something Save then drops.
+
+**And the warehouse one marks nothing yet, by the data's own shape.**
+`styles.sell_sy` and `styles.sell_000` are `NOT NULL DEFAULT true`, so
+"nobody has said" has no way to be stored: every one of the 1,675 reads as
+at least one channel. The 188 rows whose `whs_channel` text is empty are
+the ones the import never placed — and their flags still say BOTH, because
+that is what the default said for them. So the yellow on the sum fires on
+a state somebody creates while looking at it, untick both and the garment
+is off everywhere, rather than on a backlog. Marking those 188 would mean
+reading the empty `whs_channel` instead of the flags, which is a decision
+about what the blank means and is Luthfi's to make.
+
+The three that landed are the ones where the answer is both wanted and
+available to the person looking: a backlog of 878, a tick somebody just
+made, and 188 styles nobody has placed. The rest are listed here so the
+decision is a decision and not an oversight, and any of them is one prop
+away if the answer is "paint it anyway".
+
+**A style opens to its colours**, one row each, and a colour in the top
+band of the Matrix Master card — above the thin black rule — is marked
+**Rep Sample**. That band is the sample the rep carries rather than a
+colour the shop sells, which is the one thing worth saying about a variant
+before anybody decides what goes. `zoneOf` is read from SheetCard.jsx, the
+file that decides which band a colour is drawn in, so the page and the card
+cannot disagree.
+
+It changed where the rows come from: `api.matrix` rather than the style
+list, because those rows carry the colourways AND the band each sits in.
+They arrive in the running order the team arranged, which is right on a
+sheet and wrong on a list you are hunting a garment in, so the page sorts
+by name — the same reason Browse is alphabetical.
+
+What is held is which styles are left OUT, so a style that arrives in the
+season tomorrow is in the list without anybody ticking it. All and None act
+on what the search is showing rather than on the season: a button that
+quietly picked the rows the search was hiding would be the worst kind of
+tidy. Nothing is stored anywhere — not in the browser and not on the
+server — and the page says so beside the disabled button.
+
+**Salesforce Sync in the editor: the screen, before the connection.** Asked for on
+9 Dec, interface only. A tenth tile in the style editor lists the style's
+variants — a variant is a colour in a size, which is what a shop sells and
+what Salesforce calls one — with the code each would carry and a tick per
+row. Nothing is sent: the page says so at the top, and the Send button is
+disabled with the reason on it rather than left to be found by pressing.
+Built this way round on purpose, so the team can argue about which variants
+belong in the shop before an account that can write to it is wired up.
+
+It needed the style code out of StyleEditor.jsx, where it had been six
+inline parts. `frontend/src/sku.js` holds the order, the all-six-or-nothing
+rule (`concat` skips a NULL and hands back K58W, which reads as a code and
+is not one — the same rule is in `repo.sheet_rows`), and the variant code
+built from it. Two screens, one answer to "what is this garment called".
+
+**And the four index cards have four pictures.** They shared the magnifier
+on the reasoning that they are all look-ups, which is true and useless:
+four identical icons in a row of four is a row with no icons at all, and
+the eye reads the words instead — which is what the picture was there to
+save it doing. The release plan is a calendar, the margins a percentage,
+Spec & Pola a drafting compass, and Browse keeps the magnifier, being the
+one that really is a search.
+
+**« folds the style card out of the way.** Asked for on 9 Dec. Eight
+sections of a garment are typed under that card and the card is most of a
+screen tall — photograph, SKU, warehouse, finishing, sizes, linked seasons
+— none of which is being looked at while somebody enters measurements.
+Folded it is one line: the season, the name and the SKU. Measured on a
+1600px screen: the card goes 814px to 49px and the section starts 584px
+higher up.
+
+**And the SKU on that line is six cells, typed at last.** `styles.sku_code` has been a
+column with no way in since the editor was built — the card draws the six
+parts it would be made of, and the comment beside them said "read-only here
+until the accounts that may change it are built". They are built, so it is
+open to the two accounts that enter data, the editor and the checker;
+everybody else reads it. It matters because the derived code needs the
+content, the gauge and the style number, and not one of the 1,675 styles
+has all three: until somebody could type it, every SKU on every screen was
+a dash. Drawn as the six cells the code is made of rather than one box: three of
+them are the season’s and a single field would ask somebody to retype what
+the app already knows. Each is sized to its answer — one letter, one digit,
+three digits — because an `<input>` left alone is twenty characters wide
+and the typed cells were wider than the chips beside them put together.
+Written through `update`, so they are fields like any other — Save, the
+unsaved-work prompt and ⌘Z all see them.
+
+**And one of the three cannot be filled in at all.** `save_style` looks a
+content code up in `content_codes` and writes NULL when it finds nothing,
+and that table has **0 rows** — so the Content cell would have taken typing
+and dropped it on Save. It is drawn as a read chip until there are codes to
+pick from, with the reason on hover. This is also the answer to something
+recorded here on 9 Dec and left as a curiosity: 0 of 1,675 styles have a
+complete SKU. Content is the part no style can have.
+
+**The yellow moved inside the box.** The three colours went on the whole
+field — label, hint and all — on the reasoning that a yellow box under a
+black label reads as an error. Asked for the other way round on 9 Dec, and
+the other way round is better: the thing that wants filling in is the box,
+and a tint behind the label coloured the question rather than the answer.
+It is `#FFFF00` now rather than a wash, and a disabled box keeps the app’s
+grey — a box nobody can type in is not asking for anything.
+
+The button itself was 30x26 with a 16px chevron and read as a smudge — it
+is the one control on that card that is only a picture, so it has to carry
+itself. 40x34 with a 22px chevron, in the ink the rest of the card is
+written in.
+
+And the arrow sat off centre in it, which turned out not to be the arrow:
+`.style-panel > :first-child` is the rule that divides the picture column
+from the form, and the fold button had become the card’s first child — so
+the button took the 22px of padding (squashing the chevron left) and the
+picture column quietly lost its dividing line. The column is `.style-ident`
+now and the rule names it. A rule written for whatever comes first follows
+whatever is put there.
+
+It took a second change to be worth anything. A 49px strip beside the
+480px Select Section card left the section exactly where it was, so folded
+the editor is one column and the nine tiles are drawn small, in a line.
+Above 2300px, where the editor is three columns and `.editor-grid` is
+dissolved into them, the strip spans the row instead and the tiles and the
+section share what is under it — otherwise folding bought a 1100px column
+of nothing.
+
+**The band says who is signed in, and the way out moved inside it.**
+Asked for on 9 Dec. It was a Sign out button on five of the thirteen
+screens, which answers "how do I get out" and not "who am I" — the
+question the moment there are four accounts instead of one shared
+password. An editor and a checker are handed the same screen and may do
+different things to it, and the first thing somebody does when a field
+will not take typing is wonder who the app thinks they are. The name is
+the control now, on every screen with a band, with the role on the hover
+and in the menu. A guest reads **Guest**.
+
+It is in the band’s top right CORNER, not at the end of a row: the band
+wraps — the style editor’s is three lines at 1100px — and an auto margin
+put the chip on whichever line the wrap happened to leave it, which on the
+editor was a line of its own with nothing else on it. It is lifted out of
+the flow, the first row keeps 150px clear so nothing runs under it, and it
+measures 20px from the right edge on all thirteen screens at 1100, 1280,
+1600 and 2000px.
+
+**And you can change your own password**, which until now meant asking for
+`seed_users.py` to be run again. `POST /api/auth/password` asks for the
+current one as well as the new one — a session is twelve hours long and
+lives in a browser, so an unattended screen was enough to take an account
+over, and this is the one call that would let whoever found it keep the
+account. The session survives the change: tokens are signed with the app's
+own key, not with the password, so nobody is signed out by changing theirs.
+
+Two refusals that had to be written down rather than assumed. A **guest**
+has no account to change. And the **shared app password**, which still
+signs in as "operator" with no row behind it, is refused too — writing one
+would quietly turn a way in that everybody shares into somebody's own
+account. `set_password` leaves the role alone (this is not promotion) and
+touches active accounts only, so an account that has been turned off
+cannot be typed back into. The six-character floor moved into
+`users.MIN_PASSWORD`, which the seeder now reads as well, so the form and
+the script cannot drift into two different rules.
+
+**Undo and redo got buttons, and redo got built.** Asked for on 9 Dec: the
+stack had been reachable by chord alone since it was made, which answers
+"how do I undo that" for the person who already knows and nobody else. Two
+arrows in the band’s right-hand corner, on every screen, each off when
+there is nothing for it to do and each naming on hover what it would take
+back or put forward. A button that greys out says the half a keystroke
+cannot: that there is nothing to take back.
+
+Redo had been left out on purpose — "an oops, not a history" — and a Redo
+button that is always off is not an answer, so every step learned the way
+forward as well as the way back. `undone` is the road not taken: emptied by
+the next thing anybody does, as every undo stack does it. A step with no
+redo never reaches it, because a button that does nothing when pressed is
+worse than one that is off. Coalesced typing keeps the OLDEST way back and
+the NEWEST way forward, so ⌘Z goes to before the word and ⇧⌘Z returns to
+its last letter.
+
+The corner is one element now (`BandRight`) holding the arrows and the
+account chip: two things pinned to one corner by two rules is two rules to
+keep in step. The band’s top row keeps 230px clear rather than 150.
+
+The first drawing of the pair was wrong and was said so: 32x30 buttons with
+a 7px radius, which read as decoration — smaller than everything around
+them, in a language nothing else on the band speaks. They are a pill now,
+42x34 each, bordered and sized like the name beside them, with one hairline
+between the two ends so the pair reads as one control. 16px of air before
+the name, because the tools and who you are are different things.
+
+**And the band has one Save.** The green Save chip went with the same
+change. `save(false)` wrote "active" and `save(true)` wrote "draft", so
+leaving only Save draft — which is what "remove the Save button" would have
+meant literally — would have taken every style somebody saved off the
+Matrix sheets, which filter drafts out. The one that is left keeps the
+style’s own status instead of deciding one. Parking an active style as a
+draft is no longer offered on that screen; nothing else changed.
+
+**⌘Z, on every screen that can name its own opposite.** Asked for on
+9 Dec. Most of this app writes the moment you let go — a card dropped in a
+new place, a pen on a colourway name, a tab out of a cell. That is right
+for sheets the team fills in all day and it means a slip is silent: a card
+that has quietly moved three places is the kind of thing nobody notices
+until the sheet is printed.
+
+The availability sheets had had their own ⌘Z since 5 Dec, twenty deep and
+bound to the window. `frontend/src/undo.js` is that stack, lifted out of
+the page: a step is a label and **one function that makes one call with the
+value that was there before**. Nothing replays a sequence and nothing diffs
+two states.
+
+What records one: a cell on the matrix grid, the Matrix Master order, a
+block reset, the pen, the highlighter, a colourway renamed, a colourway
+dragged into another band, a note in the Legend, the design sheet's
+markers, the reshoot flag, a checker's yes, and every field in the style
+editor. What records nothing, on purpose: deleting
+a style, deleting a colourway, uploading a photograph. One step is one
+request, and a deleted style is not one request away from being back — so
+⌘Z does nothing there rather than something approximate.
+
+**Three rules it rests on.** It is in memory and only for this visit: a
+stack that survived a reload would offer to undo something the person
+stopped thinking about hours ago, and one kept on the server would be a
+second opinion about the order for everyone else. It is thrown away when
+the screen changes, so ⌘Z on the colour table cannot reorder a matrix block
+somebody left ten minutes ago. And it stands back while the caret is in a
+box — a text field has its own undo and that is the one being asked for.
+Leave the field and the stack has the whole change to it, as one step: the
+form tags each step by field, so eight keystrokes are one ⌘Z and not eight.
+
+**And a box nobody has typed in holds no undo.** Standing aside for a
+focused field is right while somebody is typing in it and wrong the moment
+they are not: clicking a colourway name to read it puts the caret in an
+input and changes nothing, so ⌘Z went to a browser with no edit to take
+back and PDM had already stepped away from it. The pen pressed a second
+earlier — the thing being asked for — was unreachable. `typing()` compares
+the field's value against the one it was rendered with, so an untouched box
+is not typing. Found by pressing ⌘Z the way the sheet is actually used,
+not by reading the rule.
+
+Two things fell out of building it. **A save empties the editor's stack**
+rather than offering to put a saved field back, which would dirty the form
+again behind a figure somebody else may already have read. And **every
+writer took a `track` argument** — the undo of a cell calls the same
+writer that wrote it, with the old value, and must not record a step of its
+own or ⌘Z sits there toggling one cell for ever.
+
+**The playground numbers its cards, and prints.** Asked for on 9 Dec. The
+board is where a running order gets worked out, and a running order with
+nothing to read it by is a row of pictures: every card now carries its
+place — 1, 2, 3 — on a strip above the picture, where the Matrix Master
+draws its own. Above and not on it: a number over the garment covers the
+thing the board is there to look at. They renumber as a card moves. It is the
+position on this board and nothing else; no style is numbered.
+
+**Print** is beside the size chips and prints what is on screen rather than
+opening a sheet of its own — the board IS the arrangement being discussed,
+and a second rendering of it is a second thing to keep in step. One rule
+had to change for it: `@media print { .pg { display: none } }`, from when
+the board was a panel above the Matrix sheets and must not print on
+somebody else's paper. It is `.pg:not(.is-page)` now, and the page marks
+itself.
+
+**And the note strip has a switch.** Asked for on 9 Dec. The yellow line
+under each photograph — *SEND TO PB* and the rest — is drawn on every card
+whether or not that style has a note, because taking it off the empty ones
+would leave the names in a row sitting at different heights. On a sheet
+where six styles in two hundred carry one, that is a line of card height
+on every card for nothing. **Notes** joins Checklist, Attributes and
+Editing in the bar, on by default, remembered in this browser.
+
+**And a funnel on every heading of it.** Asked for on 9 Dec, as "like a
+spreadsheet" — which is exactly what it is: the sheet view IS the workbook,
+and the workbook has an autofilter on every column. The Matrix grid has had
+one since the bands went on, so this is `ColumnFilter` again rather than a
+second one to keep in step: the same sort, the same search, the same ticks,
+the same `null` meaning all of them.
+
+What had to be generalised is where the text comes from. The grid reads a
+row's columns; the sheet reads a row through the cell functions that DRAW
+it — WT KG is two numbers folded into *0,244 – 0,310*, the prices are
+formatted, and a filter built on the stored value would offer values that
+appear nowhere on the screen being filtered. `passesFilters` and
+`valuesFor` take a `textOf` now, defaulting to the grid's own reading, so
+the grid is untouched. The sheet's reading also maps the dash to blank: a
+list offering "—" beside "(Blank)" is two names for one answer.
+
+Three decisions worth keeping. **The count line says both numbers** while a
+funnel is on (*52 rows of 696*), because a count that quietly changed reads
+as rows having gone missing. **Hiding a column clears its funnel**, since a
+filter nobody can see is a filter nobody can find and the row count would
+be short for no reason the screen gives. And **the style column has one
+too** — it is the column always drawn, and "show me these four garments" is
+a question the sheet gets asked.
+
+One thing it cost: `.colf-panel` inherited its colour from whatever it
+hangs off. It is drawn in a fixed layer but it is still a child of the
+`<th>`, and the sheet view's header is white on deep green — so every value
+in the list was white on white, legible only by its tick. The panel carries
+its own colour now.
+
+**And Export CSV follows them.** Asked for straight after. The server
+cannot answer this one: the funnels narrow by what a cell SAYS, so a server
+doing the same would need a second copy of how every column draws, wrong
+the first time one changed. So in sheet view the sheet downloads itself —
+`frontend/src/csv.js`, the columns left on screen, the rows the funnels
+left in them, in the order they were sorted. Comma separated, CRLF ended,
+quoted only where a field needs it, which is what Python’s writer does on
+the server; the ranges this sheet is full of carry commas, so most of them
+are quoted. With the sheet off the button is the server’s link again, and
+the two questions — "what am I looking at" and "every row of every style"
+— stay apart under one word.
+
 **Columns picks what the sheet draws.** Asked for on 9 Dec, by way of a
 screenshot of the HR workbook's *Tampilan*. 24 columns is the whole IM and
 most days somebody is reading four. The button sits on the count line, with
@@ -966,7 +1670,9 @@ switch are all as they were.
 
 ### Tests
 
-**2,055 assertions, all passing.** 514 mutants, 514 caught. Mutants are
+**2,724 assertions, all passing.** 879 mutants, 879 caught. It was 2,756
+and 909 until Shortcuts was reverted on the day it was built, and the 32
+assertions and 30 mutants about it went with the row. Mutants are
 reverted from an in-memory copy of the file, never from git.
 
 Sheet view brought 37 of those assertions and 23 of the mutants: the cell
@@ -977,6 +1683,27 @@ and 19: that every column is in one of the six sections and none of them is
 empty, both halves of the `null` reading, the order a column comes back in,
 and that the heading row and the body are drawn from the one narrowed list.
 
+The sheet's funnels brought 24 and 16, and the download 16 and 10 — the
+quoting rules are run rather than read, including the two that cost a file
+its shape: an unquoted comma splits a row in two, and an undoubled quote
+swallows the rest of the line. Eight of the funnel ones are run too:
+`passesFilters` and `valuesFor` are pure, so the second reading is
+exercised against the real functions with a cell function of its own.
+
+The account menu brought 35 of those assertions and 22 of the mutants,
+including both halves of every refusal on the server and a list of the
+thirteen screens with a band, so a fourteenth cannot arrive without one.
+
+⌘Z brought 81 of those assertions and 41 of the mutants, and redo 35 more
+assertions and 10 mutants — run against the module, including the two that
+decide whether a button lies: a step with no way forward must not reach the
+redo list, and a redo whose request fails must come off it all the same. The stack is
+plain JavaScript with no JSX and nothing from the DOM, so unlike almost
+everything else in this file it is imported and RUN rather than read: the
+depth, the order steps come back in, the coalescing, and that a step whose
+request fails is still taken off the stack. The rest are read — a pin per
+write that records, and a pin per delete that does not.
+
 Two of those mutants were wrong before they were right. **A renamed section
 *label* survived**, because the pins read the section key and the label is
 only what the panel prints — the mutant that bites is moving a column's
@@ -984,6 +1711,91 @@ key, or emptying a section by moving its columns elsewhere. And
 **`colf-find` matched three times** in the picker (`colf-find-input`,
 `colf-find-clear`), so a one-off rename left the substring in place and the
 pin green; the mutant renames every `colf-` at once.
+
+And ⌘Z turned up the same trap twice more. **A slice ran past its
+function** again: "deleteStyle records nothing" was satisfied by
+`resetOrder`'s step, which sits right under it — a character count is not
+a function, and the slice ends at the next `const` now. And
+**`print-color-adjust: exact` appears nine times** in the stylesheet, so
+the pin that the board's numbers survive a printer with backgrounds off was
+green whatever happened to the rule it was about. It is anchored to
+`.pg-no` itself.
+
+The release plan and Shortcuts brought 55 of those assertions and 30 of
+the mutants; the Shortcuts half of both went out with the revert the same
+day, three of the four gaps below with it. Four of those mutants were gaps rather than confirmations,
+and three of them are the same mistake: **a pin that found the wrong one
+of two.** `onDragStart={readOnly ? null` is written twice on the release
+board — once for the library, once for a block — so a loop that checked
+every withheld handler by name was green with blocks still draggable
+between releases. It is pinned per site and counted. The other two were
+the two halves of the Shortcuts drop rule, pinned as one. The fourth:
+`boardByLabel` matching a PREFIX passed every test, because every case
+used a whole label — `boardByLabel('Mast')` has to give nothing.
+
+Arranging the Matrix brought 27 of those assertions and 21 of the
+mutants, and the two halves of the style screen 83 and 34. Five of those mutants were gaps, not confirmations:
+
+1. **The uploads pin matched the wrong route.** Both upload signatures end
+   `image: UploadFile = File(...)`, so the pin on the GARMENT's photo was
+   green with that route handed back to anybody who can save. Sliced per
+   route, and counted, so a third upload route cannot arrive without a gate.
+2-5. **`write_style`'s four unconditional writes had no pin at all** — the
+   season, the collection, the status and the name check. They are the ones
+   that would have quietly emptied a style.
+
+And two more were green before they were right. **A gate's DIRECTION was
+unpinned**: `if who["role"] in PANEL_WRITERS` reads almost identically to
+`not in` and lets in exactly whom it was built to stop, so all three gates
+are pinned on the `not in` now. And **the SKU strip is drawn twice** — the
+folded one-line version and the open block — so a pin that found either
+confirm button was one the other could be opened behind. It is counted: 2.
+
+The yellow going everywhere brought 67 of those assertions and 19 of the
+mutants, and the front door's four rows 23 and 8. `ask` is pure, so it is
+RUN rather than read — Node cannot import a `.jsx` file, so the one line
+is sliced out of the real one with `cut` and evaluated, which is the
+difference between pinning the app and pinning a hand-written twin. The
+cases that matter are `0` (an answer) against `''`, `null` and
+`undefined` (not one).
+
+Half the rest are about what is NOT asked: a mutant that makes Notes ask,
+or drops `sellsSy &&` off the retail price, has to fail. The nine Index
+Matrix attributes are pinned to carry a reason EACH, because they are
+drawn in a loop and a loop with one reason for nine fields says nothing.
+
+**The browser caught a crash the build and the pins both missed.**
+`PricingSection` called `ask` without importing it; `npm run build`
+passes on an undefined global and no pin named Pricing in the list of
+files that read the helper. Both are fixed, and the second pin is now
+"a section that calls `ask` cannot fail to import it", which is the shape
+of the bug rather than the instance of it.
+
+The pen shutting the SY box brought 31 of those assertions and 24 of the
+mutants. `stoppedForSy` is pure, so it is imported and RUN — including
+against `''`, `null` and `undefined`, which is the state of all but one of
+the 3,582 colourways and where a careless rule would shut every SY box in
+the book. The rest are read: that only the SY box hears the pen, that the
+tick comes off AND the box refuses the click, that nothing the pen says
+reaches `whs_channel`, and that 000-AV on the Salesforce list is left
+alone.
+
+One of those pins was green before it was right. **`SY_STOPPED_LABEL[stopped]`
+is in the shut box's title as well as on the row**, so the pin that the
+row says which pen it is survived the visible words being replaced with
+"SY". It is anchored to the span's own closing tag, and the hover has a
+pin of its own. A second one named the class without the guard that draws
+it, and passed with the note switched off altogether.
+
+The yellow brought 23 of those assertions and 22 of the mutants. Half of
+them are about what is NOT painted: a mutant that adds `is-wanted` to the
+gauge cell, to the style number, to the content chip or to the finishing
+select has to fail, or the measurement above is a comment rather than a
+rule. The count of askers on the card is pinned at two fields and one
+readout, so a fourth cannot arrive without someone opening this entry.
+Two more are about the pair of CSS rules: dropping the `>` from
+`.field.is-wanted > .input` reaches into every nested field, and merging
+the card’s rule with the sections’ lets either break the other.
 
 The accounts brought 75 of those assertions and 58 of the mutants, including
 the full four-by-three colour table read live out of `session.js`, both

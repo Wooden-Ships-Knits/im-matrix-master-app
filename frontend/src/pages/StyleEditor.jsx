@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Image as ImageIcon, Lock, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, SwatchBook, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, Lock, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, SwatchBook, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
 import {
   cascadeChannel, channelOf, effectiveChannel, sellsOn000, sellsOnSy,
 } from '../channel.js';
 import { readSeason } from '../season.js';
-import { canConfirm, canEditSections, readSession } from '../session.js';
+import { canConfirm, canEditPanel, canEditSections, cellState,
+         readSession } from '../session.js';
 import { roundFixed } from '../format.js';
 import { gradedSizes } from '../grading.js';
+import { derivedSkuOf } from '../sku.js';
+// ⌘Z. The form, the checks and the photo flag all record what they
+// replaced — see undo.js for what a step is and how long it lives.
+import { forget, record, recordOnce } from '../undo.js';
 import {
   Field, TextInput, PriceInput, CheckBox, Combo, ConfirmDialog, useToast,
 } from '../components/ui.jsx';
@@ -18,6 +24,7 @@ import PricingSection from '../sections/PricingSection.jsx';
 import CostingSection from '../sections/CostingSection.jsx';
 import CostingInput from '../sections/CostingInput.jsx';
 import PackagingSection from '../sections/PackagingSection.jsx';
+import SalesforceSyncSection from '../sections/SalesforceSyncSection.jsx';
 import ShippingSection from '../sections/ShippingSection.jsx';
 import MeasurementsSection from '../sections/MeasurementsSection.jsx';
 import OperationsSection from '../sections/OperationsSection.jsx';
@@ -31,6 +38,12 @@ import NameHistory from '../sections/NameHistory.jsx';
 // In the order a cost is built: what the garment is, what it is made of,
 // how long it takes, how it is packed and shipped — then what it all costs,
 // and last the price, with the margin that cost leaves beside it.
+/* Said in four places on this screen, so it is written in one. The mirror
+   of the sections' own line, and worded the same way: what YOUR account
+   does, not only what it does not. */
+const PANEL_LOCKED = 'The style itself is the operator account\u2019s \u2014 its'
+  + ' name, season, warehouse, photo and code. Yours fills in the sections.';
+
 const SECTIONS = [
   { key: 'measurements', label: 'Index Matrix', icon: Ruler },
   { key: 'bom', label: 'BOM', icon: Box },
@@ -40,6 +53,10 @@ const SECTIONS = [
   { key: 'shipping', label: 'Shipping', icon: Truck },
   { key: 'costing', label: 'Costing', icon: Calculator },
   { key: 'pricing', label: 'Pricing', icon: BadgeDollarSign },
+  // Last, and apart from the other nine: the eight before it are what the
+  // garment IS, and this is where it goes afterwards. Interface only for
+  // now — see SalesforceSyncSection.
+  { key: 'salesforce', label: 'Salesforce Sync', icon: CloudUpload },
 ];
 
 /**
@@ -52,7 +69,19 @@ const SECTIONS = [
  */
 // Why the SKU parts cannot be typed in. One sentence, one place,
 // so the three fields cannot drift into saying different things.
-const CODE_LOCK = 'Only Novi sets the code. Read-only here until the accounts that may change it are built.';
+/* The code's three typed parts, and who types each. Written out because
+   they are three different answers on one line of six cells, and a reader
+   who sees two boxes shut and one open deserves to be told why.
+
+   9 Dec 2026. Until this day the whole block was shut for everyone, with
+   a note saying the rights model to open it did not exist — PDM had roles
+   and not per-field permissions. It has them now, for these three. */
+const CODE_LOCK = {
+  content: 'The content code is entered by the data entry account and'
+    + ' confirmed by the checking one.',
+  gauge: 'The gauge code is entered by the data entry account.',
+  style_number: 'The style number is the checking account\u2019s.',
+};
 
 const MATRIX_SHEETS = [
   { key: 'master', label: 'Matrix Master' },
@@ -97,6 +126,40 @@ function swatchFor(name) {
   }
   return null;
 }
+
+/**
+ * A column name as the toast should say it: "whls_line_price_usd" is what
+ * the table calls it, "whls line price" is what the person changed.
+ *
+ * A map of sixty labels would be a second place to maintain every field
+ * name in, and it would be wrong the first time a section renamed one.
+ * This is only ever read out after the fact, so close is enough.
+ */
+const niceField = (key) => String(key || '')
+  .replace(/_(usd|kg)$/, '')
+  .replace(/_/g, ' ')
+  .trim() || 'that';
+
+/**
+ * Whether the style card is folded down to one line.
+ *
+ * In this browser rather than in the address: it is how one person likes to
+ * work — somebody entering eight sections of measurements wants the screen
+ * for the section, somebody checking a garment wants the photograph — and
+ * it is not something to send anybody in a link. Every access is guarded,
+ * because storage throws in a private window, and an editor that cannot
+ * remember the choice simply opens with the card showing.
+ */
+const FOLD_KEY = 'im-master:editor-fold';
+
+const readFold = () => {
+  try { return window.localStorage.getItem(FOLD_KEY) === '1'; } catch { return false; }
+};
+
+const writeFold = (shut) => {
+  try { window.localStorage.setItem(FOLD_KEY, shut ? '1' : '0'); }
+  catch { /* an editor that cannot remember it still folds */ }
+};
 
 const emptyForm = (season = '') => ({
   name: '', sku_code: '', status: 'active', content_code: '', style_number: '',
@@ -178,6 +241,12 @@ function toForm(s) {
     // the band is set by dragging the row on the card, and save_style
     // carries it over. Here so the BOM section can mark the sample colour.
     zone: cw.zone ?? 'main',
+    // The pen on the Matrix card, and read-only for the same reason the
+    // band is: it is set on that screen, and write_style puts the stored
+    // one back whatever the payload says. Here because blue and red mean
+    // the colour is not to be sold on SY, which is a thing the BOM
+    // section's Warehouse boxes have to obey.
+    mark: cw.mark ?? '',
     sub_to: cw.sub_to ?? '',
     sub_reason: cw.sub_reason ?? '',
     subbed_on: cw.subbed_on ?? '',
@@ -216,10 +285,33 @@ export default function StyleEditor() {
   // in or out remounts the whole app, so there is nothing to watch for.
   const session = readSession();
   const mayEditSections = canEditSections(session);
+  // The mirror, since 9 Dec 2026. The panel is what the garment IS and it
+  // is the operator's; the sections are the figures about it and they are
+  // the editor's and the checker's. Every refusal that matters happens at
+  // the API (auth.strip_panel and require_panel_writer) — this is so
+  // nobody is handed a box that will throw their typing away.
+  const mayEditPanel = canEditPanel(session);
+  /* NONE of the SKU strip's three typed cells is the panel's, asked for
+     on 9 Dec 2026. They sit on the style card but they are the book's own
+     numbering rather than what the garment is:
 
+       CONTENT   entered by the data entry account, confirmed by the
+                 checking one — the sections' own pattern, on a cell that
+                 is not in a section.
+       GAUGE     entered by the data entry account. Not confirmed: it was
+                 not asked for.
+       STYLE #   the checking account alone. Not the operator's either,
+                 which is why it needs a question of its own rather than
+                 riding on mayEditCode.
+
+     So the operator fills in the card and types none of the code on it. */
+  const mayEditCode = mayEditSections;
+  const mayEditStyleNo = canConfirm(session);
   const [meta, setMeta] = useState(null);
   const [form, setForm] = useState(emptyForm());
   const [section, setSection] = useState('bom');
+  const [folded, setFolded] = useState(readFold);
+  const fold = (shut) => { setFolded(shut); writeFold(shut); };
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!!id);
   // Where to go once the discard is confirmed, or false when not asking.
@@ -306,6 +398,11 @@ export default function StyleEditor() {
     || !!pendingImage || Object.keys(pendingShots).length > 0;
 
   function hydrate(f, image = null) {
+    // A step restores a field to what it said before. After a save that is
+    // a value the server no longer holds, so putting it back would dirty
+    // the form again without saying so — and after loading another style
+    // it belongs to the style that just left the screen.
+    forget();
     setForm(f);
     snapshot.current = JSON.stringify(f);
     setServerImage(image);
@@ -367,7 +464,32 @@ export default function StyleEditor() {
     return () => { live = false; };
   }, [id]); // eslint-disable-line
 
-  const update = (patch) => setForm((f) => ({ ...f, ...patch }));
+  /**
+   * Every change to the form, from every section, comes through here — so
+   * this is also where ⌘Z gets what it needs: the keys the change touched
+   * and what they said before it.
+   *
+   * `track` false is the undo putting them back, which must not record a
+   * step of its own or ⌘Z would sit there toggling one field.
+   *
+   * Nothing is written to the server here. Undoing a change you have not
+   * saved puts the form back; undoing one you HAVE saved is not offered at
+   * all, because the stack is emptied on every load and every save (see
+   * hydrate) rather than quietly making the form dirty again behind a
+   * figure somebody else may already have read.
+   */
+  const update = (patch, track = true) => {
+    if (track) {
+      const keys = Object.keys(patch);
+      const was = {};
+      for (const k of keys) was[k] = form[k];
+      recordOnce(`form:${keys.join(',')}`,
+        keys.length === 1 ? niceField(keys[0]) : 'the last change',
+        () => update(was, false), null,
+        () => update(patch, false));
+    }
+    setForm((f) => ({ ...f, ...patch }));
+  };
   const field = (k) => (v) => update({ [k]: v });
 
   // While the form has unsaved changes and the costing is on screen, what
@@ -399,6 +521,11 @@ export default function StyleEditor() {
   /* ---- top-panel helpers ---- */
 
   const toggleSize = (size) => (checked) => {
+    // The one form change that loses figures rather than replacing one:
+    // unticking a size takes its weight and pieces per box with it. The
+    // whole list goes on the stack, not the tick.
+    const was = form.sizes;
+    record(`the ${size} sizes`, () => update({ sizes: was }, false));
     setForm((f) => {
       const order = meta?.sizes || [];
       const sizes = checked
@@ -461,7 +588,7 @@ export default function StyleEditor() {
   const [askClear, setAskClear] = useState(null);  // { styleId, shots: [...] }
 
   /** Raise or clear NEED NEW PHOTO on whichever picture is showing. */
-  async function flagPhoto(on) {
+  async function flagPhoto(on, track = true) {
     if (!canFlag || flagging) return;
     setFlagging(true);
     // Moved before the request, and put back if it fails: the button is
@@ -479,6 +606,11 @@ export default function StyleEditor() {
         await api.updateMatrix(id, { needs_photo: on ? 'true' : 'false' });
       } else {
         await api.colorwayNeedsPhoto(id, colour, on);
+      }
+      if (track) {
+        record(on ? 'the photo request' : 'taking the photo request off',
+          () => flagPhoto(was, false), null, null,
+          () => flagPhoto(on, false));
       }
     } catch (e) {
       if (mainShot) setNeedsPhoto(was);
@@ -751,14 +883,30 @@ export default function StyleEditor() {
   // The style code is assembled, not typed: K58C3W709 is category, season
   // number, content, gauge, line letter, style number (schema.md §2.3). Three
   // of the six come from the season, so they are shown but not editable.
+  // The order and the all-six-or-nothing rule live in sku.js now: the
+  // Salesforce list builds a variant code per colour and size out of the
+  // same six, and a second copy here would be a second answer to "what is
+  // this garment called".
   const seasonRow = (meta?.seasons || []).find((s) => s.code === form.season);
-  const skuParts = [
-    seasonRow?.cat_code, seasonRow?.season_number, form.content_code,
-    form.gauge_code, seasonRow?.style_letter, form.style_number,
-  ];
-  const derivedSku = skuParts.every((p) => p !== '' && p != null)
-    ? skuParts.join('')
-    : '';
+  const derivedSku = derivedSkuOf(form, meta?.seasons || []);
+
+  /* The content code's confirmation, read out of the same field_marks the
+     Yarn section uses — section "sku" rather than "yarn". Confirmed means
+     confirmed AT THIS VALUE: a code edited since no longer matches the one
+     that was approved and goes back to wanting a look. */
+  const hasContentCodes = (meta?.contentCodes || []).length > 0;
+  const contentMark = (marks || []).find(
+    (m) => m.section === 'sku' && m.field === 'content_code');
+  const contentConfirmed = !!contentMark
+    && String(contentMark.value) === String(form.content_code ?? '');
+  /* And the one rule the eight sections already draw by: yellow means it
+     is YOUR turn. Empty is the enterer's, filled-and-unconfirmed is the
+     checker's, grey is everybody's "this has been checked". Operator and
+     guest are never nagged about it — the cell is not theirs. */
+  const contentState = !hasContentCodes ? 'empty' : cellState(session, {
+    filled: !(form.content_code === '' || form.content_code == null),
+    confirmed: contentConfirmed,
+  });
 
   /**
    * The style's channel, and the colourways that follow it down.
@@ -922,10 +1070,23 @@ export default function StyleEditor() {
   // Confirming is its own call, not part of a save: it is a statement
   // about the figure that is already stored, and a checker who had to
   // press Save to record it could confirm something nobody else can see.
-  const confirmField = async (field, value) => {
+  // `section` defaults to the Yarn section, which was the only one that
+  // took marks until the SKU strip's content cell joined it on 9 Dec 2026.
+  // The sections pass nothing and read the same as they always did.
+  const confirmField = async (field, value, track = true, section = 'yarn') => {
     if (!id) return;
+    // What the mark said before, or null for "there was no mark" — which is
+    // exactly what setFieldMark takes to remove one, so taking back a yes
+    // and taking back a no are the same call with different arguments.
+    const was = (marks || []).find(
+      (m) => m.section === section && m.field === field)?.value ?? null;
     try {
-      setMarks(await api.setFieldMark(id, 'yarn', field, value));
+      setMarks(await api.setFieldMark(id, section, field, value));
+      if (track) {
+        record(`the check on ${niceField(field)}`,
+          () => confirmField(field, was, false, section), null, null,
+          () => confirmField(field, value, false, section));
+      }
     } catch (e) { showToast(e.message, 'error'); }
   };
 
@@ -940,6 +1101,7 @@ export default function StyleEditor() {
     bom: BomSection, yarn: YarnSection, operations: OperationsSection,
     pricing: PricingSection, costing: CostingSection, packaging: PackagingSection,
     shipping: ShippingSection, measurements: MeasurementsSection,
+    salesforce: SalesforceSyncSection,
   }[section];
 
   // The file waiting for the save, for whichever colour is selected.
@@ -991,13 +1153,19 @@ export default function StyleEditor() {
 
           <StyleJump onLeave={(styleId) => leaveTo(`/edit/${styleId}`)} />
           
-          <button type="button" className="btn btn-save" disabled={saving || loading}
-            onClick={() => save(false)}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
+          {/* One save, not two. The green Save chip went on 9 Dec to make
+              room for undo and redo in the band.
+
+              It keeps the style’s own status rather than deciding one:
+              save(false) wrote "active" and save(true) wrote "draft", so
+              leaving only the draft button would have quietly taken every
+              style somebody saved off the Matrix sheets, which filter
+              drafts out. A draft stays a draft, an active style stays
+              active, and nothing about a garment changes because somebody
+              pressed Save. */}
           <button type="button" className="btn-ghost" disabled={saving || loading}
-            onClick={() => save(true)}>
-            Save draft
+            onClick={() => save(form.status === 'draft')}>
+            {saving ? 'Saving…' : 'Save'}
           </button>
           <button type="button" className="btn btn-dark" disabled={saving}
             onClick={discard}>
@@ -1025,16 +1193,166 @@ export default function StyleEditor() {
             <TextInput value={form.gauge_code} onChange={field('gauge_code')}
               placeholder="1" /> */}
           </div>
+
+          {/* Last in the row, and ordered last whatever the row holds:
+              it is the corner of the screen people look to for "who am I",
+              and a control added after it must not push it inboard. */}
+          <BandRight />
         </div>
       </header>
 
       <main className="page page-editor">
         {loading ? <div className="spinner" aria-label="Loading style" /> : (
-          <div className="editor-layout">
+          <div className={`editor-layout${folded ? ' is-shut' : ''}`}>
             <div className="editor-grid">
               {/* ---------- Left: style identity ---------- */}
-              <section className="card card-pad style-panel">
-                <div>
+              <section className={`card card-pad style-panel${folded ? ' is-shut' : ''}`}>
+                {/* The whole card folds to one line: the season and the
+                    name, which is all you need to know you are on the
+                    right garment. Everything it hides is still saved and
+                    still there — this changes what is on screen, not what
+                    the style is. */}
+                <button type="button" className="style-fold"
+                  aria-expanded={!folded}
+                  title={folded
+                    ? 'Show the photo, the warehouse and the rest'
+                    : 'Fold this down to the season and the name'}
+                  onClick={() => fold(!folded)}>
+                  {folded ? <ChevronsRight size={22} strokeWidth={2.4} />
+                    : <ChevronsLeft size={22} strokeWidth={2.4} />}
+                </button>
+
+                {folded ? (
+                  <p className="style-strip">
+                    <span className="style-strip-season">{form.season || '—'}</span>
+                    <span className="style-strip-name" title={form.name}>
+                      {form.name || 'New style'}
+                    </span>
+                    {/* The code, as the six cells it is made of rather
+                        than one box: K58C3W795 is six answers and three of
+                        them are the season's, so a single field would be
+                        asking somebody to retype what the app already
+                        knows. Same order and same meaning as the block on
+                        the open card.
+
+                        Content, gauge and the style number are the style's
+                        own and are typed by the entering and checking
+                        accounts — the two that fill the sections in. The
+                        other three come from the season and are read by
+                        everybody. They are what the derived SKU has always
+                        been missing: no style in the book has all three, so
+                        every SKU on every screen reads as a dash until they
+                        are in.
+
+                        Written through `field`, which is `update` — so
+                        Save, the unsaved-work prompt and ⌘Z see them like
+                        any other field. No captions: the strip is one line,
+                        and the placeholder says what the cell is while it
+                        is empty, which is most of the time. */}
+                    <span className="strip-sku">
+                      <span className="strip-cell fixed" title="Category — the season's">
+                        {seasonRow?.cat_code || '—'}
+                      </span>
+                      <span className="strip-cell fixed" title="Season number — the season's">
+                        {seasonRow?.season_number ?? '—'}
+                      </span>
+                      {/* Only where there is a list to pick from.
+                          `save_style` looks a content code up in
+                          `content_codes` and writes NULL when it finds
+                          nothing — and that table is EMPTY, so a box here
+                          would take typing and throw it away on Save. It is
+                          also why no style in the book has a complete SKU:
+                          the content part cannot be set at all until the
+                          codes are loaded. Said on the cell rather than
+                          left to be discovered one style at a time. */}
+                      {mayEditCode && (meta?.contentCodes || []).length > 0 ? (
+                        <span
+                          className={`strip-cell strip-mark is-${contentState}`}
+                          title="Content code">
+                          <Combo value={form.content_code} onChange={field('content_code')}
+                            options={meta?.contentCodes || []} placeholder="C" />
+                        </span>
+                      ) : (
+                        <span className={`strip-cell is-read strip-mark is-${contentState}`}
+                          title={(meta?.contentCodes || []).length === 0
+                            ? 'No content codes have been loaded yet, so this'
+                              + ' part of the code cannot be set'
+                            : 'Content code'}>
+                          {form.content_code || '—'}
+                        </span>
+                      )}
+                      {/* The checker's yes, beside the cell it is about.
+                          Offered only to a checker, and only on a style
+                          that exists — there is nothing to attach a
+                          confirmation to until there is a row. Everybody
+                          else sees the state in the cell's own colour and
+                          is told who gave it. */}
+                      {id && canConfirm(session) ? (
+                        <button type="button"
+                          className={`strip-confirm${contentConfirmed ? ' is-on' : ''}`}
+                          title={contentConfirmed
+                            ? `Confirmed by ${contentMark.confirmed_by}.`
+                              + ' Press to take that off.'
+                            : 'Confirm the content code is right'}
+                          aria-label={contentConfirmed
+                            ? 'Un-confirm the content code'
+                            : 'Confirm the content code'}
+                          onClick={() => confirmField(
+                            'content_code',
+                            contentConfirmed ? null : String(form.content_code ?? ''),
+                            true, 'sku')}>
+                          <ShieldCheck size={11} aria-hidden="true" />
+                        </button>
+                      ) : contentConfirmed ? (
+                        <span className="strip-confirm is-done"
+                          title={`Confirmed by ${contentMark.confirmed_by}`}>
+                          <ShieldCheck size={11} aria-hidden="true" />
+                        </span>
+                      ) : null}
+                      {mayEditCode ? (
+                        <span className="strip-cell" title="Gauge code">
+                          <Combo value={form.gauge_code} onChange={field('gauge_code')}
+                            options={meta?.options?.gauge || []} placeholder="3" />
+                        </span>
+                      ) : (
+                        <span className="strip-cell is-read" title="Gauge code">
+                          {form.gauge_code || '—'}
+                        </span>
+                      )}
+                      <span className="strip-cell fixed" title="Style letter — the season's">
+                        {seasonRow?.style_letter || '—'}
+                      </span>
+                      {mayEditStyleNo ? (
+                        <span className="strip-cell wide" title="Style number">
+                          <TextInput value={form.style_number}
+                            onChange={field('style_number')}
+                            aria-label="Style number" placeholder="795" />
+                        </span>
+                      ) : (
+                        <span className="strip-cell is-read wide"
+                          title="Style number — the checking account types this">
+                          {form.style_number || '—'}
+                        </span>
+                      )}
+                    </span>
+                    {/* A code somebody typed by hand wins over the parts
+                        wherever the SKU is drawn, so it cannot be the one
+                        thing this line does not say. */}
+                    {form.sku_code && form.sku_code !== derivedSku && (
+                      <span className="strip-sku-typed"
+                        title={`Typed by hand, and it wins over the parts${
+                          derivedSku ? ` — they make ${derivedSku}` : ''}`}>
+                        {form.sku_code}
+                      </span>
+                    )}
+                  </p>
+                ) : (<>
+                {/* The picture and the code, which identify the garment.
+                    Named rather than left as "the first child": the fold
+                    button is first in the card now, and a rule written
+                    for whatever came first followed it there — taking the
+                    dividing border with it. */}
+                <div className="style-ident">
                   {/* Top of the left column, above the colour picker,
                       and read-only.
 
@@ -1050,7 +1368,7 @@ export default function StyleEditor() {
                       which is the safe half of the decision. The parts
                       that are derived from the season were never typeable.
                   */}
-                  <div className="sku-block is-locked">
+                  <div className="sku-block is-code">
                     <div className="group-label">SKU code</div>
                     <div className="sku-parts">
                       <div className="sku-part fixed">
@@ -1061,16 +1379,53 @@ export default function StyleEditor() {
                         <span className="sku-val">{seasonRow?.season_number ?? '\u2014'}</span>
                         <span className="sku-cap">Season</span>
                       </div>
-                      <div className="sku-part">
+                      {/* Entered by the data entry account, confirmed by
+                          the checking one — the sections' own pattern, on
+                          a cell that is not in a section. The colour says
+                          whose turn it is; the badge beside it is the yes.
+
+                          Still shut while `content_codes` is empty,
+                          whoever is looking: save_style looks the code up
+                          and writes NULL when it finds nothing, so a box
+                          here would take typing and throw it away. */}
+                      <div className={`sku-part strip-mark is-${contentState}`}>
                         <Combo value={form.content_code} onChange={field('content_code')}
                           options={meta?.contentCodes || []} placeholder="C"
-                          disabled title={CODE_LOCK} />
+                          disabled={!mayEditCode || !hasContentCodes}
+                          title={!hasContentCodes
+                            ? 'No content codes have been loaded yet, so this'
+                              + ' part of the code cannot be set'
+                            : CODE_LOCK.content} />
+                        {id && canConfirm(session) ? (
+                            <button type="button"
+                              className={`strip-confirm${contentConfirmed ? ' is-on' : ''}`}
+                              title={contentConfirmed
+                                ? `Confirmed by ${contentMark.confirmed_by}.`
+                                  + ' Press to take that off.'
+                                : 'Confirm the content code is right'}
+                              aria-label={contentConfirmed
+                                ? 'Un-confirm the content code'
+                                : 'Confirm the content code'}
+                              onClick={() => confirmField(
+                                'content_code',
+                                contentConfirmed ? null : String(form.content_code ?? ''),
+                                true, 'sku')}>
+                              <ShieldCheck size={11} aria-hidden="true" />
+                            </button>
+                          ) : contentConfirmed ? (
+                            <span className="strip-confirm is-done"
+                              title={`Confirmed by ${contentMark.confirmed_by}`}>
+                              <ShieldCheck size={11} aria-hidden="true" />
+                          </span>
+                        ) : null}
                         <span className="sku-cap">Content</span>
                       </div>
+                      {/* The gauge, entered by the data entry account.
+                          Not confirmed — only the content part is. */}
                       <div className="sku-part">
                         <Combo value={form.gauge_code} onChange={field('gauge_code')}
                           options={meta?.options?.gauge || []} placeholder="3"
-                          disabled title={CODE_LOCK} />
+                          disabled={!mayEditCode} title={CODE_LOCK.gauge} />
                         <span className="sku-cap">Gauge</span>
                       </div>
                       <div className="sku-part fixed">
@@ -1080,9 +1435,13 @@ export default function StyleEditor() {
                             the workbook’s. */}
                         <span className="sku-cap">Style</span>
                       </div>
+                      {/* The checking account's alone — not the
+                          operator's either, which is why it does not ride
+                          on the panel's own question. */}
                       <div className="sku-part wide">
                         <TextInput value={form.style_number} onChange={field('style_number')}
-                          placeholder="795" disabled title={CODE_LOCK} />
+                          placeholder="795" disabled={!mayEditStyleNo}
+                          title={CODE_LOCK.style_number} />
                         <span className="sku-cap">Style #</span>
                       </div>
                     </div>
@@ -1148,6 +1507,8 @@ export default function StyleEditor() {
                           garment or one of fourteen colours is an invitation
                           to overwrite the wrong one. */}
                       <button type="button" className="photo-btn"
+                        disabled={!mayEditPanel}
+                        title={mayEditPanel ? undefined : PANEL_LOCKED}
                         onClick={() => fileRef.current?.click()}>
                         <Camera size={16} />
                         {/* Named by the colour on screen. The first colour is
@@ -1188,8 +1549,9 @@ export default function StyleEditor() {
                           : 'Needs a new photo?'}
                       </span>
                       <button type="button" className="ed-shot-btn"
-                        disabled={!canFlag || flagging}
-                        title={!canFlag
+                        disabled={!mayEditPanel || !canFlag || flagging}
+                        title={!mayEditPanel ? PANEL_LOCKED
+                          : !canFlag
                           ? 'Save the style first — this colour has no row yet'
                           : (wantsShot
                             ? `Clear NEED NEW PHOTO on ${mainShot
@@ -1250,7 +1612,11 @@ export default function StyleEditor() {
                       only once there is a style to remove. Worded as well
                       as drawn: a bin on its own at the foot of a column of
                       facts is a guess until it is pressed. */}
-                  {id && (
+                  {/* Only the account whose job the style is. Not merely
+                      disabled: a bin greyed out at the foot of a column is
+                      an invitation to go looking for the way to press it,
+                      and there is not one. */}
+                  {id && mayEditPanel && (
                     <button type="button" className="btn-chip ed-trash"
                       onClick={() => setConfirmGone(true)}
                       title="Delete this style and everything on it">
@@ -1259,7 +1625,21 @@ export default function StyleEditor() {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* A <fieldset disabled> shuts every control inside it,
+                    including ones added later — which a prop threaded
+                    through a dozen fields would not. The same device the
+                    sections use, pointed the other way.
+
+                    Round the FORM only. The fold button, Show in Matrix and
+                    the name history are reading and navigation, and a
+                    person who may not rename a style may still want to see
+                    where it sits. */}
+                <fieldset className="style-form" disabled={!mayEditPanel}>
+                  {!mayEditPanel && (
+                    <div className="sec-locked sec-locked-loose" title={PANEL_LOCKED}>
+                      <Lock size={12} aria-hidden="true" /> Read only
+                    </div>
+                  )}
                   {/* What the garment IS, before what it is called:
                       the tags that place it against earlier seasons, then
                       the season it is in, then its name.
@@ -1363,7 +1743,10 @@ export default function StyleEditor() {
 
 
                   {syNameOpen && (
-                    <Field label="Style-SY">
+                    <Field label="Style-SY"
+                      wanted={!form.style_name_sy
+                        && 'Different SY name is ticked, so the store name'
+                          + ' wants typing — or untick it'}>
                       <input className="input" value={form.style_name_sy}
                         placeholder={sellsSy ? 'e.g. MAUI CREW' : ''}
                         disabled={!sellsSy}
@@ -1403,7 +1786,10 @@ export default function StyleEditor() {
                         Locked rather than hidden, the way the SY prices
                         are, so a name typed before the channel was ticked
                         comes straight back when it is. */}
-                    <Field label="Collection-SY">
+                    <Field label="Collection-SY"
+                      wanted={sellsSy && !form.collection_sy
+                        && 'This style sells on SY, so it needs the'
+                          + ' collection it sits in on the store'}>
                       <Combo value={form.collection_sy}
                         onChange={field('collection_sy')}
                         disabled={!sellsSy}
@@ -1468,9 +1854,15 @@ export default function StyleEditor() {
                           disagree on the same garment. Derived at render
                           rather than read from the stored column, so it
                           always matches the boxes on screen. */}
-                      <output className="chan-readout" aria-live="polite"
-                        title="What the two boxes beside it add up to — the
- value the IM and every sheet read">
+                      <output
+                        className={`chan-readout${
+                          !form.sell_sy && !form.sell_000 ? ' is-wanted' : ''}`}
+                        aria-live="polite"
+                        title={!form.sell_sy && !form.sell_000
+                          ? 'Nobody has said where this garment sells. The'
+                            + ' colours, the sheets and the prices all follow it.'
+                          : 'What the two boxes beside it add up to — the value'
+                            + ' the IM and every sheet read'}>
                         {channelOf(form.sell_sy, form.sell_000) || 'Not set'}
                       </output>
                       {/* On the row with the warehouse boxes, not under
@@ -1541,7 +1933,8 @@ export default function StyleEditor() {
                     {/* <Field label="Sale Price"><PriceInput value={form.sy_sale_price} onChange={field('sy_sale_price')} /></Field> */}
                     {/* <Field label="000 Price"><PriceInput value={form.price_000} onChange={field('price_000')} /></Field> */}
                   </div>
-                </div>
+                </fieldset>
+                </>)}
               </section>
 
               {/* ---------- Right: section picker, and the costing input ---------- */}

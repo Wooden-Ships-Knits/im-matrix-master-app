@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Printer, ArrowLeft, RotateCcw } from 'lucide-react';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
 // The card itself is shared with the Matrix screen, so what the team
 // arranges there is what comes out of the printer.
 import SheetCard, {
@@ -548,6 +549,7 @@ export default function PrintSheet() {
         <button type="button" className="btn btn-save" onClick={() => window.print()}>
           <Printer size={16} /> Print
         </button>
+        <BandRight />
       </div>
 
       {view === 'sales' && periods && !loaded && (

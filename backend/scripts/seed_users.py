@@ -72,9 +72,11 @@ def main() -> int:
 
     # A floor, not a policy. Six because the accounts this was first run for
     # are shorter than that would usually allow and they are the ones the
-    # team already knows; raise it when the passwords are changed.
-    if len(password) < 6:
-        print("Use at least 6 characters.", file=sys.stderr)
+    # team already knows; raise it when the passwords are changed. The
+    # number lives in app/users.py, so the seeder and the change-password
+    # screen cannot drift into two different floors.
+    if len(password) < users.MIN_PASSWORD:
+        print(f"Use at least {users.MIN_PASSWORD} characters.", file=sys.stderr)
         return 1
 
     users.upsert(args.username, password, args.role)

@@ -46,6 +46,14 @@ export const api = {
     request('/api/auth/login',
       { method: 'POST', body: JSON.stringify({ username, password }) }),
   guest: () => request('/api/auth/guest', { method: 'POST' }),
+  // Your own, and the current one is asked for again: a session is twelve
+  // hours long and lives in the browser, so a screen somebody walked away
+  // from would otherwise be enough to take the account over. The session
+  // survives the change — tokens are signed with the app key, not with
+  // the password.
+  changePassword: (current, next) =>
+    request('/api/auth/password',
+      { method: 'POST', body: JSON.stringify({ current, next }) }),
 
   meta: () => request('/api/meta'),
   // `season` is only read when type is 'collection': a collection belongs to a

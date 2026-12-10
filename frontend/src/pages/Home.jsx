@@ -8,20 +8,32 @@ import { useSeason, writeSeason, readSeason, seasonName } from '../season.js';
 // not a page to read — so what somebody types has to be matched against
 // words that are not on it.
 import {
-  MATRICES, COLOUR, INDEXES, COLOR_BOARD, matchBoards, orderBoards, moveBoard,
+  MATRICES, DESIGN, PLANNING, INDEXES, COLOR_BOARD,
+  matchBoards, orderBoards, moveBoard,
 } from '../boards.js';
 import SheetThumb from '../components/SheetThumb.jsx';
-import SignOut from '../components/SignOut.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays } from 'lucide-react';
+import BandRight from '../components/BandRight.jsx';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload } from 'lucide-react';
 
-// The indexes are look-ups and share the magnifier, except the release
-// plan, which is a calendar.
-const INDEX_ICON = { 'Release Plan': CalendarDays };
+// One picture each. They shared the magnifier on the reasoning that they
+// are all look-ups, which is true and useless: four identical icons in a
+// row of four is a row with no icons at all, and the eye reads the words
+// instead — which is what the picture was there to save it doing.
+//
+// So: what each one is ABOUT. The release plan is a calendar of drops, the
+// margins are a percentage against a band, Spec & Pola is drawn with a
+// compass and a ruler. Browse keeps the magnifier, being the one that
+// really is a search.
+const INDEX_ICON = {
+  'Release Plan': CalendarDays,
+  Margins: Percent,
+  'Spec & Pola': DraftingCompass,
+  'Salesforce Sync': CloudUpload,
+};
 const IndexIcon = ({ label }) => {
   const Icon = INDEX_ICON[label] || TextSearch;
   return <Icon size={46} strokeWidth={1.6} />;
 };
-
 
 /**
  * The front door, and the season gate.
@@ -45,7 +57,8 @@ const IndexIcon = ({ label }) => {
  * which door you reach for first is personal. Nobody else should find
  * their front door rearranged because somebody tidied theirs.
  *
- * Shaped { matrices: [label…], colour: […], indexes: […] } — labels,
+ * Shaped { matrices: [label…], design: […], planning: […], indexes: […] }
+ * — labels,
  * because that is what a board is known by in boards.js. Every read is
  * guarded: storage throws in a private window and comes back empty
  * after a clear, and a front door that cannot remember an order must
@@ -94,11 +107,16 @@ export default function Home() {
   const sorting = find.trim() === '';
 
   const matrices = orderBoards(matchBoards(MATRICES, find), order.matrices);
-  const colour = orderBoards(matchBoards(COLOUR, find), order.colour);
+  // `design` was `colour` until 9 Dec 2026. The key is renamed with the
+  // row, unlike `indexes`, which keeps its old name because people have
+  // dragged four cards into an order there: this row held ONE card, so
+  // there was no order to throw away.
+  const design = orderBoards(matchBoards(DESIGN, find), order.design);
+  const planning = orderBoards(matchBoards(PLANNING, find), order.planning);
   const indexes = orderBoards(matchBoards(INDEXES, find), order.indexes);
-  const shown = { matrices, colour, indexes };
+  const shown = { matrices, design, planning, indexes };
 
-  // Within a section only. Dragging Shoot into Indexes would make the
+  // Within a section only. Dragging Shoot into Misc. would make the
   // headings lie, and the headings are what the sections are for.
   const dropOn = (section, label) => {
     const held = dragging;
@@ -310,7 +328,7 @@ export default function Home() {
             </span>
           </form>
 
-          <SignOut />
+          <BandRight />
         </div>
       </header>
 
@@ -347,28 +365,59 @@ export default function Home() {
           </section>
           )}
 
-          {colour.length > 0 && (
+          {design.length > 0 && (
           <section className="home-section">
             <h2 className="home-section-title">
-              Colour{resetFor('colour')}
+              Design{resetFor('design')}
             </h2>
             <div className="home-wrap">
-              {/* Called Color Board, and it leaves PDM.
+              {/* The one row that mixes a board inside PDM with one
+                  outside it, so the card is drawn from what the board
+                  carries rather than written out twice.
 
                   The colour work lives in its own app at
                   color-board.pt-infashion.com for now. PDM's own /colors
                   screen is still here and still works if you type the
-                  address — this card simply is not the way to it, so an
+                  address — that card simply is not the way to it, so an
                   <a>, not a <Link>: a router link to an address the router
-                  does not own goes nowhere.
+                  does not own goes nowhere. Same tab, not a new one: it is
+                  a destination, not a reference looked up beside what you
+                  were doing, and the front door has no unsaved work to
+                  come back to. */}
+              {design.map(({ href, page, label }) => (
+                href ? (
+                  <a key={label} href={href} {...dragFor('design', label)}>
+                    <span className="icon-frame">
+                      <SwatchBook size={46} strokeWidth={1.6} />
+                    </span>
+                    {/* The card says Yarn and the board is called Color
+                        Board. The label is what the order is keyed on and
+                        what the search matches, so it stays as it is. */}
+                    <span className="label">Yarn</span>
+                  </a>
+                ) : (
+                  <Link key={label} {...dragFor('design', label)} to={page}>
+                    <span className="icon-frame"><IndexIcon label={label} /></span>
+                    <span className="label">{label}</span>
+                  </Link>
+                )
+              ))}
+            </div>
+          </section>
+          )}
 
-                  Same tab, not a new one. It is a destination, not a
-                  reference looked up beside what you were doing, and the
-                  front door has no unsaved work to come back to. */}
-              <a href={COLOR_BOARD} {...dragFor('colour', 'Color Board')}>
-                <span className="icon-frame"><SwatchBook size={46} strokeWidth={1.6} /></span>
-                <span className="label">Color Board</span>
-              </a>
+          {planning.length > 0 && (
+          <section className="home-section">
+            <h2 className="home-section-title">
+              Planning{resetFor('planning')}
+            </h2>
+            <div className="home-wrap">
+              {planning.map(({ page, label }) => (
+                <Link key={label} {...dragFor('planning', label)} to={page}>
+                  <span className="icon-frame"><IndexIcon label={label} /></span>
+                  <span className="label">{label}</span>
+                </Link>
+              ))}
             </div>
           </section>
           )}
@@ -376,7 +425,11 @@ export default function Home() {
           {indexes.length > 0 && (
           <section className="home-section">
             <h2 className="home-section-title">
-              Indexes{resetFor('indexes')}
+              {/* "Indexes" until 9 Dec. The row holds a release plan, a
+                  margin board and a Salesforce list now — none of them an
+                  index of anything. The code keeps the old name; see
+                  boards.js for why. */}
+              Misc.{resetFor('indexes')}
             </h2>
             <div className="home-wrap">
               {indexes.map(({ page, label }) => (
@@ -389,7 +442,7 @@ export default function Home() {
           </section>
           )}
 
-          {matrices.length + colour.length + indexes.length === 0 && (
+          {matrices.length + design.length + planning.length + indexes.length === 0 && (
             <p className="home-section result-count">
               No board called &ldquo;{find.trim()}&rdquo;.
             </p>

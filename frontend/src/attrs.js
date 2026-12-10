@@ -78,11 +78,17 @@ export const contains = (text) => ({ has: text });
  *
  * `except` leaves one column out of the question, which is how the next
  * column works out what it still has to offer.
+ *
+ * `textOf` is how a second table uses these rules. The Attributes grid
+ * reads a row's columns; the sheet view on Browse reads a row through the
+ * cell functions that DRAW it — ranges, dashes, money — and a filter has to
+ * offer what the eye can see, not what the column holds. Default, and the
+ * grid is untouched.
  */
-export const passesFilters = (r, filters, except = null) => (
+export const passesFilters = (r, filters, except = null, textOf = cellText) => (
   Object.entries(filters).every(([key, f]) => {
     if (key === except || !f) return true;
-    const cell = cellText(r, key);
+    const cell = textOf(r, key);
     // Case-folded both ways: the sheet shouts its values in capitals
     // and nobody types that way.
     return holds(f) ? cell.toLowerCase().includes(f.has.toLowerCase())
@@ -97,13 +103,15 @@ export const passesFilters = (r, filters, except = null) => (
  * whatever this column already keeps, or a value could be ticked off and
  * then be impossible to tick back on.
  */
-export const valuesFor = (rows, columns, filters) => {
+export const valuesFor = (rows, columns, filters, textOf = cellText) => {
   const out = {};
   for (const c of columns) {
     // Only a list of kept values can be added back to the offer; a
     // CONTAINS filter has no values of its own to put in.
     const seen = new Set(Array.isArray(filters[c.key]) ? filters[c.key] : []);
-    for (const r of rows) if (passesFilters(r, filters, c.key)) seen.add(cellText(r, c.key));
+    for (const r of rows) {
+      if (passesFilters(r, filters, c.key, textOf)) seen.add(textOf(r, c.key));
+    }
     out[c.key] = [...seen].sort((a, b) => compare(a, b));
   }
   return out;
