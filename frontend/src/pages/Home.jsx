@@ -13,6 +13,7 @@ import {
 } from '../boards.js';
 import SheetThumb from '../components/SheetThumb.jsx';
 import BandRight from '../components/BandRight.jsx';
+import ViewSwitch from '../components/ViewSwitch.jsx';
 import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload } from 'lucide-react';
 
 // One picture each. They shared the magnifier on the reasoning that they
@@ -310,6 +311,11 @@ export default function Home() {
               </>
             )}
           </div>
+
+          {/* Windows View / Tablet View (view.js). Beside the season
+              because it is the same kind of answer: given once, here, and
+              carried to every screen behind this one. */}
+          <ViewSwitch />
 
           {/* Enter opens the board when only one is left, so a board can
               be reached by typing its name and nothing else. */}

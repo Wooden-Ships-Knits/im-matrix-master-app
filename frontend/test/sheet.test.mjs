@@ -9324,5 +9324,356 @@ is(/\{placed\.length === 0 && !readOnly && \(/.test(rpBoard), true,
 is(/\{!readOnly && \(\n\s*<button type="button" className="btn btn-ghost rpb-print"/
   .test(rpBoard), true, 'nor Print, which records that it was printed');
 
+// ---- Tablet View ----
+// Asked for on 11 Dec 2026: a "Windows View / Tablet View" switch in the
+// front door's bar, and the editor optimised for the tablet the data entry
+// account works on — a Redmi Pad 2 Pro, entering the Index Matrix, the
+// BOM, the yarn and the operation minutes.
+//
+// Measured in a browser at that tablet's 800px before anything changed:
+// the first box that account may type in was 1,656px down the editor,
+// under a card it can only read. After: 196.
+console.log('\n-- Tablet View --');
+const tvView = fs.readFileSync('frontend/src/view.js', 'utf8');
+const tvSwitch = fs.readFileSync('frontend/src/components/ViewSwitch.jsx', 'utf8');
+const tvApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
+const tvHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const tvEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const tvCssAll = fs.readFileSync('frontend/src/styles.css', 'utf8');
+
+// -- which view: run, not read --
+// The module imports one hook from React and nothing else, so with that
+// line off it loads here as it is. Nothing in it touches `window` until a
+// function is called.
+const tvMod = await import('data:text/javascript,' + encodeURIComponent(
+  tvView.replace("import { useSyncExternalStore } from 'react';", '')));
+is(/^import \{ useSyncExternalStore \} from 'react';$/m.test(tvView), true,
+   'the view store needs React for one hook and nothing else');
+is(tvMod.VIEWS, ['windows', 'tablet'], 'two views, and Windows is the first');
+is(tvMod.pickView('tablet', false), 'tablet', 'a browser told Tablet View is in it');
+is(tvMod.pickView('windows', false), 'windows', 'and one told Windows View is in that');
+// Told beats guessed. A tablet somebody switched to the desk cut stays
+// there: the guess is the opening offer, never an override.
+is(tvMod.pickView('windows', true), 'windows',
+   'a tablet told Windows View stays in it — told beats guessed');
+is(tvMod.pickView('tablet', false), 'tablet', 'and a desk told Tablet View stays in that');
+is(tvMod.pickView(null, true), 'tablet',
+   'nobody has said, and the pointer is a finger: Tablet View');
+is(tvMod.pickView(null, false), 'windows',
+   'nobody has said, and it is a mouse: Windows View, as it always was');
+// Anything that is not one of the two names is no answer at all.
+is(tvMod.pickView('phone', false), 'windows', 'a name that is neither picks nothing');
+is(tvMod.pickView('phone', true), 'tablet', 'so the device still gets to suggest');
+is(tvMod.pickView('', true), 'tablet', 'and an empty key is nobody having said');
+is(tvMod.pickView('TABLET', false), 'windows', 'the names are exact');
+
+// The store itself, against a browser that is three objects.
+{
+  const kept = new Map();
+  const attrs = {};
+  let coarse = false;
+  let storageThrows = false;
+  let mediaThrows = false;
+  const had = { window: globalThis.window, document: globalThis.document };
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => { if (storageThrows) throw new Error('no'); return kept.has(k) ? kept.get(k) : null; },
+      setItem: (k, v) => { if (storageThrows) throw new Error('no'); kept.set(k, String(v)); },
+    },
+    matchMedia: (q) => { if (mediaThrows) throw new Error('no'); return { matches: q === '(pointer: coarse)' && coarse }; },
+    addEventListener() {}, removeEventListener() {},
+  };
+  globalThis.document = { documentElement: {
+    setAttribute: (k, v) => { attrs[k] = v; },
+    removeAttribute: (k) => { delete attrs[k]; },
+  } };
+
+  is(tvMod.readView(), 'windows', 'a desk with nothing kept reads Windows View');
+  coarse = true;
+  is(tvMod.readView(), 'tablet', 'a tablet with nothing kept reads Tablet View');
+  is(kept.size, 0, 'and reading writes nothing — a guess is not a choice');
+  tvMod.writeView('windows');
+  is(kept.get('im-master:view'), 'windows', 'choosing is kept, under a key of its own');
+  is(tvMod.readView(), 'windows', 'and from then on it is what is read, finger or not');
+  is('data-view' in attrs, false, 'Windows View is NO attribute, not a second value');
+  tvMod.writeView('tablet');
+  is(attrs['data-view'], 'tablet', 'Tablet View is one attribute on <html>');
+  is(kept.get('im-master:view'), 'tablet', 'and is kept the same way');
+  tvMod.writeView('sideways');
+  is(kept.get('im-master:view'), 'windows', 'a view that does not exist is written as Windows');
+  is('data-view' in attrs, false, 'and drawn as it');
+  // A private window: storage throws. The device still suggests, and
+  // choosing still works for the page that is open.
+  storageThrows = true;
+  is(tvMod.readView(), 'tablet', 'storage that throws leaves the device to suggest');
+  tvMod.writeView('tablet');
+  is(attrs['data-view'], 'tablet', 'and a view that cannot be remembered is still drawn');
+  storageThrows = false;
+  kept.clear();
+  mediaThrows = true;
+  is(tvMod.readView(), 'windows', 'a browser that cannot say what its pointer is gets the desk');
+
+  globalThis.window = had.window;
+  globalThis.document = had.document;
+  if (had.window === undefined) delete globalThis.window;
+  if (had.document === undefined) delete globalThis.document;
+}
+
+// -- the room under a Combo --
+is(tvMod.LIST_ROOM, 264, 'a list needs 264px under its box');
+is(tvMod.shortBelow(900, 1000), 164, 'a box 100px above the floor is 164px short');
+is(tvMod.shortBelow(500, 1000), 0, 'a box with room is not moved');
+is(tvMod.shortBelow(736, 1000), 0, 'nor one with exactly enough');
+is(tvMod.shortBelow(736.2, 1000), 1, 'a fraction short is a whole pixel up, never down');
+is(tvMod.shortBelow(100, 1000), 0, 'never a negative: it lifts a box, it does not pull one down');
+is(tvMod.shortBelow(900, undefined), 0, 'and with no floor to measure against it does nothing');
+is(tvMod.shortBelow(900, NaN), 0, 'nor with one that is not a number');
+
+// -- the stylesheet: Windows View is exactly what it was --
+// Everything is in one block at the end of the file, and every rule in it
+// either hangs off the attribute or styles something that only exists in
+// Tablet View's markup (or is the switch itself). So no rule here can
+// reach a screen the view is not on.
+const tvCss = tvCssAll.slice(tvCssAll.indexOf('/* ================= Tablet View ================='));
+is(tvCss.length > 2000 && tvCss.length < tvCssAll.length, true,
+   'the tablet rules are one block');
+is(tvCssAll.slice(0, tvCssAll.length - tvCss.length).includes('data-view'), false,
+   'and nothing above it reads the attribute');
+const tvBare = tvCss.replace(/\/\*[\s\S]*?\*\//g, '');
+const tvSelectors = [];
+for (const m of tvBare.matchAll(/([^{}]+)\{/g)) {
+  const head = m[1].trim();
+  if (head.startsWith('@')) continue;
+  for (const one of head.split(',')) tvSelectors.push(one.trim());
+}
+is(tvSelectors.length > 120, true, 'every selector in the block was read');
+const tvFree = tvSelectors.filter((s) => !(
+  s.startsWith(':root[data-view="tablet"]')
+  || s.startsWith('.dock') || s.startsWith('.view-switch')));
+is(tvFree, [], 'not one of them can apply outside Tablet View');
+// Scoped: the front door and the style editor. The Matrix sheets, Browse
+// and the reports are desk work and dense on purpose, and a rule that
+// fattened every .input in the app would have broken them.
+const tvInputs = tvSelectors.filter((s) => /\.input\b/.test(s));
+is(tvInputs.length > 8, true, 'the boxes are restyled');
+is(tvInputs.filter((s) => !/\.section-card|\.home-bar|\.ed-band|\.strip-cell/.test(s)), [],
+   'but only in a section, on the folded card and on the two bars');
+const tvCorner = tvSelectors.filter((s) => /\.band-undo-btn|\.band-out|\.acct-/.test(s));
+is(tvCorner.filter((s) => !/\.home-bar|\.ed-band/.test(s)), [],
+   'and the corner only on those two bars — the Matrix bar keeps its 34px');
+
+// What a finger needs.
+is(/:root\[data-view="tablet"\] \.section-card \.input,\n:root\[data-view="tablet"\] \.section-card select\.input \{\n  min-height: 52px; padding: 11px 14px; font-size: 1\.0625rem;\n\}/
+  .test(tvCss), true, 'a box in a section is 52px tall and set at 17px');
+is(/select \{ touch-action: manipulation; \}/.test(tvCss), true,
+   'a tap is not held back in case it is half a double-tap');
+is(/:root\[data-view="tablet"\] \.home-card:hover \{ transform: none;/.test(tvCss), true,
+   'a hover that lifts would stick under a finger, so it does not');
+is(/\.section-card input\[type="number"\]::-webkit-inner-spin-button \{\n  -webkit-appearance: none; margin: 0;\n\}/
+  .test(tvCss), true, 'no stepper arrows inside a number box');
+// The list and its room are two numbers in two files.
+const tvListMax = Number(/\.section-card \.combo-list \{ max-height: (\d+)px;/.exec(tvCss)?.[1]);
+is(tvListMax, 244, 'a Combo list is 244px at its tallest');
+is(tvMod.LIST_ROOM >= tvListMax + 6, true,
+   'and the room made for it covers the list and the gap above it');
+
+// The garment's line stays on screen — and the rule that lets it.
+is(/:root\[data-view="tablet"\] \.style-panel\.is-shut \{\n  position: sticky; top: 8px; z-index: 30;/
+  .test(tvCss), true, 'the folded card stays at the top of the screen');
+is(/:root\[data-view="tablet"\] \.editor-layout > \.editor-grid \{ display: contents; \}/
+  .test(tvCss), true,
+   'which it can only do with the grid dissolved — a sticky box holds inside its parent');
+is(/:root\[data-view="tablet"\] \.editor-layout > \.section-card \{\n  margin-top: 0;\n[^}]*scroll-margin-top: 84px;/
+  .test(tvCss), true, 'a section scrolled to from the dock lands clear of it');
+is(/:root\[data-view="tablet"\] \.editor-side:empty \{ display: none; \}/.test(tvCss), true,
+   'the column the tiles left is not kept as a gap');
+is(/-webkit-line-clamp: 2;/.test(tvCss), true,
+   'a long name gets two lines: there is no hover on glass to read the rest off');
+
+// The weights grid was 700px at its narrowest in a 708px card.
+is(/:root\[data-view="tablet"\] \.wt-head,\n:root\[data-view="tablet"\] \.wt-row \{\n  min-width: 0;/
+  .test(tvCss), true, 'the weights grid no longer scrolls sideways by a hair');
+is(/repeat\(4, minmax\(60px, 1fr\)\) 116px;/.test(tvCss), true,
+   'and keeps all seven columns to do it');
+
+// The dock: along the bottom upright, down the left edge on its side.
+const tvDock = /\n\.dock \{\n([^}]*)\}/.exec(tvCss)?.[1] || '';
+is(/position: fixed; z-index: 60;\n\s*left: 0; right: 0; bottom: 0;/.test(tvDock), true,
+   'the dock is fixed to the bottom edge');
+is(/env\(safe-area-inset-bottom, 0px\)/.test(tvDock), true,
+   'clear of a home bar where there is one');
+const tvLand = tvCss.slice(tvCss.lastIndexOf('@media (orientation: landscape) {'));
+const tvRail = Number(/\n  \.dock \{\n\s*top: 0; right: auto; width: (\d+)px;/.exec(tvLand)?.[1]);
+const tvShift = Number(/#root:has\(> \.dock\) \{ padding-left: (\d+)px; \}/.exec(tvLand)?.[1]);
+is(tvRail, 100, 'on its side the dock is a 100px column down the left');
+is(tvShift, tvRail, 'and the page moves over by exactly that, so nothing is under it');
+is(/flex-direction: column; gap: 8px;/.test(tvLand), true, 'with its tabs stacked');
+// Upright, the page ends above the dock; on its side there is nothing
+// under the page to end above.
+is(/:root\[data-view="tablet"\] #root:has\(> \.dock\) \.page\.page-editor \{\n  padding-bottom: calc\(100px \+ env\(safe-area-inset-bottom, 0px\)\);/
+  .test(tvCss), true, 'upright, the page ends above the dock');
+is(/#root:has\(> \.dock\) \.page\.page-editor \{ padding-bottom: 40px; \}/.test(tvLand), true,
+   'and on its side it keeps no room for a bar that is not there');
+is(/\.dock-tab \{\n\s*flex: 0 0 auto; min-width: 86px; min-height: 58px;/.test(tvCss), true,
+   'a tab in the dock is 58px tall');
+is(/\.dock-save\.is-due \{ background: #fff; border-color: #fff; color: var\(--band-dark\); \}/
+  .test(tvCss), true, 'Save is filled in while there is something to save');
+is(/@media print \{ \.dock \{ display: none !important; \} \}/.test(tvCss), true,
+   'the dock is not printed');
+is(/@media print \{ \.view-switch \{ display: none !important; \} \}/.test(tvCss), true,
+   'nor the switch');
+
+// The front door, on its side: the rows go side by side.
+is(/:root\[data-view="tablet"\] \.home-main > \.home-section \{ width: auto; flex: 0 1 auto; \}/
+  .test(tvCss), true, 'on its side a row of boards is as wide as its cards');
+is(/:root\[data-view="tablet"\] \.home-section \.home-card \{ width: 164px; flex: 0 0 auto; \}/
+  .test(tvCss), true, 'and seven of them fit the width of the screen');
+is(7 * 164 + 6 * 14 <= 1280 - 2 * 14, true, 'by arithmetic: 1,232px of cards in 1,252');
+
+// -- the switch --
+is(/\{ key: 'windows', label: 'Windows View', icon: Monitor \},\n\s*\{ key: 'tablet', label: 'Tablet View', icon: Tablet \},/
+  .test(tvSwitch), true, 'the two halves are named as they were asked for');
+is(/<div className="view-switch" role="radiogroup" aria-label="View">/.test(tvSwitch), true,
+   'one of two, always one: a radio group');
+is(/role="radio"\n\s*aria-checked=\{view === key\}/.test(tvSwitch), true,
+   'and the half in force says so');
+// The words step aside under 1080px, so the name has to be on the button.
+is(/aria-label=\{label\} title=\{label\}/.test(tvSwitch), true,
+   'each half carries its name whether or not the word is drawn');
+is(/@media \(max-width: 1080px\) \{\n  \.view-switch-word \{ display: none; \}/.test(tvCss), true,
+   'which it is not, on a narrow bar');
+is(/onClick=\{\(\) => writeView\(key\)\}/.test(tvSwitch), true, 'pressing one chooses it');
+is(/const view = useView\(\);/.test(tvSwitch), true, 'and it reads the view it is showing');
+
+// In the front door's bar, between the season and the search — where it
+// was drawn on the screenshot that asked for it.
+const tvBar = cut(tvHome, '<header className="band home-bar">', '</header>');
+is((tvBar.match(/<ViewSwitch \/>/g) || []).length, 1, 'the switch is in the front door bar, once');
+is(tvBar.indexOf('className="home-bar-pick"') < tvBar.indexOf('<ViewSwitch />')
+   && tvBar.indexOf('<ViewSwitch />') < tvBar.indexOf('className="home-find"'), true,
+   'after the season and before the search');
+is(/import ViewSwitch from '\.\.\/components\/ViewSwitch\.jsx';/.test(tvHome), true,
+   'and the front door imports what it draws');
+for (const f of fs.readdirSync('frontend/src/pages').filter((x) => x !== 'Home.jsx')) {
+  is(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8').includes('ViewSwitch'), false,
+     `${f} does not draw the switch — it is asked once, at the door`);
+}
+// Painted from the top of the app, before the first frame.
+is(/const view = useView\(\);\n\s*useLayoutEffect\(\(\) => \{ applyView\(view\); \}, \[view\]\);/
+  .test(tvApp), true, 'the view is painted before the first frame, on every route');
+
+// -- the editor --
+is(/import \{ readView, shortBelow, useView \} from '\.\.\/view\.js';/.test(tvEd), true,
+   'the editor reads the view');
+is(/const tablet = useView\(\) === 'tablet';/.test(tvEd), true, 'and knows which it is in');
+
+// Folded until somebody says otherwise — on a tablet. Open at a desk.
+const tvFold = cut(tvEd, 'const readFold = () => {', 'const BOXES =');
+is(/if \(window\.localStorage\.getItem\(FOLD_KEY\) === null\) return readView\(\) === 'tablet';/
+  .test(tvFold), true, 'nobody has said: the card opens folded on a tablet');
+is(tvFold.indexOf('=== null') < tvFold.indexOf("=== '1'"), true,
+   'asked first, so a kept choice is never overruled by the guess');
+// Run: the same function, against a store and a view.
+{
+  const readFoldSrc = tvFold.slice(0, tvFold.lastIndexOf('};') + 2);
+  const run = (keptFold, view) => new Function('window', 'readView', 'FOLD_KEY',
+    `${readFoldSrc}\nreturn readFold();`)(
+    { localStorage: { getItem: () => keptFold } }, () => view, 'k');
+  is(run(null, 'tablet'), true, 'a tablet with nothing kept: folded');
+  is(run(null, 'windows'), false, 'a desk with nothing kept: open, as it always was');
+  is(run('0', 'tablet'), false, 'a tablet where somebody opened it: open — told beats guessed');
+  is(run('1', 'windows'), true, 'a desk where somebody folded it: folded');
+  const thrown = new Function('window', 'readView', 'FOLD_KEY',
+    `${readFoldSrc}\nreturn readFold();`)(
+    { localStorage: { getItem: () => { throw new Error('no'); } } }, () => 'tablet', 'k');
+  is(thrown, false, 'and storage that throws still opens with the card showing');
+}
+
+// The band: one line, one Save.
+is(/<header className="band ed-band">/.test(tvEd), true,
+   'the editor band has a name the view can find it by');
+is(/\{!tablet && \(\n\s*<button type="button" className="btn-ghost" disabled=\{saving \|\| loading\}\n\s*onClick=\{\(\) => save\(form\.status === 'draft'\)\}>/
+  .test(tvEd), true, 'the band’s Save is not drawn in Tablet View');
+is((tvEd.match(/onClick=\{\(\) => save\(form\.status === 'draft'\)\}/g) || []).length, 2,
+   'there are two Saves in the file');
+is(/\{tablet && !loading && \(\n\s*<nav className="dock" aria-label="Sections and save">/
+  .test(tvEd), true, 'and the other is drawn ONLY in Tablet View, so there is one on screen');
+is(/\.ed-band \.band-meta:empty \{ display: none; \}/.test(tvCss), true,
+   'an empty box no longer wraps the band onto a second line');
+
+// The tiles and the dock are the same nine, and never both.
+is(/\{!tablet && \(\n\s*<section className="card card-pad">\n\s*<h2 className="card-title">Select Section<\/h2>/
+  .test(tvEd), true, 'the tiles are not drawn in Tablet View');
+is((tvEd.match(/SECTIONS\.map\(\(\{ key, label, icon: Icon \}\) => \(/g) || []).length, 2,
+   'both are drawn from the one list, so they cannot hold different sections');
+// The four the data entry account works in are first, which is what puts
+// them on screen in a dock that scrolls.
+const tvKeys = [...cut(tvEd, 'const SECTIONS = [', 'const MATRIX_SHEETS')
+  .matchAll(/\{ key: '(\w+)', label:/g)].map((m) => m[1]);
+is(tvKeys.slice(0, 4), ['measurements', 'bom', 'yarn', 'operations'],
+   'the Index Matrix, the BOM, the yarn and the operations are the first four');
+is(tvKeys.length, 9, 'of nine');
+const tvDockJsx = cut(tvEd, '<nav className="dock"', '</nav>');
+is(/role="tab"\n\s*aria-selected=\{section === key\}\n\s*className=\{`dock-tab\$\{section === key \? ' on' : ''\}`\}\n\s*onClick=\{\(\) => openSection\(key\)\}>/
+  .test(tvDockJsx), true, 'a tab in the dock opens its section, and the one open is marked');
+is(/<button type="button" className=\{`dock-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving\}/
+  .test(tvDockJsx), true, 'Save is last in the dock, and filled in only while there is something to save');
+is(tvDockJsx.indexOf('dock-tabs') < tvDockJsx.indexOf('dock-save'), true, 'after the tabs');
+is(/const openSection = \(key\) => \{\n\s*setSection\(key\);\n\s*sectionCard\.current\?\.scrollIntoView\(\{ block: 'start' \}\);/
+  .test(tvEd), true, 'a section picked from the dock opens at its top');
+is(/<section className="card card-pad section-card" ref=\{sectionCard\}\n\s*onKeyDown=\{tablet \? nextBox : undefined\}\n\s*onFocus=\{tablet \? hintNext : undefined\}>/
+  .test(tvEd), true, 'Enter and the keyboard hint are Tablet View’s only');
+
+// Enter walks the boxes: run against a row of them.
+is(/const BOXES = 'input:not\(\[type="checkbox"\]\):not\(\[type="file"\]\)'\n\s*\+ ':not\(\[disabled\]\):not\(\[readonly\]\), select:not\(\[disabled\]\)';/
+  .test(tvEd), true, 'the boxes Enter walks: not a tick box, not one that is shut');
+{
+  const fnSrc = cut(tvEd, 'const nextBox = (e) => {', '/* The list under a Combo needs');
+  const nextBox = new Function('BOXES', `${fnSrc}\nreturn nextBox;`)('boxes');
+  const box = (tag) => ({ tagName: tag, did: [],
+    focus() { this.did.push('focus'); }, select() { this.did.push('select'); },
+    blur() { this.did.push('blur'); } });
+  const press = (target, row, over = {}) => {
+    const e = { key: 'Enter', defaultPrevented: false, target, stopped: false,
+      currentTarget: { querySelectorAll: (sel) => (sel === 'boxes' ? row : []) },
+      preventDefault() { this.stopped = true; }, ...over };
+    nextBox(e);
+    return e;
+  };
+  let row = [box('INPUT'), box('INPUT'), box('SELECT'), box('INPUT')];
+  let e = press(row[0], row);
+  is(row[1].did, ['focus', 'select'],
+     'Enter moves to the next box and selects what is in it, to be typed over');
+  is(e.stopped, true, 'and is used up');
+  is(row[0].did, [], 'the box it left is not touched');
+  row = [box('INPUT'), box('INPUT'), box('SELECT'), box('INPUT')];
+  press(row[1], row);
+  is(row[2].did, ['focus'], 'a list is moved to and not "selected"');
+  row = [box('INPUT'), box('INPUT')];
+  e = press(row[1], row);
+  is(row[1].did, ['blur'], 'Enter on the last box lets the keyboard go');
+  is(e.stopped, true, 'and is still used up');
+  // A Combo picks from its list on Enter and prevents the default.
+  row = [box('INPUT'), box('INPUT')];
+  e = press(row[0], row, { defaultPrevented: true });
+  is(row[1].did, [], 'a Combo that has taken Enter keeps it');
+  row = [box('INPUT'), box('INPUT')];
+  e = press(row[0], row, { key: 'a' });
+  is(row[1].did.length + (e.stopped ? 1 : 0), 0, 'any other key is left alone');
+  row = [box('SELECT'), box('INPUT')];
+  e = press(row[0], row);
+  is(row[1].did.length + (e.stopped ? 1 : 0), 0,
+     'and so is Enter on a list, which opens it');
+}
+is(/const hintNext = \(e\) => \{\n\s*if \(e\.target\.tagName !== 'INPUT'\) return;\n\s*e\.target\.enterKeyHint = 'next';\n\s*if \(e\.target\.closest\('\.combo'\)\) makeRoom\(e\.target\);/
+  .test(tvEd), true, 'the key is labelled Next, and a Combo is given its room');
+// The dock is a floor only when it lies along the bottom.
+is(/if \(dock && dock\.width > dock\.height\) floor = Math\.min\(floor, dock\.top\);/
+  .test(tvEd), true, 'the dock is a floor upright and not on its side');
+is(/let floor = vv \? vv\.offsetTop \+ vv\.height : window\.innerHeight;/.test(tvEd), true,
+   'and the keyboard’s top edge is one whenever it is up');
+is(/if \(!tablet \|\| !vv\) return undefined;/.test(tvEd), true,
+   'none of it listens for a keyboard in Windows View');
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

@@ -175,6 +175,15 @@ Two things worth knowing about this screen:
 - **Drag the cards into your own order.** It is remembered on your machine,
   for you only. A small reset appears on a section you have rearranged.
 
+**Windows View and Tablet View** are the two halves of the switch in the
+bar, between the season and the search box. Windows View is the app as it
+is at a desk. Tablet View is the same app set out for a finger: this
+screen fits on one page whichever way the tablet is held, and the style
+editor is rearranged for typing figures in (section 5b). A tablet opens in
+Tablet View by itself the first time. After that the app keeps whichever
+one you pressed, on that device only. The Matrix sheets, Browse and the
+reports are the same in both.
+
 Some screens have no card on the front door — Add, Design, Checklist and
 Report are hidden while the rebuild is being shown one screen at a time.
 They all still work if you type the address, and the top band of every
@@ -984,6 +993,37 @@ not, which the page says at the top and the Send button says on hover. It
 is here so the list can be argued about before anything can write to
 Salesforce. A style with no SKU is told why its variants have no names.
 
+### In Tablet View
+
+Press **Tablet View** on the front door and the editor is set out for
+typing with a finger. It was made for the data entry account on a 12-inch
+tablet, and for the four sections that account fills in first: Index
+Matrix, BOM, Yarn and Operations.
+
+- **The style card starts folded**, as its one line, and that line stays
+  at the top of the screen while you scroll, so the garment is always
+  named. « and » still work, and once you press either the app keeps your
+  choice.
+- **The sections are in a dock on the long edge** — along the bottom when
+  the tablet is upright, down the left side when it is turned. It takes
+  the place of the Select Section tiles. Pressing a section opens it at
+  its top.
+- **Save is the last button in the dock.** It is filled in white when
+  there is something to save and is an outline when there is not. The
+  band's own Save is not drawn, so there is one Save on the screen.
+  Discard stays in the band, away from it.
+- **Enter goes to the next box**, and the keyboard's own key says Next. In
+  a box with a list — a yarn, a construction — Enter picks from the list
+  first, as it always has. On the last box of a section it puts the
+  keyboard away.
+- **The boxes are taller and the figures bigger**, and a box with a list
+  moves up the screen when you touch it, so the list is not behind the
+  keyboard.
+
+Nothing about the style changes with the view: the same boxes, the same
+yellow, the same Save. Press **Windows View** on the front door and the
+editor is exactly as it was.
+
 ---
 
 ## 6. What lives somewhere else
@@ -1066,7 +1106,7 @@ pending a decision on which rule the circles should follow.
 
 ## 9. Known gaps
 
-Things that are empty rather than broken, as of 9 December 2026:
+Things that are empty rather than broken, as of 10 December 2026:
 
 - **Yarn prices per style.** One style is linked to a material, so anything
   downstream of raw material cost comes back blank. Weights, labour, admin,
@@ -1087,6 +1127,11 @@ Things that are empty rather than broken, as of 9 December 2026:
   on that being true.
 - **The colours are on Yarn only.** The other seven sections draw no yellow,
   white or grey yet.
+- **Tablet View has not been on the tablet yet.** It was checked in a
+  desktop browser set to the size of the Redmi Pad 2 Pro's screen, and a
+  desktop browser has no on-screen keyboard. Whether a list clears the
+  keyboard, and whether the screen really is the 1280 x 800 it was drawn
+  for, is still to be seen on the device.
 - **Photographs.** Being filled in. A frame with a shirt outline in it has
   no photograph yet; a frame with alt text in it means the photos are not
   reaching your machine, which is a different problem — report that one.

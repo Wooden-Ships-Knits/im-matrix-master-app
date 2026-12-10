@@ -6640,3 +6640,434 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 .chan-readout.is-wanted {
   background: #FFFF00; border-color: #E0C200; color: var(--text);
 }
+
+/* ================= Tablet View =================
+   Asked for on 11 Dec 2026: "currently is good for windows… not optimized
+   for tablet user", so the data entry account can work on a tablet — a
+   Redmi Pad 2 Pro, 12.1 inches, 2560x1600, Chrome on Android — entering
+   the Index Matrix, the BOM, the yarn and the operation minutes.
+
+   A second cut of the same cloth, not a second app. Everything below hangs
+   off one attribute on <html> (view.js) and nothing above this line reads
+   it, so Windows View is exactly the stylesheet it was.
+
+   Measured before anything was changed, at that tablet's 800px upright:
+     - the first box the account may type in was 1,656px down the editor,
+       under a card it can only read;
+     - the BOM offered 87 things to press and 76 of them were under 44px;
+     - every box was set at 15.5px.
+   So the three things this does, in the order they matter:
+     1. THE WORK STARTS AT THE TOP. The style card opens folded and its
+        one line stays on screen, so the garment is always named.
+     2. THE SECTIONS ARE AT THE EDGE. The nine tiles become a dock on the
+        long edge of the screen, with Save at the end of it.
+     3. FINGERS, NOT POINTERS. 48px and up for anything pressed in a
+        section, 17px in every box, and nothing that only answers a hover.
+
+   Scoped on purpose to the front door and the style editor. The Matrix
+   sheets, Browse and the reports are desk work, dense by design, and a
+   rule that fattened every .input in the app would have broken them to
+   improve a screen nobody asked about.
+   ---------------------------------------------------------------- */
+
+/* ---- The switch, in the front door's bar ----
+   Drawn as the bar draws undo and redo: one pill, two ends. The end in
+   force is filled, so the state is a shape and not only a colour. */
+.view-switch {
+  display: inline-flex; align-items: stretch; gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 999px;
+}
+.view-switch-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 28px; padding: 0 13px;
+  border: 0; border-radius: 999px; background: transparent;
+  color: rgba(240, 243, 238, 0.75);
+  font: inherit; font-size: 0.8rem; font-weight: 600; white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+}
+.view-switch-btn:hover { color: #fff; }
+.view-switch-btn.on { background: rgba(255, 255, 255, 0.94); color: var(--band-dark); }
+.view-switch-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none; }
+/* Below this the bar has no room for the words, and the pictures carry
+   it. The name is still on the button, for a reader and a long press. */
+@media (max-width: 1080px) {
+  .view-switch-word { display: none; }
+  .view-switch-btn { padding: 0 12px; }
+}
+@media print { .view-switch { display: none !important; } }
+
+/* ---- Touch, everywhere the view is on ----
+   `manipulation` drops the wait a browser keeps in case a tap turns out
+   to be half of a double-tap zoom. */
+:root[data-view="tablet"] button,
+:root[data-view="tablet"] a,
+:root[data-view="tablet"] label,
+:root[data-view="tablet"] input,
+:root[data-view="tablet"] select { touch-action: manipulation; }
+:root[data-view="tablet"] { -webkit-tap-highlight-color: transparent; }
+
+/* ---- The front door ----
+   Seventeen cards at desk size made a page 1,670px tall on an 1,180px
+   screen. Smaller cards, the same grid: the whole door is one screen. */
+:root[data-view="tablet"] .home-bar { padding: 8px 14px; }
+:root[data-view="tablet"] .home-bar .logo-expand { display: none; }
+:root[data-view="tablet"] .home-bar .input {
+  min-height: 44px; padding: 8px 12px; font-size: 1rem;
+}
+:root[data-view="tablet"] .home-bar select.input { padding-right: 36px; }
+/* The bar is one line at 800px, and the search is what gives: it is the
+   only thing on it that works at any width. */
+:root[data-view="tablet"] .home-bar .home-bar-season { min-width: 0; width: 150px; }
+:root[data-view="tablet"] .home-bar .home-find { flex: 1 1 96px; min-width: 0; justify-content: flex-end; }
+:root[data-view="tablet"] .home-bar .home-find-box { width: 100%; max-width: 210px; }
+:root[data-view="tablet"] .home-bar input.home-find-input {
+  width: 100%; padding-left: 34px;
+}
+:root[data-view="tablet"] .home-bar .mx-season-add { width: 44px; height: 44px; }
+:root[data-view="tablet"] .home-bar .btn-chip { min-height: 44px; padding: 6px 16px; }
+:root[data-view="tablet"] .view-switch-btn { min-height: 38px; padding: 0 14px; }
+:root[data-view="tablet"] .home-bar .band-right { top: 8px; right: 14px; }
+/* The corner — undo, redo, and who is signed in — on the two bars this
+   view redraws. Named, not `.band`: the Matrix's bar is 52px tall and
+   keeps its 34px controls. */
+:root[data-view="tablet"] .home-bar .band-undo-btn,
+:root[data-view="tablet"] .ed-band .band-undo-btn { width: 48px; height: 42px; }
+:root[data-view="tablet"] .home-bar .band-out,
+:root[data-view="tablet"] .ed-band .band-out { min-height: 44px; padding: 0 16px; }
+:root[data-view="tablet"] .home-bar .acct-item,
+:root[data-view="tablet"] .ed-band .acct-item { min-height: 46px; padding: 10px 12px; font-size: 1rem; }
+:root[data-view="tablet"] .home-bar .acct-form .input,
+:root[data-view="tablet"] .ed-band .acct-form .input { min-height: 46px; font-size: 1rem; }
+:root[data-view="tablet"] .home-bar .acct-go,
+:root[data-view="tablet"] .ed-band .acct-go { min-height: 44px; }
+:root[data-view="tablet"] .home-main { gap: 20px; padding: 16px 14px 28px; }
+:root[data-view="tablet"] .home-section-title { margin-bottom: 12px; }
+:root[data-view="tablet"] .home-section .home-wrap {
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 14px;
+}
+:root[data-view="tablet"] .home-section .home-card {
+  min-height: 144px; padding: 14px 10px; gap: 10px; border-radius: 18px;
+}
+:root[data-view="tablet"] .home-section .icon-frame {
+  width: 62px; height: 62px; border-radius: 18px;
+}
+:root[data-view="tablet"] .home-section .icon-frame svg { width: 32px; height: 32px; }
+:root[data-view="tablet"] .home-section .label { font-size: 1.04rem; }
+/* On its side the screen is 700px tall once the browser has had its bar,
+   and four rows of cards are 905. The rows go side by side instead: a
+   section is as wide as its cards, so the seven matrices take a line and
+   Design, Planning and Misc. share the next — the whole door, one screen,
+   nothing to scroll for. */
+@media (orientation: landscape) {
+  :root[data-view="tablet"] .home-main {
+    flex-direction: row; flex-wrap: wrap; align-items: flex-start;
+    align-content: flex-start; gap: 20px 30px;
+  }
+  :root[data-view="tablet"] .home-main > .home-section { width: auto; flex: 0 1 auto; }
+  :root[data-view="tablet"] .home-section .home-wrap { display: flex; flex-wrap: wrap; }
+  :root[data-view="tablet"] .home-section .home-card { width: 164px; flex: 0 0 auto; }
+}
+/* A hover that lifts is a hover that sticks: a finger leaves the card
+   raised until something else is touched. */
+:root[data-view="tablet"] .home-card:hover { transform: none; box-shadow: var(--shadow); }
+:root[data-view="tablet"] .home-card:hover .icon-frame { transform: none; }
+:root[data-view="tablet"] .home-card:active { background: var(--inset); }
+
+/* ---- The editor's band ----
+   One line. It was three at 800px, 185px of pine before the page began. */
+:root[data-view="tablet"] .ed-band { padding: 10px 14px; }
+:root[data-view="tablet"] .ed-band .band-row { gap: 10px 14px; }
+/* An empty box that wraps onto a line of its own, and the row gap above
+   that line was 10px of band for nothing. */
+:root[data-view="tablet"] .ed-band .band-meta:empty { display: none; }
+:root[data-view="tablet"] .ed-band .band-row:first-child { padding-right: 226px; }
+:root[data-view="tablet"] .ed-band .band-right { top: 11px; right: 14px; }
+:root[data-view="tablet"] .ed-band .logo-mark { font-size: 1.5rem; }
+:root[data-view="tablet"] .ed-band .logo-expand { display: none; }
+:root[data-view="tablet"] .ed-band .band-back { min-height: 44px; padding: 0 16px 0 12px; }
+:root[data-view="tablet"] .ed-band .style-jump .input {
+  min-height: 44px; min-width: 170px; font-size: 1rem; padding-left: 34px;
+}
+:root[data-view="tablet"] .ed-band .style-jump-hits button { padding: 12px 10px; }
+:root[data-view="tablet"] .ed-band .style-jump-name { font-size: 0.98rem; }
+:root[data-view="tablet"] .ed-band .btn { min-height: 44px; padding: 8px 18px; font-size: 0.95rem; }
+:root[data-view="tablet"] .ed-band .btn:hover { transform: none; box-shadow: none; }
+
+/* ---- The editor's page: one column, the garment's line on top ----
+   `.editor-grid` dissolves so the card, the costing figures and the
+   section are one column's children — which is also what lets the folded
+   card stay on screen: a sticky box holds only inside its parent, and its
+   parent used to end where the card did. */
+:root[data-view="tablet"] .page.page-editor { padding: 12px 12px 40px; max-width: none; }
+:root[data-view="tablet"] .editor-layout,
+:root[data-view="tablet"] .editor-layout.is-shut {
+  display: flex; flex-direction: column; gap: 12px;
+}
+:root[data-view="tablet"] .editor-layout > .editor-grid { display: contents; }
+:root[data-view="tablet"] .editor-layout > .section-card {
+  margin-top: 0;
+  /* Where the dock's scroll lands it: clear of the garment's line. */
+  scroll-margin-top: 84px;
+}
+/* Nothing in it but on the Costing tab, and an empty column is a gap. */
+:root[data-view="tablet"] .editor-side:empty { display: none; }
+
+/* The folded card: which garment this is, on screen however far the
+   section has been scrolled. A long BOM is three screens, and the figures
+   are copied off paper — the name is what says they are going on the
+   right style. Fraunces, because it NAMES the garment. */
+:root[data-view="tablet"] .style-panel.is-shut {
+  position: sticky; top: 8px; z-index: 30;
+  min-height: 62px; padding: 9px 68px 9px 16px;
+  box-shadow: 0 1px 2px rgba(35, 33, 28, 0.05), 0 10px 26px rgba(35, 33, 28, 0.11);
+}
+:root[data-view="tablet"] .style-strip { align-items: center; gap: 12px; padding-right: 0; flex: 1 1 auto; }
+:root[data-view="tablet"] .style-strip-season { font-size: 0.8rem; flex: 0 0 auto; }
+:root[data-view="tablet"] .style-strip-name {
+  flex: 1 1 auto; min-width: 0;
+  font-family: var(--display); font-weight: 600; font-size: 1.16rem; line-height: 1.15;
+  /* Two lines before it is cut: there is no hover on glass to read the
+     rest of a name off. */
+  white-space: normal; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+:root[data-view="tablet"] .strip-cell { width: 50px; }
+:root[data-view="tablet"] .strip-cell.wide { width: 70px; }
+:root[data-view="tablet"] .strip-cell.fixed,
+:root[data-view="tablet"] .strip-cell.is-read { height: 42px; font-size: 0.95rem; }
+:root[data-view="tablet"] .strip-cell .input { height: 42px; font-size: 1rem; }
+:root[data-view="tablet"] .strip-confirm { width: 34px; height: 34px; }
+:root[data-view="tablet"] .strip-confirm svg { width: 16px; height: 16px; }
+:root[data-view="tablet"] .style-fold { width: 48px; height: 44px; top: 9px; right: 10px; }
+
+/* ---- Inside a section: boxes for a finger ----
+   The section card and nothing else. The style card above it is the
+   operator's and keeps its desk measurements; so does the costing input.
+   17px in the box, which is also past the size under which a phone
+   browser zooms the page to let you read what you are typing. */
+:root[data-view="tablet"] .section-card.card-pad { padding: 18px 16px 22px; }
+:root[data-view="tablet"] .section-card .input,
+:root[data-view="tablet"] .section-card select.input {
+  min-height: 52px; padding: 11px 14px; font-size: 1.0625rem;
+}
+:root[data-view="tablet"] .section-card .field > label,
+:root[data-view="tablet"] .section-card .field-head > label { font-size: 0.9rem; }
+:root[data-view="tablet"] .section-card .field .hint { font-size: 0.84rem; }
+:root[data-view="tablet"] .section-card .group-label { font-size: 0.86rem; }
+:root[data-view="tablet"] .section-card .form-grid { gap: 18px 16px; }
+/* A stepper is two 8px arrows inside the box, and on glass the keypad is
+   the way a number goes in. */
+:root[data-view="tablet"] .section-card input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+:root[data-view="tablet"] .section-card input[type="number"]::-webkit-outer-spin-button,
+:root[data-view="tablet"] .section-card input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+/* The list under a Combo. Rows a finger can tell apart, and short enough
+   to stand between the box and the keyboard (StyleEditor makes the room). */
+:root[data-view="tablet"] .section-card .combo-list { max-height: 244px; padding: 4px; }
+:root[data-view="tablet"] .section-card .combo-option {
+  min-height: 48px; padding: 12px 14px; font-size: 1.0625rem;
+}
+:root[data-view="tablet"] .section-card .combo-empty { padding: 14px; font-size: 1rem; }
+:root[data-view="tablet"] .section-card .btn-chip {
+  min-height: 48px; padding: 10px 20px; font-size: 1rem;
+}
+:root[data-view="tablet"] .section-card .btn-remove { min-height: 52px; padding: 0 20px; }
+:root[data-view="tablet"] .section-card .icon-btn { width: 52px; height: 52px; border-radius: 12px; }
+:root[data-view="tablet"] .section-card .check { min-height: 44px; }
+:root[data-view="tablet"] .section-card .check .box { width: 28px; height: 28px; }
+:root[data-view="tablet"] .section-card .mark-go,
+:root[data-view="tablet"] .section-card .mark-done { min-height: 36px; padding: 4px 13px; font-size: 0.84rem; }
+:root[data-view="tablet"] .section-card .calc-note { font-size: 0.9rem; }
+:root[data-view="tablet"] .section-card .card-title.tab { min-height: 48px; padding: 8px 4px 10px; }
+
+/* ---- Index Matrix ----
+   Eight boxes, a number each, and nothing else on the row: big, centred,
+   and set in figures that line up down the column. */
+:root[data-view="tablet"] .meas-table { border-spacing: 0 10px; }
+:root[data-view="tablet"] .meas-table th { font-size: 0.92rem; padding: 0 5px; }
+:root[data-view="tablet"] .meas-table td { font-size: 1.04rem; padding: 0 5px; }
+:root[data-view="tablet"] .section-card .meas-table .input {
+  min-height: 60px; padding: 8px 6px;
+  text-align: center; font-size: 1.3rem; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- BOM ----
+   The yarn takes what the four fixed columns leave: 284px at 800 upright,
+   which holds "YCA BREAKER WHITE - 658" without cutting it. */
+:root[data-view="tablet"] .cw-block { padding: 16px; margin-bottom: 14px; }
+/* The name is the same width on every colour. Left to grow, it was 340px
+   beside a Rep Sample mark and 420 beside none, and a column of boxes
+   that start in one place and end in three reads as three kinds of row. */
+:root[data-view="tablet"] .cw-head .field { flex: 0 1 380px; min-width: 220px; }
+:root[data-view="tablet"] .bom-row {
+  grid-template-columns: minmax(0, 1fr) 96px 88px 156px 52px; gap: 8px;
+}
+:root[data-view="tablet"] .bom-row.no-part {
+  grid-template-columns: minmax(0, 1fr) 104px 96px 52px;
+}
+:root[data-view="tablet"] .section-card .bom-row .input { padding-left: 12px; padding-right: 10px; }
+:root[data-view="tablet"] .section-card select.bom-part {
+  font-size: 0.95rem; padding-right: 30px; background-position: right 10px center;
+}
+:root[data-view="tablet"] .bom-row.bom-head { font-size: 0.76rem; }
+:root[data-view="tablet"] .bom-label { font-size: 1rem; }
+/* Unlinking a past colour is rare, and on a desk it waits for the pointer
+   to arrive before it shows. Nothing arrives on glass, so it is drawn —
+   quietly, and at 40px rather than 48: eleven colours with three links
+   each is thirty-three of these down one page. */
+:root[data-view="tablet"] .cw-links { min-width: 250px; gap: 2px; }
+:root[data-view="tablet"] .cw-link-row { min-height: 40px; }
+:root[data-view="tablet"] .cw-link-row .acc-season { font-size: 0.72rem; padding: 3px 6px; }
+:root[data-view="tablet"] .cw-link-name { font-size: 0.9rem; }
+:root[data-view="tablet"] .cw-link-off {
+  width: 40px; height: 40px; border-radius: 10px;
+  color: #6f6f6f; border-color: var(--border); background: #fff;
+}
+:root[data-view="tablet"] .cw-link-off svg { width: 17px; height: 17px; }
+:root[data-view="tablet"] .cw-link-add { min-height: 40px; padding: 0 2px; font-size: 0.88rem; }
+:root[data-view="tablet"] .section-card .cw-link-pick { height: auto; font-size: 1rem; }
+:root[data-view="tablet"] .cw-chan { gap: 4px; }
+:root[data-view="tablet"] .cw-chan-label { margin-right: 6px; }
+:root[data-view="tablet"] .section-card .cw-chan .check { padding: 0 8px; font-size: 1rem; gap: 9px; }
+:root[data-view="tablet"] .section-card .cw-chan .check .box { width: 26px; height: 26px; }
+:root[data-view="tablet"] .bp-pick { min-height: 48px; padding: 10px 14px; font-size: 1rem; }
+
+/* ---- Yarn ----
+   The weights grid was 700px at its narrowest and the card is 708, so it
+   scrolled sideways by a hair on the one screen it has to be read on.
+   Seven columns still, none dropped — narrower floors, and it fits. */
+:root[data-view="tablet"] .wt-head,
+:root[data-view="tablet"] .wt-row {
+  min-width: 0; gap: 8px; padding: 10px 14px;
+  grid-template-columns: 56px minmax(72px, 1.1fr) repeat(4, minmax(60px, 1fr)) 116px;
+}
+:root[data-view="tablet"] .wt-row { min-height: 60px; font-size: 1.04rem; }
+:root[data-view="tablet"] .wt-calc { font-size: 0.96rem; }
+:root[data-view="tablet"] .wt-from { font-size: 0.9rem; }
+:root[data-view="tablet"] .wt-toggle button { min-width: 54px; min-height: 44px; font-size: 0.94rem; }
+
+/* ---- Operations ----
+   A ledger: the operation on the left, its minutes on the right, a rule
+   under each. Twenty rows read down a column, so the rules are what keep
+   a finger on the right line. */
+:root[data-view="tablet"] .ops-grid {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px;
+}
+:root[data-view="tablet"] .ops-row {
+  min-height: 66px; padding: 7px 0; border-bottom: 1px solid var(--border);
+}
+:root[data-view="tablet"] .ops-name { font-size: 1.03rem; }
+:root[data-view="tablet"] .section-card .ops-row .input {
+  width: 150px; text-align: right; font-variant-numeric: tabular-nums;
+}
+:root[data-view="tablet"] .ops-total { font-size: 1.03rem; border-top: 0; margin-top: 10px; }
+
+/* ---- The dock ----
+   The header's twin at the other edge: the same pine, the same weave. The
+   section in hand is a cream tab cut out of it — the page showing through
+   — and Save is hollow until there is something to save.
+
+   Fixed to the bottom, so when the keyboard comes up it is covered rather
+   than pushed into the page: nobody changes section mid-figure, and the
+   room goes to the boxes. */
+.dock {
+  position: fixed; z-index: 60;
+  left: 0; right: 0; bottom: 0;
+  display: flex; align-items: stretch; gap: 10px;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 2px,
+      transparent 2px 9px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.045) 0 2px,
+      transparent 2px 9px),
+    var(--band-dark);
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 -8px 28px rgba(22, 28, 25, 0.2);
+}
+.dock-tabs {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; gap: 4px;
+  /* Nine do not fit 800px beside Save. The four the data entry account
+     works in are first and always on screen; the rest are a swipe away,
+     and the fade at the end is what says there are more. */
+  overflow-x: auto; overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-right: 26px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+}
+.dock-tabs::-webkit-scrollbar { display: none; }
+.dock-tab {
+  flex: 0 0 auto; min-width: 86px; min-height: 58px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 6px 12px;
+  border: 0; border-radius: 12px; background: transparent;
+  color: rgba(240, 243, 238, 0.72);
+  font: inherit; font-size: 0.74rem; font-weight: 600; line-height: 1.15;
+  text-align: center; white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s var(--ease), color 0.14s var(--ease);
+}
+.dock-tab:active { background: rgba(255, 255, 255, 0.1); }
+.dock-tab.on { background: var(--bg); color: var(--band-dark); font-weight: 700; }
+.dock-tab:focus-visible,
+.dock-save:focus-visible { outline: 2px solid #fff; outline-offset: -3px; box-shadow: none; }
+.dock-save {
+  flex: 0 0 auto; min-width: 108px; min-height: 58px; padding: 0 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 12px;
+  background: transparent; color: rgba(240, 243, 238, 0.82);
+  font: inherit; font-size: 1.03rem; font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s var(--ease), color 0.16s var(--ease),
+              border-color 0.16s var(--ease);
+}
+.dock-save.is-due { background: #fff; border-color: #fff; color: var(--band-dark); }
+.dock-save:disabled { opacity: 0.6; cursor: default; }
+@media print { .dock { display: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .dock-tab, .dock-save, .view-switch-btn { transition: none; }
+}
+
+/* Upright: the dock is along the bottom, so the page ends above it and a
+   toast rises clear of it. */
+:root[data-view="tablet"] #root:has(> .dock) .page.page-editor {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+}
+:root[data-view="tablet"] #root:has(> .dock) .toast-wrap {
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
+/* On its side: the dock goes down the left edge instead.
+   A 16:10 tablet on its side is 800px tall before the browser takes its
+   bar and the keyboard takes half of what is left, so height is the one
+   thing there is none of to spare — and width is the thing there is.
+   Everything else moves over by the dock's width, the red banner too, so
+   nothing is drawn under it. */
+@media (orientation: landscape) {
+  :root[data-view="tablet"] #root:has(> .dock) { padding-left: 100px; }
+  :root[data-view="tablet"] #root:has(> .dock) .page.page-editor { padding-bottom: 40px; }
+  :root[data-view="tablet"] #root:has(> .dock) .toast-wrap { bottom: 28px; }
+  .dock {
+    top: 0; right: auto; width: 100px;
+    flex-direction: column; gap: 8px;
+    padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 0; border-right: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 8px 0 28px rgba(22, 28, 25, 0.16);
+  }
+  .dock-tabs {
+    flex-direction: column;
+    overflow-x: hidden; overflow-y: auto;
+    padding-right: 0; padding-bottom: 20px;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent);
+  }
+  .dock-tab {
+    min-width: 0; width: 100%; min-height: 60px;
+    padding: 6px 4px; white-space: normal;
+  }
+  .dock-save { min-width: 0; width: 100%; min-height: 56px; padding: 0; }
+}

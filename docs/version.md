@@ -15,7 +15,7 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ## v1.5 — four accounts, and Browse reads as the IM itself
 
-**2026-12-07 to 2026-12-09** · base `5e10f10` · the attribute half is
+**2026-12-07 to 2026-12-10** · base `5e10f10` · the attribute half is
 `a5a1119` (merged as `86b80bc`); everything after the accounts is in the
 working tree
 
@@ -984,6 +984,57 @@ switch. And against the live routes, with a token minted per role: six
 different writes, 403 for editor and checker on every one, 200 on the
 read for all four roles including guest.
 
+**Tablet View, and a switch for it on the front door.** Asked for on
+10 Dec: "currently is good for windows. but i think it's not optimized
+for tablet user", for Dani, the data entry account, typing in the Index
+Matrix, BOM, Yarn and Operations sections on a Redmi Pad 2 Pro — 12.1",
+2560 x 1600, taken here as 1280 x 800 CSS pixels.
+
+Measured before anything was drawn, as that account on an 820 x 1,180
+touch screen held upright. The section to type in began **1,656px** down
+the page, under a style card that account cannot edit. The band was 185px,
+three lines of it. Boxes were set at 15.5px. On the BOM, 76 of the 87
+things to press were under 44px. The front door was 1,670px tall.
+
+So three things, on the front door and the style editor and nowhere else:
+
+- **The work starts at the top.** The style card opens folded in Tablet
+  View and its one line sticks to the top of the screen. The section now
+  begins at **186px** and the band is one line, 65px.
+- **The sections are at the edge of the screen.** A dock takes the place
+  of the Select Section tiles: along the bottom when the tablet is
+  upright, a 100px rail down the left when it is turned, with the four
+  sections that account fills in first. Save is the last button in it and
+  is filled only while there is unsaved work. The band's Save is not
+  drawn, so there is one on the screen.
+- **Fingers, not a pointer.** A box in a section is 52px tall at 17px.
+  Nothing to press is under 44px but the two 40px colour-link buttons.
+  Hover lifts are off. Enter goes to the next box and the keyboard's key
+  says Next; a Combo keeps Enter for its list, and is scrolled up when
+  touched until its list clears the keyboard and the dock.
+
+The front door fits one screen both ways up — 1,170 of 1,170 upright and
+700 of 700 turned — with all thirteen boards on it and the bar on one
+line.
+
+`view.js` is `season.js` again: a localStorage key, an attribute on
+`<html>`, `useSyncExternalStore`. **Told beats guessed.** A kept choice
+wins; with none, a coarse pointer is taken for a tablet, and nothing is
+written, so the guess can still change. The fold follows the same rule:
+with no kept choice the card is folded in Tablet View and open at the
+desk.
+
+**Windows View draws no attribute at all**, and every rule in the tablet
+block begins `:root[data-view="tablet"]`, `.dock` or `.view-switch`. The
+suite parses the block and fails on a rule that does not. Checked in the
+browser as well: in Windows View on the same screen the section is still
+at 1,656px, the tiles and the band's Save are there, and Enter does
+nothing.
+
+**Not changed: the Matrix sheets, Browse and the reports.** The rules that
+fatten the corner of the band are scoped to the front door's bar and the
+editor's band, so the Matrix bar keeps its 52px.
+
 **The style card is the operator's, and only the operator's.** Asked for
 on 9 Dec: "this part can only be edited by the operator. block an edit for
 editor and checker." The split was half-built. `strip_sections` had taken
@@ -1670,10 +1721,26 @@ switch are all as they were.
 
 ### Tests
 
-**2,724 assertions, all passing.** 879 mutants, 879 caught. It was 2,756
-and 909 until Shortcuts was reverted on the day it was built, and the 32
-assertions and 30 mutants about it went with the row. Mutants are
-reverted from an in-memory copy of the file, never from git.
+**2,852 assertions, all passing.** 962 mutants, 962 caught. Before
+Tablet View it was 2,724 and 879 — and 2,756 and 909 before that, until
+Shortcuts was reverted on the day it was built and the 32 assertions and
+30 mutants about it went with the row. Mutants are reverted from an
+in-memory copy of the file, never from git.
+
+Tablet View brought 129 of those assertions and 83 of the mutants. The
+suite counted 2,723 on `feat/dev-environment` before them, one under the
+2,724 recorded on `fix/multi`; where the one went was not traced. Run
+rather than read: which view a device gets, with and without a kept
+choice; the store against a stubbed `window`; how far a box has to move
+for its list; the fold's default; and Enter, walked across fake boxes
+including a Combo that had already taken it. Read: every selector in the
+tablet block, the rail's 100px against the page's 100px, and that there
+is one Save on the screen in either view.
+
+And in a browser, as the data entry account with a touch screen at
+800 x 1,170 and 1,280 x 700: 81 checks, all passing. The one Save it
+presses is stopped before it leaves the browser, so nothing was written
+to the database.
 
 Sheet view brought 37 of those assertions and 23 of the mutants: the cell
 functions read live out of Browse.jsx, the left joins, the SKU rule, and
@@ -1877,6 +1944,22 @@ Everything listed under v1.3c, unchanged. Two notes from this work:
    Novi's, and the note in usage.md says it stays shut "until the app can tell
    Novi's account from anybody else's". It can now. Giving her an account and
    opening the block to it is a small piece of work that this makes possible.
+7. **Tablet View has not been on the tablet.** Everything above was
+   measured in a desktop browser with a touch screen switched on, at the
+   size the Redmi Pad 2 Pro is taken to be. A desktop browser has no
+   on-screen keyboard, so the part that lifts a Combo clear of it is
+   checked against the dock and against arithmetic, not against a
+   keyboard. The 1280 x 800 is from the panel's 2560 x 1600 at a pixel
+   ratio of 2, which is the usual one and is not confirmed.
+8. **Tablet View stops at the editor.** The Matrix sheets, Browse and the
+   reports are drawn as they are at a desk. They are for reading on a
+   tablet, not for the job it was asked for.
+9. **The folded style line nests a `<div>` in a `<p>`.** React says so in
+   the console in development. It was there before Tablet View, it draws
+   correctly, and the strip's markup is pinned, so it was left.
+10. **The Distressed list offers style and colour names** — "Anchor
+    striped Crew", "AVIATOR BLUE". The same wrong-column typing as the
+    Matrix construction in note 2, seen while testing the Index Matrix.
 
 ---
 

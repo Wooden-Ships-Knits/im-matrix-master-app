@@ -7,6 +7,7 @@ import {
   cascadeChannel, channelOf, effectiveChannel, sellsOn000, sellsOnSy,
 } from '../channel.js';
 import { readSeason } from '../season.js';
+import { readView, shortBelow, useView } from '../view.js';
 import { canConfirm, canEditPanel, canEditSections, cellState,
          readSession } from '../session.js';
 import { roundFixed } from '../format.js';
@@ -149,12 +150,29 @@ const niceField = (key) => String(key || '')
  * it is not something to send anybody in a link. Every access is guarded,
  * because storage throws in a private window, and an editor that cannot
  * remember the choice simply opens with the card showing.
+ *
+ * Until somebody chooses, the VIEW chooses (view.js, 11 Dec 2026): open at
+ * a desk, as it always was, and folded on a tablet. The card is the
+ * operator's and read-only to the account that works on the tablet, and
+ * open it stood a screen and a half between that account and the first
+ * box it may type in — measured, the section began 1,656px down an
+ * 820px-wide screen. Told beats guessed: fold or unfold it once and that
+ * is what is kept.
  */
 const FOLD_KEY = 'im-master:editor-fold';
 
 const readFold = () => {
-  try { return window.localStorage.getItem(FOLD_KEY) === '1'; } catch { return false; }
+  try {
+    if (window.localStorage.getItem(FOLD_KEY) === null) return readView() === 'tablet';
+    return window.localStorage.getItem(FOLD_KEY) === '1';
+  } catch { return false; }
 };
+
+/* The boxes Enter walks between in Tablet View. Not the tick boxes, which
+   Enter would have to skip past to reach the next figure, and not a box
+   that cannot be typed in. */
+const BOXES = 'input:not([type="checkbox"]):not([type="file"])'
+  + ':not([disabled]):not([readonly]), select:not([disabled])';
 
 const writeFold = (shut) => {
   try { window.localStorage.setItem(FOLD_KEY, shut ? '1' : '0'); }
@@ -312,6 +330,73 @@ export default function StyleEditor() {
   const [section, setSection] = useState('bom');
   const [folded, setFolded] = useState(readFold);
   const fold = (shut) => { setFolded(shut); writeFold(shut); };
+  // Tablet View (view.js). The stylesheet does most of it; what needs the
+  // markup is the dock — the sections and Save, moved to the edge of the
+  // screen a thumb reaches — and two things a keyboard on glass wants.
+  const tablet = useView() === 'tablet';
+  const sectionCard = useRef(null);
+  /* Picking a section from the dock. The dock stays put while the page
+     scrolls, so a section chosen from the foot of a long BOM would open
+     wherever the last one was left. Pressing the one already open is the
+     way back to its top. */
+  const openSection = (key) => {
+    setSection(key);
+    sectionCard.current?.scrollIntoView({ block: 'start' });
+  };
+  /* Enter moves on to the next box.
+     A tablet's keyboard has no Tab, so without this every figure costs a
+     reach up to the glass and back — eight of them on the Index Matrix,
+     twenty on Operations. A Combo keeps Enter for itself: it picks from
+     its list, and says so by preventing the default, which is the test
+     here. The last box puts the keyboard away, and that is what uncovers
+     Save. */
+  const nextBox = (e) => {
+    if (e.key !== 'Enter' || e.defaultPrevented) return;
+    if (e.target.tagName !== 'INPUT') return;
+    const boxes = [...e.currentTarget.querySelectorAll(BOXES)];
+    const next = boxes[boxes.indexOf(e.target) + 1];
+    e.preventDefault();
+    if (!next) { e.target.blur(); return; }
+    next.focus();
+    // What is already there is selected, so a figure being corrected is
+    // typed over rather than added to.
+    if (next.tagName === 'INPUT') next.select();
+  };
+  /* The list under a Combo needs somewhere to stand (view.js, shortBelow).
+     The lowest line on show is the keyboard's top edge when it is up — the
+     visual viewport, which is what shrinks on Android while the page
+     behind it keeps its size — or the dock's, held upright, when it is
+     not. On its side the dock is down the edge and is no floor at all. */
+  const makeRoom = (el) => {
+    const vv = window.visualViewport;
+    let floor = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const dock = document.querySelector('.dock')?.getBoundingClientRect();
+    if (dock && dock.width > dock.height) floor = Math.min(floor, dock.top);
+    const short = shortBelow(el.getBoundingClientRect().bottom, floor);
+    if (short > 0) window.scrollBy({ top: short, behavior: 'smooth' });
+  };
+  /* Two things as a box takes focus. The key says what it does — "Next"
+     rather than a bent arrow that promises a new line — and it is set
+     here because this is when the keyboard reads it. And a Combo is given
+     its room. */
+  const hintNext = (e) => {
+    if (e.target.tagName !== 'INPUT') return;
+    e.target.enterKeyHint = 'next';
+    if (e.target.closest('.combo')) makeRoom(e.target);
+  };
+  /* And again once the keyboard has finished arriving, which is the
+     moment the room actually goes: at the tap there was still a whole
+     screen under the box. */
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!tablet || !vv) return undefined;
+    const settled = () => {
+      const el = document.activeElement;
+      if (el && sectionCard.current?.contains(el) && el.closest('.combo')) makeRoom(el);
+    };
+    vv.addEventListener('resize', settled);
+    return () => vv.removeEventListener('resize', settled);
+  }, [tablet]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!!id);
   // Where to go once the discard is confirmed, or false when not asking.
@@ -1122,7 +1207,7 @@ export default function StyleEditor() {
   return (
     <>
       {/* ---------- Header ---------- */}
-      <header className="band">
+      <header className="band ed-band">
         <div className="band-row">
           <Wordmark />
           {/* No Matrix link here any more — 7 Dec 2026. The band link and
@@ -1163,10 +1248,16 @@ export default function StyleEditor() {
               drafts out. A draft stays a draft, an active style stays
               active, and nothing about a garment changes because somebody
               pressed Save. */}
-          <button type="button" className="btn-ghost" disabled={saving || loading}
-            onClick={() => save(form.status === 'draft')}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
+          {/* In Tablet View Save is in the dock, under the thumb, and
+              there is still one of it. Discard stays up here on purpose:
+              the button that throws the work away should not be the
+              neighbour of the one that keeps it. */}
+          {!tablet && (
+            <button type="button" className="btn-ghost" disabled={saving || loading}
+              onClick={() => save(form.status === 'draft')}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+          )}
           <button type="button" className="btn btn-dark" disabled={saving}
             onClick={discard}>
             Discard
@@ -1939,6 +2030,11 @@ export default function StyleEditor() {
 
               {/* ---------- Right: section picker, and the costing input ---------- */}
               <div className="editor-side">
+              {/* The tiles are the desk's way of choosing a section. In
+                  Tablet View the dock does it, from the edge of the
+                  screen, and two lists of the same nine would be two
+                  places to look. */}
+              {!tablet && (
               <section className="card card-pad">
                 <h2 className="card-title">Select Section</h2>
                 <div className="tiles" style={{ marginTop: 16 }} role="tablist" aria-label="Style sections">
@@ -1953,6 +2049,7 @@ export default function StyleEditor() {
                   ))}
                 </div>
               </section>
+              )}
               {/* The few figures the cost is built from, under the tiles:
                   typed here, the breakdown in the Costing section follows. */}
               {costingCard && (
@@ -1965,7 +2062,9 @@ export default function StyleEditor() {
             </div>
 
             {/* ---------- Bottom: dynamic editor ---------- */}
-            <section className="card card-pad section-card">
+            <section className="card card-pad section-card" ref={sectionCard}
+              onKeyDown={tablet ? nextBox : undefined}
+              onFocus={tablet ? hintNext : undefined}>
               {/* The BOM section opens with its own BOM | Blueprint tabs,
                   which are title-styled — a second "BOM" heading above them
                   said the same thing twice. */}
@@ -2007,6 +2106,38 @@ export default function StyleEditor() {
           </div>
         )}
       </main>
+
+      {/* ---------- Tablet View: the dock ----------
+          The sections and Save, fixed to the edge of the screen: along
+          the bottom when the tablet is held upright, down the left side
+          when it is on its side — the long edge either way, so the short
+          one keeps its height for the figures (styles.css).
+
+          The same nine in the same order as the tiles, which already
+          begin with the four the data entry account works in. Save is
+          last, and filled in only while there is something to save: a
+          button that looks the same before and after is a button pressed
+          twice to be sure. */}
+      {tablet && !loading && (
+        <nav className="dock" aria-label="Sections and save">
+          <div className="dock-tabs" role="tablist" aria-label="Style sections">
+            {SECTIONS.map(({ key, label, icon: Icon }) => (
+              <button key={key} type="button" role="tab"
+                aria-selected={section === key}
+                className={`dock-tab${section === key ? ' on' : ''}`}
+                onClick={() => openSection(key)}>
+                <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className={`dock-save${dirty ? ' is-due' : ''}`}
+            disabled={saving}
+            onClick={() => save(form.status === 'draft')}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </nav>
+      )}
 
       <ConfirmDialog
         open={!!confirmDiscard}

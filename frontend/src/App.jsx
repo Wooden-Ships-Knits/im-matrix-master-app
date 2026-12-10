@@ -6,6 +6,7 @@ import { readSession, canWrite, SESSION_EXPIRED } from './session.js';
 import DevBanner from './components/DevBanner.jsx';
 import UndoKeys from './components/UndoKeys.jsx';
 import { useSeason, applySeasonTheme } from './season.js';
+import { useView, applyView } from './view.js';
 
 /**
  * Each page is its own chunk, fetched on first visit and then held for ever
@@ -105,6 +106,12 @@ export default function App() {
   // which is a flash of the wrong season on every page load.
   const season = useSeason();
   useLayoutEffect(() => { applySeasonTheme(season); }, [season]);
+  // And the cut: Windows View or Tablet View (view.js). On <html> for the
+  // same reason the season is, and in a layout effect for the same reason —
+  // a tablet that paints one frame of the desk layout has already jumped
+  // by the time it can be read.
+  const view = useView();
+  useLayoutEffect(() => { applyView(view); }, [view]);
 
   // The token can die while the tab is open — it is good for twelve hours and
   // nobody closes a tab. api.js clears it and fires this; without it the page
