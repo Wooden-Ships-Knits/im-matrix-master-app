@@ -3,6 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CirclePlus, ClipboardList, TextSearch, Shirt, Printer, ListChecks, ZoomIn, ZoomOut, SwatchBook } from 'lucide-react';
 import { Field } from '../components/ui.jsx';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
+// ⌘Z. A marker put on a garment by accident is one keystroke back.
+import { record } from '../undo.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import { readSeason, writeSeason, useSeason } from '../season.js';
@@ -574,9 +577,20 @@ export default function Design() {
 
   // The sheet draws from what it was given, so the saved arrangement has to
   // land back in `rows` or the markers would snap back on the next render.
-  const setMarks = useCallback((style, marks) => {
+  const setMarks = useCallback((style, marks, track = true) => {
+    const was = style.design_marks;
     setRows((prev) => (prev || []).map(
       (r) => (r.id === style.id ? { ...r, design_marks: marks } : r)));
+    // The whole set, not the one marker that changed: the sheet writes the
+    // set, so putting the set back is the one call that undoes it.
+    if (track) {
+      record(`the marks on ${style.name}`,
+        () => setMarks({ id: style.id, name: style.name, design_marks: marks },
+          was, false),
+        null, null,
+        () => setMarks({ id: style.id, name: style.name, design_marks: was },
+          marks, false));
+    }
     return api.setDesignMarks(style.id, marks).catch((err) => {
       // Handed back so the sheet can restore what it had. Nothing else on
       // the page changes, so there is nothing else to undo.
@@ -606,6 +620,7 @@ export default function Design() {
           <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <SeasonTag />
+          <BandRight />
         </div>
       </header>
 

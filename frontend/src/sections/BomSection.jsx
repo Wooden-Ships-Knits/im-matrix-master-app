@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link2, Unlink, X } from 'lucide-react';
-import { Field, NumberInput, Combo, CheckBox } from '../components/ui.jsx';
+import { ask, Field, NumberInput, Combo, CheckBox } from '../components/ui.jsx';
 import { channelOf, channelParts, effectiveChannel,
          styleAllows } from '../channel.js';
+import { SY_STOPPED_LABEL, stoppedForSy } from '../systop.js';
 import Blueprint, { PARTS, PART_LABEL } from './Blueprint.jsx';
 
 const emptyLine = () => ({ yarn: '', percent: '', ends: '', note: '' });
@@ -192,6 +193,16 @@ export default function BomSection({ form, update, meta,
         // to go. See effectiveChannel.
         const sell = channelParts(
           effectiveChannel(cw.whs_channel, channelOf(form.sell_sy, form.sell_000)));
+        // The pen on the Matrix card, where blue is "discontinued for SY"
+        // and red is "held for SY". Either one means this colour is not to
+        // be sold there, so its SY box is drawn off and shut.
+        //
+        // DRAWN off, not written off: `sell` above is still the stored
+        // channel and is what the boxes do their arithmetic on, so
+        // releasing the hold brings the colour back exactly as it was. It
+        // is also how the server reads it — SY-AV drops the colour on the
+        // mark, and leaves whs_channel alone.
+        const stopped = stoppedForSy(cw.mark) ? cw.mark : '';
         // Which colour of an earlier season this colour is, newest first.
         // Keyed by the name as stored, so a colour renamed in the box above
         // and not yet saved reads as new until the save lands — which is
@@ -203,7 +214,13 @@ export default function BomSection({ form, update, meta,
             {/* Numbered from one. The first said "Colorways", plural, as
                 if it headed the lot of them rather than naming the first,
                 and the cards below it then started at 2. */}
-            <Field label={`Colorway ${i + 1}`}>
+            {/* A colour with no name cannot be matched to anything — the
+                Matrix, the photo routes and save_style all key on it — so
+                an empty one is a gap rather than a blank. */}
+            <Field label={`Colorway ${i + 1}`}
+              wanted={ask(cw.name, 'Every screen matches this colour by its'
+                + ' name, so a colour without one is a colour nothing can'
+                + ' find')}>
               {/* Upper-cased on the way in: the colourway name is the
                   key the Matrix, the photo routes and save_style all
                   match a colour on. */}
@@ -314,6 +331,7 @@ export default function BomSection({ form, update, meta,
               </span>
             )}
 
+
             {/* This colour's own channel. A garment sold on both can still
                 have one colour that only ever goes to wholesale, which is
                 what the pink pens on the Matrix card mean — and until now
@@ -325,6 +343,24 @@ export default function BomSection({ form, update, meta,
                 narrowed afterwards reads as the contradiction it is rather
                 than quietly losing what it said. */}
             <div className="cw-chan">
+              {/* Said in words as well as in the shut box, and in the pen's
+                  own colour, so the lock beside it is explained where it
+                  happens rather than on a hover somebody has to find.
+
+                  Inside this group rather than out on the head row with
+                  Rep Sample: out there it took the room the Warehouse
+                  boxes stand in and wrapped them onto a line of their own,
+                  on the one kind of row that most wants reading in one
+                  glance. The pen is set on the Matrix card — this is a
+                  note, not a second place to set it. */}
+              {stopped && (
+                <span className={`cw-pen is-${stopped}`}
+                  title={'Marked on the Matrix card, which takes this colour'
+                    + ' off SY — the SY-AV sheet drops it too. Change the pen'
+                    + ' there to put it back.'}>
+                  {SY_STOPPED_LABEL[stopped]}
+                </span>
+              )}
               <span className="cw-chan-label">Warehouse</span>
               {[['sy', 'SY', sell.sy], ['whs', '000', sell.whs]]
                 .map(([key, text, on]) => {
@@ -336,19 +372,27 @@ export default function BomSection({ form, update, meta,
                   // that springs straight back.
                   const settled = allowed && !!sell.sy !== !!sell.whs
                     && !!form.sell_sy !== !!form.sell_000;
+                  // The pen only ever speaks about SY. A colour held or
+                  // discontinued there still sells on 000, which is the
+                  // whole reason the two are separate boxes.
+                  const penShut = key === 'sy' && !!stopped;
                   return (
                     <CheckBox
                       key={key}
                       label={text}
                       tone={key}
-                      checked={on}
-                      disabled={!allowed || settled}
-                      title={allowed
-                        ? (settled
-                          ? `This style sells through ${text} only, so every`
-                            + ' colour of it does'
-                          : undefined)
-                        : `This style does not sell through ${text}`}
+                      checked={on && !penShut}
+                      disabled={!allowed || settled || penShut}
+                      title={penShut
+                        ? `${SY_STOPPED_LABEL[stopped]} on the Matrix card,`
+                          + ' so it is not sold there. Change the pen to put'
+                          + ' it back.'
+                        : (allowed
+                          ? (settled
+                            ? `This style sells through ${text} only, so every`
+                              + ' colour of it does'
+                            : undefined)
+                          : `This style does not sell through ${text}`)}
                       onChange={(v) => setColorway(i, {
                         whs_channel: key === 'sy'
                           ? channelOf(v, sell.whs) : channelOf(sell.sy, v),
@@ -414,8 +458,12 @@ export default function BomSection({ form, update, meta,
                   ))}
               </select>
             </Field> */}
+            {/* Only drawn on a colour that WAS substituted, so there is
+                always something to say here. */}
             {cw.sub_to && (
-              <Field label="Reason">
+              <Field label="Reason"
+                wanted={ask(cw.sub_reason, 'This colour was substituted, and'
+                  + ' the sales history keeps the reason')}>
                 <input className="input" value={cw.sub_reason || ''}
                   placeholder="e.g. yarn volume short"
                   onChange={(e) => setColorway(i, { sub_reason: e.target.value })} />

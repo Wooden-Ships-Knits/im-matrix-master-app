@@ -79,9 +79,36 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Yes, conti
 
 /* ---------------- Field wrappers ---------------- */
 
-export function Field({ label, hint, aside, className = '', children }) {
+/**
+ * `wanted` paints the box yellow: this field is empty and something on
+ * screen has made it matter — a style that sells on SY with no SY
+ * collection, a Different SY name ticked with no name under it.
+ *
+ * The same yellow the eight sections use, and for the same reason: the
+ * thing that wants an answer is the BOX, not the question above it. Pass
+ * a string and it is the title, so hovering says WHY this one is asking
+ * rather than leaving somebody to work it out.
+ *
+ * Only where the answer is genuinely wanted. Every field in this editor is
+ * empty on most styles — finishing on all 1,675, the gauge on 1,674 — and
+ * a card painted yellow in eight places says nothing at all.
+ */
+/**
+ * `wanted` for an ordinary field: empty hands back the REASON, filled
+ * hands back false.
+ *
+ * One function because every section asks the same question of a
+ * different key, and six copies of `value === '' || value == null` is six
+ * chances to disagree about what empty means. 0 is a value, not a blank —
+ * a box weighing 0 kg has been answered.
+ */
+export const ask = (value, why) => (value === '' || value == null ? why : false);
+
+export function Field({ label, hint, aside, wanted = false, className = '', children }) {
   return (
-    <div className={`field${className ? ` ${className}` : ''}`}>
+    <div
+      className={`field${wanted ? ' is-wanted' : ''}${className ? ` ${className}` : ''}`}
+      title={typeof wanted === 'string' ? wanted : undefined}>
       {/* `aside` rides on the label's line — a switch that belongs to
           this field and nothing else. Beside the <label>, never inside
           it: a label nested in a label is a click target that fights
@@ -108,7 +135,14 @@ export function TextInput({ value, onChange, ...rest }) {
   );
 }
 
-export function NumberInput({ value, onChange, decimals, ...rest }) {
+/**
+ * `wanted` here is the Field's, on a box that has no Field around it — the
+ * Index Matrix measures a garment in a table, and a <td> is not a field.
+ * Same class, same colour, same meaning: this one is empty and somebody is
+ * waiting for it.
+ */
+export function NumberInput({ value, onChange, decimals, wanted = false,
+  className = '', ...rest }) {
   const [editing, setEditing] = useState(false);
 
   // `decimals` rounds what is shown, never what is stored. A yarn percentage
@@ -121,8 +155,10 @@ export function NumberInput({ value, onChange, decimals, ...rest }) {
   const shown = round ? roundFixed(value, decimals) : (value ?? '');
 
   return (
-    <input className="input" type="number" inputMode="decimal" step="any"
+    <input type="number" inputMode="decimal" step="any"
+      title={typeof wanted === 'string' ? wanted : undefined}
       {...rest}
+      className={`input${wanted ? ' is-wanted' : ''}${className ? ` ${className}` : ''}`}
       value={shown}
       onFocus={() => setEditing(true)}
       onBlur={() => setEditing(false)}

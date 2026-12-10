@@ -407,30 +407,46 @@ export const byZone = (style) => {
 export const COLORWAY_MARKS = ['red', 'purple', 'magenta', 'blue'];
 
 /**
- * Which pens a band offers, in the order a click walks through them.
+ * The pens a colour can be given by hand, in the order a click walks
+ * through them.
  *
- * These three are the pens that say one particular thing about one colour —
- * hold for SY, year round, discontinued for SY — and nothing in the data
- * answers any of them, so they are applied by hand. Red and blue are about
- * SY, which is the band under the red rule; purple sits between the rules.
+ * TWO, and both say the same KIND of thing: this colour is not to be sold
+ * on SY. Red holds it, blue discontinues it, and either takes the colour
+ * off the SY-AV sheet — see systop.js, and repo.py, which is what actually
+ * drops it. The mark stays on the Master card, which is the point: the
+ * sheet of what is for sale stops showing it, and the sheet the team works
+ * on says why.
  *
- * MAGENTA CAME OUT OF THIS on 2 Dec 2026. It means "new colour, 000 only",
- * which is two facts the data now holds — so it is read off the channel in
- * penOf below rather than chosen. Offering it by hand as well would be a
- * second source for one fact, and the two would disagree within a week. It
- * stays in COLORWAY_MARKS because the server still accepts a row carrying
- * it; no row does (every one of the 4,601 colourways has no hand pen).
+ * In EVERY band, since 9 Dec 2026. They used to depend on the band — red
+ * and blue below the red rule, purple between the rules — which left the
+ * middle band unable to say "do not sell this on SY" at all, about colours
+ * that sell on SY like any other.
  *
- * The base underneath is not in here either: green/black and the 000 pair
- * are read off the data — see penOf.
+ * TWO PENS HAVE COME OUT OF THIS, and for the same reason both times: a
+ * fact the data already holds must not also be a thing somebody paints on.
+ *
+ *   MAGENTA, 2 Dec 2026 — "new colour, 000 only" is two facts the data
+ *   holds, so penOf reads it off the channel.
+ *   PURPLE, 9 Dec 2026 — "year round colour" follows from the rollover
+ *   rule, so it is not painted by hand either.
+ *
+ * Both stay in COLORWAY_MARKS because the server still accepts a row
+ * carrying them, and a mark already written is still drawn where its band
+ * allows it. One row in the whole book carries a hand pen at all, and it
+ * is blue.
+ *
+ * The base underneath is not in here: green/black and the 000 pair are
+ * read off the data — see penOf.
  */
+export const HAND_PENS = ['red', 'blue'];
+
 export const ZONE_PENS = {
-  sample: ['red', 'purple', 'blue'],
-  main: ['purple'],
-  extra: ['red', 'blue'],
+  sample: HAND_PENS,
+  main: HAND_PENS,
+  extra: HAND_PENS,
 };
 
-export const pensFor = (zone) => ZONE_PENS[zone] || COLORWAY_MARKS;
+export const pensFor = (zone) => ZONE_PENS[zone] || HAND_PENS;
 
 /**
  * The pen a colourway's name is written in — TWO FACTS CROSSED.
@@ -579,6 +595,12 @@ function SheetCard({
   // gauge and the ply — so the print toolbar turns them off. The checklist
   // above them switches off by being handed an empty `steps`.
   details = true,
+  // The note strip under the photo. Always drawn, blank when there is
+  // nothing to say, so the names line up across a row — which is exactly
+  // why it wants a switch: on a sheet where six styles in two hundred
+  // carry a note, the other hundred and ninety-four are paying a line of
+  // card height for an empty band.
+  notes = true,
   // Which of those rows, when the block is on. null is all of them; a
   // comma-joined list of ATTRIBUTES keys is exactly those, drawn in the
   // sheet's own order rather than the order they were ticked.
@@ -1118,6 +1140,7 @@ function SheetCard({
           Always rendered, blank when there is nothing to say, so a card with
           a note and one without keep their names on the same line. The empty
           one shows no yellow — it holds the space and nothing else. */}
+      {notes && (
       <div className={`sheet-note${s.notes ? '' : ' empty'}`
         + `${longNote ? ' is-long' : ''}`}>
         {longNote ? (
@@ -1133,6 +1156,7 @@ function SheetCard({
           </>
         ) : (s.notes || '')}
       </div>
+      )}
 
       {/* The whole note, beside the card — the same place the editor's
           own note panel opens, and for the same reason: there is no

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, CirclePlus, Download, Printer, Send, Check, Undo2, Trash2, Ruler, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
 import {
   Field, TextInput, DateRange, ConfirmDialog, useToast,
 } from '../components/ui.jsx';
@@ -363,6 +364,7 @@ export default function Report() {
             ))}
             <span className="card-title tab on">Sales Historical</span>
           </div>
+          <BandRight />
         </div>
 
         {/* The second line. Narrowing the figures to the garments the

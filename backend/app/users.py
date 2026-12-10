@@ -89,6 +89,35 @@ def upsert(username: str, password: str, role: str) -> None:
                 (name, hash_password(password), role))
 
 
+# The shortest password the app will take. A floor, not a policy: the
+# accounts this was built for are shorter than any real rule would allow and
+# they are the ones the team already knows, so the floor is where
+# scripts/seed_users.py put it. Raise both together.
+MIN_PASSWORD = 6
+
+
+def set_password(username: str, password: str) -> bool:
+    """Set an existing account's password. False if there is no account.
+
+    The role is not touched: this is somebody changing their own password,
+    not an administrator changing what they may do. Inactive accounts are
+    left alone — an account that has been turned off is not one somebody
+    should be able to type their way back into.
+    """
+    name = (username or "").strip().lower()
+    if not name:
+        return False
+    if len(password or "") < MIN_PASSWORD:
+        raise ValueError(f"Use at least {MIN_PASSWORD} characters")
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE users SET password_hash = %s"
+                " WHERE username = %s AND active",
+                (hash_password(password), name))
+            return cur.rowcount == 1
+
+
 def listing() -> list[dict]:
     """Every account and its role. Never the hash."""
     with pool.connection() as conn:

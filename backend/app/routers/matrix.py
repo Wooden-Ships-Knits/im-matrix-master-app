@@ -5,9 +5,9 @@ under each photo, and the order the cards sit in. Both are edited across a
 whole collection at once, which is why they are here rather than on the
 per-style routes.
 """
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
-from .. import repo
+from .. import auth, repo
 
 router = APIRouter(prefix="/api/matrix", tags=["matrix"])
 
@@ -41,7 +41,8 @@ def read_mark_notes(season: str | None = Query(None)):
 
 
 @router.put("/mark-notes")
-def write_mark_note(payload: dict = Body(...)):
+def write_mark_note(payload: dict = Body(...),
+                    who: dict = Depends(auth.require_matrix_writer)):
     """Write one mark's meaning. Gives back the season's whole set."""
     try:
         return repo.set_mark_note(
@@ -87,7 +88,8 @@ def rows(
 
 
 @router.patch("/{style_id}")
-def update(style_id: int, payload: dict = Body(...)):
+def update(style_id: int, payload: dict = Body(...),
+           who: dict = Depends(auth.require_matrix_writer)):
     """Write one or more attributes. Absent keys are left alone."""
     try:
         return repo.update_matrix_fields(style_id, payload or {})
@@ -107,7 +109,8 @@ def design(
 
 
 @router.put("/design/{style_id}/marks")
-def design_marks(style_id: int, payload: dict = Body(...)):
+def design_marks(style_id: int, payload: dict = Body(...),
+                 who: dict = Depends(auth.require_matrix_writer)):
     """Place this style's slot markers on its photo. The whole map at once."""
     try:
         return repo.set_design_marks(style_id, payload.get("marks") or {})
@@ -137,7 +140,8 @@ def colorway_highlights():
 
 
 @router.post("/{style_id}/colorway", status_code=201)
-def add_colorway(style_id: int, payload: dict = Body(...)):
+def add_colorway(style_id: int, payload: dict = Body(...),
+                 who: dict = Depends(auth.require_matrix_writer)):
     """Add a colourway to this style, at the end of its list."""
     try:
         return repo.add_colorway(style_id, payload.get("color"),
@@ -147,7 +151,8 @@ def add_colorway(style_id: int, payload: dict = Body(...)):
 
 
 @router.post("/{style_id}/colorways/arrange")
-def arrange_colorways(style_id: int, payload: dict = Body(...)):
+def arrange_colorways(style_id: int, payload: dict = Body(...),
+                      who: dict = Depends(auth.require_matrix_writer)):
     """Place this style's colourways: band and order, the whole list at once.
 
     Comes back with `channels`: the colours that crossed the red rule and
@@ -169,7 +174,8 @@ def colorway_zones():
 
 
 @router.patch("/{style_id}/colorway")
-def colorway(style_id: int, payload: dict = Body(...)):
+def colorway(style_id: int, payload: dict = Body(...),
+             who: dict = Depends(auth.require_matrix_writer)):
     """Set or clear one thing about a colourway.
 
     The pen on the name, the background behind it, the name itself and
@@ -196,7 +202,8 @@ def colorway(style_id: int, payload: dict = Body(...)):
 
 
 @router.delete("/{style_id}/colorway")
-def remove_colorway(style_id: int, color: str = Query(...)):
+def remove_colorway(style_id: int, color: str = Query(...),
+                    who: dict = Depends(auth.require_matrix_writer)):
     """Remove a colourway from this style.
 
     The name travels as a query parameter rather than a body: a DELETE with a
@@ -209,7 +216,8 @@ def remove_colorway(style_id: int, color: str = Query(...)):
 
 
 @router.post("/order")
-def order(payload: dict = Body(...)):
+def order(payload: dict = Body(...),
+          who: dict = Depends(auth.require_matrix_writer)):
     """Place a collection's styles, first to last.
 
     The whole block is sent, not a move, so the server never has to work out
@@ -227,7 +235,8 @@ def order(payload: dict = Body(...)):
 
 
 @router.post("/av-order")
-def av_order(payload: dict = Body(...)):
+def av_order(payload: dict = Body(...),
+             who: dict = Depends(auth.require_matrix_writer)):
     """Place one availability sheet's styles, first to last.
 
     Its own endpoint rather than a `sheet` argument on /order, because the

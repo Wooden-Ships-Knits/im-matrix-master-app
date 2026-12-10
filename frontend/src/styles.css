@@ -746,13 +746,13 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
    One card held both with nothing between them, so the colour picker at
    the top of the left column read as the heading of everything to the
    right of it. */
-.style-panel > :first-child {
+.style-ident {
   border-right: 1px solid var(--border); padding-right: 22px;
 }
 @media (max-width: 680px) {
   .style-panel { grid-template-columns: 1fr; }
   /* Stacked, the rule would run along the wrong edge. */
-  .style-panel > :first-child { border-right: 0; padding-right: 0; }
+  .style-ident { border-right: 0; padding-right: 0; }
 }
 
 .style-photo {
@@ -4485,6 +4485,11 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.17);
   padding: 8px; font-weight: 400; letter-spacing: 0;
   text-align: left; text-transform: none; font-size: 0.82rem;
+  /* Its own colour, not the header it hangs from. The panel is drawn in a
+     fixed layer but it is still a child of the <th>, and the sheet view’s
+     header is white on deep green — which left every value in the list
+     white on white, legible only by its tick. */
+  color: var(--text);
 }
 
 /* What the bar is matching this column on, when ticks cannot draw it:
@@ -4666,6 +4671,73 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   opacity: 0.6;
   white-space: nowrap;
 }
+
+/* ---- held, or discontinued, for SY ----
+   The same note as Rep Sample above, in the pen the colour is written in on
+   the Matrix card. It carries its own colour rather than the muted grey
+   because the pen IS the fact: a reader who knows the card knows what a
+   blue name means before reading the words, and the shut SY box beside it
+   is then explained rather than mysterious.
+
+   Full strength, not `.cw-rep`'s 0.6: this one says a colour is not being
+   sold, which is the opposite of a footnote. */
+/* Sized like the Rep Sample note beside it, but not faded and not grey:
+   this one says a colour is not being sold, which is the opposite of a
+   footnote, and the pen IS the fact — a reader who knows the card knows
+   what a blue name means before reading the words. */
+/* ---- the content cell, and whether anybody has checked it ----
+   The same four views as the sections (session.js, cellState) on a cell
+   that is not in a section: yellow means it is your turn, grey means
+   checked, plain means it is not being asked of you. Drawn on the strip
+   cell itself rather than through Field, because the strip is one line of
+   six cells and a field wrapper round one of them would break the row.
+
+   The yellow is the app's one yellow — see "a box that is empty and
+   matters". It is repeated here rather than added to that selector list
+   because this is a <span>, not an .input, and lumping them together
+   would mean one rule that paints both a box and a chip. */
+.strip-mark.is-wanted,
+.strip-mark.is-wanted .input {
+  background: #FFFF00; border-color: #E0C200;
+}
+.strip-mark.is-confirmed { background: var(--inset); border-color: var(--border-strong); }
+/* Entered, and not this person's to check. Plain: nothing is being asked. */
+.strip-mark.is-entered,
+.strip-mark.is-empty { background: transparent; }
+
+/* The checker's yes, beside the cell. A glyph and nothing else: the strip
+   is one line and a word on it would push the code onto two. */
+.strip-confirm {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; flex: 0 0 auto;
+  margin-left: -2px; padding: 0;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.strip-confirm:hover { border-color: var(--border-strong); color: var(--text); }
+.strip-confirm.is-on,
+.strip-confirm.is-done {
+  background: var(--ok, #157347); border-color: var(--ok, #157347); color: #FFF;
+}
+/* Not a button for anybody but a checker, so it does not offer a cursor. */
+.strip-confirm.is-done { cursor: default; }
+
+/* The style panel's form, when the account looking at it does not own the
+   panel. A <fieldset> carries the browser's own margin, padding and border
+   and would redraw the column it replaces; it is here for `disabled`, not
+   for anything it looks like. Laid out exactly as the <div> it took over
+   from. */
+.style-form {
+  border: 0; margin: 0; padding: 0; min-width: 0;
+  display: flex; flex-direction: column; gap: 16px;
+}
+
+.cw-pen {
+  font-size: 0.74rem; font-weight: 700; letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.cw-pen.is-blue { color: var(--pen-blue); }
+.cw-pen.is-red  { color: var(--pen-red); }
 
 /* Shut, not merely dimmed: a colour cannot sell somewhere the garment does
    not, so the box refuses the click as well as looking like it would. The
@@ -5266,7 +5338,10 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 }
 
 /* It is a working board, not the sheet. The sheets are what print. */
-@media print { .pg { display: none; } }
+/* The scratch board is not part of anybody else’s printed sheet. On its
+   own page it is the thing being printed — see .pg.is-page and the rules
+   at the foot of this file. */
+@media print { .pg:not(.is-page) { display: none; } }
 /* ================= Release Plan (pages/ReleasePlan.jsx) ================= */
 .rp-source { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
 .rp-sheet { flex: 1 1 320px; min-width: 0; }
@@ -5768,6 +5843,16 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
   }
   .editor-layout > .editor-grid { display: contents; }
   .editor-layout > .section-card { margin-top: 0; }
+  /* Folded, the first of the three columns is a 49px line, and a 1100px
+     column of nothing beside the section is the opposite of what folding
+     is for. The strip takes the full width and the other two share it. */
+  .editor-layout.is-shut {
+    grid-template-columns: minmax(580px, 0.5fr) minmax(0, 1fr);
+  }
+  /* .editor-grid stays dissolved, so the three cards are the grid’s own
+     children: the strip spans the row, and the tiles and the section take
+     a column each under it. */
+  .editor-layout.is-shut .style-panel { grid-column: 1 / -1; }
 }
 .ci-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ci-state {
@@ -5857,31 +5942,36 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
 
 /* The SKU parts are Novi's. Shut until there are accounts that can tell
    Novi from anybody else — shown, because the code is worth reading on
-   every style, but not typeable. Quieter than a live field so the block
-   does not look like something waiting to be filled in.
+   every style. `is-locked` until 9 Dec 2026, when three of the six cells
+   got owners — content to the data entry account, gauge to the operator,
+   the style number to the checker — and a class called is-locked on a
+   block somebody can type in became a lie. It is named for the drawing
+   now, which is what the rules under it were always about.
 
-   And small. A locked field needs no room to be clicked into or typed
-   in: at the full 44px of a form box, six segments and their captions
-   took the top fifth of the panel to say ten characters. Everything is
-   on the same scale as the dark CAT and SEASON chips, which were always
-   read rather than filled in. */
-.sku-block.is-locked .input,
-.sku-block.is-locked .combo input {
+   Small, whoever may type. At the full 44px of a form box, six segments
+   and their captions took the top fifth of the panel to say ten
+   characters. Everything is on the same scale as the dark CAT and SEASON
+   chips, which are read rather than filled in.
+
+   The grey is on :disabled alone. On every input it also greyed the cells
+   this account OWNS, which is the one thing the block had to stop doing. */
+.sku-block.is-code .input:disabled,
+.sku-block.is-code .combo input:disabled {
   background: var(--inset); color: var(--muted); cursor: not-allowed;
 }
-.sku-block.is-locked .group-label { margin-bottom: 5px; }
+.sku-block.is-code .group-label { margin-bottom: 5px; }
 /* One row, at every width. A live block wraps because six form fields
    cannot be squeezed; six chips can, so they share the row out between
    them and shrink together rather than one of them dropping below the
    others. Style # on a line of its own read as a second question. */
-.sku-block.is-locked .sku-parts { gap: 4px; padding: 6px; flex-wrap: nowrap; }
-.sku-block.is-locked .sku-part,
-.sku-block.is-locked .sku-part.wide,
-.sku-block.is-locked .sku-part:not(.fixed):not(.wide) {
+.sku-block.is-code .sku-parts { gap: 4px; padding: 6px; flex-wrap: nowrap; }
+.sku-block.is-code .sku-part,
+.sku-block.is-code .sku-part.wide,
+.sku-block.is-code .sku-part:not(.fixed):not(.wide) {
   flex: 1 1 0; width: auto; min-width: 0; gap: 3px;
 }
-.sku-block.is-locked .sku-val,
-.sku-block.is-locked .input {
+.sku-block.is-code .sku-val,
+.sku-block.is-code .input {
   height: 29px; min-height: 29px; min-width: 0; width: 100%;
   padding: 0 4px; font-size: 0.84rem;
 }
@@ -5889,10 +5979,21 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
    they are allowed to be narrower than the word and to sit tight. At
    this size they are read as a group — the order never changes — and
    the full word is on each chip's own tooltip. */
-.sku-block.is-locked .sku-cap {
+.sku-block.is-code .sku-cap {
   font-size: 0.54rem; letter-spacing: 0; min-width: 0;
   overflow: hidden; text-overflow: clip; white-space: nowrap;
 }
+/* The content cell's confirm, on the cell's own corner.
+   It sat in the caption first and cost CONTENT its first letter: the six
+   captions already spend every pixel this column has, and a 15px circle
+   on one of them is a letter off the word. Up here it overlaps a corner
+   of the chip, where there is nothing to lose. */
+.sku-block.is-code .sku-part { position: relative; }
+.sku-block.is-code .strip-confirm {
+  position: absolute; top: -5px; right: -4px; z-index: 1;
+  width: 15px; height: 15px; margin: 0;
+}
+.sku-block.is-code .strip-confirm svg { width: 9px; height: 9px; }
 
 /* The repeat and TBD flags, at the head of the editor's form column.
    The same two words the Matrix card carries, in the same colours, so
@@ -5958,8 +6059,13 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
    so the label and the hint carry it too — a yellow box with a black
    label reads as an error. */
 .field.marked { border-radius: var(--radius-sm); padding: 8px 10px; margin: -8px -10px; }
-.field.marked.is-wanted { background: #FFF6D8; }
-.field.marked.is-wanted .input { border-color: #E3C566; }
+/* 9 Dec 2026: inside the box, and bright.
+   It was a soft wash behind the whole field — label, hint and all — on the
+   reasoning that a yellow box under a black label reads as an error. Asked
+   for the other way round, and the other way round is better: the thing
+   that wants filling in is the BOX, and a tint behind the label coloured a
+   question rather than the answer. */
+.field.marked.is-wanted { background: transparent; }
 /* Entered, and not this person's to check. Plain: nothing is being asked. */
 .field.marked.is-entered,
 .field.marked.is-empty { background: transparent; }
@@ -6163,3 +6269,374 @@ select.band-input {
 }
 a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 .sheetview .badge-draft { margin-left: 8px; }
+
+/* ---- Playground: the running number, and printing the board ----
+   The number is the board's own order, 1..n. It sits on the picture, top
+   left, where the Matrix Master's number strip sits over its cards — the
+   same reading in the same place, so a board held up beside a sheet does
+   not need explaining. */
+.pg-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.pg-no {
+  display: block; padding: 3px 6px;
+  border-bottom: 1px solid var(--border, #e6e3dc);
+  background: var(--inset, #f4f3ef); color: var(--text, #1b1b1b);
+  text-align: center;
+  font-size: 0.74rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+@media print {
+  /* Everything that is a control rather than the arrangement. */
+  .band, .pg-head, .pg-shelf, .pg-grip, .pg-off { display: none !important; }
+  /* The season tint is the screen’s way of saying which season is open.
+     Paper does not need it and a sheet of it is a sheet of ink. */
+  body, .page, .pg.is-page { background: #fff; }
+  .pg, .pg-board { border: 0; box-shadow: none; margin: 0; padding: 0; }
+  .pg-card { break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }
+  /* The number is the reason the board is being printed at all, so it is
+     drawn rather than left to the browser's "do not print backgrounds". */
+  .pg-no {
+    background: #f1f1f1 !important; color: #000 !important;
+    border-bottom: 1px solid #ccc;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+}
+
+/* ---- Who is signed in, and the menu under the name ----
+   The name is the control and the way out is inside it: "who am I" became
+   the question the moment there were four accounts instead of one shared
+   password, and it is the first thing somebody asks when a screen will not
+   let them type. */
+/* Always the last thing in the bar, whatever the bar holds and whatever
+   order it was written in: the auto margin takes the free space, and the
+   order keeps a control added after it from pushing it inboard. Both are
+   needed — on the style editor the chip was written before the season
+   block and had something to its right to push against, which left it
+   adrift in the middle of the band. */
+/* The band’s right-hand corner: undo, redo, and who is signed in. One
+   element, because it is one place — two things pinned to the same corner
+   by two rules is two rules to keep in step. */
+.band-right {
+  position: relative; display: flex; align-items: center; gap: 16px;
+  margin-left: auto; order: 99;
+}
+.acct { position: relative; }
+/* In the band it is the CORNER, not the end of a row. The band wraps — the
+   editor’s is three lines at 1100px — and "last in the row" put it on
+   whichever line the wrap happened to leave it, which on the editor was a
+   line of its own with nothing else on it. Lifted out of the flow it is in
+   the same place on every screen at every width, and the first row keeps
+   room so nothing can run under it. */
+.band { position: relative; }
+.band .band-right { position: absolute; top: 10px; right: 20px; margin-left: 0; }
+.band .band-row:first-child { padding-right: 230px; }
+.acct-who { margin-left: 0; }
+.acct-name { letter-spacing: 0.1em; }
+.acct-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 60;
+  min-width: 250px; padding: 10px;
+  background: #fff; color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  text-align: left; text-transform: none; letter-spacing: 0;
+}
+.acct-role {
+  margin: 0 0 8px; padding: 0 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem; font-weight: 700; color: var(--muted);
+}
+.acct-item {
+  width: 100%; display: flex; align-items: center; gap: 9px;
+  padding: 8px 9px; border: 0; border-radius: 6px;
+  background: none; font: inherit; font-size: 0.85rem; color: var(--text);
+  cursor: pointer; text-align: left;
+}
+.acct-item:hover { background: var(--inset); }
+.acct-item.danger { color: #9b1c1c; }
+.acct-item.danger:hover { background: #fdeaea; }
+.acct-form { display: grid; gap: 4px; }
+.acct-label { font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+.acct-form .input { min-height: 32px; font-size: 0.85rem; }
+.acct-error { margin: 4px 0 0; font-size: 0.8rem; color: #9b1c1c; }
+.acct-done { margin: 0; padding: 4px; font-size: 0.85rem; }
+.acct-actions {
+  display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;
+}
+.acct-go { min-height: 32px; padding: 6px 14px; font-size: 0.82rem; }
+
+
+/* ---- The style card, folded ----
+   Eight sections of measurements are typed under this card, and the card is
+   most of a screen tall. Folded it is the one line that says which garment
+   you are on; the section below moves up into the room. */
+.style-panel { position: relative; }
+.style-fold {
+  position: absolute; top: 10px; right: 12px; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center;
+  /* 30x26 with a 16px chevron, and it read as a smudge: this is the one
+     control on the card that is only a picture, so it has to carry
+     itself. 40x34 with a 22px chevron is a comfortable target as well as
+     a legible arrow. */
+  width: 40px; height: 34px; padding: 0;
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  background: #fff; color: var(--text); cursor: pointer;
+}
+.style-fold:hover { background: var(--inset); border-color: var(--text); }
+.style-fold:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
+.style-panel.is-shut {
+  display: flex; align-items: center;
+  padding-top: 12px; padding-bottom: 12px;
+}
+.style-strip {
+  margin: 0; display: flex; align-items: baseline; gap: 12px;
+  /* Room for the button, which is in the corner either way. */
+  padding-right: 40px; min-width: 0;
+}
+.style-strip-season {
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em;
+  color: var(--muted); text-transform: uppercase;
+}
+.style-strip-name {
+  font-weight: 700; font-size: 0.98rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* The six cells, beside the name. The same order and the same meaning as
+   the block on the open card, drawn small enough to leave the strip one
+   line: a code read a character at a time, not a word. */
+.strip-sku { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+/* Sized to what goes in them. Left alone, an <input> is twenty characters
+   wide and the three typed cells were each wider than the chips beside
+   them put together — a box the size of its answer is also a label: one
+   letter, one digit, three digits. */
+.strip-cell {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; flex: 0 0 auto;
+}
+.strip-cell.wide { width: 62px; }
+.strip-cell .input, .strip-cell .combo, .strip-cell .combo .input {
+  width: 100%; min-width: 0;
+}
+/* The season's three: chips, as they are on the card — nothing to type in,
+   so nothing that looks like it takes typing. */
+.strip-cell.fixed, .strip-cell.is-read {
+  height: 28px; padding: 0 9px; border-radius: 6px;
+  background: #313D38; color: #fff;
+  font-weight: 700; font-size: 0.82rem;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
+}
+.strip-cell.is-read { background: var(--inset); color: var(--text); }
+.strip-cell .input {
+  height: 28px; min-height: 0; padding: 0 6px;
+  text-align: center; font-size: 0.84rem;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
+}
+.strip-cell .combo { width: 100%; }
+/* A code typed by hand beats the parts everywhere else, so it is said here
+   rather than left to contradict them quietly. */
+.strip-sku-typed {
+  padding: 0 8px; border: 1px dashed var(--border); border-radius: 6px;
+  font-size: 0.78rem; font-weight: 700; color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media print { .style-fold { display: none !important; } }
+
+/* Folded, the two columns become one line and one row of tiles: a 49px
+   strip beside a 480px card would have left the section exactly where it
+   was, which is the one thing folding was for. The tiles are the same
+   control, drawn small — nine of them fit a line, so the section starts
+   near the top of the screen instead of halfway down it. */
+.editor-layout.is-shut .editor-grid { grid-template-columns: 1fr; gap: 12px; }
+.editor-layout.is-shut .tiles {
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.editor-layout.is-shut .tile {
+  width: 108px; min-height: 0; padding: 9px 6px; gap: 5px;
+  font-size: 0.74rem;
+}
+.editor-layout.is-shut .tile svg { width: 20px; height: 20px; }
+
+/* ---- Salesforce Sync, in the style editor ----
+   The list of what would go, before anything can go. The screen is built
+   first on purpose: the team can argue about which variants belong in the
+   shop without an account that can write to it being wired up. */
+.sf-note {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin: 0 0 16px; padding: 10px 12px;
+  background: #FFF6D8; border: 1px solid #E3C566; border-radius: 8px;
+  font-size: 0.86rem; line-height: 1.45;
+}
+.sf-note svg { flex: 0 0 auto; margin-top: 2px; color: #8a6d13; }
+.sf-bar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.sf-go { margin-left: auto; min-height: 34px; padding: 7px 16px; }
+.sf-table { width: 100%; border-collapse: collapse; }
+.sf-table th {
+  text-align: left; padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em;
+  text-transform: uppercase; color: var(--muted);
+}
+.sf-table td {
+  padding: 7px 10px; border-bottom: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+.sf-table tr.is-left-out td { color: var(--muted); }
+.sf-tick { width: 34px; }
+.sf-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem; letter-spacing: 0.03em;
+}
+.sf-state { color: var(--muted); font-size: 0.8rem; }
+
+/* ---- Salesforce Sync, the page ---- */
+.sf-find { max-width: 240px; min-height: 34px; }
+/* The rows are Browse's cards, with a tick instead of a caret: the same
+   question asked for a different reason, so it reads the same way. */
+.acc-head.is-plain { cursor: default; background: none; }
+.sf-row.is-left-out { opacity: 0.55; }
+.sf-row .sf-state { margin-left: auto; }
+
+/* ---- a style, opened to its colours ---- */
+.sf-head { display: flex; align-items: center; gap: 10px; padding-left: 14px; }
+.sf-head .acc-head { flex: 1 1 auto; }
+.sf-variants { list-style: none; margin: 0; padding: 0 18px 12px 58px; }
+.sf-variant {
+  display: flex; align-items: center; gap: 12px;
+  padding: 7px 0; border-top: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+.sf-colour { font-weight: 600; }
+/* The rep sample. A button, because it is the one mark on this list that
+   decides something: its SKU goes to Salesforce with -S on the end.
+   Filled while it is going, outline while it is not — press Sample and the
+   whole run lights up at once. */
+.sf-rep {
+  padding: 2px 9px; border: 1px solid var(--border-strong); border-radius: 999px;
+  background: none; font: inherit;
+  font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted); cursor: pointer;
+}
+.sf-rep:hover:not(:disabled) { border-color: var(--text); color: var(--text); }
+.sf-rep:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
+.sf-rep.is-on {
+  background: var(--green-deep); border-color: var(--green-deep); color: #fff;
+}
+
+.sf-variant .sf-state { margin-left: auto; }
+.sf-none { margin: 0; padding: 4px 18px 12px 58px; color: var(--muted); font-size: 0.86rem; }
+
+/* A colour's own tick, under its style's. */
+.sf-variant .check { margin-right: 2px; }
+.sf-variant.is-left-out .sf-colour { color: var(--muted); text-decoration: line-through; }
+.sf-variant.is-left-out .sf-rep { opacity: 0.6; }
+
+/* ---- which channel it sells on, in colour ----
+   Red is SY, pink is 000, black is both — the app's own channel pair.
+   --chan-sy is used as it is: a fill elsewhere, but a colour that reads as
+   text at this size. --chan-000 is NOT: #ED70F8 is a fill behind black
+   text on the cards, and as small bold capitals on white it comes to about
+   2:1 — a word you hunt for rather than read. This is that pink darkened
+   until it carries itself.
+   Weight as well as colour, for the same reason the pens have both: a red
+   word among black ones is not a difference everybody can see. */
+.sf-chan {
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em;
+  text-transform: uppercase; white-space: nowrap;
+}
+.sf-chan.is-sy { color: var(--chan-sy); }
+.sf-chan.is-000 { color: #D81BC0; }
+.sf-chan.is-both { color: var(--text); }
+/* In the style row it sits where the eye already stops, before the state. */
+.sf-head .sf-chan { margin-left: 14px; }
+.sf-variant .sf-chan { margin-left: 4px; }
+
+/* Undo and redo, in the corner. A keystroke is only a way back for somebody
+   who knows it is there, and a button that greys out says the other half —
+   that there is nothing to take back — which no keystroke can.
+
+   Drawn as the band draws its other buttons: a pill, the same height as
+   the name beside it, the same hairline border. The first try was 32x30
+   with a 7px radius and it read as decoration — smaller than everything
+   around it, in a language nothing else on the band speaks. */
+.band-undo {
+  display: inline-flex; align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px;
+  overflow: hidden;
+}
+.band-undo-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 34px; padding: 0;
+  border: 0; background: transparent;
+  color: rgba(240, 243, 238, 0.82); cursor: pointer;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+}
+/* One rule between them, so the pair reads as one control with two ends. */
+.band-undo-btn + .band-undo-btn { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.2); }
+.band-undo-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13); color: #fff;
+}
+.band-undo-btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+/* Off, not hidden: "there is nothing to undo" is an answer, and a control
+   that comes and goes is one people stop looking for. */
+.band-undo-btn:disabled { opacity: 0.3; cursor: default; }
+
+/* The bars that are not the band are light, so the buttons are dark on
+   them — the same shape, in the ink of whatever they sit on. */
+.sheet-bar .band-undo, .mg-toolbar .band-undo, .sp-bar .band-undo {
+  border-color: var(--border);
+}
+.sheet-bar .band-undo-btn, .mg-toolbar .band-undo-btn, .sp-bar .band-undo-btn {
+  color: var(--muted);
+}
+.sheet-bar .band-undo-btn + .band-undo-btn,
+.mg-toolbar .band-undo-btn + .band-undo-btn,
+.sp-bar .band-undo-btn + .band-undo-btn {
+  box-shadow: inset 1px 0 0 var(--border);
+}
+.sheet-bar .band-undo-btn:hover:not(:disabled),
+.mg-toolbar .band-undo-btn:hover:not(:disabled),
+.sp-bar .band-undo-btn:hover:not(:disabled) {
+  background: var(--inset); color: var(--text);
+}
+
+@media print { .band-right { display: none !important; } }
+
+/* The rep sample mark on the editor’s variant list, beside the colour. */
+.sf-table .sf-rep { margin-left: 10px; vertical-align: middle; }
+
+/* ---- a box that is empty and matters ----
+   THE yellow, once. Three callers reach it and each keeps its own
+   selector, because they mark three different things: `.field.marked` is
+   a section figure nobody has checked, `.field.is-wanted` is a field the
+   screen is asking for, and `.input.is-wanted` is a lone box with no
+   field around it — the Index Matrix measures a garment in a table, and a
+   <td> is not a field. One declaration under them all, so the colour
+   cannot drift between the three.
+
+   Inside the box, not behind the label: a tint under a black label
+   colours the question instead of the answer and reads as an error.
+
+   The direct child in the second selector matters. `.field .input` reaches
+   into a nested field — the warehouse row holds a whole block of them —
+   and paints boxes nobody asked about. */
+.field.marked.is-wanted .input,
+.field.marked.is-wanted .combo .input,
+.field.is-wanted > .input,
+.field.is-wanted .combo .input,
+.input.is-wanted {
+  background: #FFFF00; border-color: #E0C200;
+}
+/* A box you cannot type in is not asking, so it keeps the app's grey. */
+.field.marked.is-wanted .input:disabled,
+.field.is-wanted > .input:disabled,
+.input.is-wanted:disabled { background: var(--inset); }
+
+/* The warehouse sum, when nobody has said. It is not a box to type in, so
+   the yellow goes on the word itself — the same colour saying the same
+   thing: this wants an answer. */
+.chan-readout.is-wanted {
+  background: #FFFF00; border-color: #E0C200; color: var(--text);
+}

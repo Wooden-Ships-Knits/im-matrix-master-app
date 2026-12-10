@@ -2,10 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw, TriangleAlert, ChevronDown, ImagePlus } from 'lucide-react';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import { useToast } from '../components/ui.jsx';
 import { useSeason } from '../season.js';
+// Keeping the plan is the operator's job, asked for on 10 Dec 2026.
+// Everybody reads it: the dates are what the rest of the work is timed
+// against. The API refuses the writes regardless
+// (auth.require_plan_writer); this is so nothing is offered that 403s.
+import { canEditPlan, readSession } from '../session.js';
 import ReleasePhotoUpload from '../sections/ReleasePhotoUpload.jsx';
 import ReleaseBoard from '../sections/ReleaseBoard.jsx';
 import DoublePhotos from '../sections/DoublePhotos.jsx';
@@ -31,6 +37,11 @@ const todayIso = () => new Date().toLocaleDateString('sv-SE');
  * its name: the sheet names styles, not colours
  * (docs/superpowers/specs/2026-12-03-release-plan-design.md, D1 and D6).
  */
+/* Read once for the module rather than per component. The token lives in
+   storage and the role on it cannot change while the page is open, and
+   three components would otherwise ask the same question three ways. */
+const mayKeepPlan = () => canEditPlan(readSession());
+
 export default function ReleasePlan() {
   const toast = useToast();
   const season = useSeason();
@@ -106,6 +117,7 @@ export default function ReleasePlan() {
         <div className="band-row">
           <Wordmark />
           <SeasonTag />
+          <BandRight />
         </div>
       </header>
 
@@ -143,15 +155,17 @@ export default function ReleasePlan() {
                   </li>
                 )}
               </ul>
-              <button type="button" className={`btn btn-ghost${uploading ? ' on' : ''}`}
-                aria-expanded={uploading} onClick={() => setUploading((v) => !v)}>
-                <ImagePlus size={15} /> Upload photo
-              </button>
-              <button type="button" className="btn btn-save" disabled={busy || !plan}
-                onClick={sync}>
-                <RefreshCw size={15} className={busy ? 'rp-spin' : undefined} />
-                {busy ? ' Syncing…' : ' Sync'}
-              </button>
+              {mayKeepPlan() && (<>
+                <button type="button" className={`btn btn-ghost${uploading ? ' on' : ''}`}
+                  aria-expanded={uploading} onClick={() => setUploading((v) => !v)}>
+                  <ImagePlus size={15} /> Upload photo
+                </button>
+                <button type="button" className="btn btn-save" disabled={busy || !plan}
+                  onClick={sync}>
+                  <RefreshCw size={15} className={busy ? 'rp-spin' : undefined} />
+                  {busy ? ' Syncing…' : ' Sync'}
+                </button>
+              </>)}
             </div>
           )}
           {src && (
@@ -177,7 +191,8 @@ export default function ReleasePlan() {
         {season && plan === null && <p className="result-count">Loading…</p>}
 
         {season && plan && mode === 'plan' && (
-          <ReleaseBoard season={season} onChanged={() => load(season).catch(() => {})} />
+          <ReleaseBoard season={season} readOnly={!mayKeepPlan()}
+            onChanged={() => load(season).catch(() => {})} />
         )}
 
         {mode === 'releases' && releases.length > 0 && (
@@ -335,13 +350,19 @@ function StyleCard({ s, releaseKey, season, onNoteSaved }) {
             </div>
           </div>
         ) : s.note ? (
-          <button type="button" className="rp-note" title="Edit the note"
-            onClick={() => { setDraft(s.note); setEditing(true); }}>{s.note}</button>
-        ) : (
+          /* A note somebody else wrote still reads, for everybody. It
+             stops being a button for the accounts that cannot save one:
+             a thing that opens a box and then refuses the box is worse
+             than a line of text. */
+          mayKeepPlan() ? (
+            <button type="button" className="rp-note" title="Edit the note"
+              onClick={() => { setDraft(s.note); setEditing(true); }}>{s.note}</button>
+          ) : <span className="rp-note is-read">{s.note}</span>
+        ) : mayKeepPlan() ? (
           <button type="button" className="rp-note-add" onClick={() => { setDraft(''); setEditing(true); }}>
             + Note
           </button>
-        )}
+        ) : null}
       </div>
     </article>
   );

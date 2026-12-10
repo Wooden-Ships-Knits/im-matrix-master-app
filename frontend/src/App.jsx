@@ -4,6 +4,7 @@ import { ToastProvider } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import { readSession, canWrite, SESSION_EXPIRED } from './session.js';
 import DevBanner from './components/DevBanner.jsx';
+import UndoKeys from './components/UndoKeys.jsx';
 import { useSeason, applySeasonTheme } from './season.js';
 
 /**
@@ -56,6 +57,7 @@ const PrintSheet = lazyPage(() => import('./pages/PrintSheet.jsx'));
 const ReleasePlan = lazyPage(() => import('./pages/ReleasePlan.jsx'));
 const Margins = lazyPage(() => import('./pages/Margins.jsx'));
 const Spec = lazyPage(() => import('./pages/Spec.jsx'));
+const SalesforceSync = lazyPage(() => import('./pages/SalesforceSync.jsx'));
 const PlaygroundBoard = lazyPage(() => import('./pages/PlaygroundBoard.jsx'));
 
 /**
@@ -151,6 +153,8 @@ export default function App() {
   return (
     <ToastProvider>
       <DevBanner />
+      {/* ⌘Z. One binding for every screen that can name its own opposite. */}
+      <UndoKeys />
       <ChunkBoundary>
         <Suspense fallback={null}>
           <Routes>
@@ -167,6 +171,7 @@ export default function App() {
             <Route path="/edit/:id" element={<StyleEditor />} />
             <Route path="/margins" element={<Margins />} />
             <Route path="/spec" element={<Spec />} />
+            <Route path="/salesforce" element={<SalesforceSync />} />
             <Route path="/playground" element={<PlaygroundBoard />} />
             <Route path="/spec/style/:styleId" element={<Spec />} />
             <Route path="/spec/sheet/:sheetId" element={<Spec />} />

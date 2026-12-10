@@ -1,12 +1,16 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState }
-  from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
+  useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2 } from 'lucide-react';
 import { CheckBox, CheckBoxMenu, ConfirmDialog, Field, useToast }
   from '../components/ui.jsx';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
 import { commaDecimal, roundFixed } from '../format.js';
 import { channelCrossings, effectiveChannel } from '../channel.js';
+// ⌘Z. The stack is the app's, not this page's — see undo.js. This board was
+// where it started, and it still records the most steps.
+import { forget, record, snapshot, subscribe, undoLast } from '../undo.js';
 // What a cell says, how two cells order, and which rows a set of
 // answers keeps. Out of this page since the bar went on all six
 // sheets and Sales Historical started asking the same questions.
@@ -24,14 +28,18 @@ import { YARN_KINDS, YARN_LABEL, yarnBadge, yarnKept, plyBadge } from '../yarn.j
 // A colour the team has not settled on. Written into the colour's own
 // name, in three different shapes — see tbd.js.
 import { isTbd } from '../tbd.js';
+// Deleting a style is the style panel's job, and the panel is the
+// operator's since 9 Dec 2026. The Attributes grid is the second place a
+// style can be removed from, so it asks the same question.
+import { canEditMatrix, canEditPanel, readSession } from '../session.js';
 // The two pens that take a colour off SY — kept in step with
 // SY_STOPPED_PENS in backend/app/repo.py, which is what drops them
 // from the sheet in the first place.
-import { SY_STOPPED_PENS } from '../systop.js';
+import { stoppedForSy } from '../systop.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
-import SheetCard, { ATTRIBUTES, MARK_KEYS, nameOn, numberCards, rowMainRows }
-  from '../sections/SheetCard.jsx';
+import SheetCard, { ATTRIBUTES, COLORWAY_ZONES, MARK_KEYS, nameOn, numberCards,
+  rowMainRows, zoneOf } from '../sections/SheetCard.jsx';
 import AddStyle from '../sections/AddStyle.jsx';
 import ImportStyle from '../sections/ImportStyle.jsx';
 import PriceCard from '../sections/PriceCard.jsx';
@@ -73,7 +81,8 @@ import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
  * at all.
  */
 const AttrRow = memo(function AttrRow({ r, fields, confirming,
-                                        onDelete, onAskDelete, onKeepIt }) {
+                                        onDelete, onAskDelete, onKeepIt,
+                                        mayDelete = true }) {
   return (
     <tr>
       <th scope="row" className="chk-style">
@@ -99,7 +108,7 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming,
           rather than a dialog that has to name the style
           again. */}
       <td className="mx-del-col">
-        {confirming ? (
+        {!mayDelete ? null : confirming ? (
           <span className="mx-del-gate">
             <button type="button" className="sheet-colour-yes"
               title={`Remove ${r.name} and everything filed under it`}
@@ -216,9 +225,12 @@ const readBlocks = () => {
         ? parsed.detailKeys.filter((k) => ATTR_KEY.has(k))
         : null,
       editing: parsed?.editing !== false,
+      notes: parsed?.notes !== false,
     };
   } catch {
-    return { checklist: true, details: true, detailKeys: null, editing: true };
+    return {
+      checklist: true, details: true, detailKeys: null, editing: true, notes: true,
+    };
   }
 };
 
@@ -351,11 +363,13 @@ export default function Matrix() {
    * person stopped thinking about hours ago, and a stack kept on the server
    * would be a second opinion about the order for everyone else.
    */
-  const [avUndo, setAvUndo] = useState([]);
+  // The stack itself lives in undo.js, so ⌘Z and the block's own Undo
+  // button are reading one list rather than two that can disagree.
+  const { steps: undoSteps } = useSyncExternalStore(subscribe, snapshot);
   // A different sheet, season or collection is a different set of blocks,
   // and an entry from the last one would be an Undo button that moved cards
   // the person never touched.
-  useEffect(() => { setAvUndo([]); }, [sheet, season, collection]);
+  useEffect(() => { forget(); }, [sheet, season, collection]);
 
   useEffect(() => {
     // Not swallowed: with meta missing the Season select renders only
@@ -611,7 +625,11 @@ export default function Matrix() {
   // tab-blur edits, and two quick cells on one row race their responses.
   const saveSeq = useRef(new Map());
 
-  const save = async (row, key, value) => {
+  // `track` false is the undo of a cell calling the same writer. One
+  // writer, so the optimistic value, the race guard and the revert cannot
+  // drift apart — and the step is not recorded a second time, which would
+  // leave ⌘Z toggling the cell for ever.
+  const save = async (row, key, value, track = true) => {
     const before = row[key] ?? '';
     if (String(value) === String(before)) return;
     const seq = (saveSeq.current.get(row.id) || 0) + 1;
@@ -629,6 +647,15 @@ export default function Matrix() {
       // newer save on this row has started since.
       if (saved && typeof saved === 'object'
           && saveSeq.current.get(row.id) === seq) patch(saved);
+      // Recorded once the server has it. A write that failed has already
+      // been put back on screen, so there is nothing to take back.
+      if (track) {
+        const named = columns.find((c) => c.key === key)?.label || key;
+        record(`${row.name} · ${named}`,
+          () => save({ id: row.id, name: row.name, [key]: value }, key, before, false),
+          null, null,
+          () => save({ id: row.id, name: row.name, [key]: before }, key, value, false));
+      }
       // A tag nobody had used before joins the list the moment it is saved,
       // rather than at the next page load. The server will offer it to
       // everyone else from their next load — this is only so the person who
@@ -678,6 +705,9 @@ export default function Matrix() {
     // server never has to work out what the screen meant by "third".
     // From every row, not just this block's: a style coming out of the tray
     // is not in group.items yet, and byId.get would hand back undefined.
+    // The block as it stood, for ⌘Z. Taken before the splice above, which
+    // worked on a copy — `ids` is the new order and `was` the old one.
+    const was = group.items.map((r) => r.id);
     const byId = new Map((rows || []).map((r) => [r.id, r]));
     // matrix_parked is cleared here as well as on the server: leaving it set
     // would draw the style in the grid and in the tray at the same time.
@@ -690,6 +720,13 @@ export default function Matrix() {
     });
     try {
       await api.setMatrixOrder(ids);
+      // Through refresh rather than a second optimistic reorder: putting a
+      // block back is rare, and a reorder written twice in two places is
+      // the thing that moves cards twice.
+      record(`the move in ${collectionName}`,
+        async () => { await api.setMatrixOrder(was); refresh(); },
+        { collection: collectionName }, null,
+        async () => { await api.setMatrixOrder(ids); refresh(); });
     } catch (err) {
       toast?.(err.message || 'Could not save the order', 'error');
       refresh();
@@ -711,8 +748,16 @@ export default function Matrix() {
 
   // Twenty deep. Far more than anybody walks back by hand, and small enough
   // that it is plainly a few clicks of regret rather than a document history.
-  const remember = (collection_, ids, wasPlaced) => setAvUndo(
-    (u) => [...u.slice(-19), { collection: collection_, ids, wasPlaced }]);
+  // What the block was, and the one call that puts it back. `wasPlaced` is
+  // what makes undoing the FIRST drag correct — the block was following the
+  // Matrix Master then, so putting it back means nulling, not writing
+  // today's Master numbers in. The collection travels as meta because this
+  // page draws its own Undo button, on the block the move happened in.
+  const remember = (collection_, ids, wasPlaced, next = null, nextPlaced = true) => record(
+    `the move in ${collection_}`,
+    () => writeAv(ids, wasPlaced, 'Could not undo that'),
+    { collection: collection_ }, null,
+    next ? () => writeAv(next, nextPlaced, 'Could not do that again') : null);
 
   /**
    * Drag a card on SY-AV or 000-AV.
@@ -752,7 +797,7 @@ export default function Matrix() {
     // Remembered before anything moves, and remembered as it WAS — including
     // whether the block had been arranged at all, which is what undoing the
     // very first drag needs to know.
-    remember(collectionName, was, avPlaced(block, avKey));
+    remember(collectionName, was, avPlaced(block, avKey), ids, true);
     await writeAv(ids, true, 'Could not save the order');
   };
 
@@ -770,16 +815,15 @@ export default function Matrix() {
     // Undoable too. Putting a block back is one click and throws away every
     // arrangement in it, which is the most expensive thing on this sheet to
     // do by accident.
-    remember(collectionName, avOrdered(block, avKey).map((r) => r.id), true);
+    remember(collectionName, avOrdered(block, avKey).map((r) => r.id), true,
+      block.map((r) => r.id), false);
     await writeAv(block.map((r) => r.id), false, 'Could not clear the order');
   };
 
-  /** Put the top of the stack back, and take it off. */
+  /** The button beside the block head. ⌘Z runs the same step. */
   const undoAv = async () => {
-    const last = avUndo[avUndo.length - 1];
-    if (!avKey || !last) return;
-    setAvUndo((u) => u.slice(0, -1));
-    await writeAv(last.ids, last.wasPlaced, 'Could not undo that');
+    const label = await undoLast();
+    if (label) toast?.(`Undone — ${label}`);
   };
 
   // Which collection block is having a style added to it, if any.
@@ -843,7 +887,7 @@ export default function Matrix() {
 
   // The pen colour on a colourway name. Shown straight away, then confirmed
   // by the server's echo.
-  const markColour = async (style, colour, mark) => {
+  const markColour = async (style, colour, mark, track = true) => {
     const before = style.colorway_marks?.[colour] || '';
     const apply = (value) => setRows((prev) => prev.map((r) => {
       if (r.id !== style.id) return r;
@@ -854,6 +898,14 @@ export default function Matrix() {
     apply(mark);
     try {
       await api.markColorway(style.id, colour, mark);
+      if (track) {
+        record(`the pen on ${colour}`,
+          () => markColour({ id: style.id, colorway_marks: { [colour]: mark } },
+            colour, before, false),
+          null, null,
+          () => markColour({ id: style.id, colorway_marks: { [colour]: before } },
+            colour, mark, false));
+      }
     } catch (err) {
       apply(before);
       toast?.(err.message || 'Could not colour that name', 'error');
@@ -902,7 +954,7 @@ export default function Matrix() {
   // is the server's (repo.channel_for_zone) and so is the answer that is
   // kept — it is worked out here as well only so the pen changes as the
   // row lands instead of a round trip later.
-  const arrangeColours = async (style, items) => {
+  const arrangeColours = async (style, items, track = true) => {
     const before = {
       colorways: style.colorways,
       colorway_zones: style.colorway_zones,
@@ -927,6 +979,19 @@ export default function Matrix() {
           colorway_channels: { ...(r.colorway_channels || {}), ...channels },
         }));
       }
+      // Band by band, which is the shape the card sends and the order the
+      // server files them in. A colour dragged across the red rule changes
+      // which channel it sells on, so this is one of the more expensive
+      // things on the sheet to do by accident.
+      if (track) {
+        const was = COLORWAY_ZONES.flatMap(
+          (z) => (before.colorways || [])
+            .filter((c) => zoneOf(before, c) === z)
+            .map((color) => ({ color, zone: z })));
+        record(`the bands on ${style.name}`,
+          () => arrangeColours({ id: style.id, name: style.name, ...before },
+            was, false));
+      }
     } catch (err) {
       patchRow(style.id, (r) => ({ ...r, ...before }));
       toast?.(err.message || 'Could not move that colourway', 'error');
@@ -935,7 +1000,7 @@ export default function Matrix() {
 
   // The background behind a colourway name. Same shape as the pen above it,
   // against a different field.
-  const highlightColour = async (style, colour, value) => {
+  const highlightColour = async (style, colour, value, track = true) => {
     const before = style.colorway_highlights?.[colour] || '';
     const apply = (v) => setRows((prev) => prev.map((r) => {
       if (r.id !== style.id) return r;
@@ -946,6 +1011,14 @@ export default function Matrix() {
     apply(value);
     try {
       await api.highlightColorway(style.id, colour, value);
+      if (track) {
+        record(`the highlight on ${colour}`,
+          () => highlightColour({ id: style.id, colorway_highlights: { [colour]: value } },
+            colour, before, false),
+          null, null,
+          () => highlightColour({ id: style.id, colorway_highlights: { [colour]: before } },
+            colour, value, false));
+      }
     } catch (err) {
       apply(before);
       toast?.(err.message || 'Could not highlight that row', 'error');
@@ -972,10 +1045,19 @@ export default function Matrix() {
     return next;
   };
 
-  const renameColour = async (style, colour, name) => {
+  const renameColour = async (style, colour, name, track = true) => {
     try {
       const saved = await api.renameColorway(style.id, colour, name);
       const to = saved?.color || name;
+      // The name is the key the pen, the background and the sales figures
+      // are filed under, so renaming it back moves all of them back too —
+      // which is why this goes through the same call rather than a patch.
+      if (track && to !== colour) {
+        record(`the rename to ${to}`,
+          () => renameColour({ id: style.id }, to, colour, false),
+          null, null,
+          () => renameColour({ id: style.id }, colour, to, false));
+      }
       patchRow(style.id, (r) => ({
         ...r,
         colorways: r.colorways.map((c) => (c === colour ? to : c)),
@@ -1045,6 +1127,11 @@ export default function Matrix() {
   // confirm replaces that row's button, so two at once would be two rows
   // asking the same question.
   const [confirmDelete, setConfirmDelete] = useState(null);
+  // Read once, like the editor does: the token is in storage and the role
+  // on it cannot change while the page is open. The API refuses the delete
+  // either way (auth.require_panel_writer) — this is so the bin is not
+  // offered to somebody it will answer 403 to.
+  const mayDeleteStyle = canEditPanel(readSession());
   /* The bin at the foot of the Matrix Master layout.
    *
    * `binAsk` is the row a card was dropped on it, or null. `binOver` is
@@ -1108,9 +1195,16 @@ export default function Matrix() {
   };
 
   const resetOrder = async (group) => {
+    const was = group.items.map((r) => r.id);
     try {
-      await api.setMatrixOrder(group.items.map((r) => r.id), true);
+      await api.setMatrixOrder(was, true);
       refresh();
+      // The most expensive thing on this sheet to do by accident: one click
+      // throws away every number in the block.
+      record(`the reset in ${group.name}`,
+        async () => { await api.setMatrixOrder(was); refresh(); },
+        { collection: group.name }, null,
+        async () => { await api.setMatrixOrder(was, true); refresh(); });
     } catch (err) {
       toast?.(err.message || 'Could not reset the order', 'error');
     }
@@ -1140,31 +1234,10 @@ export default function Matrix() {
     moveAv, avKey,
     // The keyboard shortcut is bound once, for the life of the sheet, so
     // what it does has to be read at the moment it is pressed.
-    undoAv, avUndo,
   };
-  // The reflex. A misdrag is noticed with the hand still on the mouse, and
-  // the hand's next move is ctrl-Z — so the button is not the only way back.
-  //
-  // Bound to the window rather than to the grid: the pointer is wherever the
-  // card was dropped, and asking somebody to click the sheet first to give
-  // it focus is asking them to click again after a click went wrong.
-  useEffect(() => {
-    if (!avKey) return undefined;
-    const onKey = (e) => {
-      if (e.key.toLowerCase() !== 'z' || e.shiftKey) return;
-      if (!(e.metaKey || e.ctrlKey)) return;
-      // Never out from under a field. The search box and the tag inputs
-      // have their own undo, and it is the one being asked for.
-      const el = document.activeElement;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'
-                 || el.isContentEditable)) return;
-      if (!live.current.avUndo?.length) return;
-      e.preventDefault();
-      live.current.undoAv();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [avKey]);                                   // eslint-disable-line
+  // ⌘Z itself is bound once for the whole app (components/UndoKeys.jsx).
+  // It was bound here first, when the availability sheets were the only
+  // screen with anything to take back.
 
   const proxyRef = useRef(null);
   if (!proxyRef.current) {
@@ -1183,11 +1256,33 @@ export default function Matrix() {
       onDelete: (...a) => h.current.deleteStyle(...a),
     };
   }
-  const proxies = proxyRef.current;
+  /* Arranging the Matrix is the operator's job, asked for on 10 Dec
+     2026. Everybody else READS it — the sheets are how the team sees the
+     season, and an editor filling a style's figures in has to find it on
+     a sheet first.
+
+     Done by handing the cards NOTHING rather than by a flag they check.
+     A card draws a handle because it was given something to call, so a
+     proxy object of nulls draws the sheet with no handles at all —
+     including handles added to the card later, which a flag threaded
+     through twenty props would not cover. `onOpen` stays: opening a
+     style is reading, and the editor is where their own job is.
+
+     The API refuses every one of these regardless
+     (auth.require_matrix_writer). This is so nothing is offered that
+     will answer 403. */
+  const mayArrange = canEditMatrix(readSession());
+  const readOnlyRef = useRef(null);
+  if (!readOnlyRef.current) {
+    readOnlyRef.current = Object.fromEntries(
+      Object.keys(proxyRef.current).map((k) => [k, null]));
+    readOnlyRef.current.onOpen = proxyRef.current.onOpen;
+  }
+  const proxies = mayArrange ? proxyRef.current : readOnlyRef.current;
 
   // The top of the undo stack, or null. Read once rather than per block:
   // only the collection the last move happened in offers the button.
-  const undoable = avUndo.length ? avUndo[avUndo.length - 1] : null;
+  const undoable = undoSteps.length ? undoSteps[undoSteps.length - 1] : null;
 
   // One datalist payload for every card, rebuilt only when a list changes.
   const cardOptions = useMemo(
@@ -1202,6 +1297,9 @@ export default function Matrix() {
    */
   const dragCache = useRef(new Map());
   const dragFor = (groupName, r) => {
+    // Nothing to hide on screen, so it has to be withheld here: a card
+    // with no handles is still draggable unless the props stop coming.
+    if (!mayArrange) return null;
     const title = `Drag to move ${r.name} within ${groupName}`;
     const hit = dragCache.current.get(r.id);
     if (hit && hit.title === title) return hit.obj;
@@ -1239,11 +1337,26 @@ export default function Matrix() {
   // Typing shows at once; only leaving the box writes. The field is one
   // row of a table every card on the sheet reads off, so a write per
   // keystroke would be a write per keystroke.
-  const saveMarkNote = (mark, note, commit) => {
+  // What the note said when somebody started typing in it. The typed value
+  // is in `markNotes` from the first keystroke, so by the time the box is
+  // left the old words are only here.
+  const noteWas = useRef(new Map());
+  const saveMarkNote = (mark, note, commit, track = true) => {
+    if (!noteWas.current.has(mark)) noteWas.current.set(mark, markNotes[mark] ?? '');
     setMarkNotes((prev) => ({ ...prev, [mark]: note }));
     if (!commit) return;
+    const was = noteWas.current.get(mark) ?? '';
+    noteWas.current.delete(mark);
     api.setMarkNote(season, mark, note)
-      .then((all) => setMarkNotes(all || {}))
+      .then((all) => {
+        setMarkNotes(all || {});
+        // ⌘Z inside the box is the box's own undo, and that is the one being
+        // asked for. This is for after it has been left.
+        if (track && note !== was) {
+          record(`the note on ${mark}`, () => saveMarkNote(mark, was, true, false),
+            null, null, () => saveMarkNote(mark, note, true, false));
+        }
+      })
       .catch((e) => toast?.(e.message, 'error'));
   };
 
@@ -1346,6 +1459,7 @@ export default function Matrix() {
           </div>
           )}
 
+          <BandRight />
         </div>
 
         {/* The second line: what the cards carry, at the left, and what
@@ -1378,10 +1492,20 @@ export default function Matrix() {
             {/* Not a block of the card but the handles ON one. Off, the
                 sheet is the sheet — which is how it is read, and how it
                 is shown to somebody who should not be changing it. */}
+            {/* The strip under the photograph. It is drawn on every card
+                whether or not that style has a note, because taking it
+                away on the empty ones would leave the names in a row
+                sitting at different heights. */}
+            <CheckBox label="Notes" checked={blocks.notes}
+              onChange={showBlock('notes')}
+              title="The note strip under each photograph" />
+            {/* Nothing to show or hide when none of it is offered. */}
+            {mayArrange && (
             <CheckBox label="Editing" checked={blocks.editing}
               onChange={showBlock('editing')}
               title={'The controls on each colourway — the pen, the'
                 + ' highlighter, remove — and the + that adds one'} />
+            )}
           </div>
           )}
 
@@ -1563,7 +1687,7 @@ export default function Matrix() {
       </header>
 
       <main className="page page-wide">
-        {sheet === 'master' && tab === 'grid' && shown.length > 0 && (
+        {sheet === 'master' && tab === 'grid' && shown.length > 0 && mayArrange && (
           <section className="card card-pad mx-empty" style={{ marginTop: 18 }}>
             <AddStyle season={season} collections={collections}
               collection={collection} busy={creating}
@@ -1589,12 +1713,18 @@ export default function Matrix() {
         {rows?.length === 0 && (
           <section className="card card-pad mx-empty">
             <p className="card-sub">
-              Nothing in {collection || season} yet. Add the first style —
-              naming a collection that does not exist creates it.
+              {mayArrange
+                ? `Nothing in ${collection || season} yet. Add the first`
+                  + ' style — naming a collection that does not exist'
+                  + ' creates it.'
+                : `Nothing in ${collection || season} yet. The operator`
+                  + ' account adds the first style.'}
             </p>
-            <AddStyle season={season} collections={collections}
-              collection={collection} busy={creating}
-              onAdd={(c, n) => addStyle(c, n)} />
+            {mayArrange && (
+              <AddStyle season={season} collections={collections}
+                collection={collection} busy={creating}
+                onAdd={(c, n) => addStyle(c, n)} />
+            )}
           </section>
         )}
         {rows?.length > 0 && shown.length === 0 && (
@@ -1652,6 +1782,7 @@ export default function Matrix() {
                       onDelete={proxies.onDelete}
                       onAskDelete={setConfirmDelete}
                       onKeepIt={setConfirmDelete}
+                      mayDelete={mayDeleteStyle}
                     />
                   ))}
                 </tbody>
@@ -1685,7 +1816,8 @@ export default function Matrix() {
             // offering to explain the marks of no season at all would be
             // writing into nothing.
             markNotes={season ? markNotes : null}
-            onMarkNote={season && blocks.editing ? saveMarkNote : null} />
+            onMarkNote={season && blocks.editing && mayArrange
+              ? saveMarkNote : null} />
         )}
 
         {sheet === 'master' && tab === 'layout' && groups.map((g) => (
@@ -1711,6 +1843,7 @@ export default function Matrix() {
                   view="matrix"
                   steps={blocks.checklist ? steps : []}
                   details={blocks.details}
+                  notes={blocks.notes}
                   detailKeys={detailKeys}
                   onMarkPeek={showPeek}
                   onEdit={proxies.onEdit}
@@ -1739,6 +1872,9 @@ export default function Matrix() {
               {/* An empty slot at the end of the block. A style added here
                   belongs to this collection and this season by virtue of
                   where it was added, so neither has to be asked for. */}
+              {/* Adding a style is arranging the book, so it goes with
+                  the rest of it. */}
+              {mayArrange && (
               <div className="sheet-card mx-add">
                 {adding === g.name ? (
                   <form className="mx-add-form"
@@ -1786,6 +1922,7 @@ export default function Matrix() {
                   </button>
                 )}
               </div>
+              )}
                 </>);
               }}
             </SheetGrid>
@@ -1909,7 +2046,7 @@ export default function Matrix() {
                     that has never been dragged is already following the
                     Master, and a button that undoes nothing is a button
                     that makes you wonder what it did. */}
-                {placed && (
+                {placed && mayArrange && (
                   <button type="button" className="btn-chip ghost"
                     title={`Put ${g.name} back to the Matrix Master order`}
                     onClick={() => resetAv(g.name)}>
@@ -1918,7 +2055,7 @@ export default function Matrix() {
                 )}
                 {/* On the block the last move happened in, so it is where
                     the eye already is. The stack is this visit's only. */}
-                {undoable?.collection === g.name && (
+                {undoable?.meta?.collection === g.name && (
                   <button type="button" className="btn-chip ghost"
                     title={`Undo the last move in ${g.name}`
                       + ' \u2014 \u2318Z, and only while this page is open'}
@@ -2029,7 +2166,7 @@ export default function Matrix() {
                               // is. Any other pen means something about the
                               // colour rather than about selling it, and is
                               // the Matrix card's business, not this sheet's.
-                              const stopPen = SY_STOPPED_PENS.includes(
+                              const stopPen = stoppedForSy(
                                 r.colorway_marks?.[c]) ? r.colorway_marks[c] : '';
                               // Said by the colour, or said by the style on its
                               // behalf — a colour of a one-channel garment has
@@ -2222,7 +2359,7 @@ export default function Matrix() {
             — but it will want a home that is not on top of the sheet,
             which is what the Legend below just stopped doing.
 
-        {sheet === 'master' && tab === 'layout' && season && (
+        {sheet === 'master' && tab === 'layout' && season && mayArrange && (
           <TbdTray
             items={parked}
             collection={collection}

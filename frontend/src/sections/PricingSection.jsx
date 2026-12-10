@@ -1,4 +1,4 @@
-import { Field, PriceInput } from '../components/ui.jsx';
+import { ask, Field, PriceInput } from '../components/ui.jsx';
 import { usd, pct, band, BAND_LABEL, marginAt } from '../costing.js';
 
 /**
@@ -49,23 +49,37 @@ export default function PricingSection({ form, update, chain }) {
   return (
     <>
       <div className="form-grid">
+        {/* Yellow means it is your turn — see `ask` in
+            components/ui.jsx. Asked only where the style sells: a price
+            for a channel the garment does not go to is not missing, and
+            the box is shut anyway, which keeps its grey. */}
         <Field label="Wholesale (WHLS)"
           hint={sellsWholesale
             ? 'The 000 margin is landed cost against this'
-            : 'Not sold on 000 — tick it to set a wholesale price'}>
+            : 'Not sold on 000 — tick it to set a wholesale price'}
+          wanted={sellsWholesale && ask(form.wholesale_price,
+            'This style sells on 000, and the 000 margin is landed cost'
+            + ' against this price')}>
           <PriceInput value={form.wholesale_price} disabled={!sellsWholesale}
             onChange={field('wholesale_price')} />
         </Field>
         <Field label="Retail"
-          hint={sellsSy ? 'The SY margin is SY landed cost against this' : syHint}>
+          hint={sellsSy ? 'The SY margin is SY landed cost against this' : syHint}
+          wanted={sellsSy && ask(form.retail_price,
+            'This style sells on SY, and the SY margin is SY landed cost'
+            + ' against this price')}>
           <PriceInput value={form.retail_price} disabled={!sellsSy}
             onChange={field('retail_price')} />
         </Field>
+        {/* Not asked. A garment with no sale price is one that is not on
+            sale, which is an answer rather than a gap. */}
         <Field label="Sale Price" hint={sellsSy ? undefined : syHint}>
           <PriceInput value={form.sy_sale_price} disabled={!sellsSy}
             onChange={field('sy_sale_price')} />
         </Field>
-        <Field label="Sample price">
+        <Field label="Sample price"
+          wanted={ask(form.sample_price, 'What a sample of this garment'
+            + ' costs — the rep run is priced off it')}>
           <PriceInput value={form.sample_price} onChange={field('sample_price')} />
         </Field>
       </div>

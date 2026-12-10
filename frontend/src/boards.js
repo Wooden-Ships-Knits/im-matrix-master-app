@@ -37,24 +37,27 @@ export const MATRICES = [
 ];
 
 /**
- * Not a matrix: the list of every style in the season, to look one up by
- * name or number. It is its own section because it answers a different
- * question — the matrices are what you work IN, this is what you work
- * THROUGH to find a style.
+ * Everything that is not a matrix. It started as the indexes — the lists
+ * you work THROUGH to find a style, where the matrices are what you work
+ * IN — and it is called **Misc.** on screen since 9 Dec, when the row
+ * stopped being only indexes.
+ *
+ * The export keeps its name, and so does the key the card order is stored
+ * under: renaming either would throw away the order every person has
+ * already dragged their cards into, which is a real cost for a word that
+ * is only written in one place.
  */
 export const INDEXES = [
   { page: '/browse', label: 'Browse',
     find: 'browse edit look up lookup list index styles numbers name' },
-  { page: '/release-plan', label: 'Release Plan',
-    find: 'release plan dates launch drop calendar blast schedule when' },
   // Read only: every style's margin against the season's band, and the
   // costing held against the IM MASTER's own figures.
   { page: '/margins', label: 'Margins',
     find: 'margin margins costing cost landed target excel check checks estimate review' },
-  // The paper spec and the pola, drawn in the app: measurements graded
-  // X/S-X/L, notes, revisions, and pola pieces built from scratch.
-  { page: '/spec', label: 'Spec & Pola',
-    find: 'spec specs pola pattern patterns measurement measurements ukuran grading size sizes gauge jarum baris panel pieces' },
+  // Which styles go to the shop. The screen before the connection: the
+  // list is the part worth arguing about, and it can be argued about now.
+  { page: '/salesforce', label: 'Salesforce Sync',
+    find: 'salesforce sync shop store upload send push ecommerce variants sf' },
 ];
 
 /**
@@ -64,9 +67,39 @@ export const INDEXES = [
  */
 export const COLOR_BOARD = 'https://color-board.pt-infashion.com';
 
-export const COLOUR = [
+/**
+ * How the garment is drawn before it is made: the yarn it is knitted
+ * from, and the spec and pola it is cut to.
+ *
+ * Called **Colour** until 9 Dec 2026, when it held the colour board
+ * alone. Spec & Pola moved here from Misc. the same day — it was never a
+ * list you work through, which is what that row was for, and it belongs
+ * beside the other screen where somebody decides what the garment IS.
+ *
+ * Unlike the other two rows, this one mixes a board inside PDM with one
+ * outside it: a `href` leaves the app, a `page` does not, and Home reads
+ * which it is rather than being told twice.
+ */
+export const DESIGN = [
   { label: 'Color Board', href: COLOR_BOARD,
     find: 'colour color swatches yarn palette board' },
+  // The paper spec and the pola, drawn in the app: measurements graded
+  // X/S-X/L, notes, revisions, and pola pieces built from scratch.
+  { page: '/spec', label: 'Spec & Pola',
+    find: 'spec specs pola pattern patterns measurement measurements ukuran grading size sizes gauge jarum baris panel pieces' },
+];
+
+/**
+ * When things happen, rather than what they are.
+ *
+ * New on 9 Dec 2026 with one board in it. A row of one is worth having
+ * when the row is a KIND: the release plan was sitting in Misc. with a
+ * style list and a margin board, which said nothing about it, and the
+ * next thing anybody asks the app about dates has somewhere to go.
+ */
+export const PLANNING = [
+  { page: '/release-plan', label: 'Release Plan',
+    find: 'release plan dates launch drop calendar blast schedule when' },
 ];
 
 /**

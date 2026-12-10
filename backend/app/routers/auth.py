@@ -53,6 +53,50 @@ def login(payload: dict = Body(...)):
     raise HTTPException(401, "That username and password do not match")
 
 
+@router.post("/password")
+def change_password(payload: dict = Body(...),
+                    authorization: str | None = Header(default=None)):
+    """Change the password of whoever is holding this token.
+
+    The current one is asked for again. The token is twelve hours long and
+    lives in the browser, so a screen somebody walked away from is enough to
+    take an account over otherwise — and this is the one call that would let
+    them keep it.
+
+    The session itself survives: tokens are signed with the app's own key,
+    not with the password, so nobody is signed out by changing theirs. That
+    is the point — the next request after this one still works.
+    """
+    who = auth.whoami(
+        (authorization or "").removeprefix("Bearer ").strip() or None)
+    if who is None:
+        raise HTTPException(401, "Sign in first")
+    if who["role"] == auth.GUEST:
+        raise HTTPException(403, "A guest has no account to change")
+
+    account = users.find(who["username"])
+    if account is None:
+        # The shared app password still signs in as "operator" and there is
+        # no row behind it. There is nothing here to change, and writing one
+        # would quietly turn a way in that everybody shares into somebody's
+        # own account.
+        raise HTTPException(
+            403, "This way in has no account of its own. Ask for one before"
+                 " changing a password.")
+
+    current = str(payload.get("current") or "")
+    if not users.verify(current, account["password_hash"]):
+        raise HTTPException(403, "That is not your current password")
+
+    try:
+        changed = users.set_password(who["username"], str(payload.get("next") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    if not changed:
+        raise HTTPException(404, "No such account")
+    return {"changed": True}
+
+
 @router.post("/guest")
 def guest():
     """A session that can read and nothing else."""

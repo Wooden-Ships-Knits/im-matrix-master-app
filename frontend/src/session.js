@@ -56,6 +56,24 @@ export const WRITERS = ['operator', 'editor', 'checker'];
 // and checking job; operator does everything else.
 export const SECTION_WRITERS = ['editor', 'checker'];
 export const CONFIRMERS = ['checker'];
+// And the mirror, since 9 Dec 2026: the style PANEL is the operator's.
+// What the garment IS — its name, its season, its collections, its
+// warehouse, its sizes, its photograph, its code, the seasons it is linked
+// to, and whether it exists at all. Editor and checker fill the sections
+// in and read the rest.
+export const PANEL_WRITERS = ['operator'];
+// And arranging the MATRIX sheets, since 10 Dec 2026: the cards' order,
+// the pens and highlighters, the colourway bands, the notes in the
+// legend, the availability columns. Everybody READS the sheets — an
+// editor filling in a style's figures has to find it on one first.
+//
+// Its own list rather than PANEL_WRITERS reused: the style card is one
+// job and arranging the book is another, and they happen to agree today.
+export const MATRIX_WRITERS = ['operator'];
+// And the release plan, since 10 Dec 2026: its dates, its notes, its
+// board and the photographs on it. Everybody reads it — when a garment
+// goes out is what the rest of the work is timed against.
+export const PLAN_WRITERS = ['operator'];
 
 /** May change anything outside the editor's sections. */
 export const canWrite = (session) => WRITERS.includes(session?.role);
@@ -63,6 +81,12 @@ export const canWrite = (session) => WRITERS.includes(session?.role);
 export const canEditSections = (session) => SECTION_WRITERS.includes(session?.role);
 /** May confirm a figure somebody else entered. */
 export const canConfirm = (session) => CONFIRMERS.includes(session?.role);
+/** May change the style itself, as opposed to the figures about it. */
+export const canEditPanel = (session) => PANEL_WRITERS.includes(session?.role);
+/** May arrange the Matrix sheets. Everybody may read them. */
+export const canEditMatrix = (session) => MATRIX_WRITERS.includes(session?.role);
+/** May keep the release plan. Everybody may read it. */
+export const canEditPlan = (session) => PLAN_WRITERS.includes(session?.role);
 
 /**
  * Yellow means it is YOUR turn.
