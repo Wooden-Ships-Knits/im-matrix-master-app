@@ -431,7 +431,7 @@ line keeps only `4 min over`.
 
 ### Tests
 
-**3,346 assertions, all passing.** 1,437 mutants, 1,437 caught. v1.5
+**3,348 assertions, all passing.** 1,437 mutants, 1,437 caught. v1.5
 ended at 2,724 and 879. After Tablet View it was 2,852 and 962, after the
 yellow buttons 2,978 and 1,038, after the BOM's yarn lines 3,025 and
 1,078, after the SKU's two cells 3,067 and 1,154, after the yarn chips

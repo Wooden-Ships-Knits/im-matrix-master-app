@@ -94,7 +94,7 @@ export const opsTotals = (rows) => {
     (total, o) => total + (blank(o[key]) ? 0 : Number(o[key])), 0);
   const wasTimed = (o) => !blank(o.actual_minutes);
   return {
-    target: sum('minutes'),
+    target: list.reduce((total, o) => total + (targetOf(o) ?? 0), 0),
     actual: sum('actual_minutes'),
     timed: list.filter(wasTimed).length,
     due: list.filter((o) => wasTimed(o) || inUse(o)).length,

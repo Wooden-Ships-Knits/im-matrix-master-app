@@ -10858,6 +10858,13 @@ is([acRow('A', 5), acRow('B', '', '', 4), acRow('C', 0, '', 4), acRow('D', ''), 
 is(atOps.opsTotals([acRow('LINK', '', '', 26), acRow('FIN', '', 20, 22)]).due, 2,
    'an operation on the standard is waiting to be timed like one with its own target');
 
+// A cleared Target is on the standard (the note under the grid says so, and
+// the costing reads it that way), so the total counts it.
+is(atOps.opsTotals([acRow('LINK', '', '', 26), acRow('FIN', 20, '', 22)]).target, 46,
+   'an empty Target adds its standard to the total');
+is(atOps.opsTotals([acRow('LINK', '', '', '26.00'), acRow('STEAM', 0, '', 5), acRow('SOSOK', '')]).target, 26,
+   'a standard sent as text is a number; 0 and no standard add nothing');
+
 // -- whose turn --
 const acEmpty = acRow('LINK', 26, '');
 is(acState(acEmpty, 'editor'), 'wanted', 'empty, in use: yellow for the data entry account');
