@@ -268,7 +268,8 @@ def create_style(payload: dict = Body(...),
     payload = auth.strip_sections(payload, role)
     payload = auth.strip_checker_only(payload, role)
     try:
-        new_id = repo.save_style(payload)
+        new_id = repo.save_style(
+            payload, keep_yarns=role not in auth.SECTION_WRITERS)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return repo.load_style(new_id)
@@ -286,7 +287,11 @@ def update_style(style_id: int, payload: dict = Body(...),
     payload = auth.strip_panel(payload, role)
     payload = auth.strip_checker_only(payload, role)
     try:
-        repo.save_style(payload, style_id)
+        # The colours travel in every save; their yarn lines are kept as
+        # they are stored unless the account fills the BOM section in
+        # (10 Dec 2026 — see write_style).
+        repo.save_style(payload, style_id,
+                        keep_yarns=role not in auth.SECTION_WRITERS)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -301,6 +306,9 @@ def update_operations(style_id: int, payload: dict = Body(...)):
     `{"operations": [{"code": "LINK", "minutes": 30}, ...]}` — the same rows
     the whole-style PUT takes. For the IM backfill, which must not send a
     style's sizes and colourways back through a save to change its minutes.
+
+    `minutes` is the target. A row may also say `actual_minutes`, the timed
+    figure; a row that does not leaves the stored one alone.
     """
     rows = payload.get("operations")
     if not isinstance(rows, list):

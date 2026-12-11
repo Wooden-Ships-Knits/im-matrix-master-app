@@ -24,7 +24,7 @@ import { spread } from '../lanes.js';
 import { AV_ORDER_KEY, avOrdered, avPlaced, moved } from '../avorder.js';
 // Mercer, cotton or grassy, and chunky or 1 ply — all four read off
 // the style's name, which is the only place any of them is written.
-import { YARN_KINDS, YARN_LABEL, yarnBadge, yarnKept, plyBadge } from '../yarn.js';
+import { YARN_LABEL, yarnBadge, yarnKept, plyBadge, yarnKindsFor } from '../yarn.js';
 // A colour the team has not settled on. Written into the colour's own
 // name, in three different shapes — see tbd.js.
 import { isTbd } from '../tbd.js';
@@ -1558,10 +1558,15 @@ export default function Matrix() {
 
               Three buttons rather than a dropdown: there are three, they
               are short words, and the one you want is already on screen.
-              None lit is all of them. */}
+              None lit is all of them.
+
+              The ORDER is the season's — asked for on 10 Dec 2026: a
+              season whose code starts with F reads GRASSY COTTON POODLE
+              MERCER. yarn.js holds both orders; this only says which
+              season is on screen. */}
           {season && rows?.length > 0 && (
           <div className="mx-bar-yarns" role="group" aria-label="Which yarn">
-            {YARN_KINDS.map((kind) => (
+            {yarnKindsFor(season).map((kind) => (
               <button type="button" key={kind}
                 className={`btn-chip ghost${yarns.includes(kind) ? ' on' : ''}`}
                 aria-pressed={yarns.includes(kind)}

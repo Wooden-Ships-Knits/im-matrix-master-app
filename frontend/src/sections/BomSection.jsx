@@ -11,17 +11,30 @@ const emptyLine = () => ({ yarn: '', percent: '', ends: '', note: '' });
 // A new colour starts with no channel recorded rather than with both
 // ticked: "nobody has said" is the truth about a colour just typed in,
 // and BOTH is an answer that nobody gave.
+// `was` is the name a colour is STORED under (StyleEditor, toForm). A
+// colour added here has none yet, and says so with null rather than by
+// leaving the key out: the server reads a missing key as a client that
+// does not know the rule at all.
 const emptyColorway = () => ({
-  name: '', sub_to: '', sub_reason: '', whs_channel: '', bom: [emptyLine()],
+  name: '', was: null, sub_to: '', sub_reason: '', whs_channel: '', bom: [emptyLine()],
 });
 
 /**
  * Colorways and their yarn lines. The BOM is the same for every size,
  * so it is edited once per colorway.
+ *
+ * Two jobs meet in this section since 10 Dec 2026. The colour LIST — a
+ * colour's name, a new colour, a link to a past one — is the operator's
+ * as well as the section accounts'. The yarn lines under a colour are the
+ * section accounts' alone. `yarnsShut` is an account of the first kind:
+ * everything about the yarn is drawn and shut, and so are the two things
+ * on a colour that were not asked for — taking a stored colour off, and
+ * its warehouse boxes.
  */
 export default function BomSection({ form, update, meta,
   cwPast = null, cwLink = null,
-  marks = null, session = null, onConfirm = null }) {
+  marks = null, session = null, onConfirm = null,
+  yarnsShut = false }) {
   const colorways = form.colorways;
   // Two ways of reading one list. The BOM tab is every yarn of a colourway;
   // the Blueprint tab is every yarn of one PART of a colourway, picked off
@@ -35,7 +48,11 @@ export default function BomSection({ form, update, meta,
 
   const setColorways = (next) => update({ colorways: next });
 
-  const addColorway = () => setColorways([...colorways, emptyColorway()]);
+  // A new colour is drawn with one empty yarn line, ready to type in — but
+  // not for an account that cannot type in it, where it would be four dead
+  // boxes on a card that otherwise reads like the ones above it.
+  const addColorway = () => setColorways([...colorways,
+    yarnsShut ? { ...emptyColorway(), bom: [] } : emptyColorway()]);
 
   const setColorway = (i, patch) =>
     setColorways(colorways.map((cw, x) => (x === i ? { ...cw, ...patch } : cw)));
@@ -148,6 +165,9 @@ export default function BomSection({ form, update, meta,
               </p>
             )}
 
+            {/* The drawing and the part list above are for reading, so
+                they stay open to everybody. From here down it is yarn. */}
+            <fieldset className="sec-body cw-yarns" disabled={yarnsShut}>
             {rows.length > 0 && (
               <div className="bom-row no-part bom-head" aria-hidden="true">
                 <span>Yarn</span><span>Percentage</span><span>Ends</span><span />
@@ -174,6 +194,7 @@ export default function BomSection({ form, update, meta,
             <button type="button" className="btn-chip" onClick={addPartLine}>
               + yarn on the {PART_LABEL[part].toLowerCase()}
             </button>
+            </fieldset>
           </>
         )}
       </div>
@@ -248,7 +269,17 @@ export default function BomSection({ form, update, meta,
                 options={meta?.colorNames || []}
                 placeholder="e.g. BREAKER WHITE/MYKONOS" />
             </Field>
+            {/* Not asked for with the name and the add (10 Dec 2026), so
+                a stored colour is not the operator's to take off here: its
+                yarn lines would go with it. A colour added in this sitting
+                has nothing stored — `was` is null — and whoever added it
+                can take it back. */}
             <button type="button" className="btn-remove"
+              disabled={yarnsShut && cw.was != null}
+              title={yarnsShut && cw.was != null
+                ? 'Taking a saved colour off takes its yarn lines with it,'
+                  + ' so it is done by the data entry and checking accounts'
+                : undefined}
               onClick={() => removeColorway(i)}>
               Remove
             </button>
@@ -401,7 +432,7 @@ export default function BomSection({ form, update, meta,
                       label={text}
                       tone={key}
                       checked={on && !penShut}
-                      disabled={!allowed || settled || penShut}
+                      disabled={!allowed || settled || penShut || yarnsShut}
                       title={penShut
                         ? `${SY_STOPPED_LABEL[stopped]} on the Matrix card,`
                           + ' so it is not sold there. Change the pen to put'
@@ -410,7 +441,12 @@ export default function BomSection({ form, update, meta,
                           ? (settled
                             ? `This style sells through ${text} only, so every`
                               + ' colour of it does'
-                            : undefined)
+                            // Shut for no reason the box itself can show,
+                            // so the reason is said: the account names
+                            // colours and was not given these (10 Dec 2026).
+                            : (yarnsShut
+                              ? 'Set by the data entry and checking accounts'
+                              : undefined))
                           : `This style does not sell through ${text}`)}
                       onChange={(v) => setColorway(i, {
                         whs_channel: key === 'sy'
@@ -422,6 +458,11 @@ export default function BomSection({ form, update, meta,
             </div>
           </div>
 
+          {/* Everything under the colour's own line: its yarn, and the
+              reason it was substituted. Neither was asked for with the
+              name (10 Dec 2026), and they are shut as one so a control
+              added here later is shut too. */}
+          <fieldset className="sec-body cw-yarns" disabled={yarnsShut}>
           <div className="bom-label">
             Yarns / BOM (same for every size)
             {/* The Yarn section's two marks, on the list's own heading.
@@ -522,6 +563,7 @@ export default function BomSection({ form, update, meta,
               {cw.name || 'This colour'} → {cw.sub_to} · kept for sales history
             </p>
           )}
+          </fieldset>
         </div>
         );
       })}

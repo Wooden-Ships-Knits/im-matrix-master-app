@@ -43,6 +43,11 @@ Shipping, Costing, Pricing and the BOM — are the editor's and the
 checker's. An operator sees them and cannot type in them, with the same
 chip the other way round.
 
+One thing in them is the operator's as well: **the colours on the BOM**.
+An operator can type a colour's name there, press **+ Add color**, and
+link or unlink a past colour. The yarn lines under each colour stay
+shut, and the chip says **Yarn lines read only**.
+
 **The Matrix sheets are the operator's too.** Everybody reads them — they
 are how the team sees the season, and you have to find a style on a sheet
 before you can go and fill it in. Arranging them is the operator's job: the
@@ -88,6 +93,7 @@ confirms a gauge.
 | SKU — Content · Gauge | — | ✓ | ✓ | — |
 | SKU — Style # | — | — | ✓ | — |
 | Index Matrix · BOM · Yarn · Operations | — | ✓ | ✓ | — |
+| BOM — name a colour · add one · link a past one | ✓ | ✓ | ✓ | — |
 | Packaging · Shipping · Costing · Pricing · Salesforce Sync | — | reads | ✓ | — |
 | Confirm a figure (yellow → grey) | — | — | ✓ | — |
 | **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | — |
@@ -189,6 +195,12 @@ Tablet View by itself the first time. After that the app keeps whichever
 one you pressed, on that device only. The Matrix sheets, Browse and the
 reports are the same in both.
 
+**The same switch is on every other screen**, as two small pictures in
+the top right corner beside undo and redo: a monitor for Windows View, a
+tablet for Tablet View. The one in force is filled in. Pressing the other
+redraws the screen you are on — you stay on the same style, and anything
+you have typed stays in its box.
+
 Some screens have no card on the front door — Add, Design, Checklist and
 Report are hidden while the rebuild is being shown one screen at a time.
 They all still work if you type the address, and the top band of every
@@ -271,9 +283,11 @@ The same bar on every sheet. Left to right along the second line:
   because each card is shorter.
 - **the availability switch** — *Only the ones still to shoot* on Shoot,
   *Show colours with no channel recorded* on SY-AV and 000-AV.
-- **the yarn chips** — `COTTON` `MERCER` `GRASSY`. None lit means all of
-  them. They can be combined: light MERCER and GRASSY to see everything
-  that is not the house cotton. Read off the style's **name** — see §7.
+- **the yarn chips** — `COTTON` `MERCER` `GRASSY` `POODLE`. In a fall
+  season (F26, F27…) they stand in fall's order instead: `GRASSY` `COTTON`
+  `POODLE` `MERCER`. None lit means all of them. They can be combined:
+  light MERCER and GRASSY to see everything that is not the house cotton.
+  Read off the style's **name** — see §7.
 - **Filter…** — narrow by any attribute: every 1 Ply, every Raglan, both at
   once. Type at it rather than scrolling ninety yarn types. It is the same
   filter the Attributes grid uses, so the two views of Matrix Master never
@@ -800,7 +814,8 @@ with **Confirm** beside *Yarns / BOM*. Confirmed, the list goes grey for
 everybody and says who checked it. Change a yarn, a percentage, the ends
 or the part afterwards and it is yellow for the checker again: what was
 confirmed is the list as it read at the time. The colour is confirmed
-under its name, so a colour renamed after the check wants checking again.
+under its name, and a rename takes the check with it: they are the same
+lines.
 
 **The data entry account types in four sections and reads the other
 five.** Index Matrix, BOM, Yarn and Operations are open to it. Packaging,
@@ -808,6 +823,39 @@ Shipping, Costing, Pricing and Salesforce Sync say **Read only** beside
 their name, their boxes are grey, and their buttons are never yellow for
 that account — a box you cannot type in is not asking you anything. The
 checking account can still type in all nine.
+
+**The operator names the colours on the BOM and leaves the yarn alone.**
+The name box, **+ Add color** and the past-colour links work for the
+operator as they do for the data entry account. **+ yarn line**, the yarn
+rows, **Remove** on a colour that is already saved and the colour's
+Warehouse boxes are faded and do nothing; hover over Remove or a
+Warehouse box and it says who does that. A colour you have just added
+can be removed again until you save. A colour with no name turns the BOM
+button yellow. Renaming a colour here — for any account — keeps its
+photograph, its pen and band on the Matrix, its links, its yarn lines
+and their check, and the rename is recorded as it is on the Matrix.
+
+**On Operations each operation has two boxes: Actual and Target.**
+Target is the minutes the operation is given, and is the figure that was
+always there. Set it first: leave the season's standard, type the
+style's own, or type 0 where the operation is not used. The labour cost
+follows Target. Actual is typed in later, from the time test. It is
+empty until then, it is kept beside the target, and it changes no cost.
+Under the grid the Target total is the one the costing uses; once
+anything has been timed, an Actual line says how many minutes and how
+many of the operations in use have been timed. **Enter** goes to the
+same box of the next operation, so one column can be filled without
+touching the other.
+
+**An Actual is entered, then checked.** On an operation the style uses,
+an empty Actual is yellow. Once the data entry account types it, it is
+white for them and yellow for the checking account, which presses the
+shield beside the box to confirm it; then it is grey for everybody.
+Press the shield again to take the confirmation off. A time changed
+after it was confirmed is yellow again. Under the operation's name, a
+red line says how many minutes over the Target it took and asks for a
+review (`4 min over, review`), or a green one says how much faster
+(`2 min faster`).
 
 Three things are deliberately **not** asked, because an empty one is an
 answer rather than a gap:
@@ -1037,7 +1085,8 @@ Salesforce. A style with no SKU is told why its variants have no names.
 
 ### In Tablet View
 
-Press **Tablet View** on the front door and the editor is set out for
+Press **Tablet View** — on the front door, or the tablet picture in the
+top right corner of any screen — and the editor is set out for
 typing with a finger. It was made for the data entry account on a 12-inch
 tablet, and for the four sections that account fills in first: Index
 Matrix, BOM, Yarn and Operations.
@@ -1057,14 +1106,16 @@ Matrix, BOM, Yarn and Operations.
 - **Enter goes to the next box**, and the keyboard's own key says Next. In
   a box with a list — a yarn, a construction — Enter picks from the list
   first, as it always has. On the last box of a section it puts the
-  keyboard away.
+  keyboard away. On Operations it stays in its column: Target to the next
+  Target, Actual to the next Actual.
 - **The boxes are taller and the figures bigger**, and a box with a list
   moves up the screen when you touch it, so the list is not behind the
   keyboard.
 
 Nothing about the style changes with the view: the same boxes, the same
-yellow, the same Save. Press **Windows View** on the front door and the
-editor is exactly as it was.
+yellow, the same Save. Press **Windows View** — the monitor in the top
+right corner, or the switch on the front door — and the editor is exactly
+as it was.
 
 ---
 
@@ -1160,13 +1211,14 @@ Things that are empty rather than broken, as of 10 December 2026:
   print with mostly blank rows. Fill them in on the style editor's
   **Index Matrix** section.
 - **Measurements and trims.** Both tables exist and both are empty.
-- **The BOM is held by the screen alone.** The other seven sections are
-  shut for an operator twice over: the boxes are dead, and the server drops
-  those fields from the save even if something sends them anyway. On the BOM
-  only the first of those is true — adding, renaming or removing a colour and
-  its yarn lines is stopped by the screen and not yet by the server. Nothing
-  reaches it from the app; it is listed because the other seven do not depend
-  on that being true.
+- **Two things on the BOM are held by the screen alone.** The other seven
+  sections are shut for an operator twice over: the boxes are dead, and the
+  server drops those fields from the save even if something sends them
+  anyway. On the BOM the yarn lines are held twice over too, since 10 Dec:
+  an operator's save keeps them as they are stored. Removing a saved colour
+  and ticking a colour's Warehouse boxes are stopped by the screen and not
+  by the server. Nothing reaches it from the app; it is listed because the
+  rest does not depend on that being true.
 - **Checked-and-grey is on Yarn and on the BOM's yarn lines only.** The
   other sections draw yellow for an empty box and have nothing to confirm
   yet.

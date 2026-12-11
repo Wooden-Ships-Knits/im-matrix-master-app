@@ -43,6 +43,25 @@ export const yarnOf = (name, type = '') => {
 // ones worth picking out, rarest last.
 export const YARN_KINDS = ['cotton', 'mercer', 'grassy', 'poodle'];
 
+/* A fall season puts its own yarn first — asked for on 10 Dec 2026: "for
+ * season that starts with F, the order should be Grassy Cotton Poodle
+ * Mercer". Grassy is what a fall season is mostly made of, and
+ * collections.js already files a fall season's collections grassy first
+ * and mercer last, so the bar now reads the way the sheet under it does.
+ *
+ * Only fall was asked for. Every other season keeps the order above, a
+ * spring one included.
+ *
+ * The same four words either way: this moves chips, it neither adds nor
+ * drops one. The test is the first letter of the season's code — F26,
+ * and f26 off a link somebody typed.
+ */
+export const YARN_KINDS_FALL = ['grassy', 'cotton', 'poodle', 'mercer'];
+
+export const yarnKindsFor = (season) => (
+  String(season || '').trim().toUpperCase().startsWith('F')
+    ? YARN_KINDS_FALL : YARN_KINDS);
+
 export const YARN_LABEL = {
   cotton: 'COTTON', mercer: 'MERCER', grassy: 'GRASSY', poodle: 'POODLE',
 };

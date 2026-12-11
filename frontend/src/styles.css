@@ -1088,11 +1088,45 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 .size-row { display: flex; gap: 8px; }
 .size-row > * { flex: 1 1 0; min-width: 0; }
 
-/* ---- operation minutes (drives the labour cost) ---- */
-.ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 20px; }
+/* ---- operation minutes (drives the labour cost) ----
+   Two boxes to an operation since 11 Dec 2026: Actual, then Target. The
+   grid has a COUNTED number of columns rather than as many as fit, because
+   each column wants a caption over its two boxes and a caption can only be
+   written once per column if the count is known. The section writes four
+   (ops.js, OPS_COLUMNS) as the grid's first items; each rule
+   below that narrows the grid hides the captions it has no column for. The
+   two halves of each rule are pinned together in the test. */
+.ops-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 28px; }
 .ops-row { display: flex; align-items: center; gap: 12px; }
-.ops-name { flex: 1 1 auto; font-size: 0.94rem; display: flex; align-items: center; gap: 8px; }
-.ops-row .input, .ops-row input { width: 108px; flex: 0 0 auto; }
+.ops-name { flex: 1 1 auto; min-width: 0; font-size: 0.94rem; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ops-label { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+/* 11 Dec 2026: "the input box takes so much space. please adjust optimally
+   for 2 digits number input". A minute is two digits, three with a half
+   (14.5), so the box is sized to that and the spinner goes: nobody steps a
+   time up by one, and its arrows took the room the digits need. */
+.ops-row .input, .ops-row input { width: 72px; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.ops-row input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.ops-row input[type="number"]::-webkit-outer-spin-button,
+.ops-row input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ops-head {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--muted);
+}
+/* Over the figure, which a box writes from its left edge here and from its
+   right in Tablet View. */
+.ops-col { width: 72px; flex: 0 0 auto; padding-left: 14px; }
+@media (max-width: 1439px) {
+  .ops-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ops-head:nth-child(n+4) { display: none; }
+}
+@media (max-width: 1099px) {
+  .ops-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-head:nth-child(n+3) { display: none; }
+}
+@media (max-width: 759px) {
+  .ops-grid { grid-template-columns: minmax(0, 1fr); }
+  .ops-head:nth-child(n+2) { display: none; }
+}
 .ops-flag {
   font-size: 0.66rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
   color: var(--tan); background: var(--inset); border: 1px solid var(--border);
@@ -1104,6 +1138,29 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   font-variant-numeric: tabular-nums; color: var(--muted);
 }
 .ops-total b { color: var(--text); font-size: 1.04rem; }
+/* The actual total, under the target's: the same line without its rule. */
+.ops-total.ops-actual { margin-top: 4px; padding-top: 0; border-top: 0; }
+
+/* ---- an operation's Actual: entered, then checked ----
+   Asked for on 11 Dec 2026. The yellow is the app's one yellow
+   (`.input.is-wanted`, under "a box that is empty and matters"); what is
+   here is the grey of a checked figure, the shield the checking account
+   presses, and the line under the name that says how far the Actual is
+   from the Target — red when it took longer and wants a review, green
+   when it was faster. The green is its own and not --green-deep, which
+   one theme turns terracotta: faster has to read as good in all three. */
+.ops-row .input.ops-actual-box.is-confirmed { background: var(--inset); border-color: var(--border-strong); }
+.ops-gap { font-size: 0.74rem; font-weight: 600; line-height: 1.2; }
+.ops-gap.is-over { color: var(--danger); }
+.ops-gap.is-under { color: #1E7F4A; }
+.ops-check {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--card); color: var(--green-deep);
+}
+.ops-check:hover { background: var(--inset); }
+.ops-check.is-confirmed { background: var(--inset); color: var(--muted); border-color: var(--border); }
+.ops-check.is-read { cursor: default; background: transparent; border-color: transparent; }
 
 /* ================= SKU code, dissected =================
    The sheet writes the style code as one string, K58C3W709, but it is really
@@ -3149,6 +3206,15 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .style-jump-icon { position: absolute; left: 10px; color: #8a8a8a; pointer-events: none; }
 .style-jump .input {
   min-height: 36px; padding-left: 31px; min-width: 190px; font-size: 0.86rem;
+}
+/* On a narrow window the box gives. Since 10 Dec 2026 the band's corner
+   holds the view switch as well, and the room it keeps clear is kept on
+   every line the band wraps to: at 820px the editor's band went from 188px
+   to 256, with Save pushed to a line of its own. Growing from 124px the
+   box takes what the first line has left, and the band is 188 again. */
+@media (max-width: 900px) {
+  .ed-band .style-jump { flex: 1 1 124px; min-width: 0; max-width: 211px; }
+  .ed-band .style-jump .input { min-width: 0; width: 100%; }
 }
 .style-jump-hits {
   position: absolute; top: calc(100% + 4px); left: 0; z-index: 40;
@@ -6332,7 +6398,29 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
    room so nothing can run under it. */
 .band { position: relative; }
 .band .band-right { position: absolute; top: 10px; right: 20px; margin-left: 0; }
-.band .band-row:first-child { padding-right: 230px; }
+/* 334 since 10 Dec 2026, when the view switch joined the corner. It is
+   the corner at its widest and 8px clear of it: the switch (82), 10, undo
+   and redo (86), 16, and the longest of the four names (132).
+
+   It was 230, which was the corner with a SHORT name in it: signed in as
+   the operator the corner was 234 and the last thing in the row sat 4px
+   under the undo pill — the search on the front door, the season on
+   Margins and Spec. Found by the check that presses the switch on every
+   screen. So the front door's number is true now as well: its corner has
+   no switch (that bar draws its own, in the row), which is 234, and 8. */
+.band .band-row:first-child { padding-right: 334px; }
+.home-bar .band-row:first-child { padding-right: 242px; }
+/* What pays for it is the wordmark's long form. The rule at the top of
+   this sheet already says the abbreviation has to survive on its own once
+   the band needs its width for the navigation, and draws that line at
+   860px. With the switch in the corner the line is 1600: measured, the
+   editor's row needs about 1580px to hold the long form on one line,
+   Design's 1500 and the Checklist's 1480, and each ran to a line more
+   than it had below that. PDM stays; PRODUCT DATA MANAGEMENT is on the
+   front door at every width, and here above 1600. */
+@media (max-width: 1600px) {
+  .band:not(.home-bar) .logo-expand { display: none; }
+}
 .acct-who { margin-left: 0; }
 .acct-name { letter-spacing: 0.1em; }
 .acct-menu {
@@ -6604,6 +6692,14 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 .sp-bar .band-undo-btn:hover:not(:disabled) {
   background: var(--inset); color: var(--text);
 }
+/* And the view switch beside them, the same way round: on the pine the
+   half in force is white, on a light bar it is the pine. Only the print
+   sheet's bar holds the corner today. */
+.sheet-bar .view-switch { border-color: var(--border); }
+.sheet-bar .view-switch-btn { color: var(--muted); }
+.sheet-bar .view-switch-btn:hover { color: var(--text); }
+.sheet-bar .view-switch-btn.on { background: var(--band-dark); color: #fff; }
+.sheet-bar .view-switch-btn:focus-visible { outline-color: var(--band-dark); }
 
 @media print { .band-right { display: none !important; } }
 
@@ -6650,6 +6746,16 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 .chan-readout.is-wanted {
   background: #FFFF00; border-color: #E0C200; color: var(--text);
 }
+
+/* ---- the BOM, for an account that names colours and not their yarn ----
+   Asked for on 10 Dec 2026. The section is open and the yarn under each
+   colour is shut (`.cw-yarns`, a fieldset inside the colour's card), so
+   what is shut has to LOOK shut beside what is not: in a section shut
+   whole, everything is equally still and nothing needs saying. */
+.cw-yarns:disabled .btn-chip,
+.cw-yarns:disabled .icon-btn,
+.btn-remove:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-remove:disabled:hover { background: #fff; }
 
 /* And a section that is shut asks for nothing. The fieldset greys its
    boxes (.sec-body:disabled), but the yellow's own selectors out-rank
@@ -6763,6 +6869,15 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
   .view-switch-word { display: none; }
   .view-switch-btn { padding: 0 12px; }
 }
+/* In a bar's corner, on every screen but the door: the pictures alone, at
+   any width. The corner is shared with undo, redo and a name, and the bar
+   it sits on has its own work to fit. */
+.view-switch.is-compact .view-switch-word { display: none; }
+.view-switch.is-compact .view-switch-btn { padding: 0 10px; }
+/* 10px from undo rather than the corner's 16. The two pills are one group
+   — what you do to the screen — and the name beside them is the other.
+   Every pixel here is one the bar's first row gives up. */
+.view-switch.is-compact { margin-right: -6px; }
 @media print { .view-switch { display: none !important; } }
 
 /* ---- Touch, everywhere the view is on ----
@@ -6794,8 +6909,17 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 }
 :root[data-view="tablet"] .home-bar .mx-season-add { width: 44px; height: 44px; }
 :root[data-view="tablet"] .home-bar .btn-chip { min-height: 44px; padding: 6px 16px; }
-:root[data-view="tablet"] .view-switch-btn { min-height: 38px; padding: 0 14px; }
+/* Named, like the corner under it: only the two bars this view redraws
+   have room for a 44px control. On the Matrix's bar the switch keeps the
+   height of the undo pill it stands beside. */
+:root[data-view="tablet"] .home-bar .view-switch-btn,
+:root[data-view="tablet"] .ed-band .view-switch-btn { min-height: 38px; padding: 0 14px; }
+/* In the editor's corner each half is 41px across rather than 45: held
+   upright that band is one line with 8px to spare, and the 8 is this. */
+:root[data-view="tablet"] .ed-band .view-switch.is-compact .view-switch-btn { padding: 0 12px; }
 :root[data-view="tablet"] .home-bar .band-right { top: 8px; right: 14px; }
+/* The corner at finger size with the longest name is 248, and 8 clear. */
+:root[data-view="tablet"] .home-bar .band-row:first-child { padding-right: 256px; }
 /* The corner — undo, redo, and who is signed in — on the two bars this
    view redraws. Named, not `.band`: the Matrix's bar is 52px tall and
    keeps its 34px controls. */
@@ -6849,13 +6973,26 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 /* An empty box that wraps onto a line of its own, and the row gap above
    that line was 10px of band for nothing. */
 :root[data-view="tablet"] .ed-band .band-meta:empty { display: none; }
-:root[data-view="tablet"] .ed-band .band-row:first-child { padding-right: 226px; }
+/* 356: the corner at its widest — the switch at finger size (90), 10,
+   undo and redo (98), 16, and the longest of the four names (134) — and
+   8px clear of it. It was 226 before the switch, which was 22 short of
+   that name and got away with it because nothing reached that far. With
+   the switch in the corner the row is full, so the number has to be true. */
+:root[data-view="tablet"] .ed-band .band-row:first-child { padding-right: 356px; }
 :root[data-view="tablet"] .ed-band .band-right { top: 11px; right: 14px; }
 :root[data-view="tablet"] .ed-band .logo-mark { font-size: 1.5rem; }
 :root[data-view="tablet"] .ed-band .logo-expand { display: none; }
 :root[data-view="tablet"] .ed-band .band-back { min-height: 44px; padding: 0 16px 0 12px; }
+/* The box gives, as the front door's search does: it is the one thing on
+   this band that works at any width. Held upright the corner now holds
+   the view switch too, and at a fixed 236px the band was two lines.
+
+   A small basis that GROWS, not a wide one that shrinks: this row wraps,
+   and a wrapping row moves a box to the next line before it squeezes it. */
+:root[data-view="tablet"] .ed-band .style-jump { flex: 1 1 124px; min-width: 0; max-width: 236px; }
 :root[data-view="tablet"] .ed-band .style-jump .input {
-  min-height: 44px; min-width: 170px; font-size: 1rem; padding-left: 34px;
+  min-height: 44px; min-width: 0; width: 100%; font-size: 1rem;
+  padding-left: 34px; padding-right: 6px;
 }
 :root[data-view="tablet"] .ed-band .style-jump-hits button { padding: 12px 10px; }
 :root[data-view="tablet"] .ed-band .style-jump-name { font-size: 0.98rem; }
@@ -7021,17 +7158,32 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
    A ledger: the operation on the left, its minutes on the right, a rule
    under each. Twenty rows read down a column, so the rules are what keep
    a finger on the right line. */
+/* Two columns on its side, one held upright: an operation is a name and
+   two boxes a finger can hit, and 800px holds one of those across. */
 :root[data-view="tablet"] .ops-grid {
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px;
 }
+:root[data-view="tablet"] .ops-head:nth-child(n+4) { display: none; }
+@media (max-width: 1239px) {
+  :root[data-view="tablet"] .ops-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-view="tablet"] .ops-head:nth-child(n+3) { display: none; }
+}
+@media (max-width: 779px) {
+  :root[data-view="tablet"] .ops-grid { grid-template-columns: minmax(0, 1fr); }
+  :root[data-view="tablet"] .ops-head:nth-child(n+2) { display: none; }
+}
+:root[data-view="tablet"] .ops-row.ops-head { min-height: 0; padding: 0 0 8px; font-size: 0.76rem; }
+:root[data-view="tablet"] .ops-col { width: 88px; padding: 0 15px 0 0; text-align: right; }
 :root[data-view="tablet"] .ops-row {
   min-height: 66px; padding: 7px 0; border-bottom: 1px solid var(--border);
 }
 :root[data-view="tablet"] .ops-name { font-size: 1.03rem; }
 :root[data-view="tablet"] .section-card .ops-row .input {
-  width: 150px; text-align: right; font-variant-numeric: tabular-nums;
+  width: 88px; text-align: right; font-variant-numeric: tabular-nums;
 }
 :root[data-view="tablet"] .ops-total { font-size: 1.03rem; border-top: 0; margin-top: 10px; }
+:root[data-view="tablet"] .ops-check { width: 40px; height: 40px; }
+:root[data-view="tablet"] .ops-gap { font-size: 0.84rem; }
 
 /* ---- The dock ----
    The header's twin at the other edge: the same pine, the same weave. The

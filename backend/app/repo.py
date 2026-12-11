@@ -330,21 +330,27 @@ def load_style(style_id: int) -> dict | None:
                 cw["bom"] = by_cw.get(cw.pop("id"), [])
             out["colorways"] = colorways
 
-            # Every operation, with the minutes actually used for this style.
-            # `minutes` is what the editor shows; `default_minutes` is the
-            # season standard it can be compared against.
+            # Every operation, with the minutes this style is costed on.
+            # `minutes` is what the editor shows as the Target;
+            # `default_minutes` is the season standard it can be compared
+            # against. `actual_minutes` is what the operation took when it
+            # was timed (11 Dec 2026, migration 0051): its own table, NULL
+            # until somebody has, and read by nothing that costs.
             cur.execute(
                 """
                 SELECT o.code, o.name, o.default_minutes, o.applies_by_default,
                        so.minutes AS override,
                        COALESCE(so.minutes,
                                 CASE WHEN o.applies_by_default
-                                     THEN o.default_minutes END) AS minutes
+                                     THEN o.default_minutes END) AS minutes,
+                       sa.minutes AS actual_minutes
                 FROM operations o
                 LEFT JOIN style_operations so
                        ON so.style_id = %s AND so.operation_id = o.id
+                LEFT JOIN style_operation_actuals sa
+                       ON sa.style_id = %s AND sa.operation_id = o.id
                 ORDER BY o.sort_order, o.code
-                """, (style_id,))
+                """, (style_id, style_id))
             out["operations"] = [dict(r) for r in cur.fetchall()]
 
             cur.execute(
@@ -786,7 +792,12 @@ def set_colorway_link(style_id: int, colorway: str, other_style_id: int,
 # screen matches a colour on, and `value` is the whole list as text
 # (frontend/src/wants.js, bomSignature) — so a line edited since the check
 # no longer matches it, the same way an edited figure does not.
-MARKABLE_SECTIONS = ("yarn", "sku", "bom")
+# "operations" joined on 11 Dec 2026: an operation's Actual minutes, typed
+# in off the time test and then checked. `field` is the operation's code,
+# `value` the minutes as text (frontend/src/ops.js, actualValue). The
+# Target is not marked: it is the season's standard or the team's own
+# figure, and the labour cost is built from it, not checked off it.
+MARKABLE_SECTIONS = ("yarn", "sku", "bom", "operations")
 
 
 def field_marks(style_id: int) -> list[dict]:
@@ -1231,6 +1242,24 @@ def _record_rename(cur, style_id: int, scope: str, old: str, new: str) -> None:
         cur.execute(
             "DELETE FROM colorway_links WHERE style_id = %s"
             " AND upper(btrim(colorway)) = %s", (style_id, old_t.upper()))
+        # And the check on its yarn lines, which is filed under the
+        # colour's name too (field_marks, section 'bom', wants.js bomKey).
+        # Added on 10 Dec 2026: without it a colour renamed after the
+        # checking account had said yes went back to asking, with the same
+        # lines it was passed on. Moved the way the links are — a check
+        # already standing under the new name is about the colour that is
+        # staying, and wins.
+        cur.execute("""
+            INSERT INTO field_marks (style_id, section, field, value,
+                        confirmed_by, confirmed_at)
+            SELECT style_id, section, %s, value, confirmed_by, confirmed_at
+              FROM field_marks
+             WHERE style_id = %s AND section = 'bom' AND field = %s
+            ON CONFLICT DO NOTHING
+        """, (new_t.upper(), style_id, old_t.upper()))
+        cur.execute(
+            "DELETE FROM field_marks WHERE style_id = %s"
+            " AND section = 'bom' AND field = %s", (style_id, old_t.upper()))
         return
 
     if scope != "style":
@@ -1324,6 +1353,11 @@ def _write_operations(cur, style_id: int, rows) -> int:
     standard"; 0 means "not used on this style". A code the operations table
     does not know is skipped — which is how four seasons imported before
     seed_s27 created the codes arrived with none (backfill_operations.py).
+
+    Those are the TARGET minutes, and what the costing reads. A row may also
+    carry `actual_minutes`, what the operation took when it was timed (11 Dec
+    2026). That is written to a table of its own and is not counted in what
+    this returns: see `_write_actuals`.
     """
     # An operation costed as money rather than minutes (style_operations.
     # price_idr, from the IM loader) is not in the editor: keep it.
@@ -1355,7 +1389,40 @@ def _write_operations(cur, style_id: int, rows) -> int:
             "INSERT INTO style_operations (style_id, operation_id, price_idr)"
             " VALUES (%s,%s,%s)", (style_id, op_id, price))
         stored += 1
+    _write_actuals(cur, style_id, rows, ops)
     return stored
+
+
+def _write_actuals(cur, style_id: int, rows, ops: dict) -> None:
+    """The minutes each operation actually took, from the same rows.
+
+    Row by row, and only where the row SAYS something about it. The targets
+    above are replaced as a list — every row of the style is deleted and the
+    ones that differ from the standard are written back — because a row left
+    out there means "the standard". Here a row left out means nothing at all,
+    and neither does a row with no `actual_minutes` key: a screen left open
+    since before the column existed, and the IM backfill that sends a code
+    and its minutes, must not wipe what a time test recorded.
+
+    Blank takes the figure away: not timed. 0 is kept, as a figure.
+    """
+    for row in rows or []:
+        if not isinstance(row, dict) or "actual_minutes" not in row:
+            continue
+        op = ops.get((row.get("code") or "").strip())
+        if not op:
+            continue
+        actual = _num(row.get("actual_minutes"))
+        if actual is None:
+            cur.execute(
+                "DELETE FROM style_operation_actuals"
+                " WHERE style_id = %s AND operation_id = %s", (style_id, op["id"]))
+            continue
+        cur.execute("""
+            INSERT INTO style_operation_actuals (style_id, operation_id, minutes)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (style_id, operation_id) DO UPDATE SET minutes = EXCLUDED.minutes
+        """, (style_id, op["id"], actual))
 
 
 def set_style_operations(style_id: int, rows) -> int:
@@ -1402,18 +1469,25 @@ def _material_id(cur, name, season_id):
                          scope={"season_id": season_id} if season_id else None)
 
 
-def save_style(payload: dict, style_id: int | None = None) -> int:
+def save_style(payload: dict, style_id: int | None = None,
+               keep_yarns: bool = False) -> int:
     """Create or replace a style and all its children, in one transaction."""
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            return write_style(cur, payload, style_id)
+            return write_style(cur, payload, style_id, keep_yarns)
 
 
-def write_style(cur, payload: dict, style_id: int | None = None) -> int:
+def write_style(cur, payload: dict, style_id: int | None = None,
+                keep_yarns: bool = False) -> int:
     """save_style's writes, on a cursor whose transaction the caller owns.
 
     The costing preview (costing.preview) runs this and rolls back, so the
     figures it shows are the ones a save would leave, by the same code.
+
+    `keep_yarns` is for a save from an account that names colours and does
+    not enter their yarn lines — the operator's, since 10 Dec 2026. Every
+    colour then comes out of the save with the lines it went in with,
+    whatever the payload says about them. See the colourway loop below.
     """
     season_id = _season_id(cur, payload.get("season"))
     collection_id = get_or_create(
@@ -1587,6 +1661,51 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
     """, (style_id,))
     kept = {r["ws_tag_color"]: dict(r) for r in cur.fetchall()}
 
+    # WHICH stored colour a row of the save was, when it has been renamed.
+    #
+    # Asked for on 10 Dec 2026, by way of "operator can edit colorway
+    # name" in the BOM section. Until then a rename made there was, to this
+    # function, one colour removed and another added: `kept` is keyed by
+    # the name, the new name is not in it, and so the colour came back
+    # from one Save without its photograph, its pen, its band and its
+    # channel — and with no rename recorded, so every link made to it by
+    # hand was orphaned. Run against a real style and rolled back, a
+    # sample colour with a photo came back as a main colour with none.
+    #
+    # The form now sends `was`: the name the row was loaded under. It is
+    # honoured only where it is unmistakably a rename — the old name is a
+    # stored colour, the new one is not, no other row of this save is
+    # still called the old name, and no other row has claimed it. Anything
+    # else is read by name, exactly as before. A client that sends no
+    # `was` is read exactly as before too.
+    sent = [c for c in (payload.get("colorways") or []) if isinstance(c, dict)]
+    sent_names = {_clean(c.get("name")) for c in sent}
+    claimed: set = set()
+
+    def renamed_from(cw: dict, name: str) -> str | None:
+        was = _clean(cw.get("was"))
+        if (not was or was == name or was not in kept or name in kept
+                or was in sent_names or was in claimed):
+            return None
+        claimed.add(was)
+        return was
+
+    # The yarn lines as they are stored, for a save that may not change
+    # them (`keep_yarns`). Read before the colours are cleared: they hang
+    # off the rows that are about to go.
+    yarns_of: dict = {}
+    if keep_yarns and "colorways" in payload:
+        cur.execute("""
+            SELECT cw.ws_tag_color, cy.slot, cy.yarn_color_id, cy.percent,
+                   cy.ends, cy.component
+              FROM colorway_yarns cy
+              JOIN style_colorways cw ON cw.id = cy.colorway_id
+             WHERE cw.style_id = %s
+             ORDER BY cy.slot
+        """, (style_id,))
+        for r in cur.fetchall():
+            yarns_of.setdefault(r["ws_tag_color"], []).append(r)
+
     # The weights costing reads that the editor does not show
     # (pre-component, distribution, pricing: IM loader) stay as they were.
     cur.execute("""
@@ -1654,8 +1773,15 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
             (style_id, name, order),
         )
         cw_id = cur.fetchone()["id"]
-        # Put back what the editor never had.
-        prior = kept.get(name)
+        # Put back what the editor never had — from the colour this row
+        # was, which is the one of the same name unless it was renamed.
+        was = renamed_from(cw, name)
+        prior = kept.get(was or name)
+        if was:
+            # The same record the Matrix's own rename leaves
+            # (rename_colorway): the history, the hand-made links and the
+            # check on the yarn lines all follow the colour to its new name.
+            _record_rename(cur, style_id, "colorway", was, name)
         # The channel IS the editor's now, but only when it sent one.
         # A client that does not know the field must not blank it,
         # so the key being absent means "leave it alone" while an
@@ -1709,6 +1835,26 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
             cur.execute(
                 "UPDATE style_colorways SET whs_channel = %s WHERE id = %s",
                 (channel, cw_id))
+        # A save that names colours and does not enter yarn lines: the
+        # colour keeps the lines it had, copied as they are stored, and a
+        # colour that is new in this save has none. The payload's own
+        # `bom` is not read at all — which also means an operator's screen
+        # left open while the yarn was being entered cannot save the lines
+        # back as they were an hour ago.
+        #
+        # Only for a row that says which colour it was, or one that is a
+        # stored colour by name. A new name from a client that sends no
+        # `was` is passed through as it always was: it may be a rename
+        # this function cannot see, and taking its lines away would lose
+        # them.
+        if keep_yarns and (prior is not None or "was" in cw):
+            for line in yarns_of.get(was or name, []):
+                cur.execute(
+                    "INSERT INTO colorway_yarns (colorway_id, slot, yarn_color_id,"
+                    " percent, ends, component) VALUES (%s,%s,%s,%s,%s,%s)",
+                    (cw_id, line["slot"], line["yarn_color_id"],
+                     line["percent"], line["ends"], line["component"]))
+            continue
         for slot, line in enumerate(cw.get("bom") or [], start=1):
             yarn = _clean(line.get("yarn"))
             if not yarn:
@@ -1768,7 +1914,7 @@ def write_style(cur, payload: dict, style_id: int | None = None) -> int:
     return style_id
 
 
-# Everything that goes when a style does. Eight tables cascade off styles, so
+# Everything that goes when a style does. Nine tables cascade off styles, so
 # a delete is never only a row — and the counts are what make a confirmation
 # worth reading rather than a reflex to click through.
 _STYLE_CHILDREN = [
@@ -1777,6 +1923,8 @@ _STYLE_CHILDREN = [
     ("sales rows", "SELECT count(*) FROM style_sales WHERE style_id = %s"),
     ("checklist ticks", "SELECT count(*) FROM style_steps WHERE style_id = %s"),
     ("operations", "SELECT count(*) FROM style_operations WHERE style_id = %s"),
+    ("timed operations",
+     "SELECT count(*) FROM style_operation_actuals WHERE style_id = %s"),
     ("measurements", "SELECT count(*) FROM style_measurements WHERE style_id = %s"),
     ("trims", "SELECT count(*) FROM style_trims WHERE style_id = %s"),
     ("market prices", "SELECT count(*) FROM style_market_prices WHERE style_id = %s"),

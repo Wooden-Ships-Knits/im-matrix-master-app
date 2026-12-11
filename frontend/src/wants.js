@@ -23,16 +23,19 @@
  *   MORE     everything that is not one key — a box per size, a box per
  *            colour, a price that is only asked where the style sells
  *
- * And one that is NOT a mirror: a colour's yarn lines (bomState, below).
- * The BOM section draws them from that function itself, so the button
- * and the boxes read one answer and there is nothing to drift.
+ * And two that are NOT mirrors: a colour's yarn lines (bomState, below)
+ * and an operation's Actual minutes (actualState, ops.js). Each section
+ * draws its boxes from that function itself, so the button and the boxes
+ * read one answer and there is nothing to drift.
  *
- * Operations, Costing and Salesforce Sync ask for nothing: an empty
- * minute means "use the standard", the costing is worked out, and the
- * Salesforce list stores nothing.
+ * Costing and Salesforce Sync ask for nothing: the costing is worked out,
+ * and the Salesforce list stores nothing. Operations asked for nothing
+ * until 11 Dec 2026 — an empty Target still means "use the standard" and
+ * is never yellow; it is the Actual that asks.
  */
-import { canEditSection, cellState } from './session.js';
+import { canEditSection, canNameColorways, cellState } from './session.js';
 import { gradedSizes } from './grading.js';
+import { actualState } from './ops.js';
 
 // 0 is an answer. The same reading as `ask`: a box weighing 0 kg has
 // been filled in.
@@ -134,6 +137,10 @@ const MORE = {
   bom: (form, session, marks) => (form.colorways || []).some(
     (cw) => blank(cw.name) || (!!cw.sub_to && blank(cw.sub_reason))
       || bomState(cw, session, marks) === 'wanted'),
+  // An operation's Actual minutes: empty on an operation the style uses,
+  // or entered and not yet checked by the account that checks.
+  operations: (form, session, marks) => (form.operations || []).some(
+    (o) => actualState(o, session, marks) === 'wanted'),
   // Pieces per box, a box per size.
   packaging: (form) => (form.sizes || []).some((x) => blank(x.pcs_per_box)),
   // A price is asked only where the style sells. The box for a channel
@@ -159,7 +166,16 @@ const markedWants = (section, keys, form, session, marks) => keys.some((key) => 
  * `.sec-body:disabled`), and a box you cannot type in is not asking.
  */
 export const sectionWants = (key, form, { session = null, marks = null } = {}) => {
-  if (!form || !canEditSection(session, key)) return false;
+  if (!form) return false;
+  if (!canEditSection(session, key)) {
+    // One box in one section is open to an account that fills no section
+    // in: a colour's name, on the BOM, for the operator (10 Dec 2026). It
+    // is yellow while it is empty like any other box that account may
+    // type in, so the button has to say so too. Nothing else in the
+    // section asks that account for anything — the yarn lines are shut.
+    return key === 'bom' && canNameColorways(session)
+      && (form.colorways || []).some((cw) => blank(cw.name));
+  }
   if ((ASKED[key] || []).some((k) => blank(form[k]))) return true;
   if (MARKED[key] && markedWants(key, MARKED[key], form, session, marks)) return true;
   return MORE[key] ? MORE[key](form, session, marks) : false;

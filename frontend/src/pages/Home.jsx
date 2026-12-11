@@ -334,7 +334,9 @@ export default function Home() {
             </span>
           </form>
 
-          <BandRight />
+          {/* No switch in this corner: the one above, with its words, is
+              this bar's. Every other screen gets it from the corner. */}
+          <BandRight viewSwitch={false} />
         </div>
       </header>
 

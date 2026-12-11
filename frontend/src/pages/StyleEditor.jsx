@@ -9,6 +9,7 @@ import {
 import { readSeason } from '../season.js';
 import { readView, shortBelow, useView } from '../view.js';
 import { canConfirm, canEditPanel, canEditSection, canEditSections,
+         canNameColorways,
          cellState, readSession } from '../session.js';
 import { sectionWants } from '../wants.js';
 import { roundFixed } from '../format.js';
@@ -258,6 +259,12 @@ function toForm(s) {
   }));
   f.colorways = (s.colorways || []).map((cw) => ({
     name: cw.name,
+    // The name this colour is STORED under, sent back with every save so
+    // the server can tell a colour renamed from one removed and another
+    // added (repo.py, write_style). Never edited: the box above it changes
+    // `name`, and this is what it was. A colour added in this sitting has
+    // null here until the save that stores it.
+    was: cw.name,
     // Kept as the stored string rather than two booleans: one field cannot
     // fall out of step with itself, and the two tick boxes are read off it
     // with channelParts() wherever they are drawn.
@@ -292,6 +299,10 @@ function toForm(s) {
     code: o.code, name: o.name, default_minutes: o.default_minutes,
     applies_by_default: !!o.applies_by_default,
     minutes: o.minutes ?? '',
+    // What the operation took when it was timed (11 Dec 2026). Always sent
+    // back, blank or not: the server reads a row WITHOUT this key as a
+    // screen that does not know the column, and leaves the stored figure.
+    actual_minutes: o.actual_minutes ?? '',
   }));
   f.measurements = (s.measurements || []).map((m) => ({
     pom: m.pom, size: m.size ?? '', value_cm: m.value_cm ?? '',
@@ -350,6 +361,12 @@ export default function StyleEditor() {
      (auth.EDITOR_READS), so this is the courtesy and that is the
      control. */
   const mayEditThis = canEditSection(session, section);
+  // The colour list on the BOM — a name, a new colour, a link to a past
+  // one — is the operator's as well as the section accounts' (10 Dec
+  // 2026). The yarn lines under each colour are not: BomSection shuts
+  // those itself when it is told `yarnsShut`.
+  const mayNameColours = canNameColorways(session);
+  const bomOpen = section === 'bom' && mayNameColours;
   const [folded, setFolded] = useState(readFold);
   const fold = (shut) => { setFolded(shut); writeFold(shut); };
   // Tablet View (view.js). The stylesheet does most of it; what needs the
@@ -1221,6 +1238,9 @@ export default function StyleEditor() {
   const sectionProps = {
     form, update, meta, costing, chain: shownChain, cwPast, cwLink,
     marks, session,
+    // Read by the BOM section alone: an account that names colours and
+    // does not enter their yarn lines.
+    yarnsShut: !canEditSection(session, 'bom'),
     // Only a checker is handed the confirm, and only on a style that
     // exists. The server refuses anybody else regardless.
     onConfirm: id && canConfirm(session) ? confirmField : null,
@@ -2139,12 +2159,23 @@ export default function StyleEditor() {
 
                   The chip goes on the heading rather than a line under
                   it, and the sentence lives in its tooltip. */}
-              <fieldset className="sec-body" disabled={!mayEditThis}>
+              {/* The BOM is the one section this fieldset cannot shut
+                  whole for the operator: a disabled fieldset shuts every
+                  control inside it and nothing in it can be opened again,
+                  and the colour names in it are the operator's to type
+                  (10 Dec 2026). BomSection shuts the yarn lines with a
+                  fieldset of its own. */}
+              <fieldset className="sec-body" disabled={!mayEditThis && !bomOpen}>
                 {section === 'bom' && !mayEditThis && (
                   <div className="sec-locked sec-locked-loose"
-                    title={'This part is filled in by the data entry and'
-                      + ' checking accounts.'}>
-                    <Lock size={12} aria-hidden="true" /> Read only
+                    title={bomOpen
+                      ? 'The yarn lines are entered by the data entry and'
+                        + ' checking accounts. You can name a colour, add'
+                        + ' one and link it to a past one.'
+                      : 'This part is filled in by the data entry and'
+                        + ' checking accounts.'}>
+                    <Lock size={12} aria-hidden="true" />
+                    {bomOpen ? ' Yarn lines read only' : ' Read only'}
                   </div>
                 )}
                 <div style={{ marginTop: section === 'bom' ? 0 : 18 }}>

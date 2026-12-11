@@ -333,9 +333,18 @@ CHECKER_FIELDS = frozenset({"style_number"})
 #     BOM lines hang off that row. Dropping `bom` from the payload would not
 #     leave the yarn lines alone, it would delete them.
 #
-# So the BOM section is held by the screen alone for now. Carrying the prior
-# lines forward by colourway name — the way photo_url and the band already
-# are in write_style's `kept` — is what would close it.
+# So nothing is taken out HERE. Since 10 Dec 2026 the yarn lines are held
+# one step further in: write_style is told `keep_yarns` for an account that
+# does not fill the BOM section in, and puts every colour's stored lines
+# back whatever the payload carried.
+#
+# The same day the operator was given part of the BOM section: "operator can
+# edit colorway name but can't input/add yarn line. Operator can also Add
+# new color way and do link here." So naming a colour, adding one and
+# linking it to a past one are the operator's as well as the two section
+# accounts'. Still held by the screen alone: REMOVING a colour (the Matrix
+# card has its own route for that, which is the operator's) and the two
+# warehouse boxes on a colour.
 SECTION_COLORWAY_FIELDS = frozenset()
 
 # ------------------------------------------------- the editor's own four
@@ -392,10 +401,11 @@ def strip_sections(payload: dict, role: str) -> dict:
     here to drop. This is the half that does not depend on the screen being
     right.
 
-    Known gap: everything on a COLOURWAY — adding one, renaming one,
-    removing one, and its BOM lines — is BOM-section work and is not stopped
-    here, for the reasons above SECTION_COLORWAY_FIELDS. The screen stops it;
-    the server does not yet.
+    Nothing on a COLOURWAY is taken out here, for the reasons above
+    SECTION_COLORWAY_FIELDS. Naming one and adding one are the operator's
+    too since 10 Dec 2026; the yarn lines are kept by write_style
+    (`keep_yarns`); removing one and its two warehouse boxes are stopped by
+    the screen and not yet by the server.
 
     And since 10 Dec 2026 an editor loses the five sections that account
     only reads (EDITOR_READS), by the same taking-out. A checker's payload

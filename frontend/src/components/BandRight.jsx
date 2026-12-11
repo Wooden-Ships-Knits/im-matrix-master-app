@@ -1,11 +1,18 @@
 import { useSyncExternalStore } from 'react';
 import { Redo2, Undo2 } from 'lucide-react';
 import Account from './Account.jsx';
+import ViewSwitch from './ViewSwitch.jsx';
 import { useToast } from './ui.jsx';
 import { redoLast, snapshot, subscribe, undoLast } from '../undo.js';
 
 /**
- * The band's right-hand corner: undo, redo, and who is signed in.
+ * The band's right-hand corner: the view, undo, redo, and who is signed in.
+ *
+ * The view switch is here because the corner is the one thing every
+ * screen draws — asked for on 10 Dec 2026, "on every page". Putting it in
+ * the corner is what makes that true of a screen built next year as well.
+ * `viewSwitch={false}` is for the front door alone, which draws the
+ * switch itself, with its words, beside the season.
  *
  * One component because it is one place — the corner every screen keeps
  * clear — and because two things pinned to the same corner by two rules is
@@ -18,7 +25,7 @@ import { redoLast, snapshot, subscribe, undoLast } from '../undo.js';
  * also says the other half — that there is nothing to take back — which no
  * keystroke can.
  */
-export default function BandRight() {
+export default function BandRight({ viewSwitch = true }) {
   const { steps, undone } = useSyncExternalStore(subscribe, snapshot);
   const toast = useToast();
   const back = steps.length ? steps[steps.length - 1] : null;
@@ -35,6 +42,7 @@ export default function BandRight() {
 
   return (
     <div className="band-right">
+      {viewSwitch && <ViewSwitch compact />}
       <div className="band-undo" role="group" aria-label="Undo and redo">
         <button type="button" className="band-undo-btn"
           disabled={!back}

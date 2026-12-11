@@ -2739,8 +2739,11 @@ is(/onClick=\{signOut\}/.test(outSrc), true, 'the menu item calls it');
 const bandPages = ['Home', 'Browse', 'Margins', 'Spec', 'PlaygroundBoard',
   'Checklist', 'ColorTable', 'Design', 'ReleasePlan', 'Matrix', 'Report',
   'StyleEditor', 'PrintSheet'];
-const without = bandPages.filter((f) => !fs
-  .readFileSync(`frontend/src/pages/${f}.jsx`, 'utf8').includes('<BandRight />'));
+// Re-aimed on 10 Dec 2026: the front door's corner is written
+// `<BandRight viewSwitch={false} />` now, because that bar draws the view
+// switch itself. It is still the corner.
+const without = bandPages.filter((f) => !/<BandRight( viewSwitch=\{false\})? \/>/
+  .test(fs.readFileSync(`frontend/src/pages/${f}.jsx`, 'utf8')));
 is(without, [], 'every screen with a band carries the corner');
 // Which is undo, redo and the chip, in one element: two things pinned to
 // one corner by two rules is two rules to keep in step.
@@ -3052,7 +3055,9 @@ is(/effectiveChannel\(cw\.whs_channel, channelOf\(form\.sell_sy, form\.sell_000\
 // Both boxes, not just the barred one: there is no exception a colour of a
 // one-channel style could be, and a tick that springs back is worse than
 // one that cannot be clicked.
-is(/disabled=\{!allowed \|\| settled \|\| penShut\}/.test(bomSrc), true,
+// `|| yarnsShut` since 10 Dec 2026: a fourth reason, for the account that
+// names the colours and does not fill the rest of the section in.
+is(/disabled=\{!allowed \|\| settled \|\| penShut \|\| yarnsShut\}/.test(bomSrc), true,
    'and the settled box is fixed rather than offering a choice that is not there');
 
 console.log('\n-- narrowing a style takes its colours with it --');
@@ -3603,7 +3608,8 @@ is(/className="home-find"/.test(homeBar), true, 'the search is in the bar too');
 // printed over the magnifier.
 is(/\.home-bar input\.home-find-input \{ padding-left: 30px; \}/
    .test(cssSrc), true, 'and leaves room for its own magnifier');
-is(/<BandRight \/>/.test(homeBar), true,
+// Re-aimed on 10 Dec 2026 — see "the view switch on every page".
+is(/<BandRight viewSwitch=\{false\} \/>/.test(homeBar), true,
    'and so is who you are, with the way out inside it');
 // Full width: the 880px column was a reading measure applied to a wall
 // of cards, and left 54% of a 1920px screen empty.
@@ -4756,8 +4762,13 @@ is((yarnMx.match(/\}, \[rows, query, yarns\]\);/g) || []).length, 2,
    'the sheet and the tray, and nothing else reading rows this way');
 is(/const toggleYarn = \(kind\) => setYarns\(\(was\) => \(was\.includes\(kind\)/
    .test(yarnMx), true, 'each chip is its own on and off');
-is(/\{YARN_KINDS\.map\(\(kind\) => \(/.test(yarnMx), true,
-   'one chip per yarn, from the same list the badges are named from');
+// Turned round on 10 Dec 2026: "for season that starts with F, the order
+// should be Grassy Cotton Poodle Mercer". The bar asks yarn.js for the
+// season's order rather than reading one list for every season.
+is(/\{yarnKindsFor\(season\)\.map\(\(kind\) => \(/.test(yarnMx), true,
+   'one chip per yarn, in the order of the season on screen');
+is(/\{YARN_KINDS\.map\(/.test(yarnMx), false,
+   'and not from the one list that knew nothing of the season');
 is(/aria-pressed=\{yarns\.includes\(kind\)\}/.test(yarnMx), true,
    'saying whether it is on');
 is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length/.test(yarnMx), true,
@@ -5315,7 +5326,9 @@ const previewPy = costingPy.slice(previewAt).split(/\n(?=def |@)/)[0];
 is(/repo\.write_style\(cur, payload, style_id\)/.test(previewPy), true,
    'the preview is the save, not a second copy of its arithmetic');
 is(/finally:\s*\n\s*conn\.rollback\(\)/.test(previewPy), true, 'and is always rolled back');
-is(/def save_style\([^)]*\)[^:]*:[\s\S]{0,400}?return write_style\(cur, payload, style_id\)/
+// `keep_yarns` since 10 Dec 2026: a save says whether it may change the yarn
+// lines. The preview above says nothing, so it costs what the form shows.
+is(/def save_style\([^)]*\)[^:]*:[\s\S]{0,400}?return write_style\(cur, payload, style_id, keep_yarns\)/
    .test(repoSrc), true, 'save_style is a transaction around the same write_style');
 is(/\(m\.season_id IS NOT DISTINCT FROM %s\) DESC/.test(repoSrc), true,
    "a style's yarn is found at its own season's price, not the first season's");
@@ -7078,7 +7091,9 @@ console.log('\n-- the sections are shut for the wrong account --');
 const edLock = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 // `mayEditThis` since 10 Dec 2026: the data entry account types in four of
 // the nine, so the question is asked of the section that is open.
-is(/<fieldset className="sec-body" disabled=\{!mayEditThis\}>/.test(edLock),
+// `&& !bomOpen` since later the same day: the BOM is open in part to the
+// operator, who names its colours, and shuts its own yarn lines.
+is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen\}>/.test(edLock),
    true, 'a whole section at a time, so no box is left typeable by accident');
 is(/const mayEditSections = canEditSections\(session\);/.test(edLock), true,
    'and the question asked is whether this account fills the sections in');
@@ -7650,7 +7665,8 @@ is(/if \(e\.key === 'Escape'\) setOpen\(false\)/.test(acctSrc), true,
 // beside the menu that replaced it.
 for (const page of ['Home', 'Browse', 'Margins', 'Spec', 'PlaygroundBoard']) {
   const src = fs.readFileSync(`frontend/src/pages/${page}.jsx`, 'utf8');
-  is(src.includes('<BandRight />'), true, `${page} draws the corner`);
+  // Re-aimed on 10 Dec 2026: Home's is `<BandRight viewSwitch={false} />`.
+  is(/<BandRight( viewSwitch=\{false\})? \/>/.test(src), true, `${page} draws the corner`);
   is(src.includes('SignOut'), false, `and no longer has a Sign out of its own`);
 }
 is(fs.existsSync('frontend/src/components/SignOut.jsx'), false,
@@ -7663,9 +7679,11 @@ is(/\.band \{ position: relative; \}/.test(cssSrcEarly), true,
    'the band is something to be in the corner of');
 is(/\.band \.band-right \{ position: absolute; top: 10px; right: 20px; margin-left: 0; \}/
   .test(cssSrcEarly), true, 'and the corner is in it, at every width');
-is(/\.band \.band-row:first-child \{ padding-right: 230px; \}/.test(cssSrcEarly),
+// Turned round on 10 Dec 2026: 230 became 334 when the view switch joined
+// the corner ("put the Swtich Windows View / Tablet View on every page").
+is(/\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(cssSrcEarly),
    true, 'with the top row kept clear, so nothing runs under it — wider now'
-   + ' that the corner holds three things');
+   + ' that the corner holds four things');
 // The bars that are not the band — the print toolbar, Margins, Spec — hold
 // it the way a flex row does.
 is(/\.band-right \{\n\s*position: relative; display: flex; align-items: center; gap: 16px;\n\s*margin-left: auto; order: 99;/
@@ -8634,7 +8652,9 @@ is(/const penShut = key === 'sy' && !!stopped;/.test(pnBom), true,
 is(/penShut = key === '000'/.test(pnBom), false,
    'a colour stopped for SY still sells on 000');
 is(/checked=\{on && !penShut\}/.test(pnBom), true, 'the tick comes off');
-is(/disabled=\{!allowed \|\| settled \|\| penShut\}/.test(pnBom), true,
+// `|| yarnsShut` since 10 Dec 2026: a fourth reason, for the account that
+// names the colours and does not fill the rest of the section in.
+is(/disabled=\{!allowed \|\| settled \|\| penShut \|\| yarnsShut\}/.test(pnBom), true,
    'and the box refuses the click as well as looking like it would');
 // DRAWN off, never written off. `sell` is still the stored channel and is
 // what both onChange handlers do their arithmetic on, so releasing the
@@ -9112,7 +9132,8 @@ const ccEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const ccRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
 
 // -- the same table the Yarn section confirms into --
-is(/MARKABLE_SECTIONS = \("yarn", "sku", "bom"\)/.test(ccRepo), true,
+// "operations" joined on 11 Dec 2026, for an operation's Actual minutes.
+is(/MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)/.test(ccRepo), true,
    'the SKU strip may be confirmed, like the Yarn section');
 // A second table would be a second answer to "has anybody checked this".
 is(/field_marks/.test(ccRepo), true, 'into the one field_marks table');
@@ -9574,8 +9595,9 @@ is(7 * 164 + 6 * 14 <= 1280 - 2 * 14, true, 'by arithmetic: 1,232px of cards in 
 // -- the switch --
 is(/\{ key: 'windows', label: 'Windows View', icon: Monitor \},\n\s*\{ key: 'tablet', label: 'Tablet View', icon: Tablet \},/
   .test(tvSwitch), true, 'the two halves are named as they were asked for');
-is(/<div className="view-switch" role="radiogroup" aria-label="View">/.test(tvSwitch), true,
-   'one of two, always one: a radio group');
+// Re-aimed on 10 Dec 2026: the class gained `is-compact`, for the corner.
+is(/<div className=\{`view-switch\$\{compact \? ' is-compact' : ''\}`\}\n\s*role="radiogroup" aria-label="View">/
+  .test(tvSwitch), true, 'one of two, always one: a radio group');
 is(/role="radio"\n\s*aria-checked=\{view === key\}/.test(tvSwitch), true,
    'and the half in force says so');
 // The words step aside under 1080px, so the name has to be on the button.
@@ -9596,8 +9618,10 @@ is(tvBar.indexOf('className="home-bar-pick"') < tvBar.indexOf('<ViewSwitch />')
 is(/import ViewSwitch from '\.\.\/components\/ViewSwitch\.jsx';/.test(tvHome), true,
    'and the front door imports what it draws');
 for (const f of fs.readdirSync('frontend/src/pages').filter((x) => x !== 'Home.jsx')) {
+  // Still true, and the reason changed on 10 Dec 2026: every screen has
+  // the switch now, and gets it from the corner rather than drawing it.
   is(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8').includes('ViewSwitch'), false,
-     `${f} does not draw the switch — it is asked once, at the door`);
+     `${f} does not draw the switch itself — the corner does`);
 }
 // Painted from the top of the app, before the first frame.
 is(/const view = useView\(\);\n\s*useLayoutEffect\(\(\) => \{ applyView\(view\); \}, \[view\]\);/
@@ -9753,8 +9777,8 @@ is(efSess.canEditSection(efWho('editor'), 'no-such-section'), false,
 // The screen.
 is(/const mayEditThis = canEditSection\(session, section\);/.test(efEd), true,
    'the editor asks about the section that is open, not about sections');
-is(/<fieldset className="sec-body" disabled=\{!mayEditThis\}>/.test(efEd), true,
-   'and shuts that one whole');
+is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen\}>/.test(efEd), true,
+   'and shuts that one whole — but for the BOM, for whoever names its colours');
 is(/<fieldset className="sec-body" disabled=\{!mayEditSections\}>/.test(efEd), false,
    'the old question, which opened all nine to the data entry account, is gone');
 is(/\{!mayEditThis && \(\n\s*<span className="sec-locked"\n\s*title=\{mayEditSections \? SECTION_NOT_YOURS : SECTIONS_LOCKED\}>/
@@ -9904,7 +9928,7 @@ is(efYellow(efFull(), 'checker', null), ['bom', 'yarn'],
    'marks still on their way read as none, exactly as the boxes do');
 // Operations, Costing and Salesforce ask for nothing.
 is(efYellow(efWith({ operations: [{ code: 'LINK', minutes: '' }, { code: 'FIN', minutes: null }] }), 'checker',
-  efAllMarks(efFull())), [], 'an empty minute means the standard: Operations is never lit');
+  efAllMarks(efFull())), [], 'an empty Target is never yellow, and neither is the Actual of an operation not used');
 // The five the data entry account only reads are never lit for it,
 // whatever is empty in them: a box it cannot type in is not asking.
 const efBare = { ...efFull(), bagging_method: '', ship_via: '', wholesale_price: '',
@@ -9913,10 +9937,16 @@ is(efYellow(efBare, 'editor'), [],
    'packaging, shipping and pricing all empty: no yellow button for the data entry account');
 is(efYellow(efBare, 'checker', efAllMarks(efBare)), ['packaging', 'shipping', 'pricing'],
    'and three for the checking account, which can still type in them');
-for (const role of ['operator', 'guest', null]) {
+for (const role of ['guest', null]) {
   is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], tension: '' }, role), [],
      `${role || 'nobody signed in'} is never asked: none of the nine is theirs`);
 }
+// The operator was in that list until 10 Dec 2026, and is asked for one
+// thing now: a colour's name, the one box in the nine that is theirs.
+is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], tension: '' }, 'operator'), ['bom'],
+   'the operator is asked for the one box that is theirs: a colour with no name');
+is(efYellow({ ...efBare, gauge: '', colorways: [{ name: 'NAVY', bom: [] }], tension: '' }, 'operator'), [],
+   'and for nothing once it has one');
 is(efYellow(efWith({ sizes: efFull().sizes.map((x) => (
   x.size === 'X/L' ? { ...x, pcs_per_box: '' } : x)) }), 'checker', efAllMarks(efFull())),
    ['packaging'], 'pieces per box, a box per size');
@@ -9981,8 +10011,12 @@ is(/const mark = marks\?\.find\(\(m\) => m\.section === section && m\.field === 
   .test(fs.readFileSync('frontend/src/components/ui.jsx', 'utf8'))
    && /const confirmed = !!mark && String\(mark\.value\) === String\(value \?\? ''\);/
   .test(efWantsSrc), true, 'confirmed means confirmed at this value, in the box and on the button alike');
-is(/if \(!form \|\| !canEditSection\(session, key\)\) return false;/.test(efWantsSrc), true,
-   'a section this account cannot type in is asked nothing');
+// Two steps since 10 Dec 2026, because one box in one shut section is the
+// operator's. What it answers is pinned by role, above and further down;
+// this is that the question of who is still asked before any other.
+is(/if \(!form\) return false;\n  if \(!canEditSection\(session, key\)\) \{\n(\s*\/\/[^\n]*\n)*\s*return key === 'bom' && canNameColorways\(session\)\n\s*&& \(form\.colorways \|\| \[\]\)\.some\(\(cw\) => blank\(cw\.name\)\);\n  \}/
+  .test(efWantsSrc), true,
+   'a section this account cannot type in is asked nothing, but for a colour’s name');
 
 // The buttons.
 is(/const wanted = SECTIONS\.map\(\(\{ key \}\) => key\)\n\s*\.filter\(\(key\) => sectionWants\(key, form, \{ session, marks \}\)\);/
@@ -10113,7 +10147,7 @@ is(efYellow(byForm([byCw({ bom: [] })]), 'operator'), [],
 const byBom = efSrc('BomSection');
 is(/import \{ bomKey, bomSignature, bomState \} from '\.\.\/wants\.js';/.test(byBom), true,
    'the BOM section reads the state out of wants.js, so the button and the boxes share it');
-is(/cwPast = null, cwLink = null,\n  marks = null, session = null, onConfirm = null \}\) \{/.test(byBom), true,
+is(/cwPast = null, cwLink = null,\n  marks = null, session = null, onConfirm = null,\n  yarnsShut = false \}\) \{/.test(byBom), true,
    'and is handed the marks, the account and the confirm');
 is(/const yarns = bomState\(cw, session, marks\);\n\s*const yarnsIn = bomSignature\(cw\.bom\);\n\s*const yarnsKey = bomKey\(cw\);/
   .test(byBom), true, 'one state per colour, with the text and the key it is confirmed under');
@@ -10134,7 +10168,7 @@ is(/const confirmField = async \(field, value, track = true, section = 'yarn'\) 
    'the editor\u2019s confirm takes the section as its fourth argument');
 // The server has to take a mark for the section, or Confirm answers 400.
 const byRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
-is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom"\)$/m.test(byRepo), true,
+is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)$/m.test(byRepo), true,
    'the server takes a mark under bom');
 // The part of the garment has to survive a reload, or a list confirmed
 // with parts on it reads as edited the next time the style is opened —
@@ -10287,6 +10321,633 @@ is(['content_code', 'gauge_code'].filter((k) => !efOwned.includes(k)), [],
    'both cells are the sections’ to save');
 is(['content_code', 'gauge_code'].filter((k) => efReads.includes(k)), [],
    'and neither is taken out of a data entry save');
+
+// ---- the yarn chips stand in the season's order ----
+// Asked for on 10 Dec 2026, with a picture of the bar reading COTTON
+// MERCER GRASSY POODLE: "for season that starts with F, the order should
+// be Grassy Cotton Poodle Mercer". Nothing was said of any other season,
+// so every other season keeps the order it had.
+console.log('\n-- the yarn chips stand in the season\u2019s order --');
+const { YARN_KINDS_FALL, yarnKindsFor } = await import('../src/yarn.js');
+const yfWords = (season) => yarnKindsFor(season).map((k) => YARN_LABEL[k]);
+is(yfWords('F26'), ['GRASSY', 'COTTON', 'POODLE', 'MERCER'],
+   'a fall season reads grassy, cotton, poodle, mercer');
+is(['F25', 'F26', 'F27', 'F28'].every((s) => yarnKindsFor(s) === YARN_KINDS_FALL), true,
+   'every fall season in the book, not one of them');
+is(yfWords('S27'), ['COTTON', 'MERCER', 'GRASSY', 'POODLE'],
+   'a spring season is as it was');
+is(['S25', 'S26', 'S27', 'S28'].every((s) => yarnKindsFor(s) === YARN_KINDS), true,
+   'every spring season in the book');
+is(yarnKindsFor('f26') === YARN_KINDS_FALL, true,
+   'a code typed small into a link is still fall');
+is(yarnKindsFor(' F26 ') === YARN_KINDS_FALL, true, 'and one with a space round it');
+is([null, undefined, '', 'X1', 'SF26', 26].map((s) => yarnKindsFor(s) === YARN_KINDS),
+   [true, true, true, true, true, true],
+   'no season, or one that does not START with F, keeps the old order');
+is([...YARN_KINDS_FALL].sort(), [...YARN_KINDS].sort(),
+   'the same four yarns either way: chips moved, none added or dropped');
+is(YARN_KINDS_FALL.length, new Set(YARN_KINDS_FALL).size, 'and none twice');
+is(yarnKept(book, YARN_KINDS_FALL).map((r) => r.id), [1, 2, 3, 4, 5],
+   'so all four lit is still the whole season');
+is(YARN_KINDS, ['cotton', 'mercer', 'grassy', 'poodle'],
+   'and the first list was not edited to make the second');
+// On the page: the bar asks with the season it already has.
+const yfMx = fs.readFileSync(new URL('../src/pages/Matrix.jsx', import.meta.url), 'utf8');
+is(/import \{[^}]*\byarnKindsFor\b[^}]*\} from '\.\.\/yarn\.js';/.test(yfMx), true,
+   'Matrix.jsx takes the rule from yarn.js');
+is(/\bYARN_KINDS\b/.test(yfMx.replace(/\{\/\*[\s\S]*?\*\/\}/g, '')), false,
+   'and reads no list of its own beside it');
+is((yfMx.match(/yarnKindsFor\(/g) || []).length, 1, 'asked once, where the chips are drawn');
+is(/const season = useSeason\(\);/.test(yfMx), true,
+   'with the season the page is already showing');
+is(/<button type="button" key=\{kind\}/.test(yfMx), true,
+   'each chip keyed by its yarn, so a lit one stays lit when the order changes');
+
+// ---- the view switch on every page ----
+// Asked for on 10 Dec 2026: "put the Swtich Windows View / Tablet View on
+// every page". It was on the front door alone. Every other screen shares
+// one corner — undo, redo, who is signed in — so the switch went into
+// that, as two pictures without the words.
+console.log('\n-- the view switch on every page --');
+const vsSw = fs.readFileSync('frontend/src/components/ViewSwitch.jsx', 'utf8');
+const vsBr = fs.readFileSync('frontend/src/components/BandRight.jsx', 'utf8');
+const vsHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const vsApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
+const vsCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const vsLive = (s) => s.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+// The switch has a second form.
+is(/export default function ViewSwitch\(\{ compact = false \}\) \{/.test(vsSw), true,
+   'the switch is the worded one unless it is asked to be compact');
+is(/className=\{`view-switch\$\{compact \? ' is-compact' : ''\}`\}/.test(vsSw), true,
+   'and compact is a class on the same element, not a second component');
+is((vsSw.match(/onClick=\{\(\) => writeView\(key\)\}/g) || []).length, 1,
+   'one way of choosing a view, whichever form it is drawn in');
+is(/aria-label=\{label\} title=\{label\}/.test(vsSw), true,
+   'each half still carries its name, which is all a picture has to say it with');
+
+// The corner draws it.
+is(/import ViewSwitch from '\.\/ViewSwitch\.jsx';/.test(vsBr), true,
+   'the corner imports the switch');
+is(/export default function BandRight\(\{ viewSwitch = true \}\) \{/.test(vsBr), true,
+   'and draws it unless told not to — so a screen built later has it too');
+is(/\{viewSwitch && <ViewSwitch compact \/>\}/.test(vsBr), true,
+   'in its compact form');
+is((vsLive(vsBr).match(/<ViewSwitch\b/g) || []).length, 1, 'once');
+const vsCorner = cut(vsBr, '<div className="band-right">', '<Account />');
+is(vsCorner.indexOf('<ViewSwitch compact />') < vsCorner.indexOf('className="band-undo"'), true,
+   'before undo and redo, with the name last as it always was');
+is(vsCorner.indexOf('<ViewSwitch compact />') > 0, true, 'and inside the one element that is the corner');
+
+// Every screen, by way of the corner.
+const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.jsx'));
+const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
+is(vsInner.length, 13, 'thirteen screens behind the door');
+for (const f of vsInner) {
+  const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
+  is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
+     `${f} draws the corner whole, switch and all`);
+  is(/viewSwitch=/.test(src), false, `${f} does not turn the switch off`);
+}
+// And every route is one of those screens, so none is reached without it.
+// `Navigate` is the guest's catch-all: it sends them to Browse and draws
+// nothing of its own, so it is a way to a screen and not one.
+const vsRoutes = [...vsApp.matchAll(/<Route path="[^"]+" element=\{<(\w+)/g)]
+  .map((m) => m[1]).filter((name) => name !== 'Navigate');
+is(vsRoutes.length >= 15, true, 'every route was read');
+is(/<Route path="\/browse" element=\{<Browse readOnly \/>\} \/>/.test(vsApp), true,
+   'the guest’s one screen is Browse, which has the corner like the rest');
+is([...new Set(vsRoutes)].filter((name) => !vsPages.includes(`${name}.jsx`)), [],
+   'each route draws a screen from the pages folder');
+is([...new Set(vsRoutes)].filter((name) => name !== 'Home' && !vsInner.includes(`${name}.jsx`)), [],
+   'and each of them is the door or a screen with the corner');
+
+// The front door keeps the one it had, with its words, and no second one.
+const vsHomeLive = vsLive(vsHome);
+is((vsHomeLive.match(/<BandRight viewSwitch=\{false\} \/>/g) || []).length, 1,
+   'the door’s corner is drawn without a switch');
+is(/<BandRight \/>/.test(vsHomeLive), false, 'and not a second time with one');
+is((vsHomeLive.match(/<ViewSwitch \/>/g) || []).length, 1,
+   'because the door draws its own, worded, where it was asked for');
+is(/<ViewSwitch compact/.test(vsHomeLive), false, 'and not the compact one');
+const vsLogin = fs.readFileSync('frontend/src/pages/Login.jsx', 'utf8');
+is(/BandRight|ViewSwitch/.test(vsLogin), false,
+   'the sign-in screen has neither: there is no band on it to hold one');
+
+// Compact is the pictures alone, at any width.
+is(/\.view-switch\.is-compact \.view-switch-word \{ display: none; \}/.test(vsCss), true,
+   'no words in the corner, however wide the screen');
+is(/\.view-switch\.is-compact \.view-switch-btn \{ padding: 0 10px; \}/.test(vsCss), true,
+   'each half 37px across');
+is(/\.view-switch\.is-compact \{ margin-right: -6px; \}/.test(vsCss), true,
+   'and 10px from undo, not the corner’s 16');
+is(/\.view-switch\.is-compact[^{]*\{[^}]*display: none/.test(
+  vsCss.replace(/\.view-switch\.is-compact \.view-switch-word \{ display: none; \}/, '')), false,
+   'the compact switch itself is hidden nowhere');
+is(/@media print \{ \.view-switch \{ display: none !important; \} \}/.test(vsCss), true,
+   'except on paper, like the worded one');
+
+// Room for it. The pill: two halves of a 17px picture and 10px either
+// side, 2px between them, 2px of padding and 1px of border all round.
+const vsPill = 2 * (17 + 2 * 10) + 2 + 2 * 2 + 2 * 1;
+is(vsPill, 82, 'the compact switch is 82px across');
+is(/\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(vsCss), true,
+   'the first row keeps 334px clear');
+// Undo and redo are 42px each inside a 1px border; the longest of the four
+// names — OPERATOR — draws a 132px chip. Measured in a browser, not guessed.
+const vsUndo = 2 * 42 + 2;
+is(vsPill + 10 + vsUndo + 16 + 132 + 8, 334,
+   'which is the switch, undo and redo, the longest name, the gaps between, and 8px clear');
+is(/\.home-bar \.band-row:first-child \{ padding-right: 242px; \}/.test(vsCss), true,
+   'the door’s row keeps 242, its corner having no switch in it');
+is(vsUndo + 16 + 132 + 8, 242, 'the same sum without the switch');
+is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 242px; }')
+   > vsCss.indexOf('.band .band-row:first-child { padding-right: 334px; }'), true,
+   'written after the general rule, which is what lets it win at equal weight');
+is(/padding-right: 230px/.test(vsCss), false,
+   'and the 230 that was 4px short of that name is gone from both');
+is(/:root\[data-view="tablet"\] \.home-bar \.band-row:first-child \{ padding-right: 256px; \}/.test(vsCss),
+   true, 'at finger size the door’s corner is 248, and its row keeps 256');
+is(98 + 16 + 134 + 8, 256, 'undo and redo at 48px each, the name at 44px tall, and 8 clear');
+// What pays for it.
+is(/@media \(max-width: 1600px\) \{\n  \.band:not\(\.home-bar\) \.logo-expand \{ display: none; \}\n\}/
+  .test(vsCss), true, 'the wordmark’s long form steps aside under 1600px, behind the door');
+is(/@media \(max-width: 860px\) \{\n  \.logo-expand \{ display: none; \}\n\}/.test(vsCss), true,
+   'and on the door only where it always did');
+is(1600 > 1582, true, 'above the 1582px the editor’s row was measured to need for it');
+
+// On the one light bar that holds the corner, the colours turn round.
+is(/\.sheet-bar \.view-switch \{ border-color: var\(--border\); \}/.test(vsCss), true,
+   'a border that shows on white');
+is(/\.sheet-bar \.view-switch-btn \{ color: var\(--muted\); \}/.test(vsCss), true,
+   'pictures in ink');
+is(/\.sheet-bar \.view-switch-btn\.on \{ background: var\(--band-dark\); color: #fff; \}/.test(vsCss),
+   true, 'and the half in force filled with the pine rather than with white');
+
+// Tablet View. Finger size on the two bars the view redraws, and nowhere
+// else — the Matrix's bar keeps controls the height of its undo pill.
+is(/:root\[data-view="tablet"\] \.home-bar \.view-switch-btn,\n:root\[data-view="tablet"\] \.ed-band \.view-switch-btn \{ min-height: 38px; padding: 0 14px; \}/
+  .test(vsCss), true, 'a 44px control on the door and on the editor');
+is(/:root\[data-view="tablet"\] \.view-switch-btn \{/.test(vsCss), false,
+   'and no longer on every bar');
+is(/:root\[data-view="tablet"\] \.ed-band \.view-switch\.is-compact \.view-switch-btn \{ padding: 0 12px; \}/
+  .test(vsCss), true, 'each half 41px across in the editor’s corner');
+const vsPillTab = 2 * (17 + 2 * 12) + 2 + 2 * 2 + 2 * 1;
+is(vsPillTab, 90, 'so the switch there is 90px');
+is(/:root\[data-view="tablet"\] \.ed-band \.band-row:first-child \{ padding-right: 356px; \}/.test(vsCss),
+   true, 'and the editor’s row keeps 356px clear');
+is(vsPillTab + 10 + 98 + 16 + 134 + 8, 356,
+   'the switch, undo and redo, the longest name, the gaps between, and 8px clear of them');
+// One line, held upright: the search is what gives.
+is(/:root\[data-view="tablet"\] \.ed-band \.style-jump \{ flex: 1 1 124px; min-width: 0; max-width: 236px; \}/
+  .test(vsCss), true, 'Go to style grows from 124px to the 236 it was');
+is(/:root\[data-view="tablet"\] \.ed-band \.style-jump \.input \{\n  min-height: 44px; min-width: 0; width: 100%; font-size: 1rem;\n  padding-left: 34px; padding-right: 6px;\n\}/
+  .test(vsCss), true, 'and its box is as wide as it is given');
+is(57 + 90 + 124 + 93 + 3 * 14 <= 800 - 2 * 14 - 356, true,
+   'by arithmetic: wordmark, Back, the search at its least and Discard fit beside the corner at 800px');
+// And in Windows View on a narrow window, where the band wraps and every
+// line gives up the corner's width: the search gives there too.
+is(/@media \(max-width: 900px\) \{\n  \.ed-band \.style-jump \{ flex: 1 1 124px; min-width: 0; max-width: 211px; \}\n  \.ed-band \.style-jump \.input \{ min-width: 0; width: 100%; \}\n\}/
+  .test(vsCss), true, 'under 900px the desk editor’s search grows from 124px to the 211 it was');
+is(83 + 87 + 124 + 66 + 3 * 28 <= 820 - 2 * 20 - 334, true,
+   'by arithmetic: wordmark, Back, the search at its least and Save share the first line at 820px');
+
+console.log('\n-- the operator names the colours on the BOM --');
+// Asked for on 10 Dec 2026, with the two colour names and "+ Add color" of
+// the BOM section framed in red: "all the frame that I put, the Operator has
+// Access to. so operator can edit colorway name but can't input/add yarn
+// line. Operator can also Add new color way and do link here."
+//
+// So one section is open to an account in part, which no section was. The
+// name, the add and the link are open; the yarn under each colour is shut,
+// and so is what was not framed: taking a stored colour off, and its two
+// warehouse boxes.
+const obSess = await import('../src/session.js');
+const obEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const obBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
+const obCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const obRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const obRoutes = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+const obWantsSrc = fs.readFileSync('frontend/src/wants.js', 'utf8');
+const obCount = (text, piece) => text.split(piece).length - 1;
+
+// -- who --
+is(['operator', 'editor', 'checker', 'guest', null]
+  .filter((r) => obSess.canNameColorways(efWho(r))), ['operator', 'editor', 'checker'],
+   'the operator may name a colour, with the two accounts that always could');
+is(obSess.canEditSection(efWho('operator'), 'bom'), false,
+   'and the BOM section is still not the operator’s to fill in');
+is(/export const canNameColorways = \(session\) => \(\n  canEditPanel\(session\) \|\| canEditSection\(session, 'bom'\)\);/
+  .test(fs.readFileSync('frontend/src/session.js', 'utf8')), true,
+   'the answer is made of the two older ones, so a role added to either follows');
+
+// -- the section's button --
+const obAsk = (colorways, role, patch = {}) => efYellow(efWith({ colorways, ...patch }), role);
+is(obAsk([byCw(), byCw({ name: '' })], 'operator'), ['bom'],
+   'one colour without a name lights the BOM button for the operator');
+is(obAsk([byCw({ name: null })], 'operator'), ['bom'], 'null is no name either');
+is(obAsk([byCw()], 'operator'), [], 'every colour named: nothing is asked');
+is(obAsk([], 'operator'), [], 'no colour at all is not a colour without a name');
+is(obAsk([byCw({ bom: [] })], 'operator'), [],
+   'a colour with no yarn asks the operator for nothing: the yarn is not theirs');
+is(obAsk([byCw({ sub_to: 'NAVY', sub_reason: '' })], 'operator'), [],
+   'nor does a substitution without its reason');
+is(obAsk([byCw({ name: '' })], 'operator', { gauge: '', wholesale_price: '', ship_via: '' }),
+   ['bom'], 'and no other section is lit, whatever is empty in it');
+is(obAsk([byCw({ name: '' })], 'guest'), [], 'a guest is still asked nothing');
+is(obAsk([byCw({ name: '' })], null), [], 'nor is nobody');
+is(obAsk([byCw({ name: '' })], 'editor').includes('bom'), true,
+   'the data entry account is asked as it always was');
+is(/import \{ canEditSection, canNameColorways, cellState \} from '\.\/session\.js';/
+  .test(obWantsSrc), true, 'the button asks session.js who, as the screen does');
+
+// -- the editor --
+is(/f\.colorways = \(s\.colorways \|\| \[\]\)\.map\(\(cw\) => \(\{\n\s*name: cw\.name,\n(\s*\/\/[^\n]*\n)*\s*was: cw\.name,/
+  .test(obEd), true, 'a colour is loaded with the name it is stored under, beside the one in the box');
+is(/const payload = \{ \.\.\.form, status: asDraft \? 'draft' : 'active' \};/.test(obEd), true,
+   'and a save sends the form whole, so `was` goes with it');
+is(/const next = toForm\(saved\);/.test(obEd), true,
+   'after a save the form is read back, so `was` is the new stored name');
+is(/const mayNameColours = canNameColorways\(session\);\n\s*const bomOpen = section === 'bom' && mayNameColours;/
+  .test(obEd), true, 'the BOM is open to whoever may name a colour — and only the BOM');
+is(obCount(obEd, '<fieldset className="sec-body" disabled={!mayEditThis && !bomOpen}>'), 1,
+   'the one fieldset every section is drawn in stays open for it');
+is(/\{section === 'bom' && !mayEditThis && \(\n\s*<div className="sec-locked sec-locked-loose"/
+  .test(obEd), true, 'the chip is still drawn for an account that does not fill the BOM in');
+is(/\{bomOpen \? ' Yarn lines read only' : ' Read only'\}/.test(obEd), true,
+   'and says what is shut: the yarn lines for the operator, all of it for a guest');
+is(/yarnsShut: !canEditSection\(session, 'bom'\),/
+  .test(cut(obEd, 'const sectionProps = {', 'const Body = {')), true,
+   'the section is told the yarn is shut by the same question the fieldset used to ask');
+
+// -- the section --
+is(/name: '', was: null, sub_to: ''/.test(cut(obBom, 'const emptyColorway', 'export default function')),
+   true, 'a colour added here says it was nothing, rather than leaving the key out');
+is(/const addColorway = \(\) => setColorways\(\[\.\.\.colorways,\n\s*yarnsShut \? \{ \.\.\.emptyColorway\(\), bom: \[\] \} : emptyColorway\(\)\]\);/
+  .test(obBom), true, 'for the operator a new colour is drawn with no yarn line, like the stored ones with none');
+is(/const renameColorway = \(i, name\) =>\n\s*setColorways\(colorways\.map\(\(cw, x\) => \(x === i \? \{ \.\.\.cw, name \} : cw\)\)\);/
+  .test(obBom), true, 'renaming keeps everything else the colour carries, `was` with it');
+is(/marks = null, session = null, onConfirm = null,\n  yarnsShut = false \}\) \{/.test(obBom), true,
+   'shut is something the section is told: left alone, it is the section it always was');
+const obOpenTag = '<fieldset className="sec-body cw-yarns" disabled={yarnsShut}>';
+is(obCount(obBom, obOpenTag), 2, 'the yarn is shut in two places: the list and the blueprint');
+is(obCount(obBom, '<fieldset'), 2, 'and those are the only fieldsets in the section');
+is(obCount(obBom, '</fieldset>'), 2, 'each closed once');
+// Where each control stands. A control is shut if and only if it is between
+// a fieldset's opening and its closing, so this is the rule itself.
+const obSpans = [];
+for (let at = obBom.indexOf(obOpenTag); at >= 0; at = obBom.indexOf(obOpenTag, at + 1)) {
+  obSpans.push([at, obBom.indexOf('</fieldset>', at)]);
+}
+const obShut = (piece, nth = 0) => {
+  let at = -1;
+  for (let k = 0; k <= nth; k += 1) at = obBom.indexOf(piece, at + 1);
+  if (at < 0) throw new Error(`"${piece}" is no longer in BomSection.jsx`);
+  return obSpans.some(([a, b]) => at > a && at < b);
+};
+for (const [piece, what] of [
+  ['onChange={(v) => renameColorway(i, v.toUpperCase())}', 'the colour’s name'],
+  ['onClick={addColorway}', '+ Add color'],
+  ['<div className="cw-links">', 'the links to past colours'],
+  ['className="cw-link-off"', 'Unlink'],
+  ['aria-label="Link a past colour"', 'the list of colours to link'],
+  ['onClick={() => removeColorway(i)}', 'Remove, which has a rule of its own'],
+  ['<Blueprint selected={part}', 'the blueprint drawing'],
+]) {
+  is(obShut(piece), false, `open: ${what}`);
+}
+for (const [piece, what] of [
+  ['onClick={() => addLine(i)}', '+ yarn line'],
+  ['onClick={() => removeLine(i, j)}', 'removing a yarn line'],
+  ['onClick={addPartLine}', '+ yarn on a part, on the blueprint'],
+  ['Yarns / BOM (same for every size)', 'the yarn list’s heading and its Confirm'],
+  ['setColorway(i, { sub_reason: e.target.value })', 'the reason for a substitution'],
+]) {
+  is(obShut(piece), true, `shut: ${what}`);
+}
+// Every way of changing a line, wherever it is written.
+for (const call of ['setLine(', 'removeLine(', 'addLine(']) {
+  const uses = [];
+  for (let at = obBom.indexOf(call); at >= 0; at = obBom.indexOf(call, at + 1)) {
+    if (!/const \w+ = $/.test(obBom.slice(0, at)) && !/const $/.test(obBom.slice(0, at))) uses.push(at);
+  }
+  is(uses.length > 0 && uses.every((at) => obSpans.some(([a, b]) => at > a && at < b)), true,
+     `every use of ${call.slice(0, -1)} is inside the shut part`);
+}
+// The two that were not framed.
+is(/<button type="button" className="btn-remove"\n\s*disabled=\{yarnsShut && cw\.was != null\}/
+  .test(obBom), true, 'a stored colour is not the operator’s to take off; one added in this sitting is');
+is(/disabled=\{!allowed \|\| settled \|\| penShut \|\| yarnsShut\}/.test(obBom), true,
+   'and a colour’s warehouse boxes stay with the accounts that fill the section in');
+is(/: \(yarnsShut\n\s*\? 'Set by the data entry and checking accounts'\n\s*: undefined\)\)/.test(obBom), true,
+   'a box shut for that reason alone says so on a hover, and says nothing to anybody else');
+is(/\.cw-yarns:disabled \.btn-chip,\n\.cw-yarns:disabled \.icon-btn,\n\.btn-remove:disabled \{ opacity: 0\.4; cursor: not-allowed; \}/
+  .test(obCss), true, 'what is shut looks shut beside what is not');
+is(/\.btn-remove:disabled:hover \{ background: #fff; \}/.test(obCss), true,
+   'and a Remove that is shut does not light up under the pointer');
+
+// -- the server --
+// The screen is the courtesy; this is the control. Run against a real style
+// in a transaction that is rolled back (scratchpad opbomsrv.py); pinned
+// here so the lines it ran against cannot be taken out quietly.
+is(obCount(obRoutes, 'keep_yarns=role not in auth.SECTION_WRITERS'), 2,
+   'a save by an account that fills no section in keeps the yarn lines, new style or old');
+is(/def save_style\(payload: dict, style_id: int \| None = None,\n\s*keep_yarns: bool = False\) -> int:/
+  .test(obRepo), true, 'which is asked for, never the default: an import or a script saves as before');
+is(/def write_style\(cur, payload: dict, style_id: int \| None = None,\n\s*keep_yarns: bool = False\) -> int:/
+  .test(obRepo), true, 'in write_style too');
+is(/def renamed_from\(cw: dict, name: str\) -> str \| None:\n\s*was = _clean\(cw\.get\("was"\)\)\n\s*if \(not was or was == name or was not in kept or name in kept\n\s*or was in sent_names or was in claimed\):\n\s*return None\n\s*claimed\.add\(was\)\n\s*return was/
+  .test(obRepo), true, 'a rename is honoured only where it cannot be anything else');
+is(/was = renamed_from\(cw, name\)\n\s*prior = kept\.get\(was or name\)/.test(obRepo), true,
+   'a renamed colour keeps what the stored one carried: photo, pen, band, channel');
+is(/if was:\n(\s*#[^\n]*\n)*\s*_record_rename\(cur, style_id, "colorway", was, name\)/.test(obRepo), true,
+   'and the rename is written down, so links made to the old name follow it');
+is(/if keep_yarns and "colorways" in payload:\n\s*cur\.execute\("""\n\s*SELECT cw\.ws_tag_color, cy\.slot, cy\.yarn_color_id, cy\.percent,\n\s*cy\.ends, cy\.component\n\s*FROM colorway_yarns cy/
+  .test(obRepo), true, 'the stored lines are read before the colours they hang off are cleared');
+is(/if keep_yarns and \(prior is not None or "was" in cw\):\n\s*for line in yarns_of\.get\(was or name, \[\]\):[\s\S]{0,420}?\n\s*continue\n\s*for slot, line in enumerate\(cw\.get\("bom"\) or \[\], start=1\):/
+  .test(obRepo), true, 'they are written back as stored, and the payload’s own lines are not read');
+is(/INSERT INTO field_marks \(style_id, section, field, value,[\s\S]{0,200}?FROM field_marks\n\s*WHERE style_id = %s AND section = 'bom' AND field = %s\n\s*ON CONFLICT DO NOTHING/
+  .test(obRepo.slice(obRepo.indexOf('\ndef _record_rename(') + 1).split(/\n(?=def )/)[0]), true,
+   'the check on a colour’s yarn list follows the colour to its new name');
+is(/"DELETE FROM field_marks WHERE style_id = %s"\n\s*" AND section = 'bom' AND field = %s", \(style_id, old_t\.upper\(\)\)/
+  .test(obRepo), true, 'and is not left behind under the old one');
+is(/^SECTION_COLORWAY_FIELDS = frozenset\(\)$/m.test(efAuth), true,
+   'nothing on a colour is struck from the operator’s save: the yarn is kept, not refused');
+
+console.log('\n-- Operations: Actual beside Target --');
+// Asked for on 11 Dec 2026, on the Operations section: "make two columns on
+// each parts. name it Actual and Target. the flow is the team set the actual
+// target first then later in time testing they will input it."
+//
+// Target is the figure the section always held, and what the labour cost is
+// built from. Actual is new, typed in after the time test, and nothing that
+// costs may read it.
+const atOps = await import('../src/ops.js');
+const atSec = fs.readFileSync('frontend/src/sections/OperationsSection.jsx', 'utf8');
+const atEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const atCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const atRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const atMigDir = 'backend/migrations/versions';
+const atMig = fs.readFileSync(`${atMigDir}/0051_operation_actuals.py`, 'utf8');
+const atCount = (text, piece) => text.split(piece).length - 1;
+
+// -- the arithmetic, run --
+const atRow = (code, minutes, actual = '', std = null) => (
+  { code, minutes, actual_minutes: actual, default_minutes: std });
+const atRows = [atRow('CEK', 16, 14.5, 16), atRow('LINK', 26, '27', 26), atRow('QC', 4, '', 4),
+  atRow('FIN', 22, 20, 22), atRow('SOSOK', '', '', null), atRow('STEAM', 0, '', 5)];
+is(atOps.opsTotals(atRows), { target: 68, actual: 61.5, timed: 3, due: 4 },
+   'two totals, and how many of the operations in use have been timed');
+is(atOps.opsTotals([]), { target: 0, actual: 0, timed: 0, due: 0 }, 'no operations is nothing');
+is(atOps.opsTotals(null), { target: 0, actual: 0, timed: 0, due: 0 }, 'and so is no list');
+is(atOps.opsTotals([atRow('A', 10, 99)]), { target: 10, actual: 99, timed: 1, due: 1 },
+   'an actual is never added to the target, nor a target to the actual');
+is(atOps.opsTotals([atRow('A', 5, 0)]), { target: 5, actual: 0, timed: 1, due: 1 },
+   '0 is a figure: timed, and it took nothing');
+is(atOps.opsTotals([atRow('A', 5, null)]).timed, 0, 'null is not timed');
+is(atOps.opsTotals([atRow('A', 5, '')]).timed, 0, 'nor is blank');
+is(atOps.opsTotals([atRow('SOSOK', '', 3.25)]), { target: 0, actual: 3.25, timed: 1, due: 1 },
+   'an operation timed without a target counts as one that could be');
+is(atOps.opsTotals([atRow('A', 0, ''), atRow('B', '', ''), atRow('C', null, '')]).due, 0,
+   'an operation the style does not use is not waiting to be timed');
+is(atOps.opsTotals([atRow('A', 5, ''), atRow('B', 6, 7)]), { target: 11, actual: 7, timed: 1, due: 2 },
+   'one of two timed is one of two');
+is(atOps.targetChanged(atRow('LINK', 30, '', 26)), true, 'a target away from the standard is flagged');
+is(atOps.targetChanged(atRow('LINK', '26.0', '', 26)), false, 'one on it is not, typed or stored');
+is(atOps.targetChanged(atRow('LINK', '', '', 26)), false, 'an empty target is the standard');
+is(atOps.targetChanged(atRow('SOSOK', 3, '', null)), false, 'and with no standard there is nothing to differ from');
+is(atOps.targetChanged(atRow('LINK', 26, 31, 26)), false,
+   'the flag is about the target: an actual off the standard does not raise it');
+is(atOps.OPS_COLUMNS, 4, 'the grid is four columns at its widest');
+
+// -- the section --
+// The import grew on 11 Dec 2026, when the Actual began to be checked.
+is(/import \{\n\s*OPS_COLUMNS, actualGap, actualState, actualValue, opsTotals, targetChanged,\n\} from '\.\.\/ops\.js';/.test(atSec), true,
+   'the section draws from ops.js rather than from a copy of it');
+is(/\{Array\.from\(\{ length: OPS_COLUMNS \}, \(_, k\) => \(\n\s*<div className="ops-row ops-head" key=\{`head-\$\{k\}`\} aria-hidden="true">\n\s*<span className="ops-name" \/>\n\s*<span className="ops-col">Actual<\/span>\n\s*<span className="ops-col">Target<\/span>\n\s*<\/div>\n\s*\)\)\}/
+  .test(atSec), true, 'one caption row per column, named as asked: Actual, then Target');
+is(atSec.indexOf('ops-head') < atSec.indexOf('{rows.map((o) => {'), true,
+   'the captions are the grid’s first items, so they stand in its first row');
+is(atCount(atSec, '<NumberInput'), 2, 'two boxes to an operation');
+is(/data-col="actual"\n\s*aria-label=\{`\$\{o\.name\}, actual minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setCell\(o\.code, 'actual_minutes'\)\}/
+  .test(atSec), true, 'the Actual box writes the actual');
+is(/data-col="target"\n\s*aria-label=\{`\$\{o\.name\}, target minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setCell\(o\.code, 'minutes'\)\}/
+  .test(atSec), true, 'the Target box writes what the costing reads, as the one box did');
+is(atSec.indexOf('data-col="actual"') < atSec.indexOf('data-col="target"'), true,
+   'and they are written in the order of their captions');
+is(/value=\{o\.actual_minutes \?\? ''\}\n\s*min="0"\n\s*className=\{`ops-actual-box is-\$\{state\}`\}\n\s*data-col="actual"/.test(atSec)
+   && /value=\{o\.minutes \?\? ''\}\n\s*min="0"\n\s*data-col="target"/.test(atSec), true,
+   'each shows its own figure');
+is(/operations: rows\.map\(\(o\) => \(o\.code === code \? \{ \.\.\.o, \[key\]: v \} : o\)\),/.test(atSec), true,
+   'typing in one leaves the other, and the rest of the row');
+is(atCount(atSec, 'placeholder='), 1, 'one grey hint');
+is(atSec.indexOf('placeholder=') > atSec.indexOf('data-col="target"'), true,
+   'on the Target, where empty means the standard: an empty Actual means nothing and says nothing');
+is(/placeholder=\{\n\s*o\.default_minutes != null \? String\(o\.default_minutes\) : undefined\n\s*\}/.test(atSec), true,
+   'and it still shows the standard in grey where there is one, as a figure that fits a two-digit box');
+// "remove the placeholder 'not used' text" — asked for on 11 Dec 2026, with
+// the two columns on screen. The note under the grid still says what 0 means.
+is(/'not used'|"not used"|>not used</.test(atSec), false,
+   'an operation without a standard has an empty box, not one that says “not used”');
+is(/const \{ target, actual, timed, due \} = opsTotals\(rows\);/.test(atSec), true, 'the totals are the tested ones');
+is(/\.reduce\(|const blank|Number\(o\./.test(atSec), false,
+   'with no arithmetic of the section’s own beside them');
+is(/Target \{target\.toFixed\(2\)\} min of operations/.test(atSec)
+   && /<b>\{\(target \+ knit\)\.toFixed\(2\)\} min total<\/b>/.test(atSec), true,
+   'the total the costing follows is the target’s, with the knitting');
+is(/\{timed > 0 && \(\n\s*<div className="ops-total ops-actual">\n\s*<span>\n\s*Actual \{actual\.toFixed\(2\)\} min of operations, \{timed\} of \{due\} timed/
+  .test(atSec), true, 'the actual’s total is drawn once something has been timed, and says how much of the style that is');
+is(/follows Target\./.test(atSec), true, 'and the note says which column the cost follows');
+// Enter. The two columns are filled weeks apart, so the next box is the
+// next operation's of the same kind — not the one beside it.
+is(/const down = \(e\) => \{\n\s*if \(e\.key !== 'Enter'\) return;\n\s*const boxes = \[\.\.\.e\.currentTarget\.closest\('\.ops-grid'\)\n\s*\.querySelectorAll\(`input\[data-col="\$\{e\.currentTarget\.dataset\.col\}"\]`\)\];\n\s*const next = boxes\[boxes\.indexOf\(e\.currentTarget\) \+ 1\];\n\s*e\.preventDefault\(\);\n\s*if \(!next\) \{ e\.currentTarget\.blur\(\); return; \}\n\s*next\.focus\(\);\n\s*next\.select\(\);/
+  .test(atSec), true, 'Enter goes on to the same column of the next operation, and off the last one');
+is(/if \(e\.key !== 'Enter' \|\| e\.defaultPrevented\) return;/.test(atEd), true,
+   'and the editor’s own Enter stands down for it, as it does for a Combo');
+is(/minutes: o\.minutes \?\? '',\n(\s*\/\/[^\n]*\n)*\s*actual_minutes: o\.actual_minutes \?\? '',\n\s*\}\)\);/.test(atEd), true,
+   'the form loads the actual and always sends it back, blank or not');
+// Turned round on 11 Dec 2026: "when empty is yellow." An operation the
+// style uses, not yet timed, is a yellow box like any other.
+is(efYellow(efWith({ operations: [{ code: 'LINK', minutes: 26, actual_minutes: '' }] }), 'checker',
+  efAllMarks(efFull())), ['operations'], 'an operation in use and not timed yet is a yellow box');
+
+// -- the grid --
+// A counted grid, so each column can have its caption. Every rule that
+// narrows it has to hide the captions it has no column for.
+is(Number((atCss.match(/\n\.ops-grid \{ display: grid; grid-template-columns: repeat\((\d), minmax\(0, 1fr\)\); gap: 10px 28px; \}/) || [])[1]),
+   atOps.OPS_COLUMNS, 'the grid at its widest has the columns the section wrote captions for');
+is(/\.ops-grid \{[^}]*auto-fit/.test(atCss), false, 'nowhere is it “as many as fit”: a caption cannot follow that');
+// 11 Dec 2026, with the boxes narrowed to two digits: a column more in
+// each view, which is where the height is saved.
+is(/@media \(max-width: 1439px\) \{\n  \.ops-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}\n  \.ops-head:nth-child\(n\+4\) \{ display: none; \}\n\}/
+  .test(atCss), true, 'three columns under 1440px, and the fourth caption goes');
+is(/@media \(max-width: 1099px\) \{\n  \.ops-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}\n  \.ops-head:nth-child\(n\+3\) \{ display: none; \}\n\}/
+  .test(atCss), true, 'two under 1100px, and two captions');
+is(/@media \(max-width: 759px\) \{\n  \.ops-grid \{ grid-template-columns: minmax\(0, 1fr\); \}\n  \.ops-head:nth-child\(n\+2\) \{ display: none; \}\n\}/
+  .test(atCss), true, 'one under 760px, and one caption');
+is(/:root\[data-view="tablet"\] \.ops-grid \{\n  grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 0 28px;\n\}\n:root\[data-view="tablet"\] \.ops-head:nth-child\(n\+4\) \{ display: none; \}/
+  .test(atCss), true, 'Tablet View is three columns on its side');
+is(/@media \(max-width: 1239px\) \{\n  :root\[data-view="tablet"\] \.ops-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}\n  :root\[data-view="tablet"\] \.ops-head:nth-child\(n\+3\) \{ display: none; \}\n\}/
+  .test(atCss), true, 'two held upright');
+is(/@media \(max-width: 779px\) \{\n  :root\[data-view="tablet"\] \.ops-grid \{ grid-template-columns: minmax\(0, 1fr\); \}\n  :root\[data-view="tablet"\] \.ops-head:nth-child\(n\+2\) \{ display: none; \}\n\}/
+  .test(atCss), true, 'and one on anything narrower');
+is(atCount(atCss, '.ops-head:nth-child('), 6, 'six rules narrow the grid and each hides its captions');
+// A caption is as wide as the box under it, or it is over something else.
+is(/\.ops-row \.input, \.ops-row input \{ width: 72px; flex: 0 0 auto; font-variant-numeric: tabular-nums; \}/.test(atCss)
+   && /\n\.ops-col \{ width: 72px; flex: 0 0 auto; padding-left: 14px; \}/.test(atCss), true,
+   'a box is two digits wide, and a caption is the width of its box');
+is(/\.ops-row input\[type="number"\]::-webkit-inner-spin-button \{ -webkit-appearance: none; margin: 0; \}/.test(atCss)
+   && /\.ops-row input\[type="number"\] \{ -moz-appearance: textfield; appearance: textfield; \}/.test(atCss), true,
+   'with no spinner taking the room the digits need');
+is(/:root\[data-view="tablet"\] \.section-card \.ops-row \.input \{\n  width: 88px; text-align: right;/.test(atCss)
+   && /:root\[data-view="tablet"\] \.ops-col \{ width: 88px; padding: 0 15px 0 0; text-align: right; \}/.test(atCss), true,
+   'in Tablet View too, and over the figure, which is written from the right there');
+is(/\.ops-name \{ flex: 1 1 auto; min-width: 0;/.test(atCss), true,
+   'the name gives way before a box is pushed out of its column');
+
+// -- the server --
+// Run against a real style in a transaction that is rolled back (scratchpad
+// opssrv.py); pinned here so the lines it ran against cannot go quietly.
+const atUp = atMig.slice(atMig.indexOf('def upgrade'), atMig.indexOf('def downgrade'));
+is(/revision = "0051_operation_actuals"\ndown_revision = "0050_field_marks"/.test(atMig), true,
+   'the migration follows the last one');
+is(/CREATE TABLE style_operation_actuals \(\n\s*style_id     bigint NOT NULL REFERENCES styles\(id\) ON DELETE CASCADE,\n\s*operation_id bigint NOT NULL REFERENCES operations\(id\),\n\s*minutes      numeric\(8,2\) NOT NULL,\n\s*PRIMARY KEY \(style_id, operation_id\)\n\s*\)/
+  .test(atUp), true, 'one actual per style and operation, gone with the style');
+is(/ALTER TABLE|VIEW/.test(atUp), false,
+   'and nothing else: not a column on style_operations, where a row is a fact the costing reads');
+is(/op\.execute\("DROP TABLE style_operation_actuals"\)/.test(atMig), true, 'it can be taken back');
+is(fs.readdirSync(atMigDir).filter((f) => f.endsWith('.py')
+  && /style_operation_actuals|actual_minutes/.test(fs.readFileSync(`${atMigDir}/${f}`, 'utf8'))),
+   ['0051_operation_actuals.py'], 'no view in any migration reads it');
+is(/style_operation_actuals|actual_minutes/.test(fs.readFileSync('backend/app/costing.py', 'utf8')), false,
+   'and neither does the costing');
+is(/sa\.minutes AS actual_minutes\n\s*FROM operations o\n\s*LEFT JOIN style_operations so\n\s*ON so\.style_id = %s AND so\.operation_id = o\.id\n\s*LEFT JOIN style_operation_actuals sa\n\s*ON sa\.style_id = %s AND sa\.operation_id = o\.id\n\s*ORDER BY o\.sort_order, o\.code\n\s*""", \(style_id, style_id\)\)/
+  .test(atRepo), true, 'a style is loaded with each operation’s actual, its own');
+is(/    _write_actuals\(cur, style_id, rows, ops\)\n    return stored\n/.test(atRepo), true,
+   'the save that writes the targets writes the actuals, and still reports the targets');
+is(/if not isinstance\(row, dict\) or "actual_minutes" not in row:\n\s*continue/.test(atRepo), true,
+   'a row that does not mention the actual leaves it: an old screen cannot wipe a time test');
+is(/actual = _num\(row\.get\("actual_minutes"\)\)\n\s*if actual is None:\n\s*cur\.execute\(\n\s*"DELETE FROM style_operation_actuals"\n\s*" WHERE style_id = %s AND operation_id = %s", \(style_id, op\["id"\]\)\)\n\s*continue/
+  .test(atRepo), true, 'blank takes one operation’s figure away, and 0 is not blank');
+is(/INSERT INTO style_operation_actuals \(style_id, operation_id, minutes\)\n\s*VALUES \(%s, %s, %s\)\n\s*ON CONFLICT \(style_id, operation_id\) DO UPDATE SET minutes = EXCLUDED\.minutes/
+  .test(atRepo), true, 'a correction replaces the figure before');
+is(/\("timed operations",\n\s*"SELECT count\(\*\) FROM style_operation_actuals WHERE style_id = %s"\),/.test(atRepo), true,
+   'a delete says how many go with the style');
+is(atCount(atRepo, 'style_operation_actuals'), 4,
+   'read, taken away, written and counted — and not copied: a style carried to another season starts untimed');
+
+console.log('\n-- Operations: the Actual is entered, then checked --');
+// Asked for on 11 Dec 2026: "when empty is yellow. when it fills by role
+// editor, it goes white. then the checker/reviewer screen is yellow to do
+// the confirmation." Yellow only on an operation the style uses (answered
+// the same day), and a line under the name: over wants a review, faster is
+// green, both with the minutes.
+const acWho = (role) => (role ? { role, token: 't' } : null);
+const acRow = (code, minutes, actual = '', std = null) => (
+  { code, name: code, minutes, actual_minutes: actual, default_minutes: std });
+const acMark = (code, value) => [{ section: 'operations', field: code, value, confirmed_by: 'wayan' }];
+const acState = (o, role, marks = []) => atOps.actualState(o, acWho(role), marks);
+
+// -- in use --
+is(atOps.targetOf(acRow('L', 30, '', 26)), 30, 'the target is the style’s own where it has one');
+is(atOps.targetOf(acRow('L', '', '', 26)), 26, 'the standard while it is empty');
+is(atOps.targetOf(acRow('L', '', '', null)), null, 'and nothing where there is neither');
+is(atOps.targetOf(acRow('L', 0, '', 26)), 0, '0 is a target: the operation is not used');
+is([acRow('A', 5), acRow('B', '', '', 4), acRow('C', 0, '', 4), acRow('D', ''), acRow('E', null, '', 0)]
+  .map(atOps.inUse), [true, true, false, false, false], 'in use is given more than 0 minutes, by its own or the standard');
+is(atOps.opsTotals([acRow('LINK', '', '', 26), acRow('FIN', '', 20, 22)]).due, 2,
+   'an operation on the standard is waiting to be timed like one with its own target');
+
+// -- whose turn --
+const acEmpty = acRow('LINK', 26, '');
+is(acState(acEmpty, 'editor'), 'wanted', 'empty, in use: yellow for the data entry account');
+is(acState(acEmpty, 'checker'), 'wanted', 'and for the checking account, which may type it too');
+is(['operator', 'guest', null].map((r) => acState(acEmpty, r)), ['empty', 'empty', 'empty'],
+   'and for nobody who cannot type in the section');
+is(acState(acRow('LINK', '', '', 26), 'editor'), 'wanted', 'in use by the standard is in use');
+is(acState(acRow('SOSOK', '', ''), 'editor'), 'empty', 'an operation with no target and no standard asks for nothing');
+is(acState(acRow('STEAM', 0, '', 5), 'editor'), 'empty', 'nor one set to 0');
+const acTyped = acRow('LINK', 26, 30);
+is(acState(acTyped, 'editor'), 'entered', 'typed: white for the data entry account');
+is(acState(acTyped, 'checker'), 'wanted', 'and the checking account’s turn');
+is(acState(acTyped, 'guest'), 'entered', 'plain for a reader');
+is(acState(acRow('SOSOK', '', 3), 'checker'), 'wanted', 'a time typed on an operation not in use is still checked');
+is(acState(acTyped, 'checker', acMark('LINK', '30')), 'confirmed', 'confirmed at the figure it says');
+is(acState(acTyped, 'editor', acMark('LINK', '30')), 'confirmed', 'grey whoever is looking');
+is(acState(acRow('LINK', 26, '30.00'), 'checker', acMark('LINK', '30')), 'confirmed',
+   'the figure as the server hands it back is the same answer');
+is(acState(acRow('LINK', 26, 31), 'checker', acMark('LINK', '30')), 'wanted', 'edited since: a look again');
+is(acState(acEmpty, 'editor', acMark('LINK', '30')), 'wanted', 'emptied: the data entry account’s turn again');
+is(acState(acTyped, 'checker', [{ ...acMark('LINK', '30')[0], section: 'yarn' }]), 'wanted',
+   'a mark filed under another section is not this one');
+is(acState(acTyped, 'checker', acMark('FIN', '30')), 'wanted', 'nor one on another operation');
+is(acState(acTyped, 'checker', null), 'wanted', 'marks on their way read as none');
+is(atOps.actualValue(acRow('L', 1, '12.50')), '12.5', 'what is confirmed is the figure, not its spelling');
+is(atOps.actualValue(acRow('L', 1, '')), '', 'and nothing is nothing');
+
+// -- the button --
+const acForm = (ops) => efWith({ operations: ops });
+is(efYellow(acForm([acRow('LINK', 26, 30)]), 'editor'), [], 'typed: the data entry account has nothing left');
+is(efYellow(acForm([acRow('LINK', 26, 30)]), 'checker', efAllMarks(efFull())), ['operations'],
+   'and the checking account has the operations to confirm');
+is(efYellow(acForm([acRow('LINK', 26, 30)]), 'checker', [...efAllMarks(efFull()), ...acMark('LINK', '30')]), [],
+   'confirmed: nobody has');
+is(efYellow(acForm([acRow('SOSOK', '', ''), acRow('STEAM', 0, '', 5)]), 'editor'), [],
+   'operations not used light nothing');
+is(efYellow(acForm([acRow('LINK', 26, '')]), 'operator'), [], 'the operator never sees it lit: the section is shut to it');
+const acWantsSrc = fs.readFileSync('frontend/src/wants.js', 'utf8');
+is(/operations: \(form, session, marks\) => \(form\.operations \|\| \[\]\)\.some\(\n\s*\(o\) => actualState\(o, session, marks\) === 'wanted'\),/
+  .test(acWantsSrc), true, 'the button reads the very function the boxes are drawn from');
+
+// -- how far from the target --
+is(atOps.actualGap(acRow('LINK', 26, 30)), 4, 'took longer: above 0');
+is(atOps.actualGap(acRow('FIN', 22, 20)), -2, 'faster: below 0');
+is(atOps.actualGap(acRow('LINK', '', 27.5, 26)), 1.5, 'against the standard while the target is empty');
+is(atOps.actualGap(acRow('LINK', 26, 26)), null, 'on the target: nothing to say');
+is(atOps.actualGap(acRow('LINK', 26, '26.00')), null, 'however it is spelt');
+is(atOps.actualGap(acRow('LINK', 26, '')), null, 'not timed: nothing to say');
+is(atOps.actualGap(acRow('SOSOK', '', 3)), null, 'no target: nothing to compare with');
+is(atOps.actualGap(acRow('STEAM', 0, 3, 5)), 3, 'set to 0 and timed anyway: over');
+is(atOps.actualGap(acRow('A', 0.1, 0.3)), 0.2, 'to two places, not 0.19999999999999998');
+
+// -- the section --
+is(/const state = actualState\(o, session, marks\);/.test(atSec), true, 'each row asks ops.js whose turn it is');
+is(/className=\{`ops-actual-box is-\$\{state\}`\}/.test(atSec), true, 'and the Actual box wears it');
+is(/["` ]ops-actual[ "`]/.test(atSec.replace('ops-total ops-actual"', '')), false,
+   'under its own name: ops-actual is the line of the actual’s total');
+is(atCount(atSec, 'is-${state}'), 1, 'the Actual alone: the Target is never marked');
+is(/\{gap > 0\n\s*\? `\$\{gap\} min over\$\{state === 'confirmed' \? '' : ', review'\}`\n\s*: `\$\{-gap\} min faster`\}/
+  .test(atSec), true, 'over says review until it is confirmed; faster says faster');
+is(/className=\{`ops-gap \$\{gap > 0 \? 'is-over' : 'is-under'\}`\}/.test(atSec), true, 'each in its own colour');
+is(atSec.indexOf('ops-gap') > atSec.indexOf('<span className="ops-label">')
+   && atSec.indexOf('ops-gap') < atSec.indexOf('data-col="actual"'), true,
+   'under the name, so the two boxes stay level with every other row');
+is(/\{onConfirm && value !== '' \? \(/.test(atSec), true, 'the confirm is handed to the checking account, and only for a typed time');
+is(/onClick=\{\(\) => onConfirm\(o\.code,\n\s*state === 'confirmed' \? null : value, true, 'operations'\)\}/.test(atSec), true,
+   'filed under operations with the operation’s code, at the figure as it reads; pressed again it comes off');
+is(/export default function OperationsSection\(\{\n\s*form, update, marks = null, session = null, onConfirm = null,\n\}\)/.test(atSec), true,
+   'the section takes the marks, the account and the confirm the editor hands every section');
+is(/marks, session,/.test(atEd) && /onConfirm: id && canConfirm\(session\) \? confirmField : null,/.test(atEd), true,
+   'which the editor does, the confirm to a checker on a saved style only');
+is(/'not used'|"not used"|>not used</.test(atSec), false, 'and still no box says “not used”');
+
+// -- the look --
+is(/\.ops-row \.input\.ops-actual-box\.is-confirmed \{ background: var\(--inset\); border-color: var\(--border-strong\); \}/.test(atCss), true,
+   'confirmed is the grey every checked figure is');
+is(/\.ops-actual-box\.is-wanted|\.ops-row \.input\.is-wanted/.test(atCss), false,
+   'the yellow is the app’s one yellow, not a second copy of it');
+is(/\.ops-gap\.is-over \{ color: var\(--danger\); \}/.test(atCss)
+   && /\.ops-gap\.is-under \{ color: #1E7F4A; \}/.test(atCss), true, 'over is red, faster is green');
+is(/\.ops-gap\.is-under \{ color: var\(--green-deep\)/.test(atCss), false,
+   'a green no theme turns terracotta');
+is(/:root\[data-view="tablet"\] \.ops-check \{ width: 40px; height: 40px; \}/.test(atCss), true,
+   'and a shield a finger can press in Tablet View');
+is(/\.ops-name \{ flex: 1 1 auto; min-width: 0; font-size: 0\.94rem; display: flex; flex-direction: column;/.test(atCss), true,
+   'the name stacks over its line');
+
+// -- the server --
+is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)$/m.test(atRepo), true,
+   'the server takes a mark under operations, or Confirm answers 400');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

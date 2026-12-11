@@ -17,8 +17,11 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 
 ## v1.5a — Tablet View, and yellow that leads to the empty box
 
-**2026-12-10** · base `ce9ed78` · Tablet View is `b79e0da`; everything
-after it is in the working tree
+**2026-12-10** · base `ce9ed78` · Tablet View is `b79e0da` and the rest
+is `1db3198`, except the yarn chips' fall order, the view switch on
+every page, the operator's part of the BOM and — on 11 Dec — Actual
+beside Target on Operations and its check, which came after that commit
+and are in the working tree
 
 > **Moved here, not rewritten.** Tablet View, the yellow buttons, the
 > data entry account's four sections and the BOM's yarn lines were first
@@ -239,13 +242,205 @@ typed. An empty cell is yellow and blank. Its place in the six says what
 it is, its tooltip does, and on the open card the caption under it. The
 style number keeps its 795: it was not asked about, and it is not yellow.
 
+**The yarn chips stand in a fall season's order.** Asked for on 10 Dec,
+after `1db3198`, with a picture of the Matrix bar reading COTTON MERCER
+GRASSY POODLE: "for season that starts with F, the order should be Grassy
+Cotton Poodle Mercer". It was one list for every season. `yarn.js` now
+holds a second, `YARN_KINDS_FALL`, and `yarnKindsFor(season)` picks
+between them on the first letter of the season's code; the bar asks it
+with the season already on screen. The four chips are the same four and
+each does what it did. A fall season's collections have been filed grassy
+first and mercer last since 5 Dec (`collections.js`), so the bar now reads
+the way the sheet under it does.
+
+Only fall was asked for, so only fall moved. A spring season still reads
+COTTON MERCER GRASSY POODLE.
+
+**The view switch is on every page.** Asked for on 10 Dec, after
+`1db3198`: "put the Swtich Windows View / Tablet View on every page". It
+was on the front door alone, which meant leaving a style to change how
+the style was drawn. Every screen behind the door already shares one
+thing — the band's right-hand corner, `BandRight`, with undo, redo and
+who is signed in — so the switch went into that, and a screen built
+later has it without being told. In the corner it is the two pictures
+and no words (`ViewSwitch compact`): the name is on each half for a
+reader and a hover. The front door keeps the worded one where it was
+drawn on the screenshot that asked for it, and passes
+`viewSwitch={false}` so its corner does not draw a second. Fourteen
+screens and the guest's Browse; the sign-in screen has no band and no
+switch. On the print sheet's bar, which is light, the colours turn
+round: the half in force is filled with the pine.
+
+Pressing it redraws the page it is on. The route does not change and
+neither does anything typed: a figure entered in the Index Matrix is
+still in its box in the other view.
+
+**What pays for it is the long wordmark, under 1600px.** The corner is
+92px wider and the band's first row gives that up — on every line it
+wraps to, which is the cost of a corner lifted out of the flow. At 1440px
+the Checklist's and Design's navigation took a second line and the
+editor's band a third. The stylesheet already had the rule for this —
+the abbreviation survives on its own once the band needs its width, at
+860px — so the line moved to 1600 for the screens behind the door: PDM
+without PRODUCT DATA MANAGEMENT. Measured, the editor's row needs 1582px
+to hold the long form on one line. The front door is unchanged at every
+width. The result is that from 1280px up no band is taller than it was,
+and nine are shorter — the editor's is one line at 1366 and 1440 where it
+was two.
+
+**The corner's room is the corner's real width now.** The first row kept
+230px clear, which was the corner with a short name in it. Signed in as
+the operator the corner is 234, and the last thing in the row sat 4px
+under the undo pill: the search on the front door, the season on Margins
+and Spec. It was found by the check that presses the switch on every
+screen, and it predates the switch. The numbers are sums now, for the
+longest of the four names, with 8px clear: 334 behind the door, 242 on
+it, and in Tablet View 256 on the door and 356 on the editor.
+
+**And the editor's search gives.** `Go to style…` was a fixed 236px in
+Tablet View, and with the switch beside it the band held upright went
+from one line to two. It grows from 124px now, as the front door's
+search does, and the band is one line at 800px with Discard 8px clear of
+the corner. The same in Windows View on a window under 900px, where the
+band had gone from 188px to 256. A small basis that grows, not a wide
+one that shrinks: a wrapping row moves a box to the next line before it
+squeezes it.
+
+**The operator names the colours on the BOM.** Asked for on 10 Dec, with
+the two colour names and `+ Add color` framed in red: "so operator can
+edit colorway name but can't input/add yarn line. Operator can also Add
+new color way and do link here." The section is open to the operator and
+the yarn under each colour is shut — a fieldset of its own inside each
+colour's card, and one round the Blueprint tab's rows — because a shut
+fieldset cannot have one box inside it opened again. The chip reads
+**Yarn lines read only**. `canNameColorways` in `session.js` says who;
+`yarnsShut` is what the section is told. The data entry and checking
+accounts see what they saw.
+
+**What was not framed is still shut for the operator.** Remove on a
+stored colour, because its yarn lines would go with it, and each
+colour's two Warehouse boxes. Both say why on a hover. A colour added in
+the same sitting can be taken back: it has nothing stored. It is drawn
+without the empty yarn line the other accounts get, so it reads like the
+colours above it.
+
+**The BOM button is yellow for the operator while a colour has no
+name**, and for nothing else. It is the one box in the nine sections
+that account may type in, so it is the one thing `sectionWants` asks it
+for.
+
+**A colour renamed in the BOM box keeps what it had.** Found on the way,
+and true for the data entry account before today: a save deletes the
+colours and writes them again, putting back by NAME what the form never
+carried. A renamed colour matched nothing, so it came back without its
+photograph, its pen, its band and its channel, its hand-made links were
+left on the old name, and no rename was recorded. Run on a real style
+and rolled back: a sample colour with a photo came back a main colour
+with none. The form now sends `was` — the name each colour was loaded
+under — and `write_style` reads it as a rename only where it cannot be
+anything else: the old name is a stored colour, the new one is not, no
+other row still has the old name, and no other row has claimed it. The
+rename is written down the way the Matrix's is, and the check on the
+colour's yarn list now follows a rename too, from either screen.
+
+**An operator's save keeps the yarn lines as they are stored.**
+`keep_yarns`, asked for by the two save routes for any account that does
+not fill the sections in. The lines are read before the colours are
+cleared and written back to each colour, renamed or not; the payload's
+own `bom` is not read. Until now only the dead boxes kept an operator
+from the yarn — and an operator's screen left open while the lines were
+being entered would have saved the old ones back over them.
+
+**Operations has two figures to an operation: Actual and Target.** Asked
+for on 11 Dec: "make two columns on each parts. name it Actual and
+Target. the flow is the team set the actual target first then later in
+time testing they will input it." Target is the figure the section
+always held — the style's own minutes, or the season's standard — and
+the labour cost goes on following it. Actual is new: typed in after the
+time test, empty until then, and read by nothing that costs. A caption
+over each column; Actual on the left and Target on the right, in the
+order they were named.
+
+**The actuals are a table of their own** (`style_operation_actuals`,
+migration 0051), not a column beside the target. The costing view reads
+the EXISTENCE of a row in `style_operations` as "this style has minutes
+of its own, do not use the estimate". A row made only to hold an actual
+would have moved the price of every style costed from an estimate the
+moment one operation was timed. Run and rolled back: with an estimate in
+place, timing an operation changes no cost row, and a row in
+`style_operations` does.
+
+**A save that does not mention an actual leaves it.** The targets are
+replaced as a list, because a row left out there means "the standard".
+The actuals are written row by row, and only where the row carries
+`actual_minutes`: a screen open since before the column existed, and the
+IM backfill that sends a code and its minutes, cannot wipe a time test.
+Blank takes one operation's figure away. 0 is kept, as a figure.
+
+**The grid is counted, not "as many as fit".** A caption can be written
+once per column only if the number of columns is known: four from
+1440px, three from 1100, two from 760, one below; in Tablet View three
+from 1240px, two from 780 (the Redmi held upright) and one below. The
+section writes four caption rows as the grid's first items, and each rule
+that narrows the grid hides the ones it has no column for.
+
+**The boxes are two digits wide.** Asked for on 11 Dec: "the input box
+takes so much space. please adjust optimally for 2 digits number input."
+72px, and 88 in Tablet View, down from 108 and 150, with no spinner. That
+is what made room for the extra column. A cleared Target shows the
+standard as a bare grey figure, `22`, where it said `22 standard`.
+
+**Enter goes down the column.** The two columns are filled weeks apart,
+so Enter in a Target goes to the next operation's Target and in an
+Actual to the next Actual, in both views. The editor's own Enter stands
+down for it, as it does for a Combo.
+
+**The totals say which they are.** `Target 88.00 min of operations` and
+the bold total, as before. Under it, once anything is timed, `Actual
+61.50 min of operations, 3 of 9 timed`: the actual total is of what has
+been timed so far, so it says how much of the style that is. The
+arithmetic is in `ops.js`, apart from the markup, so the test runs it.
+
+**And no box says "not used".** Asked for the same day, with the two
+columns on screen: "remove the placeholder 'not used' text." A Target
+with no standard behind it is an empty box. One that has a standard
+still shows it in grey when it is cleared.
+
+**The Actual is entered, then checked.** Asked for the same day: "when
+empty is yellow. when it fills by role editor, it goes white. then the
+checker/reviewer screen is yellow to do the confirmation." The Yarn
+section's rule, a box per operation. An empty Actual is yellow only on
+an operation the style uses — a Target or a standard above 0 — so Sosok,
+Foil and the other operations a garment never sees stay white. Typed, it
+is white for the data entry account and yellow for the checking one,
+which confirms it with the shield beside the box; confirmed, it is grey
+for everybody. A time edited after it was confirmed is yellow again. The
+confirmation goes in `field_marks` under `operations`, keyed by the
+operation's code (`MARKABLE_SECTIONS` on the server); the Target is not
+marked. The rule is `actualState` in `ops.js`, and the Operations button
+on the tiles and the dock reads the same function, so the two cannot
+disagree.
+
+**Under the name, how far from the Target.** Asked for with it: longer
+than the Target "needs review", shorter is "faster" and green. With the
+minutes, as chosen: `4 min over, review` in red, `2 min faster` in green,
+against the style's own Target or the standard while it is empty.
+Nothing on the Target, and nothing where there is no Target to compare
+with. Once the time is confirmed the review has happened, and the red
+line keeps only `4 min over`.
+
 ### Tests
 
-**3,067 assertions, all passing.** 1,154 mutants, 1,154 caught. v1.5
+**3,346 assertions, all passing.** 1,437 mutants, 1,437 caught. v1.5
 ended at 2,724 and 879. After Tablet View it was 2,852 and 962, after the
 yellow buttons 2,978 and 1,038, after the BOM's yarn lines 3,025 and
-1,078. Mutants are reverted from an in-memory copy of the file, never
-from git.
+1,078, after the SKU's two cells 3,067 and 1,154, after the yarn chips
+3,084 and 1,177, after the view switch 3,161 and 1,233, after the
+operator's BOM 3,222 and 1,313, after Actual beside Target 3,283 and
+1,399. Mutants are reverted from an in-memory
+copy of the file, never from git. The last 166 ran on a scratch copy of
+the repo instead, so the working tree was not written and neither dev
+server reloaded on a broken file.
 
 Tablet View brought 129 of those assertions and 83 of the mutants. The
 suite counted 2,723 on `feat/dev-environment` before them, one under the
@@ -307,6 +502,131 @@ the code put back and the yes taken off; the operator on both. The check
 mark was answered in the browser and every other write refused there. The
 guest is not in the run: that account is sent to Browse and never reaches
 the editor.
+
+The yarn chips' fall order brought 17 assertions and 23 mutants: the
+order itself, every fall and spring season in the book, a code typed
+small or with a space round it, a code with an F that is not its first
+letter, no season at all, and that the first list was not edited to make
+the second. One older pin was turned round — it held the bar to the one
+list. In a browser, 69 checks: all eight seasons as the operator, the
+data entry account in both views and both ways up, and the checking
+account; a season arriving by link over a remembered spring one; and the
+chips pressed in the new order, 187 grassy styles of F26's 316, 190 with
+mercer lit as well, 316 again with none. Every write was refused in the
+browser.
+
+The view switch on every page brought 77 assertions and 56 mutants. Every
+screen in the pages folder draws the corner whole and none turns the
+switch off; every route is one of those screens; the door draws its own
+and no second; the sign-in screen has neither. The room kept clear is
+checked as a sum, not only as a number. Six older pins were turned round
+or re-aimed: four that spelled the corner `<BandRight />` on the front
+door, the 230, and the switch's class.
+
+In a browser, 2,333 checks, all passing: all fifteen screens as the
+operator at 1440, 1280, the tablet on its side and upright; as the data
+entry account in both views; as the checking account; and Browse as a
+guest. On each: one switch and only one, the right form in the right
+place, nothing lying over either half, nothing under the corner; the
+other half pressed, the page redrawn on the same route, the choice kept
+and carried to the next page opened, and pressed back. A figure typed
+into the Index Matrix on the tablet is still there in Windows View and
+back again. Every write was refused in the browser.
+
+The bands were measured before and after rather than looked at: every
+screen at thirteen widths from 820px to 1920, and at the tablet's two
+sizes in Tablet View. From 1280px up, 120 measured: nine shorter, 110
+the same, one taller — the print sheet's bar at 1366. Below that, in
+Windows View, nine of 75 are a line taller (item 16). In Tablet View
+held upright the Checklist, Design and Margins are a line taller; the
+front door and the editor are as they were. The five earlier browser
+runs still pass: 81, 134, 40, 144 and 69.
+
+The operator's part of the BOM brought 61 assertions and 80 mutants.
+Eight older pins were turned round rather than deleted: the section's
+fieldset, the Warehouse boxes' rule, `save_style`, and the operator's
+place among the accounts that are never asked. Where a control stands is
+pinned as the rule itself — shut if and only if it is written between a
+yarn fieldset's opening and its closing — and the mutants that move a
+fieldset's edge above the name, past `+ Add color`, or short of
+`+ yarn line` are caught by position alone.
+
+On the server, 44 checks against a real style in one transaction that is
+rolled back. An operator's save with no lines, or with different ones,
+changes no stored line. A renamed colour keeps its lines, photograph,
+band and place, its check and its hand-made link, and is recorded once.
+A colour the operator adds has no lines whatever the save carried. Two
+rows cannot both have been one colour; a rename onto a colour that
+exists, and a `was` that names nothing stored, are read by name. The
+section accounts save as they did and gain the rename. Seventeen mutants
+of the save, run on a copy of the server's code inside the container so
+the running server never loaded one: fifteen caught, and the two that
+survived each got a check. With three for the routes it is twenty of
+twenty. The counts at the end are read on a fresh connection: nothing
+was kept.
+
+In a browser, 232 checks, all passing. The operator in Windows View and
+on the tablet both ways round: a name typed, a colour added, named and
+taken back, a past colour linked and unlinked against a stubbed history,
+every yarn control, stored Remove and Warehouse box dead, the Yarn and
+Index Matrix sections shut as before — and the Save that follows read
+off the wire: three colours, the renamed one saying what it was, the new
+one saying `null`. Then the data entry and checking accounts, for whom
+nothing is shut that was not. The six earlier runs still pass: 2,333,
+81, 134, 40, 144 and 69.
+
+Actual beside Target brought 61 assertions and 86 mutants. The totals
+are run, not read: an actual never added to a target, 0 counted as
+timed, an operation timed without a target counted, one the style does
+not use not waiting. Each rule that narrows the grid is pinned with the
+captions it hides, and a caption's width with its box's. 83 of the
+first 85 were caught; the two that survived — the grey hint's wording,
+and arithmetic creeping back into the markup — each got a pin.
+
+On the server, 35 checks against a real style in one transaction that is
+rolled back: an actual typed, read back, corrected, blanked and zeroed;
+a row without the key, an empty list and no list each leaving every
+actual; an operation with no target timed and still not used; another
+style's figure not read onto this one; the whole-style save; the delete
+summary; and no cost row moved at any step, with and without an estimate
+in place. Thirteen mutants of the save and the load, on a copy of the
+server's code inside the container: thirteen caught. The counts at the
+end are read on a fresh connection: nothing was kept.
+
+In a browser, 234 checks, all passing. The data entry account at ten
+sizes — each side of every breakpoint, in both views — with every box
+measured under its own caption, no name under a box, nothing leaving the
+card and no name narrower than 150px. At four of them the totals, the
+changed flag, Enter down each column and off the last box, and the Save
+read off the wire: every operation with both figures, a blank where
+nothing was timed, and no box saying "not used". A timed style read
+back, with its 0 shown as 0. Both
+boxes shut for the operator and open for the checking account. Every
+write was refused in the browser.
+
+The Actual's check brought 60 assertions and 38 mutants. Whose turn it
+is, run for every account: empty and in use, empty and not used, typed,
+confirmed, confirmed at another figure, emptied, a mark filed under
+another section or another operation, and `30.00` from the server
+reading as the `30` that was confirmed. The gap is run too: over, faster,
+on the target, no target, to two places. 37 of the first 38 were
+caught; the one that survived — an operation on the standard not
+counted as waiting to be timed — got a pin. On the server, 12 checks in
+a transaction that is rolled back: a confirm under `operations` stored,
+moved to a new figure, taken off, sent through the route as the screen
+sends it, and a section the server does not know answered 400. In a
+browser, 127 checks: the data entry account at four sizes, the checking
+account at three — confirming, taking it back, editing a confirmed
+time — and a confirmed time as the operator and the data entry account
+see it. The 234 earlier Operations checks were run again and caught one
+thing: the Actual box had been given the class of the Actual total's
+line, and is now `ops-actual-box`.
+
+**The seven earlier browser runs were not run again for this change.**
+The scratch folder that held them was cleared overnight; Playwright and
+the test sessions were rebuilt, the older scripts were not. Outside the
+Operations section this change is one key in `toForm` and rules that
+begin `.ops-`.
 
 ### Still open
 
@@ -378,6 +698,53 @@ was opened on 9 Dec, and Content with it today. And from this work:
 14. **A code reads in the case it was typed until the box is left.** The
     Combo draws what is being typed. What is kept is in capitals from the
     first key, and the box shows that as soon as it closes.
+15. **A spring season's chips were not asked about.** They read COTTON
+    MERCER GRASSY POODLE, as every season did. If spring is meant to
+    mirror fall — cotton first, mercer last — it is one more list in
+    `yarn.js`.
+16. **On a window under 1200px some bands are a line taller for the
+    switch.** The Matrix from 1180 down, Sales from 1024, Browse at 900,
+    the Checklist and Design at 820 — and those two and Margins on the
+    tablet held upright. The corner is out of the flow, so the room it
+    keeps is kept on every line a band wraps to; a wider corner costs
+    each of them. Nothing overlaps and nothing scrolls sideways. A corner
+    that reserved its width on the first line only would undo it.
+17. **Behind the door the wordmark is PDM alone under 1600px.** That is
+    what paid for the switch from 1280 up. It was not asked for; it was
+    the alternative to a taller band on the Checklist, Design and the
+    editor. One media query in `styles.css` puts it back.
+18. **On the print sheet's bar the signed-in name is white on white.**
+    Seen while checking the switch there, and older than it: the chip is
+    drawn for the pine band and that bar is light. Undo, redo and now the
+    switch have a light-bar rule; the name has none.
+19. **Remove on a stored colour, and a colour's two Warehouse boxes, are
+    shut for the operator by the screen alone.** Neither was framed, so
+    neither was opened; the server would still take both from an
+    operator's save, as it would before today. If they are meant to be
+    the operator's it is two conditions in `BomSection.jsx`; if they are
+    meant to be held, the save has to refuse them.
+20. **A colour the operator adds to a style sold on both channels has no
+    channel until a section account ticks one.** The style card counts
+    it — "1 of 3 colours not set" — and the operator cannot settle it
+    from the BOM.
+21. **A tab open since before this deploy sends no `was`.** Its renames
+    are read as they always were — a colour removed and another added —
+    and a new name from an operator's old tab carries its yarn lines
+    through. It ends when the tab is reloaded.
+22. **The labour cost follows Target, also once an operation has been
+    timed.** It was not asked for either way. If a timed figure is meant
+    to replace its target in the costing it is one COALESCE in the view,
+    in a new migration — and a decision that prices move when a time test
+    is typed in.
+23. **A style copied into another season starts untimed.** Its targets
+    are carried. The actuals are the record of a test on that season's
+    style and are not.
+24. **The Operations button is lit on every style until it is timed.**
+    Asked for: an empty Actual on an operation in use is yellow, and the
+    time test comes weeks after the target, so for those weeks the
+    button says so on every style that has an operation in use.
+25. **Tab still goes across.** Enter goes down a column; Tab goes Actual,
+    Target, Actual, in the order the boxes are written.
 
 ---
 

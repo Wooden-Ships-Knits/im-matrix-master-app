@@ -91,6 +91,21 @@ export const canEditSections = (session) => SECTION_WRITERS.includes(session?.ro
 export const canEditSection = (session, key) => (
   canEditSections(session)
   && (session.role !== 'editor' || EDITOR_SECTIONS.includes(key)));
+/**
+ * May NAME a colour, add one, and link it to a colour of a past season.
+ *
+ * Asked for on 10 Dec 2026, with the BOM section's colour names and its
+ * "+ Add color" framed in red: "all the frame that I put, the Operator has
+ * Access to. so operator can edit colorway name but can't input/add yarn
+ * line. Operator can also Add new color way and do link here."
+ *
+ * So the colour LIST is two jobs' work: the operator's, because which
+ * colours a garment comes in is what the garment is, and the accounts
+ * that fill the BOM section in, as it always was. The yarn lines under a
+ * colour stay the section accounts' alone (canEditSection, 'bom').
+ */
+export const canNameColorways = (session) => (
+  canEditPanel(session) || canEditSection(session, 'bom'));
 /** May confirm a figure somebody else entered. */
 export const canConfirm = (session) => CONFIRMERS.includes(session?.role);
 /** May change the style itself, as opposed to the figures about it. */
