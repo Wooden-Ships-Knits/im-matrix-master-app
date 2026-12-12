@@ -50,18 +50,25 @@ export const writeSession = (session) => {
  * API; these decide what the screen offers, so nobody is handed a box that
  * will throw their typing away with a 403. The two lists have to be kept in
  * step and frontend/test/sheet.test.mjs fails if they drift.
+ *
+ * 'superadmin' is in every one of them, since 12 Dec 2026: "super admin
+ * that has access to all. so it's like the role before we apply to this
+ * role thing." It has no rule of its own — nothing below asks whether the
+ * account IS the superadmin, only whether it is in the list — so it is
+ * all three jobs by being named in all of them, and a list added later
+ * that leaves it out is the one place it would be shut out.
  */
-export const WRITERS = ['operator', 'editor', 'checker'];
+export const WRITERS = ['operator', 'editor', 'checker', 'superadmin'];
 // Operator is not here. Filling the editor's sections in is the entering
 // and checking job; operator does everything else.
-export const SECTION_WRITERS = ['editor', 'checker'];
-export const CONFIRMERS = ['checker'];
+export const SECTION_WRITERS = ['editor', 'checker', 'superadmin'];
+export const CONFIRMERS = ['checker', 'superadmin'];
 // And the mirror, since 9 Dec 2026: the style PANEL is the operator's.
 // What the garment IS — its name, its season, its collections, its
 // warehouse, its sizes, its photograph, its code, the seasons it is linked
 // to, and whether it exists at all. Editor and checker fill the sections
 // in and read the rest.
-export const PANEL_WRITERS = ['operator'];
+export const PANEL_WRITERS = ['operator', 'superadmin'];
 // And arranging the MATRIX sheets, since 10 Dec 2026: the cards' order,
 // the pens and highlighters, the colourway bands, the notes in the
 // legend, the availability columns. Everybody READS the sheets — an
@@ -69,11 +76,11 @@ export const PANEL_WRITERS = ['operator'];
 //
 // Its own list rather than PANEL_WRITERS reused: the style card is one
 // job and arranging the book is another, and they happen to agree today.
-export const MATRIX_WRITERS = ['operator'];
+export const MATRIX_WRITERS = ['operator', 'superadmin'];
 // And the release plan, since 10 Dec 2026: its dates, its notes, its
 // board and the photographs on it. Everybody reads it — when a garment
 // goes out is what the rest of the work is timed against.
-export const PLAN_WRITERS = ['operator'];
+export const PLAN_WRITERS = ['operator', 'superadmin'];
 
 // And WHICH sections, since 10 Dec 2026: "Editor dont have to input
 // anything in Shipping, Costing, Pricing, Salesforce Sync, Pacakging. so
@@ -121,13 +128,17 @@ export const canEditPlan = (session) => PLAN_WRITERS.includes(session?.role);
  * An empty box is the enterer's turn; a filled one nobody has confirmed is
  * the checker's. Nobody else can act on either, so nobody else is nagged —
  * operator and guest see plain white until a field is confirmed, and grey
- * after. One rule, four views:
+ * after. One rule, five views:
  *
  *                 empty    entered   confirmed
  *   editor        yellow   white     grey
  *   checker       yellow   yellow    grey
+ *   superadmin    yellow   yellow    grey
  *   operator      white    white     grey
  *   guest         white    white     grey
+ *
+ * A superadmin reads as the checker does, because both turns are that
+ * account's: it may enter the figure and it may confirm it.
  *
  * Grey is the same for everyone because it is a fact about the data rather
  * than about who is looking: this figure has been checked.

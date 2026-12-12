@@ -1,6 +1,7 @@
 """Who is allowed to change what.
 
-Four jobs, each with an account of its own (`users`, migration 0049):
+Four jobs, each with an account of its own (`users`, migration 0049), and
+since 12 Dec 2026 a fifth account that is all of them at once:
 
   operator  reads everything, fills in the style panel — the name, the
             season, the collections, the warehouse, the sizes, the photo,
@@ -13,6 +14,11 @@ Four jobs, each with an account of its own (`users`, migration 0049):
   checker   everything editor may do, and confirming what was entered. A
             confirmed field goes grey and stops asking to be looked at.
   guest     reads, and nothing else. No password.
+  superadmin  everything the other three may do, in one account. Asked for
+            on 12 Dec 2026: "super admin that has access to all. so it's
+            like the role before we apply to this role thing." It is not a
+            job of its own — it is in every list below, and that is all it
+            is. See SUPERADMIN.
 
 The two halves of the style screen belong to different jobs and the split is
 symmetrical: `strip_sections` takes the sections out of an operator's save,
@@ -48,23 +54,36 @@ OPERATOR = "operator"
 EDITOR = "editor"
 CHECKER = "checker"
 GUEST = "guest"
+# All three jobs in one account, since 12 Dec 2026: what the one shared
+# password was before migration 0049 split it, with a name on it now.
+#
+# It has no rule of its own anywhere in this file. It is a member of EVERY
+# list below and nothing asks "is this the superadmin" — so a new job gets
+# this account by being given a list like the others, and a list that
+# leaves it out is the one place it is refused. Adding a list and
+# forgetting this name is the mistake to look for; frontend/test/
+# sheet.test.mjs fails on it.
+#
+# One thing it does not do, because nothing does: make or change accounts.
+# That is still scripts/seed_users.py, on the machine.
+SUPERADMIN = "superadmin"
 
 # Every role a person can sign in as. Kept in step with the users_role_known
-# check in migration 0049 and with ROLES in users.py.
-ROLES = (OPERATOR, EDITOR, CHECKER, GUEST)
+# check (migration 0049, widened by 0052) and with ROLES in users.py.
+ROLES = (OPERATOR, EDITOR, CHECKER, GUEST, SUPERADMIN)
 
 # May change anything outside the editor's sections.
-WRITERS = (OPERATOR, EDITOR, CHECKER)
+WRITERS = (OPERATOR, EDITOR, CHECKER, SUPERADMIN)
 # May change what is INSIDE them. Operator is deliberately not here: the
 # sections are the entering-and-checking job, and operator is neither.
-SECTION_WRITERS = (EDITOR, CHECKER)
+SECTION_WRITERS = (EDITOR, CHECKER, SUPERADMIN)
 # May confirm a field somebody else entered.
-CONFIRMERS = (CHECKER,)
+CONFIRMERS = (CHECKER, SUPERADMIN)
 # May change the style PANEL — what the garment is, as opposed to the
 # figures it is costed on. Operator alone, since 9 Dec 2026: the panel is
 # the operator's job the way the sections are the editor's, and before this
 # it was the half nobody owned.
-PANEL_WRITERS = (OPERATOR,)
+PANEL_WRITERS = (OPERATOR, SUPERADMIN)
 # May arrange the MATRIX — the sheets themselves. The cards' order, the
 # pens and highlighters, the colourway bands, the notes in the legend, the
 # availability columns. Asked for on 10 Dec 2026: "Operator job is to work
@@ -75,7 +94,7 @@ PANEL_WRITERS = (OPERATOR,)
 # today and they are two decisions: the style card is one job, arranging
 # the book is another, and "editors may rearrange the Matrix" has to be
 # one line to change rather than a question about what else moves with it.
-MATRIX_WRITERS = (OPERATOR,)
+MATRIX_WRITERS = (OPERATOR, SUPERADMIN)
 # May change the RELEASE PLAN — the dates, the notes, the board and the
 # photographs on it. Asked for on 10 Dec 2026, the same breath as the
 # Matrix. Everybody reads it: when a garment goes out is something the
@@ -84,7 +103,7 @@ MATRIX_WRITERS = (OPERATOR,)
 # Its own list again, for the same reason as the one above: three jobs
 # that happen to belong to one account today, and three lines to change
 # rather than one that moves all of them.
-PLAN_WRITERS = (OPERATOR,)
+PLAN_WRITERS = (OPERATOR, SUPERADMIN)
 # Not a role a person can have: a standing token issued to another system,
 # which may read and may not write. There is no password behind it and no
 # expiry on it, so it is kept in the environment rather than signed — see
@@ -183,7 +202,7 @@ def require_operator(authorization: str | None = Header(default=None)) -> str:
 
     Still named for the role it started as, because every route that depends
     on it means the same thing it always did: somebody signed in, not a
-    guest. Operator, editor and checker all pass.
+    guest. Operator, editor, checker and superadmin all pass.
     """
     who = _who(authorization)
     if who["role"] not in WRITERS:
@@ -452,7 +471,8 @@ def strip_panel(payload: dict, role: str) -> dict:
     Both are applied to every save. An operator loses the sections, an
     editor and a checker lose the panel, and nobody loses both — a role
     that is in neither list cannot reach here, because the middleware has
-    already refused a guest.
+    already refused a guest. A superadmin is in both lists and loses
+    neither: that save goes through whole, as every save did before 0049.
     """
     if role in PANEL_WRITERS:
         return payload

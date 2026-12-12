@@ -6882,7 +6882,7 @@ const { cellState, canWrite, canEditSections, canConfirm,
 
 // The role names are compared below by lower-casing the Python constant
 // names, which is only honest if each constant holds exactly that.
-for (const name of ['OPERATOR', 'EDITOR', 'CHECKER', 'GUEST']) {
+for (const name of ['OPERATOR', 'EDITOR', 'CHECKER', 'GUEST', 'SUPERADMIN']) {
   is(new RegExp(`^${name} = "${name.toLowerCase()}"$`, 'm').test(authPy), true,
      `${name} is spelled "${name.toLowerCase()}" on the server`);
 }
@@ -6894,13 +6894,30 @@ const pyRoles = (name) => {
   return m ? m[1].split(',').map((s) => s.trim().toLowerCase())
     .filter(Boolean) : null;
 };
-is(pyRoles('ROLES'), ['operator', 'editor', 'checker', 'guest'],
-   'four roles, and no more');
+is(pyRoles('ROLES'), ['operator', 'editor', 'checker', 'guest', 'superadmin'],
+   'four jobs and the account that is all of them, and no more');
+// The CHECK was written in 0049 and widened in 0052 when superadmin
+// arrived (12 Dec 2026). What the table will store is what the NEWEST of
+// them says, so that is the one read here — its upgrade, not its downgrade,
+// which puts the four back.
+const superMig = fs.readFileSync(
+  'backend/migrations/versions/0052_superadmin.py', 'utf8');
+const roleCheck = cut(
+  cut(superMig, 'def upgrade()', 'def downgrade()'), 'CHECK (role IN (', '))');
 for (const role of pyRoles('ROLES')) {
-  is(new RegExp(`'${role}'`).test(
-    cut(usersMig, 'CHECK (role IN (', '))')), true,
+  is(new RegExp(`'${role}'`).test(roleCheck), true,
      `the users table will store a ${role}`);
 }
+is(/'superadmin'/.test(cut(usersMig, 'CHECK (role IN (', '))')), false,
+   '0049 is left as it was written: the fifth role is 0052’s');
+is(/^down_revision = "0051_operation_actuals"$/m.test(superMig), true,
+   'and 0052 follows the head it was written against');
+// The seeder refuses a role users.py does not list, so a role missing
+// there is an account nobody can make.
+const suUsersPy = fs.readFileSync('backend/app/users.py', 'utf8');
+is([...(/^ROLES = \(([^)]*)\)$/m.exec(suUsersPy) || ['', ''])[1]
+  .matchAll(/"([a-z]+)"/g)].map((m) => m[1]).sort(),
+   [...pyRoles('ROLES')].sort(), 'users.py lists the same five');
 
 // The browser decides what to OFFER from the same lists the server decides
 // what to ALLOW from. They are two copies on purpose — one is a courtesy,
@@ -6923,6 +6940,49 @@ is(asked(canConfirm), [false, false, true, false], 'confirming is the checker al
 is([canWrite(null), canEditSections(null), canConfirm(null)],
    [false, false, false], 'and nobody signed in may do any of it');
 
+console.log('\n-- the superadmin is every job at once --');
+// Asked for on 12 Dec 2026: "super admin that has access to all. so it's
+// like the role before we apply to this role thing." It has no rule of
+// its own: it is a member of every list, on the server and in the
+// browser. So the thing to pin is that NO list leaves it out — a list
+// added tomorrow without it is the one place this account is refused,
+// and nothing else would notice.
+const everyList = [...authPy.matchAll(/^([A-Z_]*(?:WRITERS|CONFIRMERS)) = \(([^)]*)\)$/gm)];
+is(everyList.map((m) => m[1]),
+   ['WRITERS', 'SECTION_WRITERS', 'CONFIRMERS', 'PANEL_WRITERS',
+    'MATRIX_WRITERS', 'PLAN_WRITERS'],
+   'the six lists the server decides from');
+is(everyList.filter((m) => !/\bSUPERADMIN\b/.test(m[2])).map((m) => m[1]), [],
+   'and the superadmin is in every one of them');
+const jsLists = [...sessGate.matchAll(/^export const ([A-Z_]*(?:WRITERS|CONFIRMERS)) = \[([^\]]*)\];$/gm)];
+is(jsLists.map((m) => m[1]), everyList.map((m) => m[1]),
+   'the browser keeps the same six');
+is(jsLists.filter((m) => !/'superadmin'/.test(m[2])).map((m) => m[1]), [],
+   'with the superadmin in every one of those too');
+for (const [, name, body] of jsLists) {
+  is(body.match(/'[a-z]+'/g).map((r) => r.slice(1, -1)), pyRoles(name),
+     `${name} reads the same in the browser as on the server`);
+}
+// Nothing asks WHO it is. A special case for one role is a second copy
+// of the rules, and the copy that gets forgotten.
+is(/role\s*(==|!=|in|not in)\s*\(?\s*SUPERADMIN|SUPERADMIN\s*(==|!=)/.test(authPy), false,
+   'the server never asks whether an account is the superadmin');
+is(/=== 'superadmin'|!== 'superadmin'/.test(sessGate), false,
+   'and neither does the browser');
+const su = { role: 'superadmin', token: 't' };
+is([canWrite(su), canEditSections(su), canConfirm(su)], [true, true, true],
+   'so it may write, fill the sections in and confirm');
+// The editor's five read-only sections are the one rule written about a
+// single role (session.role !== 'editor'), and it must not catch this one.
+const sessMod = await import('../src/session.js');
+is(['measurements', 'bom', 'yarn', 'operations', 'packaging', 'shipping',
+    'costing', 'pricing', 'salesforce']
+  .filter((k) => !sessMod.canEditSection(su, k)), [],
+   'in all nine sections, not the editor’s four');
+is([sessMod.canEditPanel(su), sessMod.canEditMatrix(su), sessMod.canEditPlan(su),
+    sessMod.canNameColorways(su)], [true, true, true, true],
+   'and the style card, the Matrix, the release plan and the colours');
+
 console.log('\n-- yellow means it is your turn --');
 // The rule the whole three-colour screen rests on. Read as a table: the
 // three states of a field across the four people who might be looking.
@@ -6938,6 +6998,8 @@ is(seen('checker'), ['wanted', 'wanted', 'confirmed'],
 is(seen('operator'), ['empty', 'entered', 'confirmed'],
    'operator is never nagged — she cannot act on either colour');
 is(seen('guest'), ['empty', 'entered', 'confirmed'], 'nor is a guest');
+is(seen('superadmin'), seen('checker'),
+   'a superadmin reads as the checker does: both turns are that account’s');
 is(seen(null), ['empty', 'entered', 'confirmed'], 'nor is nobody');
 // Grey is a fact about the figure, not about who is reading it.
 is(new Set(roles.map((role) => seen(role)[2])), new Set(['confirmed']),
@@ -8953,16 +9015,19 @@ const ppUp = fs.readFileSync('backend/app/routers/uploads.py', 'utf8');
 const ppMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 
 // -- who --
-is(/^PANEL_WRITERS = \(OPERATOR,\)$/m.test(ppAuth), true,
-   'the server says the panel is the operator’s, and only the operator’s');
-is(/export const PANEL_WRITERS = \['operator'\];/.test(ppSess), true,
+is(/^PANEL_WRITERS = \(OPERATOR, SUPERADMIN\)$/m.test(ppAuth), true,
+   'the server says the panel is the operator’s — and the superadmin’s, who is every job');
+is(/export const PANEL_WRITERS = \['operator', 'superadmin'\];/.test(ppSess), true,
    'and the screen reads the same list');
 is(/export const canEditPanel = \(session\) => PANEL_WRITERS\.includes\(session\?\.role\);/
   .test(ppSess), true, 'through one question, like the sections');
-// The two lists are mirrors. Anything in both would be a role that can
-// write everything, and anything in neither cannot save at all.
-is(/^SECTION_WRITERS = \(EDITOR, CHECKER\)$/m.test(ppAuth), true,
+// The two lists are mirrors. Anything in both is a role that can write
+// everything — which since 12 Dec 2026 is exactly one, on purpose, and
+// no other — and anything in neither cannot save at all.
+is(/^SECTION_WRITERS = \(EDITOR, CHECKER, SUPERADMIN\)$/m.test(ppAuth), true,
    'the sections stay the editor’s and the checker’s');
+is(pyRoles('PANEL_WRITERS').filter((r) => pyRoles('SECTION_WRITERS').includes(r)),
+   ['superadmin'], 'and the only account in both halves is the superadmin');
 
 // -- the save: both halves, every time --
 is(/payload = auth\.strip_sections\(payload, role\)\n\s*payload = auth\.strip_panel\(payload, role\)/
@@ -9227,9 +9292,9 @@ const mxaSess = fs.readFileSync('frontend/src/session.js', 'utf8');
 const mxaMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 
 // -- who --
-is(/^MATRIX_WRITERS = \(OPERATOR,\)$/m.test(mxaAuth), true,
+is(/^MATRIX_WRITERS = \(OPERATOR, SUPERADMIN\)$/m.test(mxaAuth), true,
    'the server says arranging it is the operator’s');
-is(/export const MATRIX_WRITERS = \['operator'\];/.test(mxaSess), true,
+is(/export const MATRIX_WRITERS = \['operator', 'superadmin'\];/.test(mxaSess), true,
    'and the screen reads the same list');
 is(/export const canEditMatrix = \(session\) => MATRIX_WRITERS\.includes\(session\?\.role\);/
   .test(mxaSess), true, 'through one question');
@@ -9309,8 +9374,8 @@ const rpSess = fs.readFileSync('frontend/src/session.js', 'utf8');
 const rpPage = fs.readFileSync('frontend/src/pages/ReleasePlan.jsx', 'utf8');
 const rpBoard = fs.readFileSync('frontend/src/sections/ReleaseBoard.jsx', 'utf8');
 
-is(/^PLAN_WRITERS = \(OPERATOR,\)$/m.test(rpAuth), true, 'keeping it is the operator’s');
-is(/export const PLAN_WRITERS = \['operator'\];/.test(rpSess), true,
+is(/^PLAN_WRITERS = \(OPERATOR, SUPERADMIN\)$/m.test(rpAuth), true, 'keeping it is the operator’s');
+is(/export const PLAN_WRITERS = \['operator', 'superadmin'\];/.test(rpSess), true,
    'and the screen reads the same list');
 is(/export const canEditPlan = \(session\) => PLAN_WRITERS\.includes\(session\?\.role\);/
   .test(rpSess), true, 'through one question');

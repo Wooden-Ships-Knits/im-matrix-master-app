@@ -20,15 +20,22 @@ something again.
 
 ## 1. Getting in
 
-**A username and a password, your own.** There are four kinds of account,
+**A username and a password, your own.** There are five kinds of account,
 and which one you have decides what you can change:
 
-| Account      | In one line                                          |
-| ------------ | ---------------------------------------------------- |
-| **operator** | the style itself — what the garment IS               |
-| **editor**   | the eight sections — the figures about it            |
-| **checker**  | that, and confirming a figure somebody else entered  |
-| **guest**    | nothing — a read-only Browse                         |
+| Account        | In one line                                          |
+| -------------- | ---------------------------------------------------- |
+| **operator**   | the style itself — what the garment IS               |
+| **editor**     | the eight sections — the figures about it            |
+| **checker**    | that, and confirming a figure somebody else entered  |
+| **superadmin** | all three of those at once                           |
+| **guest**      | nothing — a read-only Browse                         |
+
+**superadmin** (12 Dec 2026) is not a fourth job. It is the operator, the
+editor and the checker in one account — what the single shared password was
+before the accounts arrived, with a name on it. Wherever this guide says
+something is the operator's, or the editor's and the checker's, a superadmin
+may do it too.
 
 The style editor has two halves and they belong to different jobs.
 
@@ -84,28 +91,34 @@ confirms a gauge.
 
 ### Who may do what
 
-| | operator | editor | checker | guest |
-|---|---|---|---|---|
-| Read every board and sheet | ✓ | ✓ | ✓ | Browse only |
-| Make a style · delete one | ✓ | — | — | — |
-| The style card, and its photo | ✓ | — | — | — |
-| Link a past season | ✓ | — | — | — |
-| SKU — Content · Gauge | — | ✓ | ✓ | — |
-| SKU — Style # | — | — | ✓ | — |
-| Index Matrix · BOM · Yarn · Operations | — | ✓ | ✓ | — |
-| BOM — name a colour · add one · link a past one | ✓ | ✓ | ✓ | — |
-| Packaging · Shipping · Costing · Pricing · Salesforce Sync | — | reads | ✓ | — |
-| Confirm a figure (yellow → grey) | — | — | ✓ | — |
-| **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | — |
-| Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | — |
-| **Keep the release plan** — dates, notes, the board, its photos | ✓ | — | — | — |
-| Read the release plan | ✓ | ✓ | ✓ | — |
-| Spec & Pola · Checklist · Reports · Salesforce list | ✓ | ✓ | ✓ | — |
-| Change own password | ✓ | ✓ | ✓ | — |
-| Create or change other accounts | — | — | — | — |
+| | operator | editor | checker | superadmin | guest |
+|---|---|---|---|---|---|
+| Read every board and sheet | ✓ | ✓ | ✓ | ✓ | Browse only |
+| Make a style · delete one | ✓ | — | — | ✓ | — |
+| The style card, and its photo | ✓ | — | — | ✓ | — |
+| Link a past season | ✓ | — | — | ✓ | — |
+| SKU — Content · Gauge | — | ✓ | ✓ | ✓ | — |
+| SKU — Style # | — | — | ✓ | ✓ | — |
+| Index Matrix · BOM · Yarn · Operations | — | ✓ | ✓ | ✓ | — |
+| BOM — name a colour · add one · link a past one | ✓ | ✓ | ✓ | ✓ | — |
+| Packaging · Shipping · Costing · Pricing · Salesforce Sync | — | reads | ✓ | ✓ | — |
+| Confirm a figure (yellow → grey) | — | — | ✓ | ✓ | — |
+| **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | ✓ | — |
+| Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | ✓ | — |
+| **Keep the release plan** — dates, notes, the board, its photos | ✓ | — | — | ✓ | — |
+| Read the release plan | ✓ | ✓ | ✓ | ✓ | — |
+| Spec & Pola · Checklist · Reports · Salesforce list | ✓ | ✓ | ✓ | ✓ | — |
+| Change own password | ✓ | ✓ | ✓ | ✓ | — |
+| Create or change other accounts | — | — | — | — | — |
 
-Accounts are made with `seed_users.py` on the machine, not in the app.
-There is no admin account.
+Accounts are made with `seed_users.py` on the machine, not in the app —
+a superadmin's included, and a superadmin cannot make one either:
+
+    docker compose exec backend python -m scripts.seed_users <name> superadmin
+
+A superadmin may enter a figure and then confirm it, so on that account the
+second pair of eyes the checker exists for is the same pair. Give it to as
+few people as will do.
 
 Every refusal is on the **server**. A button that is not drawn is a
 courtesy; a request that gets round it is answered 403.

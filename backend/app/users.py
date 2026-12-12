@@ -24,9 +24,10 @@ from .db import pool, transaction
 ROUNDS = 200_000
 ALGO = "pbkdf2_sha256"
 
-# Four jobs. The order is the order they are listed to a person, which is
-# also most-trusted last — see auth.py for what each may do.
-ROLES = ("guest", "operator", "editor", "checker")
+# Four jobs, and the account that is all of them (12 Dec 2026). The order
+# is the order they are listed to a person, which is also most-trusted
+# last — see auth.py for what each may do.
+ROLES = ("guest", "operator", "editor", "checker", "superadmin")
 
 
 def hash_password(password: str, *, rounds: int = ROUNDS) -> str:

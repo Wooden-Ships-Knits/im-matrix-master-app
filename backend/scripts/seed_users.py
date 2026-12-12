@@ -22,6 +22,8 @@ Roles, and what they may do, are in app/auth.py:
     editor    that, and the sections
     checker   that, and confirming what the editor entered
     guest     reading only — an account is not needed for it
+    superadmin  all of it: the panel, the sections, confirming, the Matrix
+              and the release plan. Give it to as few people as will do.
 """
 import argparse
 import getpass
