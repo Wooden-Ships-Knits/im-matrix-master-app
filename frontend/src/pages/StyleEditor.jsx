@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, Lock, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, SwatchBook, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, Lock, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, Sheet, SwatchBook, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
 import {
@@ -1021,6 +1021,17 @@ export default function StyleEditor() {
     if (dirty) leaveTo(href); else navigate(href);
   };
 
+  // And where it sits on the IM Sheet (14 Dec 2026: "below Show In Matrix,
+  // add a Button Show In IM Sheet"). What is saved, and the same prompt,
+  // for the same reasons. A draft is offered this one: it has no card on
+  // the Matrix, but the IM Sheet lists every style of the season.
+  const imSheetHref = id && saved.season
+    ? `/im-sheet?${new URLSearchParams({ season: saved.season, style: id })}`
+    : null;
+  const goToImSheet = () => {
+    if (dirty) leaveTo(imSheetHref); else navigate(imSheetHref);
+  };
+
   // The style code is assembled, not typed: K58C3W709 is category, season
   // number, content, gauge, line letter, style number (schema.md §2.3). Three
   // of the six come from the season, so they are shown but not editable.
@@ -1770,6 +1781,13 @@ export default function StyleEditor() {
                         </div>
                       )}
                     </div>
+                  )}
+                  {imSheetHref && (
+                    <button type="button" className="btn-chip photo-matrix-link"
+                      title="Open this season's IM Sheet at this style"
+                      onClick={goToImSheet}>
+                      <Sheet size={15} /> Show in IM Sheet
+                    </button>
                   )}
                   {/* Only for a style that exists: a new one has no past. */}
                   {id && <NameHistory rows={names} />}

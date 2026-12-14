@@ -1,4 +1,5 @@
 import { ask, Field, Combo } from '../components/ui.jsx';
+import { hangTagFor } from '../hangtag.js';
 
 /** How the style ships and clears customs. */
 export default function ShippingSection({ form, update, meta }) {
@@ -30,10 +31,15 @@ export default function ShippingSection({ form, update, meta }) {
         <Combo value={form.duty_category} onChange={field('duty_category')}
           options={opts.duty_category || []} placeholder="e.g. 345" />
       </Field>
-      <Field label="Hang tag"
-        wanted={ask(form.hang_tag, 'Which tag goes on the garment')}>
-        <Combo value={form.hang_tag} onChange={field('hang_tag')}
-          options={opts.hang_tag || []} placeholder="e.g. #1 PALM + XSMALL WHITE TAG" />
+      {/* Not asked, and not typed: the tag follows the season (hangtag.js,
+          14 Dec 2026 — "make this automatic and uneditable"). Read off the
+          season on the FORM, so it is right on a style that has not been
+          saved yet and changes as the season is changed. */}
+      <Field label="Hang tag" hint="Set by the season — Spring or Fall">
+        <input className="input" readOnly tabIndex={-1}
+          value={hangTagFor(form.season)} placeholder="Follows the season"
+          aria-label="Hang tag, set by the season"
+          title="The hang tag follows the season and is not typed in" />
       </Field>
       <Field label="Special customer order instructions"
         wanted={ask(form.special_instructions, 'Anything the factory has to'

@@ -7017,6 +7017,8 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 .ims tr.is-size td { border-top: 1px solid var(--border-strong); }
 .ims tr.is-style td { border-top: 2px solid var(--border-strong); }
 .ims tbody tr:hover td { background: #EEF4EC; }
+/* The garment "Show in IM Sheet" was pressed on, for a moment. */
+.ims tbody tr.is-found td { background: #FFF6C9; }
 
 /* The two columns that stay put: which garment and size, and which
    colour. `left` is set on the cell (ImSheet.jsx), since the second one's
@@ -7035,6 +7037,33 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 /* The blank blocks standing in for the rows above and below the window. */
 .ims tr.ims-gap td { height: auto; padding: 0; border: 0; background: transparent; }
 .ims tr.ims-gap:hover td { background: transparent; }
+
+/* Typing into the sheet — the superadmin account's (14 Dec 2026). A cell
+   that can be typed into says so under the pointer and nowhere else: a
+   tint on every one of them would be most of the sheet. */
+.ims td.can-edit { cursor: cell; }
+.ims td.can-edit:hover { box-shadow: inset 0 0 0 1px var(--green-deep); }
+/* The box is the cell: the same padding, the figure in the same place, and
+   LAID OVER the cell rather than put inside it. A row drawn taller than
+   --ims-row scrolls the sheet out from under its bar (ImSheet.jsx, ROW_H),
+   and a box given a height did exactly that on the first row of a garment
+   — whose heavier rule leaves the cell 2px less room than the others
+   (seen in a browser, 14 Dec 2026: 32px, and the rows below it shifted). */
+.ims td.ims-typing { padding: 0; position: relative; }
+.ims-cell {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; padding: 0 9px; border: 0; border-radius: 0;
+  font: inherit; color: var(--text); background: #fff;
+  outline: 2px solid var(--green-deep); outline-offset: -2px;
+}
+select.ims-cell { padding: 0 5px; }
+.ims td.num .ims-cell { text-align: right; font-variant-numeric: tabular-nums; }
+.ims-cell.is-busy { color: var(--muted); }
+.ims-cell.is-bad { outline-color: var(--danger); background: var(--danger-soft); }
+.ims-hint {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.84rem; font-weight: 600; color: var(--muted);
+}
 
 @media print {
   /* The sheet prints from its Export, not from the screen: what is on

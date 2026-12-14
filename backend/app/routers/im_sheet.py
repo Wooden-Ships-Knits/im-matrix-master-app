@@ -1,11 +1,12 @@
 """The IM Sheet — one season, laid out the way its IM MASTER workbook is.
 
-Read only. What it reads and why it is shaped the way it is are in
-app/im_sheet.py.
+Everybody reads it; what it reads and why it is shaped the way it is are in
+app/im_sheet.py. The superadmin account types into it, a cell at a time
+(app/im_sheet_edit.py, 14 Dec 2026).
 """
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 
-from .. import im_sheet
+from .. import auth, im_sheet, im_sheet_edit
 
 router = APIRouter(prefix="/api/im-sheet", tags=["im-sheet"])
 
@@ -15,10 +16,35 @@ def sheet(season: str):
     """The season's styles, each with its sizes and its colours.
 
     Anybody signed in may read it, as they may read the Matrix: main.py's
-    middleware has already turned away a request with no token, and there
-    is nothing here to write.
+    middleware has already turned away a request with no token.
     """
     out = im_sheet.sheet(season)
     if out is None:
         raise HTTPException(status_code=404, detail="No such season")
     return out
+
+
+@router.patch("/cell")
+def set_cell(payload: dict = Body(...),
+             who: dict = Depends(auth.require_sheet_writer)):
+    """Store one cell, and answer with its style read again.
+
+    The superadmin account only (auth.SHEET_WRITERS) — asked for on 14 Dec
+    2026: "only by the Super admin role". The whole style comes back, not
+    the cell: a weight moves a dozen costs along its row, and a style's own
+    value is printed on every row the garment has.
+    """
+    try:
+        style_id = int(payload.get("style_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Which style?") from None
+    try:
+        style = im_sheet_edit.set_cell(
+            style_id, payload.get("key"), payload.get("value"),
+            size=payload.get("size"), colorway_id=payload.get("colorway_id"),
+            label=payload.get("label"))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"style": style}

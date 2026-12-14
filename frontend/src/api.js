@@ -97,6 +97,12 @@ export const api = {
   // Each style once, with its sizes and its colours beside it; the page
   // multiplies them into the workbook's rows (imsheet.js).
   imSheet: (code) => request(`/api/im-sheet/${encodeURIComponent(code)}`),
+  // One cell of it, stored as typed — the superadmin account's. `cell` is
+  // { style_id, key, value, size, colorway_id, label } (imsheet.js,
+  // cellTarget); the answer is { style }, that style read again.
+  setImSheetCell: (cell) => request('/api/im-sheet/cell', {
+    method: 'PATCH', body: JSON.stringify(cell),
+  }),
 
   // Spec & pola sheets (migration 0040): one per style, or loose ones
   // started from scratch. A sheet is saved whole, naming the version it

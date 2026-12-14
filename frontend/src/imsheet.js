@@ -28,6 +28,16 @@
  *
  * Nothing is worked out here. A cell is a stored value or one of the
  * costing views' figures, formatted.
+ *
+ * TYPING INTO IT. Since 14 Dec 2026 the superadmin account types into the
+ * sheet ("i expect they can input data from here but only by the Super
+ * admin role"). A column that can be typed into says so with `edit`: which
+ * of the three things the value is stored on — so how many rows one edit
+ * changes — what kind of value it takes, and how to read it back out of a
+ * row as it was typed rather than as it is printed. Only what is STORED has
+ * one. A landed cost or a margin is worked out by the costing and has no
+ * cell in the database to type into (backend/app/im_sheet_edit.py, whose
+ * list of columns the tests hold against this one).
  */
 import { ESTIMATED, idr, num, pct, usd } from './costing.js';
 import { compare, passesFilters } from './attrs.js';
@@ -137,14 +147,31 @@ export const IM_GROUPS = [
 // wider than a figure needs, so the heading still fits beside it.
 const W = { tiny: 84, num: 116, short: 124, text: 170, long: 250 };
 
-const col = (key, label, group, of, cell, { num: isNum = false, w } = {}) => ({
-  key, label, group, of, cell, num: isNum, w: w || (isNum ? W.num : W.text),
+const col = (key, label, group, of, cell, { num: isNum = false, w, edit = null } = {}) => ({
+  key, label, group, of, cell, num: isNum, w: w || (isNum ? W.num : W.text), edit,
 });
 // Three readers, one per table. A row with no size or no colour answers
 // blank rather than throwing.
 const S = (pick) => (r) => pick(r.style);
 const Z = (pick) => (r) => (r.size ? pick(r.size, r.style) : '');
 const C = (pick) => (r) => (r.cw ? pick(r.cw, r.style) : '');
+
+/* ---- what can be typed into ------------------------------------------ */
+// `on` is where the value is stored, and so how far one edit reaches:
+//   style    every row of the garment
+//   size     every colour of that size
+//   colour   every size of that colour
+// `kind` is what the cell takes — text, num, int (a whole number), choice
+// (one of `choices`) or flag (ticked or not). `raw` reads the value out of
+// a row as it would be typed: 63.5, not "$63.50".
+const ed = (on, kind, raw, more = {}) => ({ on, kind, raw, ...more });
+const eS = (field, kind = 'text') => ed('style', kind, (r) => r.style[field]);
+const eZ = (field, kind = 'num') => ed('size', kind, (r) => r.size?.[field]);
+const eC = (field, kind = 'text') => ed('colour', kind, (r) => r.cw?.[field]);
+
+// Where a garment or one colour of it is sold. backend/app/repo.py's
+// WHS_CHANNELS, and the tests hold the two against each other.
+export const SELL_CHANNELS = ['BOTH', '000 ONLY', 'SY ONLY'];
 
 /**
  * The two columns that stay put while the rest scrolls: which garment and
@@ -160,6 +187,15 @@ export const FROZEN = [
   col('colour', 'WS TAG COLOR', 'code', 'colour', C((c) => text(c.ws_tag_color)),
     { w: 190 }),
 ];
+
+// A value the costing reads off the STYLE and the sheet prints on a size's
+// row — the box, the admin %, the yarn. The size's costing row where there
+// is one (an estimate shows there and nowhere else), the style's stored
+// value where the style has no size yet.
+const boxOf = (r, costed, stored) => {
+  const v = r.size?.[costed];
+  return blank(v) ? r.style[stored] : v;
+};
 
 /**
  * Every column the season's sheet has, in the workbook's order.
@@ -177,11 +213,16 @@ export const buildColumns = (data) => {
   for (let n = 1; n <= slots; n += 1) {
     yarn.push(
       col(`c${n}_pct`, `C${n}Y%`, 'yarn', 'colour',
-        C((c) => fShare(yarnAt(c, n)?.percent)), { num: true, w: W.tiny + 8 }),
+        C((c) => fShare(yarnAt(c, n)?.percent)),
+        { num: true, w: W.tiny + 8, edit: ed('colour', 'num', (r) => yarnAt(r.cw, n)?.percent) }),
       col(`c${n}_ends`, `C${n} ENDS`, 'yarn', 'colour',
-        C((c) => fNum(yarnAt(c, n)?.ends)), { num: true, w: W.tiny + 8 }),
+        C((c) => fNum(yarnAt(c, n)?.ends)),
+        { num: true, w: W.tiny + 8, edit: ed('colour', 'num', (r) => yarnAt(r.cw, n)?.ends) }),
+      // The name IS the line: typed into an empty slot it makes the line,
+      // and emptied it takes the line away (im_sheet_edit.py, _set_yarn).
       col(`c${n}_color`, `COLOR${n}`, 'yarn', 'colour',
-        C((c) => text(yarnAt(c, n)?.color)), { w: 210 }),
+        C((c) => text(yarnAt(c, n)?.color)),
+        { w: 210, edit: ed('colour', 'text', (r) => yarnAt(r.cw, n)?.color, { pool: 'yarn' }) }),
     );
   }
 
@@ -189,92 +230,134 @@ export const buildColumns = (data) => {
     // -- the code: K 58 C 3 W 795 -000 --
     col('cat', 'CAT', 'code', 'style', () => text(season.cat_code), { w: W.tiny }),
     col('season_no', 'SEASON', 'code', 'style', () => text(season.season_number), { w: W.tiny + 12 }),
-    col('content', 'CONTENT', 'code', 'style', S((s) => text(s.content)), { w: W.tiny + 20 }),
-    col('gauge', 'GAUGE', 'code', 'style', S((s) => text(s.gauge)), { w: W.tiny + 6 }),
+    col('content', 'CONTENT', 'code', 'style', S((s) => text(s.content)),
+      { w: W.tiny + 20, edit: eS('content') }),
+    col('gauge', 'GAUGE', 'code', 'style', S((s) => text(s.gauge)),
+      { w: W.tiny + 6, edit: eS('gauge') }),
     col('letter', 'STYLE', 'code', 'style', () => text(season.style_letter), { w: W.tiny }),
-    col('number', '#', 'code', 'style', S((s) => text(s.style_number)), { num: true, w: W.tiny }),
-    col('whs_code', 'WHS', 'code', 'style', S((s) => text(s.whs_code)), { w: W.tiny + 6 }),
-    col('cc', 'CC', 'code', 'style', S((s) => text(s.cc_marker)), { w: W.short }),
+    col('number', '#', 'code', 'style', S((s) => text(s.style_number)),
+      { num: true, w: W.tiny, edit: eS('style_number', 'int') }),
+    col('whs_code', 'WHS', 'code', 'style', S((s) => text(s.whs_code)),
+      { w: W.tiny + 6, edit: eS('whs_code') }),
+    col('cc', 'CC', 'code', 'style', S((s) => text(s.cc_marker)),
+      { w: W.short, edit: eS('cc_marker') }),
     col('collection', 'COLLECTION', 'code', 'style', S((s) => text(s.collection))),
     // Which finishing this row is costed on. The workbook has one row per
     // size and colour, so one finishing is the row (im_sheet.py).
     col('finishing', 'FINAL FINISHING CATEGORY', 'code', 'size', Z((z) => text(z.variant)),
       { w: W.short }),
-    col('sells', 'SOLD IN', 'code', 'style', S((s) => text(s.whs_channel)), { w: W.short }),
+    col('sells', 'SOLD IN', 'code', 'style', S((s) => text(s.whs_channel)),
+      { w: W.short, edit: ed('style', 'choice', (r) => r.style.whs_channel, { choices: SELL_CHANNELS }) }),
     col('size', 'SIZE', 'code', 'size', Z((z) => text(z.size)), { w: W.tiny }),
 
     // -- how it is knitted --
-    col('construction', 'CONSTRUCTION', 'knit', 'style', S((s) => text(s.construction))),
+    col('construction', 'CONSTRUCTION', 'knit', 'style', S((s) => text(s.construction)),
+      { edit: eS('construction') }),
     col('care', 'COMPOSITION & CARE LABEL', 'knit', 'style', S((s) => text(s.composition_care)),
-      { w: W.long }),
-    col('logo', 'LOGO LABEL', 'knit', 'style', S((s) => text(s.logo_label))),
-    col('details', 'DETAILS', 'knit', 'style', S((s) => text(s.details)), { w: W.long }),
-    col('ends', 'TTL ENDS', 'knit', 'style', S((s) => text(s.total_ends)), { w: W.short }),
-    col('gauge_full', 'GAUGE (MACHINE)', 'knit', 'style', S((s) => text(s.gauge_detail)), { w: W.short }),
-    col('tension', 'TENSION', 'knit', 'style', S((s) => text(s.tension))),
+      { w: W.long, edit: eS('composition_care') }),
+    col('logo', 'LOGO LABEL', 'knit', 'style', S((s) => text(s.logo_label)),
+      { edit: eS('logo_label') }),
+    col('details', 'DETAILS', 'knit', 'style', S((s) => text(s.details)),
+      { w: W.long, edit: eS('details') }),
+    col('ends', 'TTL ENDS', 'knit', 'style', S((s) => text(s.total_ends)),
+      { w: W.short, edit: eS('total_ends') }),
+    col('gauge_full', 'GAUGE (MACHINE)', 'knit', 'style', S((s) => text(s.gauge_detail)),
+      { w: W.short, edit: eS('gauge_detail') }),
+    col('tension', 'TENSION', 'knit', 'style', S((s) => text(s.tension)),
+      { edit: eS('tension') }),
     // A colour can carry its own sequence; where it does not, the style's.
+    // Typed here it is the COLOUR's own — emptied, the style's shows again.
     col('sequence', 'COLOR SEQUENCE', 'knit', 'colour',
-      (r) => text(r.cw?.color_sequence || r.style.color_sequence), { w: W.long }),
+      (r) => text(r.cw?.color_sequence || r.style.color_sequence),
+      { w: W.long, edit: eC('color_sequence') }),
 
     // -- what each colour is made of --
     ...yarn,
 
     // -- the colour itself --
-    col('cw_whs', 'WHS (COLOUR)', 'colour', 'colour', C((c) => text(c.whs_channel)), { w: W.short }),
-    col('reps', 'REPS COLOR?', 'colour', 'colour', C((c) => tick(c.reps_color)), { w: W.short }),
-    col('restrict', 'SELL RESTRICTION', 'colour', 'colour', C((c) => text(c.sell_restriction))),
+    col('cw_whs', 'WHS (COLOUR)', 'colour', 'colour', C((c) => text(c.whs_channel)),
+      { w: W.short, edit: ed('colour', 'choice', (r) => r.cw?.whs_channel, { choices: SELL_CHANNELS }) }),
+    col('reps', 'REPS COLOR?', 'colour', 'colour', C((c) => tick(c.reps_color)),
+      { w: W.short, edit: ed('colour', 'flag', (r) => r.cw?.reps_color) }),
+    col('restrict', 'SELL RESTRICTION', 'colour', 'colour', C((c) => text(c.sell_restriction)),
+      { edit: eC('sell_restriction') }),
 
     // -- what it weighs --
     col('pre_wt', 'PRE COMPONENT WT (PC WT)', 'weight', 'size', Z((z) => fKg(z.pre_wt)),
-      { num: true, w: 136 }),
+      { num: true, w: 136, edit: eZ('pre_wt') }),
     col('wt_low', 'LOW TOLERANCE', 'weight', 'size', Z((z) => fKg(z.wt_low_tolerance)), { num: true }),
     col('wt_high', 'HIGH TOLERANCE', 'weight', 'size', Z((z) => fKg(z.wt_high_tolerance)), { num: true }),
     col('dist_wt', 'DISTRIBUTION WT', 'weight', 'size', Z((z) => fKg(z.dist_wt)),
-      { num: true, w: 136 }),
+      { num: true, w: 136, edit: eZ('dist_wt') }),
     col('pricing_wt', 'WT FOR PRICING INFO', 'weight', 'size', Z((z) => fKg(z.pricing_wt)), { num: true }),
-    col('fin_wt', 'FINISHED KGS / ITEM', 'weight', 'size', Z((z) => fKg(z.fin_wt)), { num: true }),
+    col('fin_wt', 'FINISHED KGS / ITEM', 'weight', 'size', Z((z) => fKg(z.fin_wt)),
+      { num: true, edit: eZ('fin_wt') }),
 
     // -- how long it takes --
     col('vendor', 'PRODUCTION VENDOR', 'make', 'style', () => text(season.default_production_vendor)),
     col('min_prod', 'MINUTES PER PC — PROD LINE', 'make', 'style',
-      S((s) => fNum(s.knit_minutes_prod)), { num: true, w: 136 }),
+      S((s) => fNum(s.knit_minutes_prod)), { num: true, w: 136, edit: eS('knit_minutes_prod', 'num') }),
     col('min_dev', 'MINUTES PER PC — DEV', 'make', 'style',
-      S((s) => fNum(s.knit_minutes_dev)), { num: true, w: 136 }),
+      S((s) => fNum(s.knit_minutes_dev)), { num: true, w: 136, edit: eS('knit_minutes_dev', 'num') }),
     col('min_breakdown', 'MINUTES PER PC WITH BREAKDOWN', 'make', 'style',
-      S((s) => text(s.knit_minutes_breakdown)), { w: W.long }),
+      S((s) => text(s.knit_minutes_breakdown)), { w: W.long, edit: eS('knit_minutes_breakdown') }),
     col('knit_min', 'KNITTING MINUTES (COSTED)', 'make', 'size', Z((z) => fNum(z.knit_min)),
       { num: true, w: 136 }),
     // One column per operation somebody typed minutes for. The workbook
     // prices each operation; what is stored is the minutes, and the price
     // of all of them together is the costing view's OPERATIONS, further on.
     ...ops.map((o) => col(`op_${o.code}`, `${o.name} (MIN)`, 'make', 'style',
-      S((s) => fNum(s.ops?.[o.code])), { num: true, w: 128 })),
+      S((s) => fNum(s.ops?.[o.code])),
+      { num: true, w: 128, edit: ed('style', 'num', (r) => r.style.ops?.[o.code]) })),
     col('op_min', 'OPERATION MINUTES (COSTED)', 'make', 'size', Z((z) => fNum(z.op_min)),
       { num: true, w: 136 }),
     col('home_price', 'FINISHING BAWA PULANG', 'make', 'style',
-      S((s) => fIdr(s.finishing_home_price_idr)), { num: true, w: 136 }),
+      S((s) => fIdr(s.finishing_home_price_idr)),
+      { num: true, w: 136, edit: eS('finishing_home_price_idr', 'num') }),
     col('home_min', 'WAKTU FINISHING (MENIT)', 'make', 'style',
-      S((s) => fNum(s.finishing_home_minutes)), { num: true, w: 136 }),
+      S((s) => fNum(s.finishing_home_minutes)),
+      { num: true, w: 136, edit: eS('finishing_home_minutes', 'num') }),
     col('embro_price', 'HARGA EMBROIDERY', 'make', 'style',
-      S((s) => fIdr(s.embroidery_price_idr)), { num: true, w: 136 }),
+      S((s) => fIdr(s.embroidery_price_idr)),
+      { num: true, w: 136, edit: eS('embroidery_price_idr', 'num') }),
     col('embro_min', 'WAKTU EMBRO (MENIT)', 'make', 'style',
-      S((s) => fNum(s.embroidery_minutes)), { num: true, w: 136 }),
+      S((s) => fNum(s.embroidery_minutes)),
+      { num: true, w: 136, edit: eS('embroidery_minutes', 'num') }),
 
     // -- how it is packed --
-    col('hang_tag', 'HANG TAG INSTRUCTIONS', 'pack', 'style', S((s) => text(s.hang_tag)), { w: W.long }),
-    col('bagging', 'BAGGING METHOD', 'pack', 'style', S((s) => text(s.bagging_method))),
-    col('polybag', 'POLY BAG STICKER', 'pack', 'style', S((s) => text(s.polybag_sticker)), { w: W.long }),
-    col('packing', 'PACKING METHOD', 'pack', 'style', S((s) => text(s.packing_method))),
-    col('ship', 'SHIP VIA', 'pack', 'style', S((s) => text(s.ship_via))),
-    col('in_box', 'PACKING METHOD IN BOX', 'pack', 'style', S((s) => text(s.packing_in_box))),
+    // Worked out from the season, not typed (backend/app/repo.py,
+    // HANG_TAGS) — so it has no `edit`.
+    col('hang_tag', 'HANG TAG INSTRUCTIONS', 'pack', 'style', S((s) => text(s.hang_tag)),
+      { w: W.long }),
+    col('bagging', 'BAGGING METHOD', 'pack', 'style', S((s) => text(s.bagging_method)),
+      { edit: eS('bagging_method') }),
+    col('polybag', 'POLY BAG STICKER', 'pack', 'style', S((s) => text(s.polybag_sticker)),
+      { w: W.long, edit: eS('polybag_sticker') }),
+    col('packing', 'PACKING METHOD', 'pack', 'style', S((s) => text(s.packing_method)),
+      { edit: eS('packing_method') }),
+    col('ship', 'SHIP VIA', 'pack', 'style', S((s) => text(s.ship_via)),
+      { edit: eS('ship_via') }),
+    col('in_box', 'PACKING METHOD IN BOX', 'pack', 'style', S((s) => text(s.packing_in_box)),
+      { edit: eS('packing_in_box') }),
     col('special', 'SPECIAL CUSTOMER ORDER INSTRUCTIONS', 'pack', 'style',
-      S((s) => text(s.special_instructions)), { w: W.long }),
-    col('box_label', 'BOX LABELING', 'pack', 'style', S((s) => text(s.box_labeling)), { w: W.long }),
-    col('box_l', 'BOX LENGTH', 'pack', 'size', Z((z) => fNum(z.box_l)), { num: true }),
-    col('box_d', 'BOX DEPTH', 'pack', 'size', Z((z) => fNum(z.box_d)), { num: true }),
-    col('box_h', 'BOX HEIGHT', 'pack', 'size', Z((z) => fNum(z.box_h)), { num: true }),
-    col('pcs', 'PCS / BOX', 'pack', 'size', Z((z) => fInt(z.pcs_per_box)), { num: true }),
-    col('based_body', 'BASED BODY', 'pack', 'style', S((s) => text(s.based_body))),
+      S((s) => text(s.special_instructions)), { w: W.long, edit: eS('special_instructions') }),
+    col('box_label', 'BOX LABELING', 'pack', 'style', S((s) => text(s.box_labeling)),
+      { w: W.long, edit: eS('box_labeling') }),
+    // The box is the STYLE's: the costing reads one box for the garment and
+    // the sheet prints it on each size's row. So it is read off the size's
+    // costing row where there is one — which is where an estimated box
+    // shows — and off the style where the style has no size yet; and typed
+    // into, it is the style's, on every row.
+    col('box_l', 'BOX LENGTH', 'pack', 'size', (r) => fNum(boxOf(r, 'box_l', 'box_length_cm')),
+      { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'box_l', 'box_length_cm')) }),
+    col('box_d', 'BOX DEPTH', 'pack', 'size', (r) => fNum(boxOf(r, 'box_d', 'box_depth_cm')),
+      { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'box_d', 'box_depth_cm')) }),
+    col('box_h', 'BOX HEIGHT', 'pack', 'size', (r) => fNum(boxOf(r, 'box_h', 'box_height_cm')),
+      { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'box_h', 'box_height_cm')) }),
+    col('pcs', 'PCS / BOX', 'pack', 'size', Z((z) => fInt(z.pcs_per_box)),
+      { num: true, edit: eZ('pcs_per_box', 'int') }),
+    col('based_body', 'BASED BODY', 'pack', 'style', S((s) => text(s.based_body)),
+      { edit: eS('based_body') }),
     col('box_wt', 'EMPTY BOX WT', 'pack', 'size', Z((z) => fKg(z.empty_box_wt)), { num: true }),
     col('gross', 'GROSS KG / FULL BOX', 'pack', 'size', Z((z) => fNum(z.gross_kg)), { num: true }),
     col('lbs', 'ACTUAL WT LBS / ITEM', 'pack', 'size', Z((z) => fKg(z.lbs_per_item)), { num: true }),
@@ -284,7 +367,10 @@ export const buildColumns = (data) => {
       { num: true }),
 
     // -- what it costs --
-    col('material', 'MATERIAL', 'cost', 'size', Z((z) => text(z.material_name))),
+    // The yarn the style is costed with, and its admin %: the style's own,
+    // read the way the box is.
+    col('material', 'MATERIAL', 'cost', 'size', (r) => text(boxOf(r, 'material_name', 'material')),
+      { edit: ed('style', 'text', (r) => boxOf(r, 'material_name', 'material')) }),
     col('material_price', 'MATERIAL PRICE / KG (IDR)', 'cost', 'size',
       Z((z) => fIdr(z.material_price_idr)), { num: true, w: 136 }),
     col('vendor_price', 'VENDOR PRICE (IDR)', 'cost', 'size', Z((z) => fIdr(z.vendor_idr)),
@@ -296,7 +382,8 @@ export const buildColumns = (data) => {
     col('ops_price', 'OPERATIONS (IDR)', 'cost', 'size', Z((z) => fIdr(z.ops_idr)),
       { num: true, w: 136 }),
     col('total', 'TOTAL ALL COSTS', 'cost', 'size', Z((z) => fUsd(z.total_usd)), { num: true }),
-    col('admin_pct', 'ADMIN %', 'cost', 'size', Z((z) => fNum(z.admin_pct)), { num: true }),
+    col('admin_pct', 'ADMIN %', 'cost', 'size', (r) => fNum(boxOf(r, 'admin_pct', 'admin_pct')),
+      { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'admin_pct', 'admin_pct')) }),
     col('admin', 'ADMIN. (IDR)', 'cost', 'size', Z((z) => fIdr(z.admin_idr)), { num: true }),
     col('labels', 'LABELS & TAG COST (IDR)', 'cost', 'size', Z((z) => fIdr(z.labels_idr)),
       { num: true, w: 136 }),
@@ -311,9 +398,13 @@ export const buildColumns = (data) => {
 
     // -- what it costs to land --
     col('duty_cat', 'DUTY CATEG', 'duty', 'size',
-      (r) => text(r.size?.duty_category || r.style.duty_category), { w: W.short }),
-    col('tariff', 'TARIFF CATEGORY', 'duty', 'style', S((s) => text(s.hs_code)), { w: 130 }),
-    col('declared', 'DECLARED VALUE', 'duty', 'size', Z((z) => fUsd(z.declared_usd)), { num: true }),
+      (r) => text(r.size?.duty_category || r.style.duty_category),
+      { w: W.short, edit: ed('style', 'text', (r) => r.size?.duty_category || r.style.duty_category) }),
+    col('tariff', 'TARIFF CATEGORY', 'duty', 'style', S((s) => text(s.hs_code)),
+      { w: 130, edit: eS('hs_code') }),
+    col('declared', 'DECLARED VALUE', 'duty', 'size',
+      (r) => fUsd(boxOf(r, 'declared_usd', 'declared_value_usd')),
+      { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'declared_usd', 'declared_value_usd')) }),
     col('duty_rate', 'DUTY RATE', 'duty', 'size', Z((z) => fPct2(z.duty_rate)), { num: true }),
     col('duty_tax', 'DUTY TAX', 'duty', 'size', Z((z) => fUsd(z.duty_tax)), { num: true }),
     col('duty_usa', 'DUTY TO USA (WHS 000)', 'duty', 'size', Z((z) => fUsd(z.duty_usd)),
@@ -334,26 +425,148 @@ export const buildColumns = (data) => {
 
     // -- what it sells for --
     col('whls', 'WHLS LINE PRICE', 'price', 'size',
-      (r) => fUsd(r.size?.whls ?? r.style.whls_line_price_usd), { num: true }),
+      (r) => fUsd(r.size?.whls ?? r.style.whls_line_price_usd),
+      { num: true, edit: ed('style', 'num', (r) => r.size?.whls ?? r.style.whls_line_price_usd) }),
     col('whls_reps', 'WHLS AFTER REPS COMMISSION', 'price', 'size',
       Z((z) => fUsd(z.whls_after_commission)), { num: true, w: 146 }),
     col('whls_margin', 'WHLS MARGIN', 'price', 'size', Z((z) => fPct(z.margin_whls)), { num: true }),
     col('retail', 'FINAL RETAIL PRICE', 'price', 'size',
-      (r) => fUsd(r.size?.retail ?? r.style.whls_retail_price_usd), { num: true }),
+      (r) => fUsd(r.size?.retail ?? r.style.whls_retail_price_usd),
+      { num: true, edit: ed('style', 'num', (r) => r.size?.retail ?? r.style.whls_retail_price_usd) }),
     col('markup', 'FINAL MARK UP', 'price', 'size', Z((z) => fNum(z.final_mark_up)), { num: true }),
     col('retail_margin', 'RETAIL MARGIN (SY, 1 PC)', 'price', 'size',
       Z((z) => fPct(z.margin_retail_1pc)), { num: true, w: 136 }),
     col('sy_retail', 'SY RETAIL PRICE', 'price', 'style', S((s) => fUsd(s.sy_retail_price_usd)),
-      { num: true }),
-    col('sale', 'SALE PRICE', 'price', 'style', S((s) => fUsd(s.final_sale_price_usd)), { num: true }),
+      { num: true, edit: eS('sy_retail_price_usd', 'num') }),
+    col('sale', 'SALE PRICE', 'price', 'style', S((s) => fUsd(s.final_sale_price_usd)),
+      { num: true, edit: eS('final_sale_price_usd', 'num') }),
     col('sample', 'FINAL SAMPLE PRICE', 'price', 'style', S((s) => fUsd(s.final_sample_price_usd)),
-      { num: true }),
+      { num: true, edit: eS('final_sample_price_usd', 'num') }),
     col('repeat_note', 'SIMILAR & REPEAT PRICE', 'price', 'style',
-      S((s) => text(s.similar_repeat_price_note)), { w: W.long }),
+      S((s) => text(s.similar_repeat_price_note)),
+      { w: W.long, edit: eS('similar_repeat_price_note') }),
     col('pack_volume', 'PACKING VOLUME', 'price', 'size', Z((z) => fNum(z.packing_volume)),
       { num: true }),
   ];
 };
+
+/* ---- typing into a cell ---------------------------------------------- */
+
+/**
+ * Why this cell of this row cannot be typed into, or '' when it can.
+ *
+ * A sentence rather than a yes or no, because the page says it: a sheet
+ * where some cells open and some do not, with nothing to say which, reads
+ * as a sheet that is broken.
+ */
+export const whyLocked = (column, row) => {
+  const e = column?.edit;
+  if (!e) {
+    return `${column?.label || 'This'} is not typed here — it is worked out by the`
+      + ' costing, or set on the season or on the style’s own page.';
+  }
+  if (e.on === 'size' && !row.size) {
+    return 'This style has no sizes yet. Give it its sizes on its own page first.';
+  }
+  if (e.on === 'colour' && !row.cw?.id) {
+    return 'This style has no colours yet. Add them on its own page first.';
+  }
+  return '';
+};
+export const canEditCell = (column, row) => Boolean(column?.edit) && whyLocked(column, row) === '';
+
+/** How far one edit of this column reaches, in words. */
+export const reachOf = (column) => ({
+  style: 'every row of this style',
+  size: 'every colour of this size',
+  colour: 'every size of this colour',
+}[column?.edit?.on] || '');
+
+/**
+ * What the box opens with: the value as it would be typed.
+ *
+ * 63.5 for "$63.50", 97.9339 for "97.93%", X for a tick. A figure is
+ * written the short way — 0.228, not 0.22800 — so a box that is opened and
+ * closed again says exactly what it opened with, and is not saved.
+ */
+export const draftOf = (column, row) => {
+  const e = column?.edit;
+  if (!e) return '';
+  const v = e.raw(row);
+  if (e.kind === 'flag') return v === true ? 'X' : '';
+  if (blank(v)) return '';
+  if (e.kind === 'num' || e.kind === 'int') {
+    const n = Number(v);
+    return Number.isFinite(n) ? String(n) : String(v);
+  }
+  return String(v);
+};
+
+/**
+ * What to send the server for one cell (api.setImSheetCell).
+ *
+ * The size by its code and the colour by its id, and each only for a
+ * column that is stored there — the server reads neither otherwise. The
+ * heading rides along so a refusal can name the cell the way it is read.
+ */
+export const cellTarget = (column, row, value) => {
+  const on = column.edit.on;
+  return {
+    style_id: row.style.id,
+    key: column.key,
+    label: column.label,
+    value: column.edit.kind === 'flag' ? value === 'X' || value === true : value,
+    ...(on === 'size' ? { size: row.size.size } : {}),
+    ...(on === 'colour' ? { colorway_id: row.cw.id } : {}),
+  };
+};
+
+/**
+ * The next cell along this row that can be typed into, for Tab.
+ *
+ * `step` is 1 or -1, and the answer is a column key — or null at the end
+ * of the row, where Tab closes the box and stops.
+ */
+export const nextEditable = (columns, row, key, step) => {
+  let i = columns.findIndex((c) => c.key === key);
+  if (i < 0) return null;
+  for (i += step; i >= 0 && i < columns.length; i += step) {
+    if (canEditCell(columns[i], row)) return columns[i].key;
+  }
+  return null;
+};
+
+/**
+ * What the season already says in this column, to offer while typing.
+ *
+ * Most of what is typed into a text column has been typed before — a
+ * bagging method, a yarn colour, a content code — and half of these are
+ * lists that LEARN a new spelling as a new entry. Offering the ones in use
+ * is what keeps "YCA KHAKI - 749" from becoming two yarns. A yarn colour is
+ * offered from every slot of every colour, not only the slot being typed.
+ */
+export const suggestionsFor = (column, styles, limit = 400) => {
+  const e = column?.edit;
+  if (!e || e.kind !== 'text') return [];
+  const seen = new Set();
+  const add = (v) => { if (!blank(v)) seen.add(String(v)); };
+  (styles || []).forEach((style) => {
+    if (e.pool === 'yarn') {
+      (style.colorways || []).forEach((cw) => (cw.yarns || []).forEach((y) => add(y.color)));
+    } else if (e.on === 'colour') {
+      (style.colorways || []).forEach((cw) => add(e.raw({ style, size: null, cw })));
+    } else {
+      add(e.raw({ style, size: style.sizes?.[0] || null, cw: null }));
+    }
+  });
+  return [...seen].sort((a, b) => compare(a, b)).slice(0, limit);
+};
+
+/** The season's data with one style replaced by the server's answer. */
+export const mergeStyle = (data, style) => ({
+  ...data,
+  styles: (data?.styles || []).map((s) => (s.id === style.id ? style : s)),
+});
 
 /** The keys of the columns no row has anything in. */
 export const bareColumns = (columns, rows) => {

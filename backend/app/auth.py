@@ -120,6 +120,17 @@ PLAN_WRITERS = (OPERATOR, SUPERADMIN)
 # Its own list because of "for now": who may add from the front door is
 # one line to change, and it moves nothing else when it does.
 STYLE_ADDERS = (CHECKER, SUPERADMIN)
+# May TYPE INTO THE IM SHEET — a cell of the season's sheet, stored as it is
+# typed (im_sheet_edit.py). Asked for on 14 Dec 2026: "i expect they can
+# input data from here but only by the Super admin role that is able to do
+# that."
+#
+# One account, and a list all the same. The sheet reaches every section of
+# every style in a season from one screen, past the split between the panel
+# and the sections that the style page keeps — which is why it is the
+# account that is already both halves, and nobody else. Everybody still
+# READS the sheet.
+SHEET_WRITERS = (SUPERADMIN,)
 # Not a role a person can have: a standing token issued to another system,
 # which may read and may not write. There is no password behind it and no
 # expiry on it, so it is kept in the environment rather than signed — see
@@ -326,6 +337,18 @@ def require_style_maker(
     return who
 
 
+def require_sheet_writer(
+        authorization: str | None = Header(default=None)) -> dict:
+    """For typing into the IM Sheet. Reading it is everybody's."""
+    who = _who(authorization)
+    if who["role"] not in SHEET_WRITERS:
+        raise HTTPException(
+            403, "The IM Sheet is typed into by the superadmin account."
+                 " Yours reads it, and enters the same figures on the"
+                 " style's own page.")
+    return who
+
+
 # --------------------------------------------------------------- the sections
 #
 # What the eight sections of the style editor own, by the key it arrives under
@@ -350,8 +373,9 @@ SECTION_FIELDS = frozenset({
     # Packaging
     "bagging_method", "box_depth_cm", "box_height_cm", "box_labeling",
     "box_length_cm", "packing_in_box", "packing_method", "polybag_sticker",
-    # Shipping
-    "duty_category", "hang_tag", "hs_code", "notes", "ship_via",
+    # Shipping. Not hang_tag: it follows the season and no save writes it
+    # (repo.HANG_TAGS, 14 Dec 2026).
+    "duty_category", "hs_code", "notes", "ship_via",
     "special_instructions",
     # Costing
     "admin_pct", "finishing_home_price_idr", "xs_weight_factor", "sizes",
@@ -437,8 +461,9 @@ EDITOR_READS = frozenset({
     # Packaging
     "bagging_method", "box_depth_cm", "box_height_cm", "box_labeling",
     "box_length_cm", "packing_in_box", "packing_method", "polybag_sticker",
-    # Shipping
-    "duty_category", "hang_tag", "hs_code", "notes", "ship_via",
+    # Shipping. Not hang_tag: it follows the season and no save writes it
+    # (repo.HANG_TAGS, 14 Dec 2026).
+    "duty_category", "hs_code", "notes", "ship_via",
     "special_instructions",
     # Costing
     "admin_pct", "finishing_home_price_idr",

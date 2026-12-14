@@ -34,7 +34,10 @@ FLAT = [
     "total_ends", "logo_label", "details", "bagging_method", "polybag_sticker",
     "packing_method", "packing_in_box", "box_labeling", "box_length_cm",
     "box_depth_cm", "box_height_cm", "pcs_per_box", "ship_via", "hs_code",
-    "duty_category", "hang_tag", "special_instructions", "notes", "photo_url",
+    # hang_tag is NOT here since 14 Dec 2026: it is worked out from the
+    # season (hang_tag_for, below), so a save does not write it and a load
+    # does not read the column.
+    "duty_category", "special_instructions", "notes", "photo_url",
     # what the garment is, collected on the Matrix screen (migration 0008)
     "matrix_construction",
     "based_body", "print_placement", "bottom_type", "bottom_rib",
@@ -71,6 +74,37 @@ ALIAS = {
     "image_path": "photo_url",
 }
 UNALIAS = {v: k for k, v in ALIAS.items()}
+
+# Which hang tag goes on the garment. Asked for on 14 Dec 2026:
+#
+#   "Hang tag For SPRING: #1 PALM OR #2 BEACH + XSMALL WHITE TAG
+#    Hang tag for FALL: #3 HORSE OR #4 DESERT + XSMALL WHITE TAG
+#    make this automatic and uneditable"
+#
+# So it is not a thing anybody enters: it follows the season the style is
+# in, and moves with the style if the style moves season. Keyed by the first
+# letter of the season's code, which the database itself makes from the
+# season's type (seasons.code is generated: 'S' for SPRING, 'F' otherwise) —
+# so a season added next year has its tag without anything being filled in.
+#
+# styles.hang_tag is still a column and nothing reads or writes it. It was
+# empty on every style in the book when this rule arrived, so there was
+# nothing typed to keep.
+#
+# Mirrored in frontend/src/hangtag.js, for the style page, which shows the
+# tag for the season picked before the style has been saved; the test suite
+# fails if the two drift.
+HANG_TAGS = {
+    "S": "#1 PALM OR #2 BEACH + XSMALL WHITE TAG",
+    "F": "#3 HORSE OR #4 DESERT + XSMALL WHITE TAG",
+}
+
+
+def hang_tag_for(season: str | None) -> str | None:
+    """The hang tag a style in this season carries — S27, F26 — or None
+    for a style that is in no season yet."""
+    return HANG_TAGS.get((season or "").strip().upper()[:1])
+
 
 NUMERIC = {
     "admin_pct", "knit_minutes_dev", "finishing_home_price_idr",
@@ -251,6 +285,8 @@ def load_style(style_id: int) -> dict | None:
                    "needs_photo": bool(s["needs_photo"])}
             for col in FLAT:
                 out[UNALIAS.get(col, col)] = s.get(col)
+            # Worked out, not stored (HANG_TAGS).
+            out["hang_tag"] = hang_tag_for(s["season"])
 
             cur.execute(
                 """
@@ -3101,7 +3137,8 @@ def meta() -> dict:
 _OPTION_COLS = (
     "construction", "bagging_method", "polybag_sticker",
     "packing_method", "packing_in_box", "box_labeling",
-    "ship_via", "hang_tag", "hs_code", "duty_category",
+    # Not hang_tag: it follows the season and is not typed (HANG_TAGS).
+    "ship_via", "hs_code", "duty_category",
     # knit details: gauge_detail is the form's "gauge",
     # gauge is the style-code digit (ALIAS above)
     "gauge_detail", "gauge", "tension", "total_ends",

@@ -24,11 +24,19 @@ repeated on each would be the same data forty times over.
 READ ONLY, and not a second costing chain. Every calculated figure is
 v_style_costing's (migration 0039) or v_sku_costing's, which is that view
 again under the workbook's own column names. This module adds none.
+
+It still writes nothing. Since 14 Dec 2026 the superadmin account types into
+the sheet, and that is im_sheet_edit.py — which stores one cell and then
+asks THIS module for the style again (`one`), so a figure on the page after
+an edit is read by the same queries as the figure before it.
 """
 from __future__ import annotations
 
+import re
+
 from psycopg.rows import dict_row
 
+from . import repo
 from .db import pool
 
 # Which finishing a row is costed on. A style can be costed finished at the
@@ -64,7 +72,7 @@ SELECT s.id, s.style_name, s.status, s.style_number,
        s.construction, s.composition_care, s.logo_label, s.details,
        s.total_ends, s.gauge_detail, s.tension, s.color_sequence,
        s.knit_minutes_prod, s.knit_minutes_dev, s.knit_minutes_breakdown,
-       s.hang_tag, s.bagging_method, s.polybag_sticker, s.packing_method,
+       s.bagging_method, s.polybag_sticker, s.packing_method,
        s.ship_via, s.packing_in_box, s.special_instructions, s.box_labeling,
        s.based_body,
        s.finishing_home_price_idr, s.finishing_home_minutes,
@@ -73,6 +81,13 @@ SELECT s.id, s.style_name, s.status, s.style_number,
        s.whls_line_price_usd, s.whls_retail_price_usd, s.sy_retail_price_usd,
        s.final_sale_price_usd, s.final_sample_price_usd,
        s.similar_repeat_price_note,
+       -- What the costing reads off the STYLE and the sheet prints on its
+       -- size rows. A style with no size yet has no costing row to print
+       -- them from, and they can be typed into the sheet all the same
+       -- (im_sheet_edit.py) — so the stored ones are sent beside it.
+       s.box_length_cm, s.box_depth_cm, s.box_height_cm,
+       s.admin_pct, s.declared_value_usd,
+       mat.name AS material,
        -- The minutes typed for each operation, by its code. A style's own
        -- rows only: colorway_id is for an operation one colour needs and
        -- the others do not, and no season has one yet.
@@ -84,7 +99,8 @@ SELECT s.id, s.style_name, s.status, s.style_number,
   JOIN seasons se            ON se.id = s.season_id
   LEFT JOIN content_codes cc ON cc.id = s.content_code_id
   LEFT JOIN collections col  ON col.id = s.collection_id
- WHERE se.code = %s
+  LEFT JOIN materials mat    ON mat.id = s.material_id
+ WHERE se.code = %(season)s /*one:s.id*/
  ORDER BY s.style_name, s.id
 """
 
@@ -98,7 +114,7 @@ WITH k AS (
     -- of its figures is a colour's. One of each is all there is to read.
     SELECT DISTINCT ON (style_id, size_id) *
       FROM v_sku_costing
-     WHERE season = %(season)s
+     WHERE season = %(season)s /*one:style_id*/
      ORDER BY style_id, size_id
 )
 SELECT ss.style_id, z.code AS size, z.sort_order,
@@ -132,13 +148,13 @@ SELECT ss.style_id, z.code AS size, z.sort_order,
                              AND v.size_id = ss.size_id
                              AND v.variant = {variant}
   LEFT JOIN k ON k.style_id = ss.style_id AND k.size_id = ss.size_id
- WHERE se.code = %(season)s
+ WHERE se.code = %(season)s /*one:ss.style_id*/
  ORDER BY ss.style_id, z.sort_order
 """.format(variant=COSTED_VARIANT)
 
 # What belongs to a colour, with the yarn in each of its slots.
 COLORWAYS = """
-SELECT cw.style_id, cw.ws_tag_color, cw.whs_channel, cw.reps_color,
+SELECT cw.id, cw.style_id, cw.ws_tag_color, cw.whs_channel, cw.reps_color,
        cw.color_sequence, cw.sell_restriction,
        (SELECT json_agg(json_build_object(
                    'slot', cy.slot, 'percent', cy.percent, 'ends', cy.ends,
@@ -150,11 +166,80 @@ SELECT cw.style_id, cw.ws_tag_color, cw.whs_channel, cw.reps_color,
   FROM style_colorways cw
   JOIN styles s   ON s.id = cw.style_id
   JOIN seasons se ON se.id = s.season_id
- WHERE se.code = %s
+ WHERE se.code = %(season)s /*one:cw.style_id*/
  ORDER BY cw.style_id, cw.sort_order NULLS LAST, cw.id
 """
 
 OPERATIONS = "SELECT code, name FROM operations ORDER BY sort_order, id"
+
+# The season a style is in — what `one` needs before it can ask the three
+# queries above for that style alone.
+SEASON_OF = """
+SELECT se.code FROM styles s JOIN seasons se ON se.id = s.season_id
+ WHERE s.id = %s
+"""
+
+
+def _only(sql: str) -> str:
+    """One of the queries above, narrowed to a single style.
+
+    Each carries a mark where the narrowing goes — /*one:s.id*/ — naming
+    the column that holds the style there. For the season they are comments
+    and read as nothing; here each becomes `AND <column> = %(style)s`. The
+    same text either way, so there is no second copy of a query to keep in
+    step with the first.
+    """
+    return re.sub(r"/\*one:([\w.]+)\*/", r"AND \1 = %(style)s", sql)
+
+
+def _read(cur, season: str, style_id: int | None = None) -> tuple[list, int]:
+    """The season's styles — or one of them — with sizes and colours, and
+    the highest yarn slot any of their colours fills."""
+    narrow = _only if style_id is not None else (lambda sql: sql)
+    args = {"season": season, "style": style_id}
+
+    cur.execute(narrow(STYLES), args)
+    styles = [dict(r) for r in cur.fetchall()]
+    by_id = {s["id"]: s for s in styles}
+    for s in styles:
+        s["ops"] = s["ops"] or {}
+        s["sizes"] = []
+        s["colorways"] = []
+        # The hang tag follows the season and is not stored (repo.HANG_TAGS).
+        s["hang_tag"] = repo.hang_tag_for(season)
+
+    cur.execute(narrow(SIZES), args)
+    for r in cur.fetchall():
+        row = dict(r)
+        by_id[row.pop("style_id")]["sizes"].append(row)
+
+    cur.execute(narrow(COLORWAYS), args)
+    max_slot = 0
+    for r in cur.fetchall():
+        row = dict(r)
+        row["yarns"] = row["yarns"] or []
+        for y in row["yarns"]:
+            max_slot = max(max_slot, y["slot"] or 0)
+        by_id[row.pop("style_id")]["colorways"].append(row)
+    return styles, max_slot
+
+
+def one(cur, style_id: int) -> dict | None:
+    """One style as the sheet reads it, on the caller's cursor.
+
+    For im_sheet_edit.py: after a cell is stored the page needs that
+    garment's rows again — every one of them, because a weight moves a
+    dozen costs along the row and a style's own figure is printed on all
+    its rows. On the caller's cursor so it reads inside the transaction
+    that made the change, before anybody else can see it.
+    """
+    cur.execute("SET LOCAL jit = off")
+    cur.execute(SEASON_OF, (style_id,))
+    at = cur.fetchone()
+    if not at:
+        return None
+    styles, _ = _read(cur, at["code"], style_id)
+    return styles[0] if styles else None
 
 
 def sheet(code: str) -> dict | None:
@@ -177,27 +262,7 @@ def sheet(code: str) -> dict | None:
         if not head:
             return None
 
-        cur.execute(STYLES, (code,))
-        styles = [dict(r) for r in cur.fetchall()]
-        by_id = {s["id"]: s for s in styles}
-        for s in styles:
-            s["ops"] = s["ops"] or {}
-            s["sizes"] = []
-            s["colorways"] = []
-
-        cur.execute(SIZES, {"season": code})
-        for r in cur.fetchall():
-            row = dict(r)
-            by_id[row.pop("style_id")]["sizes"].append(row)
-
-        cur.execute(COLORWAYS, (code,))
-        max_slot = 0
-        for r in cur.fetchall():
-            row = dict(r)
-            row["yarns"] = row["yarns"] or []
-            for y in row["yarns"]:
-                max_slot = max(max_slot, y["slot"] or 0)
-            by_id[row.pop("style_id")]["colorways"].append(row)
+        styles, max_slot = _read(cur, code)
 
         # Only the operations somebody has typed minutes for this season,
         # in the order the Operations section lists them. Twenty-four exist

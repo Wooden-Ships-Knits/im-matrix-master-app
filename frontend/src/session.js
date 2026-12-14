@@ -89,6 +89,12 @@ export const PLAN_WRITERS = ['operator', 'superadmin'];
 // style by adding a card on the Matrix. This list is who gets the button
 // and an open style card on the page it leads to.
 export const STYLE_ADDERS = ['checker', 'superadmin'];
+// And TYPING INTO THE IM SHEET, since 14 Dec 2026: "i expect they can
+// input data from here but only by the Super admin role that is able to
+// do that." One account, and a list like the others — the sheet reaches
+// every section of every style from one screen, so it is the account that
+// is already every job. Everybody still reads the sheet.
+export const SHEET_WRITERS = ['superadmin'];
 
 // And WHICH sections, since 10 Dec 2026: "Editor dont have to input
 // anything in Shipping, Costing, Pricing, Salesforce Sync, Pacakging. so
@@ -131,6 +137,8 @@ export const canEditMatrix = (session) => MATRIX_WRITERS.includes(session?.role)
 export const canEditPlan = (session) => PLAN_WRITERS.includes(session?.role);
 /** May add a style from the front door. */
 export const canAddStyle = (session) => STYLE_ADDERS.includes(session?.role);
+/** May type into the IM Sheet. Everybody may read it. */
+export const canEditSheet = (session) => SHEET_WRITERS.includes(session?.role);
 
 /**
  * Yellow means it is YOUR turn.

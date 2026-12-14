@@ -53,8 +53,8 @@ export const ASKED = {
   packaging: ['bagging_method', 'polybag_sticker', 'packing_method',
     'packing_in_box', 'box_labeling', 'box_length_cm', 'box_depth_cm',
     'box_height_cm'],
-  shipping: ['ship_via', 'hs_code', 'duty_category', 'hang_tag',
-    'special_instructions'],
+  // Not hang_tag: it follows the season (hangtag.js) and is never empty.
+  shipping: ['ship_via', 'hs_code', 'duty_category', 'special_instructions'],
   pricing: ['sample_price'],
 };
 

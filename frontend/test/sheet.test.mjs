@@ -6977,13 +6977,13 @@ console.log('\n-- the superadmin is every job at once --');
 const everyList = [...authPy.matchAll(/^([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \(([^)]*)\)$/gm)];
 is(everyList.map((m) => m[1]),
    ['WRITERS', 'SECTION_WRITERS', 'CONFIRMERS', 'PANEL_WRITERS',
-    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS'],
-   'the seven lists the server decides from');
+    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS', 'SHEET_WRITERS'],
+   'the eight lists the server decides from');
 is(everyList.filter((m) => !/\bSUPERADMIN\b/.test(m[2])).map((m) => m[1]), [],
    'and the superadmin is in every one of them');
 const jsLists = [...sessGate.matchAll(/^export const ([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \[([^\]]*)\];$/gm)];
 is(jsLists.map((m) => m[1]), everyList.map((m) => m[1]),
-   'the browser keeps the same seven');
+   'the browser keeps the same eight');
 is(jsLists.filter((m) => !/'superadmin'/.test(m[2])).map((m) => m[1]), [],
    'with the superadmin in every one of those too');
 for (const [, name, body] of jsLists) {
@@ -7065,7 +7065,9 @@ const sectionFields = (cut(authPy, 'SECTION_FIELDS = frozenset({', '})')
 // 48 since 9 Dec 2026: content_code and gauge_code joined them. Both are
 // on the style card rather than in a section, but both are entered the
 // sections' way, and this list is what decides who may write a key.
-is(sectionFields.length, 48, "the eight sections own 48 keys between them");
+// 47 since 14 Dec 2026: the hang tag left. It follows the season and no
+// save writes it, so it is no longer a key anybody owns.
+is(sectionFields.length, 47, "the eight sections own 47 keys between them");
 is(sectionFields.includes('content_code'), true,
    'the content part of the code among them');
 is(sectionFields.includes('gauge_code'), true, 'and the gauge part');
@@ -8960,7 +8962,10 @@ for (const key of ['print_placement', 'based_body', 'bottom_type', 'bottom_rib',
 is(/wanted=\{ask\(form\.ship_via,/.test(yShip), true, 'how it travels asks');
 is(/wanted=\{ask\(form\.hs_code,/.test(yShip), true, 'the tariff code asks');
 is(/wanted=\{ask\(form\.duty_category,/.test(yShip), true, 'the duty category asks');
-is(/wanted=\{ask\(form\.hang_tag,/.test(yShip), true, 'the hang tag asks');
+// The hang tag asked until 14 Dec 2026. It follows the season now and is
+// never empty, so there is nothing to ask for (see "the hang tag follows
+// the season", at the end).
+is(/ask\(form\.hang_tag/.test(yShip), false, 'the hang tag does not ask: it is not typed');
 is(/wanted=\{ask\(form\.special_instructions,/.test(yShip), true,
    'and the instructions, where "AS USUAL" is an answer');
 // NOT the note. An empty note means nobody had anything to say, which is
@@ -9896,7 +9901,8 @@ const efReads = (cut(efAuth.slice(efAuth.indexOf('EDITOR_READS = frozenset({')),
   'EDITOR_READS = frozenset({', '})').match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
 const efOwned = (cut(efAuth, 'SECTION_FIELDS = frozenset({', '})')
   .match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
-is(efReads.length, 20, 'twenty keys are taken out of a data entry save');
+// Nineteen since 14 Dec 2026, when the hang tag stopped being typed at all.
+is(efReads.length, 19, 'nineteen keys are taken out of a data entry save');
 is(new Set(efReads).size, efReads.length, 'each listed once');
 is(efReads.filter((k) => !efOwned.includes(k)), [],
    'every one of them a key the sections own — the panel is not this list’s business');
@@ -10061,7 +10067,7 @@ is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), fal
 // MarkedField added to a section trips the count here, and the fix is to
 // teach wants.js the new box, not to change the number.
 const efAsks = {
-  MeasurementsSection: 8, BomSection: 2, PackagingSection: 9, ShippingSection: 5,
+  MeasurementsSection: 8, BomSection: 2, PackagingSection: 9, ShippingSection: 4,
   PricingSection: 3, YarnSection: 0, OperationsSection: 0, CostingSection: 0,
   CostingInput: 0, SalesforceSyncSection: 0, Blueprint: 0,
 };
@@ -11256,7 +11262,7 @@ is(/const Row = memo\(function Row\(/.test(imsPage), true,
    'a row that has not changed is not drawn again on every frame of a scroll');
 is(/sortRows\(filterRows\(searched, \{ picks, textOf \}\), sort, every, textOf\)/.test(imsPage), true,
    'the rows drawn — and so the ones counted and exported — are the filtered, sorted ones');
-is(/setPicks\(\{\}\); setSort\(null\);\n    let live = true;/.test(imsPage), true,
+is(/setPicks\(\{\}\); setSort\(null\);\n    setTyping\(null\); setTouched\(new Set\(\)\);\n    let live = true;/.test(imsPage), true,
    'another season starts with no funnel set: its values are not this one’s');
 is(/\}, \[find, size, season, picks, sort\]\);/.test(imsPage), true,
    'and a funnel or a sort takes the sheet back to its top row');
@@ -11326,7 +11332,11 @@ is(imsFlat(cut(fs.readFileSync('backend/migrations/versions/0039_costing.py', 'u
 is(/\{variant\}/.test(imsPy) && /\.format\(variant=COSTED_VARIANT\)/.test(imsPy), true,
    'and the sizes are joined to the costing on it');
 is(/\b(INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b/.test(imsPy), false, 'the module writes nothing');
-is(/@router\.(post|put|patch|delete)/.test(imsRoute), false, 'and neither does its route');
+// Its route writes one thing since 14 Dec 2026 — a cell, by the superadmin
+// account — and that is another module's work (see "typing into the IM
+// Sheet", further down). The reading module itself still stores nothing.
+is(imsRoute.match(/@router\.(post|put|patch|delete)\([^)]*\)/g) || [], ['@router.patch("/cell")'],
+   'and its route writes one thing, a cell');
 
 // -- the way in --
 is(/prefix="\/api\/im-sheet"/.test(imsRoute) && /@router\.get\("\/\{season\}"\)/.test(imsRoute), true,
@@ -11579,6 +11589,282 @@ is(/setCollectionsBySeason\(m\?\.collections_by_season \|\| \{\}\);/.test(niHome
    'from the season’s own collections');
 is(/\.import-dialog \{ max-height: calc\(100vh - 48px\); overflow-y: auto; \}/.test(niCss), true,
    'and the taller dialog scrolls inside itself rather than off the screen');
+
+// ---- typing into the IM Sheet ----
+// Asked for on 14 Dec 2026, with the sheet's Packing & box columns on
+// screen: "in IM SHEET, i expect they can input data from here but only by
+// the Super admin role that is able to do that."
+//
+// What can be quietly wrong: a column the page opens a box in and the
+// server refuses (typing thrown away), a figure that is worked out being
+// offered as if it were stored, and an edit that reaches further than the
+// cell says — a size's weight written on the style.
+console.log('\n-- typing into the IM Sheet --');
+const teEdit = fs.readFileSync('backend/app/im_sheet_edit.py', 'utf8');
+const teApi = fs.readFileSync('frontend/src/api.js', 'utf8');
+const teSess = await import('../src/session.js');
+
+// -- who --
+is(/^SHEET_WRITERS = \(SUPERADMIN,\)$/m.test(authPy), true,
+   'the server says the sheet is typed into by the superadmin account, and nobody else');
+is(teSess.SHEET_WRITERS, ['superadmin'], 'and the screen reads the same list');
+is(['operator', 'editor', 'checker', 'guest', 'superadmin'].map((role) => teSess.canEditSheet({ role })),
+   [false, false, false, false, true], 'so the box opens for that account alone');
+is(teSess.canEditSheet(null), false, 'and for nobody who is not signed in');
+is(/def require_sheet_writer\([\s\S]{0,300}?if who\["role"\] not in SHEET_WRITERS:\n\s*raise HTTPException\(\n\s*403,/
+  .test(authPy), true, 'everybody else is refused, with a 403 that says whose it is');
+is(/@router\.patch\("\/cell"\)\ndef set_cell\(payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_sheet_writer\)\):/
+  .test(imsRoute), true, 'and the route that stores a cell asks that question');
+is(/const mayEdit = useMemo\(\(\) => canEditSheet\(readSession\(\)\), \[\]\);/.test(imsPage)
+   && /<tbody onDoubleClick=\{mayEdit \? openCell : undefined\}>/.test(imsPage), true,
+   'the page does not listen for the double click from anybody else');
+
+// -- which columns: the page's list and the server's are one list --
+const teKeys = (name) => {
+  const body = new RegExp(`^${name} = \\{([\\s\\S]*?)^\\}`, 'm').exec(teEdit)[1];
+  return [...body.matchAll(/^\s+"(\w+)": \("\w+", (TEXT|NUM|INT)\),$/gm)].map((m) => [m[1], m[2].toLowerCase()]);
+};
+const teTuple = (name) => new RegExp(`^${name} = \\(([^)]*)\\)$`, 'm').exec(teEdit)[1]
+  .match(/"\w+"/g).map((k) => k.slice(1, -1));
+const tePy = {
+  style: [...teKeys('STYLE_CELLS').map(([k]) => k), ...teTuple('STYLE_SPECIAL')],
+  size: teKeys('SIZE_CELLS').map(([k]) => k),
+  colour: [...teKeys('COLOUR_CELLS').map(([k]) => k), ...teTuple('COLOUR_SPECIAL')],
+};
+const teYarn = new RegExp(/^YARN_CELL = re\.compile\(r"([^"]+)"\)$/m.exec(teEdit)[1]);
+const teOp = new RegExp(/^OP_CELL = re\.compile\(r"([^"]+)"\)$/m.exec(teEdit)[1]);
+const teTyped = imsCols.filter((c) => c.edit);
+const tePlain = teTyped.filter((c) => !teYarn.test(c.key) && !teOp.test(c.key));
+const teSorted = (list) => [...list].sort();
+for (const on of ['style', 'size', 'colour']) {
+  is(teSorted(tePlain.filter((c) => c.edit.on === on).map((c) => c.key)), teSorted(tePy[on]),
+     `what the page offers to type on the ${on} is what the server stores on it`);
+}
+is(teTyped.filter((c) => teYarn.test(c.key)).map((c) => [c.key, c.edit.on]),
+   [['c1_pct', 'colour'], ['c1_ends', 'colour'], ['c1_color', 'colour'],
+    ['c2_pct', 'colour'], ['c2_ends', 'colour'], ['c2_color', 'colour']],
+   'every yarn slot’s three cells are the colour’s, under keys the server reads');
+is(teTyped.filter((c) => teOp.test(c.key)).map((c) => [c.key, c.edit.on, c.edit.kind]),
+   [['op_LINK', 'style', 'num']], 'and an operation’s minutes are the style’s');
+// A figure typed into a text column is stored; a word typed into a figure
+// is refused. The two sides have to agree which is which.
+const teKind = Object.fromEntries([...teKeys('STYLE_CELLS'), ...teKeys('SIZE_CELLS'), ...teKeys('COLOUR_CELLS')]);
+is(tePlain.filter((c) => teKind[c.key] && teKind[c.key] !== c.edit.kind).map((c) => c.key), [],
+   'and each takes the same kind of value on both sides');
+// Nothing that is worked out, and nothing that is the season's.
+is(['landed', 'gross', 'whls_margin', 'total', 'pricing_wt', 'wt_low', 'vol_box', 'knit_min',
+    'op_min', 'material_price', 'cat', 'season_no', 'letter', 'vendor', 'collection',
+    'finishing', 'size', 'cost_note'].filter((k) => imsAt(k).edit), [],
+   'a figure the costing works out has no box, and neither has what is the season’s');
+is(ims.FROZEN.filter((c) => c.edit).length, 0,
+   'the name and the colour are changed on the style’s own page, where their history follows them');
+is(/if not editable\(key\):\n\s*raise ValueError\(/.test(teEdit), true,
+   'and the server refuses a column that is not on its list, whoever asks');
+is(ims.SELL_CHANNELS, /^WHS_CHANNELS = \[([^\]]*)\]$/m.exec(repoPy)[1].match(/"[^"]+"/g).map((c) => c.slice(1, -1)),
+   'the channels a cell offers are the ones the server knows');
+
+// -- how far an edit reaches --
+const teAlex = { ...imsAlex, colorways: imsAlex.colorways.map((c, i) => ({ ...c, id: 70 + i })) };
+const teRows = ims.expandRows([teAlex, imsNoSize, imsBareStyle]);
+const teRow = teRows[1];                 // X/S, the second colour
+is(ims.cellTarget(imsAt('bagging'), teRow, 'FLAT'),
+   { style_id: 1, key: 'bagging', label: 'BAGGING METHOD', value: 'FLAT' },
+   'a style’s cell is sent with the style and nothing narrower');
+is(ims.cellTarget(imsAt('pre_wt'), teRow, '0.22'),
+   { style_id: 1, key: 'pre_wt', label: 'PRE COMPONENT WT (PC WT)', value: '0.22', size: 'X/S' },
+   'a size’s with the size it is on');
+is(ims.cellTarget(imsAt('restrict'), teRow, 'NO X'),
+   { style_id: 1, key: 'restrict', label: 'SELL RESTRICTION', value: 'NO X', colorway_id: 71 },
+   'a colour’s with the colour it is on');
+is([ims.cellTarget(imsAt('reps'), teRow, 'X').value, ims.cellTarget(imsAt('reps'), teRow, '').value],
+   [true, false], 'and a tick as a yes or a no');
+is([ims.reachOf(imsAt('bagging')), ims.reachOf(imsAt('pre_wt')), ims.reachOf(imsAt('restrict')), ims.reachOf(imsAt('landed'))],
+   ['every row of this style', 'every colour of this size', 'every size of this colour', ''],
+   'the cell says how many rows it will change before anybody types');
+// The box is the style's though it is printed on a size's row.
+is([imsAt('box_l').of, imsAt('box_l').edit.on, imsAt('pcs').edit.on], ['size', 'style', 'size'],
+   'the box is typed for the whole style; the pieces in it for one size');
+is(/"box_l": \("box_length_cm", NUM\),/.test(teEdit) && /"pcs": \("pcs_per_box", INT\),/.test(cut(teEdit, 'SIZE_CELLS = {', 'COLOUR_CELLS = {')),
+   true, 'which is where the server stores each');
+const teBoxed = ims.expandRows([{ ...imsBareStyle, box_length_cm: 48 }])[0];
+is(imsSay('box_l', teBoxed), imsSay('box_l', { style: imsBareStyle, size: { box_l: 48 }, cw: null }),
+   'a box typed on a style with no size yet shows on its row');
+
+// -- which rows --
+is(ims.canEditCell(imsAt('bagging'), teRow) && ims.canEditCell(imsAt('pre_wt'), teRow)
+   && ims.canEditCell(imsAt('restrict'), teRow), true, 'a whole row takes all three kinds');
+const teNoSize = teRows.find((r) => r.style.id === 2);
+const teBare = teRows.find((r) => r.style.id === 3);
+is([ims.canEditCell(imsAt('pre_wt'), teNoSize), /no sizes yet/.test(ims.whyLocked(imsAt('pre_wt'), teNoSize))],
+   [false, true], 'a style with no size has no size cell to type into, and the page says why');
+is([ims.canEditCell(imsAt('restrict'), teBare), /no colours yet/.test(ims.whyLocked(imsAt('restrict'), teBare))],
+   [false, true], 'nor a style with no colour a colour cell');
+is(ims.canEditCell(imsAt('bagging'), teBare), true, 'its own cells are open all the same');
+is(/worked out by the\s+costing/.test(ims.whyLocked(imsAt('landed'), teRow).replace(/\s+/g, ' ')), true,
+   'and a worked-out cell says that it is, rather than only not opening');
+
+// -- what the box opens with --
+const tePriced = { style: { ...teAlex, whls_line_price_usd: 63.5 }, size: { ...teAlex.sizes[0], whls: 63.5 }, cw: teAlex.colorways[0] };
+is([imsSay('whls', tePriced), ims.draftOf(imsAt('whls'), tePriced)], ['$63.50', '63.5'],
+   'the figure as it would be typed, not as it is printed');
+is(ims.draftOf(imsAt('pre_wt'), teRow), '0.216', 'written the short way, so opening and closing a box changes nothing');
+is(ims.draftOf(imsAt('c1_pct'), teRow), '97.9339', 'a yarn’s share to all its places, not the two the cell shows');
+is([ims.draftOf(imsAt('reps'), { ...teRow, cw: { ...teRow.cw, reps_color: true } }), ims.draftOf(imsAt('reps'), teRow)],
+   ['X', ''], 'a tick as the X the cell prints');
+is(ims.draftOf(imsAt('bagging'), teRow), '', 'and nothing for a cell nobody has filled in');
+is(/if \(said === first\) \{ settled\.current = true; onClose\(row, column, move\); return; \}/.test(imsPage), true,
+   'a box closed saying what it opened with saves nothing');
+
+// -- the keys --
+is(/if \(ev\.key === 'Enter'\) \{ ev\.preventDefault\(\); finish\(draft\); \}/.test(imsPage)
+   && /else if \(ev\.key === 'Tab'\) \{ ev\.preventDefault\(\); finish\(draft, ev\.shiftKey \? -1 : 1\); \}/.test(imsPage),
+   true, 'Enter saves; Tab saves and moves along the row');
+is(/else if \(ev\.key === 'Escape'\) \{\n\s*ev\.preventDefault\(\);\n\s*settled\.current = true;\n\s*onClose\(row, column, 0\);/
+  .test(imsPage), true, 'Escape puts the cell back without saving');
+is(/onBlur=\{\(\) => finish\(draft\)\}/.test(imsPage), true, 'and clicking away saves, as a spreadsheet does');
+is([ims.nextEditable(imsCols, teRow, 'pre_wt', 1), ims.nextEditable(imsCols, teRow, 'dist_wt', -1)],
+   ['dist_wt', 'pre_wt'], 'Tab steps over the worked-out tolerances between two weights, both ways');
+is(ims.nextEditable(imsCols, teRow, 'repeat_note', 1), null, 'and stops at the end of the row');
+is(ims.nextEditable(imsCols, teNoSize, 'restrict', 1), 'min_prod',
+   'on a style with no size it steps over the weights it could not store');
+is(/settled\.current = false;\n\s*setBusy\(false\); setBad\(why\);\n\s*onRefused\(why\);/.test(imsPage), true,
+   'a value the server refuses leaves the box open, with the reason said');
+
+// -- what is offered while typing --
+is(ims.suggestionsFor(imsAt('c2_color'), [teAlex]),
+   ['YCA BREAKER WHITE - 658', 'YCA KHAKI - 749', 'YCA MYKONOS - 916'],
+   'a yarn is offered from every slot of every colour, so a name in use is picked, not retyped');
+is(ims.suggestionsFor(imsAt('construction'), [teAlex, imsBareStyle]), ['MACHINE KNIT'],
+   'a text column offers what the season already says in it');
+is(ims.suggestionsFor(imsAt('pre_wt'), [teAlex]), [], 'a figure offers nothing');
+
+// -- after a save --
+const teData = { ...imsData, styles: [teAlex, imsNoSize, imsBareStyle] };
+const teNew = { ...teAlex, bagging_method: 'FLAT' };
+const teMerged = ims.mergeStyle(teData, teNew);
+is([teMerged.styles[0] === teNew, teMerged.styles[1] === imsNoSize, teMerged.styles[2] === imsBareStyle,
+    teMerged.season === teData.season, teMerged.operations === teData.operations],
+   [true, true, true, true, true],
+   'the style that was saved is replaced by the server’s answer and every other is the object it was');
+is(/let mine = rowsOf\.current\.get\(style\);\n\s*if \(!mine\) \{ mine = expandRows\(\[style\]\); rowsOf\.current\.set\(style, mine\); \}/
+  .test(imsPage), true, 'so the other rows are not made, read or drawn again');
+is(/\[season0, slots0, ops0\]\);/.test(imsPage), true,
+   'and the columns — with every funnel on them — stay as they are across an edit');
+is(/\(showBare \|\| !bare\.has\(c\.key\) \|\| touched\.has\(c\.key\)\)/.test(imsPage), true,
+   'a column emptied by the hand filling it in does not vanish from under it');
+is(/setImSheetCell: \(cell\) => request\('\/api\/im-sheet\/cell', \{\n\s*method: 'PATCH', body: JSON\.stringify\(cell\),/
+  .test(teApi), true, 'one cell is sent, not the style');
+
+// -- the server --
+is(/return im_sheet\.one\(cur, style_id\)/.test(teEdit)
+   && /def one\(cur, style_id: int\) -> dict \| None:/.test(imsPy), true,
+   'the answer is the style read again by the sheet’s own queries, inside the transaction that changed it');
+is((imsPy.match(/\/\*one:[\w.]+\*\//g) || []).length >= 4
+   && /return re\.sub\(r"\/\\\*one:\(\[\\w\.\]\+\)\\\*\/", r"AND \\1 = %\(style\)s", sql\)/.test(imsPy), true,
+   'the same four queries narrowed to one style, not a second copy of them');
+is(/SELECT id, season_id FROM styles WHERE id = %s FOR UPDATE/.test(teEdit), true,
+   'two cells of one style saved at once are stored one after the other');
+is(/if key == "pre_wt" and typed != row\["pre_component_wt_kg"\]:[\s\S]{0,700}?distribution_wt_kg = NULL, pricing_wt_kg = NULL/
+  .test(teEdit), true,
+   'a new pre-component weight drops the weights worked out from the old one — the style page’s own rule');
+is(/if "," in text:\n\s*raise ValueError\(/.test(teEdit), true,
+   'a comma in a figure is refused rather than guessed at: 12,500 is two different numbers');
+is(/except errors\.DataError as exc:[\s\S]{0,300}?raise ValueError\(/.test(teEdit), true,
+   'and a figure too large for its column is a message, not a 500');
+is(/sets\["sell_sy"\], sets\["sell_000"\] = repo\.CHANNEL_SELLS\[channel\]/.test(teEdit), true,
+   'the channel typed here moves the two tick boxes with it, as it does everywhere else');
+is(/DELETE FROM colorway_yarns WHERE colorway_id = %s AND slot = %s/.test(teEdit)
+   && /raise ValueError\(f"Name the yarn in COLOR\{slot\} first/.test(teEdit), true,
+   'a yarn line is its name: emptied it goes, and a share needs one to sit on');
+is(/\b(INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b/.test(imsPy), false,
+   'the reading module still stores nothing itself');
+
+// -- the box is the cell --
+// Seen in a browser on 14 Dec 2026: a box with a height of its own made the
+// first row of a garment 32px, and every row under it sat 2px low.
+is(/\.ims td\.ims-typing \{ padding: 0; position: relative; \}/.test(imsCss)
+   && /\.ims-cell \{\n  position: absolute; inset: 0; width: 100%; height: 100%;/.test(imsCss), true,
+   'the box is laid over the cell, so no row is taller for having one open in it');
+is(/\.ims td\.can-edit \{ cursor: cell; \}/.test(imsCss), true,
+   'and a cell that can be typed into says so under the pointer');
+
+// ---- the hang tag follows the season ----
+// Asked for on 14 Dec 2026:
+//
+//   "Hang tag For SPRING: #1 PALM OR #2 BEACH + XSMALL WHITE TAG
+//    Hang tag for FALL: #3 HORSE OR #4 DESERT + XSMALL WHITE TAG
+//    make this automatic and uneditable"
+//
+// Two things to hold: that every screen reads the one rule, and that
+// nothing anywhere can still write a tag of its own under it.
+console.log('\n-- the hang tag follows the season --');
+const ht = await import('../src/hangtag.js');
+const htRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const htShip = fs.readFileSync('frontend/src/sections/ShippingSection.jsx', 'utf8');
+const htEdit = fs.readFileSync('backend/app/im_sheet_edit.py', 'utf8');
+const htSheet = fs.readFileSync('backend/app/im_sheet.py', 'utf8');
+
+// -- the rule --
+is([ht.hangTagFor('S27'), ht.hangTagFor('S29')],
+   ['#1 PALM OR #2 BEACH + XSMALL WHITE TAG', '#1 PALM OR #2 BEACH + XSMALL WHITE TAG'],
+   'a spring season carries the palm or the beach');
+is([ht.hangTagFor('F26'), ht.hangTagFor('F28')],
+   ['#3 HORSE OR #4 DESERT + XSMALL WHITE TAG', '#3 HORSE OR #4 DESERT + XSMALL WHITE TAG'],
+   'a fall season the horse or the desert');
+is([ht.hangTagFor(' s27 '), ht.hangTagFor(''), ht.hangTagFor(null), ht.hangTagFor(undefined)],
+   ['#1 PALM OR #2 BEACH + XSMALL WHITE TAG', '', '', ''],
+   'however the code is written, and nothing for a style in no season yet');
+const htPy = Object.fromEntries(
+  [.../^HANG_TAGS = \{([\s\S]*?)^\}/m.exec(htRepo)[1].matchAll(/"(\w)": "([^"]+)",/g)].map((m) => [m[1], m[2]]));
+is(htPy, ht.HANG_TAGS, 'the server and the style page read the same two tags');
+is(/def hang_tag_for\(season: str \| None\) -> str \| None:[\s\S]{0,200}?return HANG_TAGS\.get\(\(season or ""\)\.strip\(\)\.upper\(\)\[:1\]\)/
+  .test(htRepo), true, 'by the first letter of the season’s code, on both sides');
+// That letter is the database's own: seasons.code is generated from the
+// season's type, so a season added later has its tag with nothing filled in.
+is(/WHEN 'SPRING' THEN 'S' ELSE 'F' END/.test(
+  fs.readFileSync('backend/migrations/versions/0001_initial.py', 'utf8').replace(/\s+/g, ' ')), true,
+   'which the database makes from the season’s type');
+
+// -- automatic: every reader gets it from the rule --
+is(/out\["hang_tag"\] = hang_tag_for\(s\["season"\]\)/.test(htRepo), true,
+   'a loaded style is given the tag of its season');
+is(/s\["hang_tag"\] = repo\.hang_tag_for\(season\)/.test(htSheet) && !/s\.hang_tag/.test(htSheet), true,
+   'and so is every style on the IM Sheet, which no longer reads the column');
+is(/value=\{hangTagFor\(form\.season\)\}/.test(htShip), true,
+   'the style page shows the tag of the season on the form, saved or not');
+
+// -- uneditable: nothing writes one --
+const htFlat = /^FLAT = \[([\s\S]*?)^\]/m.exec(htRepo)[1].replace(/^\s*#.*$/gm, '');
+is(/"hang_tag"/.test(htFlat), false, 'a save does not write it, whatever the form sends');
+is(/"hang_tag"/.test(/^_OPTION_COLS = \(([\s\S]*?)^\)/m.exec(htRepo)[1].replace(/^\s*#.*$/gm, '')), false,
+   'and it is not offered as a list of spellings to pick from');
+is(/"hang_tag": \(/.test(htEdit), false, 'the IM Sheet’s cell cannot be typed into on the server');
+is(imsAt('hang_tag').edit, null, 'nor opened on the page');
+is(imsSay('hang_tag', { style: { hang_tag: ht.hangTagFor('S27') }, size: null, cw: null }),
+   '#1 PALM OR #2 BEACH + XSMALL WHITE TAG', 'where it is still printed, in its column');
+is(/<input className="input" readOnly tabIndex=\{-1\}\n\s*value=\{hangTagFor\(form\.season\)\}/.test(htShip)
+   && !/field\('hang_tag'\)/.test(htShip), true,
+   'and on the style page it is a box that is read, with nothing behind it to change');
+is(efWants.ASKED.shipping.includes('hang_tag'), false,
+   'so it never turns the Shipping button yellow: there is nothing to enter');
+
+// ---- from the style to its rows on the IM Sheet ----
+// Asked for on 14 Dec 2026: "below Show In Matrix, add a Button Show In
+// IM Sheet".
+console.log('\n-- show in IM Sheet --');
+const siEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const siBtn = siEd.indexOf('<Sheet size={15} /> Show in IM Sheet');
+is(siBtn > siEd.indexOf('<LayoutGrid size={15} /> Show in Matrix')
+   && siBtn < siEd.indexOf('{id && <NameHistory'), true, 'the button is right below Show in Matrix');
+is(/const imSheetHref = id && saved\.season\n/.test(siEd), true,
+   'for any saved style, a draft too: the IM Sheet lists them all');
+is(/if \(dirty\) leaveTo\(imSheetHref\); else navigate\(imSheetHref\);/.test(siEd), true,
+   'and unsaved work prompts first');
+is(/wrap\.current\.scrollTop = at \* ROW_H;/.test(imsPage)
+   && imsPage.indexOf('scrollTop = at * ROW_H') > imsPage.indexOf('scrollTop = 0;'), true,
+   'the sheet opens at the style, after the effect that puts it at the top');
+is(/if \(linked && linked !== readSeason\(\)\) writeSeason\(linked\);/.test(imsPage), true,
+   'in the season the link names');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

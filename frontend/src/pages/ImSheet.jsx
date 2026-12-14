@@ -1,8 +1,12 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Download, X } from 'lucide-react';
+import {
+  memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
+} from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Download, Pencil, X } from 'lucide-react';
 import { api } from '../api.js';
-import { useSeason, seasonName } from '../season.js';
+import { canEditSheet, readSession } from '../session.js';
+import { useToast } from '../components/ui.jsx';
+import { readSeason, useSeason, seasonName, writeSeason } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import BandRight from '../components/BandRight.jsx';
@@ -10,13 +14,15 @@ import ColumnPicker from '../components/ColumnPicker.jsx';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import { csvOf, download } from '../csv.js';
 import {
-  FROZEN, IM_GROUPS, bareColumns, buildColumns, expandRows, filterRows,
-  markRows, optionsFor, reader, sizesOf, sortRows, windowOf,
+  FROZEN, IM_GROUPS, bareColumns, buildColumns, canEditCell, cellTarget, draftOf,
+  expandRows, filterRows, markRows, mergeStyle, nextEditable, optionsFor, reachOf,
+  reader, sizesOf, sortRows, suggestionsFor, whyLocked, windowOf,
 } from '../imsheet.js';
 
 /**
  * The IM Sheet: the season chosen on the front door, laid out the way its
- * IM MASTER workbook is. Read only.
+ * IM MASTER workbook is. Everybody reads it; the superadmin account types
+ * into it (14 Dec 2026 — see CellEditor).
  *
  * Asked for on 12 Dec 2026: "we will list it out like the template of IM
  * MASTER each season with our proper data ... we will show it like the IM
@@ -40,6 +46,8 @@ const ROW_H = 30;
 
 // Where each frozen column is held. The second sits where the first ends.
 const LEFT = FROZEN.map((_, i) => FROZEN.slice(0, i).reduce((sum, c) => sum + c.w, 0));
+// How much of the pane's left edge the frozen columns cover.
+const FROZEN_W = FROZEN.reduce((sum, c) => sum + c.w, 0);
 
 // Which columns are drawn, remembered. null is "all of them", and is what
 // is stored for it — so a column added to the sheet later shows up for
@@ -95,31 +103,167 @@ function Funnel({ column, rows, picks, textOf, setPicks, sort, setSort }) {
 }
 
 /**
+ * The box a cell becomes while it is typed into.
+ *
+ * Asked for on 14 Dec 2026: "in IM SHEET, i expect they can input data
+ * from here but only by the Super admin role that is able to do that."
+ *
+ * It opens with the value as it would be typed (63.5, not "$63.50") and
+ * selected, so typing replaces it and an arrow key edits it. Enter saves.
+ * Tab saves and opens the next cell along the row that can be typed into,
+ * Shift+Tab the one before — which is how a row gets filled in without the
+ * mouse. Escape puts the cell back as it was. Clicking away saves, the way
+ * a spreadsheet does: the typing is not thrown away by a stray click.
+ *
+ * A box that is closed saying what it opened with saves nothing.
+ *
+ * A value the server refuses leaves the box open, outlined in red, with
+ * the reason said — "write the figure with a point", "not a duty category
+ * of this season". Closing it there would lose what was typed and leave
+ * the cell looking as if it had been accepted.
+ */
+function CellEditor({ column, row, stylesRef, onSave, onClose, onRefused }) {
+  const e = column.edit;
+  const [first] = useState(() => draftOf(column, row));
+  const [draft, setDraft] = useState(first);
+  const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState('');
+  const box = useRef(null);
+  // Said once. Enter saves and the box goes read-only, which some browsers
+  // answer with a blur — and a blur saves too.
+  const settled = useRef(false);
+  const listId = useId();
+  // What the season already says here, read once as the box opens.
+  const [offers] = useState(() => suggestionsFor(column, stylesRef.current));
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // Into view, and clear of the frozen columns: Tab can open a cell that
+    // is off to the right, or one that has scrolled under the name.
+    const td = el.closest('td');
+    const pane = el.closest('.ims-wrap');
+    if (td && pane) {
+      const left = td.offsetLeft - FROZEN_W;
+      const right = td.offsetLeft + td.offsetWidth;
+      if (left < pane.scrollLeft) pane.scrollLeft = Math.max(0, left);
+      else if (right > pane.scrollLeft + pane.clientWidth) pane.scrollLeft = right - pane.clientWidth;
+    }
+    el.focus({ preventScroll: true });
+    if (el.select) el.select();
+  }, []);
+
+  const finish = async (said, move = 0) => {
+    if (settled.current) return;
+    if (said === first) { settled.current = true; onClose(row, column, move); return; }
+    settled.current = true;
+    setBusy(true); setBad('');
+    try {
+      await onSave(row, column, said);
+      onClose(row, column, move);
+    } catch (err) {
+      const why = err?.message || 'That did not save.';
+      settled.current = false;
+      setBusy(false); setBad(why);
+      onRefused(why);
+      requestAnimationFrame(() => box.current?.focus({ preventScroll: true }));
+    }
+  };
+
+  const onKeyDown = (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); finish(draft); }
+    else if (ev.key === 'Tab') { ev.preventDefault(); finish(draft, ev.shiftKey ? -1 : 1); }
+    else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      settled.current = true;
+      onClose(row, column, 0);
+    }
+  };
+
+  const shared = {
+    ref: box,
+    className: `ims-cell${bad ? ' is-bad' : ''}${busy ? ' is-busy' : ''}`,
+    'aria-label': `${column.label} — ${reachOf(column)}`,
+    'aria-invalid': bad ? true : undefined,
+    title: bad || undefined,
+    onKeyDown,
+  };
+
+  if (e.kind === 'choice' || e.kind === 'flag') {
+    // One of a few answers: picked, and saved as it is picked.
+    const choices = e.kind === 'flag' ? ['X'] : e.choices;
+    return (
+      <select {...shared} value={draft} disabled={busy}
+        onChange={(ev) => { setDraft(ev.target.value); finish(ev.target.value); }}
+        onBlur={() => finish(draft)}>
+        <option value="">{e.kind === 'flag' ? '(not ticked)' : '(blank)'}</option>
+        {/* A value from before the list was closed stays choosable, so
+            opening the box does not quietly change it. */}
+        {first && !choices.includes(first) && <option value={first}>{first}</option>}
+        {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+    );
+  }
+  const figure = e.kind === 'num' || e.kind === 'int';
+  return (
+    <>
+      <input {...shared} type="text" value={draft} readOnly={busy}
+        inputMode={figure ? 'decimal' : undefined} autoComplete="off" spellCheck={false}
+        list={offers.length > 0 ? listId : undefined}
+        onChange={(ev) => { setDraft(ev.target.value); if (bad) setBad(''); }}
+        onBlur={() => finish(draft)} />
+      {offers.length > 0 && (
+        <datalist id={listId}>
+          {offers.map((o) => <option key={o} value={o} />)}
+        </datalist>
+      )}
+    </>
+  );
+}
+
+/**
  * One row of the sheet. Held (`memo`), because the sheet is drawn again on
  * every frame of a scroll and all but the two or three rows that have just
  * come into view are exactly as they were.
+ *
+ * `typing` is null on every row but the one with a box open in it — the
+ * key of the column the box is in, and what the box needs — so opening a
+ * cell draws that one row again and no other.
  */
-const Row = memo(function Row({ r, m, drawn, textOf }) {
+const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
   const name = textOf(r, FROZEN[0].key);
   const colour = textOf(r, FROZEN[1].key);
   return (
-    <tr className={`${m.newStyle ? 'is-style ' : ''}${m.newSize ? 'is-size ' : ''}${m.shade ? 'is-shade' : ''}`.trim() || undefined}>
-      <td className="ims-frozen ims-desc" style={{ left: 0 }}>
+    <tr data-r={r.key}
+      className={`${m.newStyle ? 'is-style ' : ''}${m.newSize ? 'is-size ' : ''}${m.shade ? 'is-shade ' : ''}${found ? 'is-found' : ''}`.trim() || undefined}>
+      <td className="ims-frozen ims-desc" style={{ left: 0 }} data-k={FROZEN[0].key}>
         <Link to={`/edit/${r.style.id}`} title={`${name} — open this style`}>{name}</Link>
         {m.newStyle && r.style.status === 'draft'
           && <span className="badge-draft">DRAFT</span>}
       </td>
       <td className="ims-frozen ims-edge" style={{ left: `${LEFT[1]}px` }}
-        title={colour || undefined}>
+        data-k={FROZEN[1].key} title={colour || undefined}>
         {colour}
       </td>
       {drawn.map((c) => {
+        if (typing && typing.col === c.key) {
+          return (
+            <td key={c.key} data-k={c.key} className={`ims-typing${c.num ? ' num' : ''}`}>
+              <CellEditor column={c} row={r} {...typing.box} />
+            </td>
+          );
+        }
         const said = textOf(r, c.key);
+        const can = mayEdit && canEditCell(c, r);
+        // Only where a cell can be cut short: a figure always fits its
+        // column, a sentence may not.
+        const long = !c.num && said.length > 18 ? said : '';
         return (
-          <td key={c.key} className={c.num ? 'num' : undefined}
-            // Only where a cell can be cut short: a figure always fits
-            // its column, a sentence may not.
-            title={!c.num && said.length > 18 ? said : undefined}>
+          <td key={c.key} data-k={c.key}
+            className={`${c.num ? 'num' : ''}${can ? ' can-edit' : ''}`.trim() || undefined}
+            title={can
+              ? `${long ? `${long} — ` : ''}Double-click to type · changes ${reachOf(c)}`
+              : long || undefined}>
             {said}
           </td>
         );
@@ -128,7 +272,7 @@ const Row = memo(function Row({ r, m, drawn, textOf }) {
   );
 });
 
-function Sheet({ season }) {
+function Sheet({ season, focusId }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [find, setFind] = useState('');
@@ -146,6 +290,16 @@ function Sheet({ season }) {
   // the workbook's own order.
   const [picks, setPicks] = useState({});
   const [sort, setSort] = useState(null);
+  // Typing into the sheet: the superadmin account's, and nobody else's
+  // (session.js, SHEET_WRITERS). `typing` is the one cell with a box open
+  // in it — { row, col }, a row's key and a column's — or null. `touched`
+  // is the columns typed into since the season was loaded: they stay drawn
+  // even when emptied, or clearing the last value in a column would take
+  // the column out from under the hand that is filling it in.
+  const mayEdit = useMemo(() => canEditSheet(readSession()), []);
+  const [typing, setTyping] = useState(null);
+  const [touched, setTouched] = useState(() => new Set());
+  const showToast = useToast();
 
   useEffect(() => {
     setData(null); setError('');
@@ -153,6 +307,7 @@ function Sheet({ season }) {
     // over would keep "SPRING TWO" in a season that has no such collection
     // and open it on an empty sheet.
     setPicks({}); setSort(null);
+    setTyping(null); setTouched(new Set());
     let live = true;
     api.imSheet(season)
       .then((d) => { if (live) setData(d); })
@@ -160,8 +315,25 @@ function Sheet({ season }) {
     return () => { live = false; };
   }, [season]);
 
-  const all = useMemo(() => expandRows(data?.styles), [data]);
-  const columns = useMemo(() => buildColumns(data), [data]);
+  // A style's rows are made once and kept for as long as the style is the
+  // same object. An edit replaces ONE style (mergeStyle), so the other two
+  // thousand rows are the rows they were: nothing held against them — what
+  // their cells say, their drawn <tr> — has to be worked out again.
+  const rowsOf = useRef(new WeakMap());
+  const all = useMemo(() => (data?.styles || []).flatMap((style) => {
+    let mine = rowsOf.current.get(style);
+    if (!mine) { mine = expandRows([style]); rowsOf.current.set(style, mine); }
+    return mine;
+  }), [data]);
+  // On what the columns are made FROM, not on `data`: an edit changes the
+  // styles and none of these three, and the columns — with every funnel
+  // and every remembered cell hanging off them — stay as they are.
+  const season0 = data?.season;
+  const slots0 = data?.max_slot;
+  const ops0 = data?.operations;
+  const columns = useMemo(
+    () => buildColumns({ season: season0, max_slot: slots0, operations: ops0 }),
+    [season0, slots0, ops0]);
   const sizes = useMemo(() => sizesOf(data?.styles), [data]);
   // Bare across the SEASON, not across what the search left: a column must
   // not vanish because the three rows on screen happen to be empty in it.
@@ -180,8 +352,9 @@ function Sheet({ season }) {
   const marks = useMemo(() => markRows(rows), [rows]);
 
   const drawn = useMemo(() => columns.filter((c) => (
-    (picked === null || picked.includes(c.key)) && (showBare || !bare.has(c.key))
-  )), [columns, picked, showBare, bare]);
+    (picked === null || picked.includes(c.key))
+    && (showBare || !bare.has(c.key) || touched.has(c.key))
+  )), [columns, picked, showBare, bare, touched]);
 
   // The sections over the headings: each run of columns from one section
   // gets one cell across it, as the workbook's merged header cells do.
@@ -220,6 +393,29 @@ function Sheet({ season }) {
     setScrollTop(0);
   }, [find, size, season, picks, sort]);
 
+  // "Show in IM Sheet" on the style page sends ?style=<id>: the pane opens
+  // at that garment's first row, and its rows are marked for a moment so
+  // the eye finds them. Once, when the season arrives — after that the
+  // sheet is the reader's. The row is found by counting, not by looking
+  // for it on the page: only the rows on screen are drawn. Below the
+  // effect above, which would otherwise put the pane back to the top.
+  const [found, setFound] = useState(null);
+  const foundDone = useRef(false);
+  useEffect(() => {
+    if (!focusId || foundDone.current || !data || !wrap.current) return;
+    foundDone.current = true;
+    const at = rows.findIndex((r) => r.style.id === focusId);
+    if (at < 0) return;
+    wrap.current.scrollTop = at * ROW_H;
+    setScrollTop(wrap.current.scrollTop);
+    setFound(focusId);
+  }, [focusId, data, rows]);
+  useEffect(() => {
+    if (!found) return undefined;
+    const t = setTimeout(() => setFound(null), 2500);
+    return () => clearTimeout(t);
+  }, [found]);
+
   const onScroll = (e) => {
     const top = e.currentTarget.scrollTop;
     // Once a frame, not once an event: a trackpad sends a scroll event far
@@ -230,6 +426,51 @@ function Sheet({ season }) {
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   const win = windowOf(rows.length, ROW_H, scrollTop, viewH);
+  const shown = rows.slice(win.first, win.last);
+
+  /* ---- typing into a cell --------------------------------------------- */
+  // What the box's callbacks read. Refs, so the callbacks are the same
+  // functions from one draw to the next and a held Row is not drawn again
+  // for them.
+  const drawnRef = useRef(drawn);
+  drawnRef.current = drawn;
+  const stylesRef = useRef(null);
+  stylesRef.current = data?.styles || null;
+
+  const saveCell = useCallback(async (row, column, said) => {
+    const { style } = await api.setImSheetCell(cellTarget(column, row, said));
+    setData((was) => (was ? mergeStyle(was, style) : was));
+    setTouched((was) => (was.has(column.key) ? was : new Set(was).add(column.key)));
+  }, []);
+  const closeCell = useCallback((row, column, move) => {
+    // Tab: the next cell along that can be typed into, on the same row.
+    const next = move ? nextEditable(drawnRef.current, row, column.key, move) : null;
+    setTyping(next ? { row: row.key, col: next } : null);
+  }, []);
+  const refused = useCallback((why) => showToast(why, 'error'), [showToast]);
+  const box = useMemo(
+    () => ({ stylesRef, onSave: saveCell, onClose: closeCell, onRefused: refused }),
+    [saveCell, closeCell, refused]);
+
+  // One listener on the body rather than one on each of 5,000 cells. A
+  // double click, because a single one is how a cell is read and its text
+  // selected: a sheet that opened a box under every click could not be
+  // looked at without something being changed.
+  const openCell = (ev) => {
+    if (!mayEdit) return;
+    const td = ev.target.closest('td[data-k]');
+    if (!td || td.classList.contains('ims-typing')) return;
+    const row = shown.find((r) => r.key === td.parentElement.dataset.r);
+    const column = [...FROZEN, ...drawn].find((c) => c.key === td.dataset.k);
+    if (!row || !column) return;
+    // The name is a link to the style's page, and is how it is renamed.
+    if (column.key === FROZEN[0].key) return;
+    const why = whyLocked(column, row);
+    if (why) { showToast(why, 'error'); return; }
+    // The double click selected a word of the cell; the box selects its own.
+    window.getSelection()?.removeAllRanges();
+    setTyping({ row: row.key, col: column.key });
+  };
 
   // The headings, with a funnel in each. Held, because the sheet is drawn
   // again on every frame of a scroll and a hundred funnels have nothing to
@@ -335,6 +576,13 @@ function Sheet({ season }) {
           </label>
         )}
 
+        {mayEdit && (
+          <span className="ims-hint"
+            title="Enter saves · Tab saves and moves along the row · Esc puts it back">
+            <Pencil size={13} aria-hidden="true" /> Double-click a cell to type in it
+          </span>
+        )}
+
         {(held.length > 0 || sort) && (
           <button type="button" className="btn-chip ims-clear"
             title={[
@@ -373,14 +621,16 @@ function Sheet({ season }) {
               ))}
             </colgroup>
             {head}
-            <tbody>
+            <tbody onDoubleClick={mayEdit ? openCell : undefined}>
               {win.above > 0 && (
                 <tr className="ims-gap" style={{ height: `${win.above}px` }}>
                   <td colSpan={span} />
                 </tr>
               )}
               {rows.slice(win.first, win.last).map((r, i) => (
-                <Row key={r.key} r={r} m={marks[win.first + i]} drawn={drawn} textOf={textOf} />
+                <Row key={r.key} r={r} m={marks[win.first + i]} drawn={drawn} textOf={textOf}
+                  mayEdit={mayEdit} found={found === r.style.id}
+                  typing={typing && typing.row === r.key ? { col: typing.col, box } : null} />
               ))}
               {win.below > 0 && (
                 <tr className="ims-gap" style={{ height: `${win.below}px` }}>
@@ -402,7 +652,16 @@ function Sheet({ season }) {
 }
 
 export default function ImSheet() {
+  // A link can name the season and the style (the style page's "Show in IM
+  // Sheet"). The season is adopted before the first paint, as the Matrix
+  // does with its own link, so the whole app is in the one the link meant.
+  const [params] = useSearchParams();
+  const linked = params.get('season');
+  useLayoutEffect(() => {
+    if (linked && linked !== readSeason()) writeSeason(linked);
+  }, []); // eslint-disable-line
   const season = useSeason();
+  const focusId = (!linked || linked === season) ? Number(params.get('style')) || null : null;
   return (
     <>
       <header className="band mx-bar">
@@ -418,7 +677,7 @@ export default function ImSheet() {
       <main className="page ims-page">
         {!season
           ? <p className="muted">Choose a season on the <Link to="/">main menu</Link>.</p>
-          : <Sheet season={season} />}
+          : <Sheet season={season} focusId={focusId} />}
       </main>
     </>
   );
