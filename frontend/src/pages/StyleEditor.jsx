@@ -32,6 +32,7 @@ import ShippingSection from '../sections/ShippingSection.jsx';
 import MeasurementsSection from '../sections/MeasurementsSection.jsx';
 import OperationsSection from '../sections/OperationsSection.jsx';
 import PastSeasons from '../sections/PastSeasons.jsx';
+import { BOX } from '../fixed.js';
 import { isTbd } from '../tbd.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
 import StyleJump from '../sections/StyleJump.jsx';
@@ -224,18 +225,17 @@ const emptyForm = (season = '') => ({
   colorways: [],
   operations: [],
   measurements: [],
-  // The knit construction, on the Yarn screen. Nearly every style is
-  // MACHINE KNIT, so it is worth defaulting.
-  construction: 'MACHINE KNIT',
-  // The Matrix one — a stitch pattern — which has no sensible default:
-  // it differs per style, and a wrong default reads as an answer.
+  // No construction, tension or packing: they are the same on every style
+  // and are not the form's to hold (fixed.js). This is the Matrix's
+  // construction — a stitch pattern — which has no sensible default: it
+  // differs per style, and a wrong default reads as an answer.
   matrix_construction: '',
   composition_care: '', color_sequence: '', gauge: '',
-  tension: 'LIHAT POLA', total_ends: '', logo_label: '', details: '',
+  total_ends: '', logo_label: '', details: '',
   wholesale_price: '', retail_price: '', sy_price: '', sy_sale_price: '',
   price_000: '', sample_price: '',
-  bagging_method: 'MIX BULK PACKING', polybag_sticker: 'PCS PER BAG STICKER ONLY', packing_method: 'LGHT VAC PACK', packing_in_box: 'FLAT',
-  box_labeling: 'BARCODED SHIPPING LABEL', box_length_cm: '', box_depth_cm: '', box_height_cm: '', pcs_per_box: '',
+  // The box a new style is given; an older one loads with its own.
+  ...BOX, pcs_per_box: '',
   ship_via: 'SEA OR AIR OK', hs_code: '', duty_category: '', hang_tag: '',
   special_instructions: 'AS USUAL. NOTHING SPECIAL', notes: '',
 });
@@ -246,6 +246,9 @@ function toForm(s) {
   for (const k of Object.keys(f)) {
     if (k in s && s[k] !== null && !Array.isArray(f[k])) f[k] = s[k];
   }
+  // The standard box is for a style not made yet. One that was saved with
+  // none has none: its freight is costed on an estimate, not on ours.
+  for (const k of Object.keys(BOX)) f[k] = s[k] ?? '';
   f.status = s.status || 'active';
   f.sell_sy = !!s.sell_sy;
   f.sell_000 = !!s.sell_000;

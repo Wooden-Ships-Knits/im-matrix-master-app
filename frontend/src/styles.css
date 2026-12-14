@@ -2212,7 +2212,7 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   font-weight: 600;
 }
 
-/* What to bring (12 Dec 2026): ten tick boxes, two to a row, each with a
+/* What to bring (12 Dec 2026): nine tick boxes, two to a row, each with a
    line under it saying what is in the part. The dialog is taller with
    them than the screen on a small tablet, so it scrolls inside itself
    rather than running off the bottom with the Import button on it. */

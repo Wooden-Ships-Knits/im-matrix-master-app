@@ -46,21 +46,22 @@ const blank = (v) => v === '' || v == null;
 export const POMS = ['Lebar / Width', 'Tinggi / Length'];
 
 export const ASKED = {
-  measurements: ['gauge', 'construction', 'matrix_construction',
+  // Not construction, here or on the yarn, nor tension: they are the same
+  // on every style (fixed.js) and are never empty.
+  measurements: ['gauge', 'matrix_construction',
     'print_placement', 'based_body', 'bottom_type', 'bottom_rib',
     'similar_style_past', 'distressed', 'sleeve_category', 'sleeve_length',
     'length_category', 'ply', 'yarn_type'],
-  packaging: ['bagging_method', 'polybag_sticker', 'packing_method',
-    'packing_in_box', 'box_labeling', 'box_length_cm', 'box_depth_cm',
-    'box_height_cm'],
+  // Packaging asks only for the pieces per box (MORE, below): the rest of
+  // it is set automatically (fixed.js).
   // Not hang_tag: it follows the season (hangtag.js) and is never empty.
   shipping: ['ship_via', 'hs_code', 'duty_category', 'special_instructions'],
   pricing: ['sample_price'],
 };
 
 export const MARKED = {
-  yarn: ['knit_minutes_dev', 'material', 'construction', 'tension',
-    'total_ends', 'composition_care', 'color_sequence', 'logo_label',
+  yarn: ['knit_minutes_dev', 'material', 'total_ends',
+    'composition_care', 'color_sequence', 'logo_label',
     'details'],
 };
 

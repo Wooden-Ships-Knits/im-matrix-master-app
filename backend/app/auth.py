@@ -360,19 +360,19 @@ def require_sheet_writer(
 # the column names: several of these are flat columns on `styles` and nothing
 # about the name says which screen enters them.
 SECTION_FIELDS = frozenset({
-    # Index Matrix
-    "measurements", "gauge", "construction", "matrix_construction", "ply",
+    # Index Matrix. Not construction, nor tension under Yarn: they are the
+    # same on every style and no save writes them (repo.FIXED, 14 Dec 2026).
+    "measurements", "gauge", "matrix_construction", "ply",
     "yarn_type", "print_placement", "based_body", "bottom_type", "bottom_rib",
     "similar_style_past", "distressed", "sleeve_category", "sleeve_length",
     "length_category",
     # Yarn
     "color_sequence", "composition_care", "details", "knit_minutes_dev",
-    "logo_label", "material", "tension", "total_ends",
+    "logo_label", "material", "total_ends",
     # Operations
     "operations",
-    # Packaging
-    "bagging_method", "box_depth_cm", "box_height_cm", "box_labeling",
-    "box_length_cm", "packing_in_box", "packing_method", "polybag_sticker",
+    # Packaging: nothing. How it is packed and the box are not typed (repo.FIXED
+    # and repo.BOX, 14 Dec 2026), and pieces per box ride inside `sizes`.
     # Shipping. Not hang_tag: it follows the season and no save writes it
     # (repo.HANG_TAGS, 14 Dec 2026).
     "duty_category", "hs_code", "notes", "ship_via",
@@ -458,9 +458,8 @@ EDITOR_SECTIONS = ("measurements", "bom", "yarn", "operations")
 # `sizes` rows, so for those two the screen stops an editor and the server
 # does not. Salesforce Sync stores nothing, so there is nothing to take out.
 EDITOR_READS = frozenset({
-    # Packaging
-    "bagging_method", "box_depth_cm", "box_height_cm", "box_labeling",
-    "box_length_cm", "packing_in_box", "packing_method", "polybag_sticker",
+    # Packaging: nothing. How it is packed and the box are not typed (repo.FIXED
+    # and repo.BOX, 14 Dec 2026), and pieces per box ride inside `sizes`.
     # Shipping. Not hang_tag: it follows the season and no save writes it
     # (repo.HANG_TAGS, 14 Dec 2026).
     "duty_category", "hs_code", "notes", "ship_via",

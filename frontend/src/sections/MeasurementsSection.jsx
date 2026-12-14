@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ask, Field, NumberInput, Combo } from '../components/ui.jsx';
+import { FIXED } from '../fixed.js';
 import { gradedSizes, orderSizes, regradeSizes } from '../grading.js';
 
 // Every style is measured across and down, and only those two. The grid is
@@ -137,16 +138,16 @@ export default function MeasurementsSection({ form, update, meta }) {
           <Combo value={form.gauge} onChange={field('gauge')}
             options={opts.gauge_detail || []} placeholder="e.g. 3G + 3GP" />
         </Field>
-        <Field label="Construction" hint="Shown on the Yarn screen too"
-          wanted={ask(form.construction,
-            'How the garment is made \u2014 the knit method, not the stitch'
-            + ' pattern in the box beside it')}>
-          <Combo value={form.construction} onChange={field('construction')}
-            options={opts.construction || []} placeholder="e.g. MACHINE KNIT" />
+        {/* The knit method, the same on every style and not typed
+            (fixed.js, 14 Dec 2026). */}
+        <Field label="Construction" hint="The same on every style">
+          <input className="input" readOnly tabIndex={-1}
+            value={FIXED.construction}
+            title="Construction is set automatically and is not typed in" />
         </Field>
         {/* A different field from the one above it, and the one the Matrix
             sheet prints: the stitch pattern, not the knit method. It is
-            MACHINE KNIT on nearly every style above and says nothing about
+            MACHINE KNIT on every style above and says nothing about
             this one, which is why the sheet carries this instead. It had no
             field anywhere until the card's attribute rows stopped being
             editable. */}

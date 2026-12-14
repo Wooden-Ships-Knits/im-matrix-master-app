@@ -7066,8 +7066,10 @@ const sectionFields = (cut(authPy, 'SECTION_FIELDS = frozenset({', '})')
 // on the style card rather than in a section, but both are entered the
 // sections' way, and this list is what decides who may write a key.
 // 47 since 14 Dec 2026: the hang tag left. It follows the season and no
-// save writes it, so it is no longer a key anybody owns.
-is(sectionFields.length, 47, "the eight sections own 47 keys between them");
+// save writes it, so it is no longer a key anybody owns. 45 the same day:
+// construction, tension, the packing and the box left too, being set
+// automatically.
+is(sectionFields.length, 37, "the eight sections own 37 keys between them");
 is(sectionFields.includes('content_code'), true,
    'the content part of the code among them');
 is(sectionFields.includes('gauge_code'), true, 'and the gauge part');
@@ -7100,7 +7102,7 @@ console.log('\n-- the Yarn section is marked field by field --');
 const yarnSrc = fs.readFileSync('frontend/src/sections/YarnSection.jsx', 'utf8');
 const marked = [...yarnSrc.matchAll(/\{\.\.\.mark\('([a-z_]+)'\)\}/g)]
   .map((m) => m[1]);
-is(marked.length, 9, 'nine figures on it can be confirmed');
+is(marked.length, 7, 'seven figures on it can be confirmed');
 is(marked.filter((k) => !sectionFields.includes(k)), [],
    'and the server counts every one of them as the section’s own');
 // Gauge is read off the Matrix screen. Confirming a figure nobody can type
@@ -8936,7 +8938,9 @@ is(/title=\{typeof wanted === 'string' \? wanted : undefined\}\n\s*\{\.\.\.rest\
 is(/wanted=\{ask\(r\.values\[s\],\n\s*`\$\{r\.pom\} at \$\{s\}/.test(yMeas), true,
    'every measurement cell asks, and names itself');
 is(/wanted=\{ask\(form\.gauge,/.test(yMeas), true, 'the gauge asks');
-is(/wanted=\{ask\(form\.construction,/.test(yMeas), true, 'the knit method asks');
+// The knit method asked until 14 Dec 2026. It is MACHINE KNIT on every
+// style now (see "construction and tension are fixed", at the end).
+is(/ask\(form\.construction,/.test(yMeas), false, 'the knit method does not ask: it is not typed');
 is(/wanted=\{ask\(form\.matrix_construction,/.test(yMeas), true,
    'the stitch pattern the Matrix prints asks');
 is(/wanted=\{ask\(smWeight,/.test(yMeas), true,
@@ -8974,22 +8978,10 @@ is(/wanted=\{ask\(form\.notes,/.test(yShip), false,
    'but an empty note is not a gap, so it is not asked');
 
 // -- packaging --
-for (const [key, what] of [
-  ['bagging_method', 'how it is bagged'],
-  ['polybag_sticker', 'what goes on the bag'],
-  ['packing_method', 'how it is packed'],
-  ['packing_in_box', 'how it sits in the carton'],
-  ['box_labeling', 'what goes on the carton'],
-  ['box_length_cm', 'the carton length'],
-  ['box_depth_cm', 'the depth'],
-  ['box_height_cm', 'and the height'],
-]) {
-  is(new RegExp(`wanted=\\{ask\\(form\\.${key},`).test(yPack), true, `${what} asks`);
-}
-// All three box figures or none: the volumetric freight cost takes the
-// three together, so one of them missing is as good as none.
-is((yPack.match(/The carton is measured for the/g) || []).length, 3,
-   'and the three box figures say the same thing, because they are one sum');
+// The packing and the box asked until 14 Dec 2026. They are set
+// automatically now (see "construction, tension and the packing are fixed",
+// at the end), so the pieces per box are all that is left to ask for.
+is((yPack.match(/wanted=\{/g) || []).length, 1, 'packaging asks for one thing');
 is(/wanted=\{ask\(x\.pcs_per_box,/.test(yPack), true,
    'pieces per box asks, per size — a label is not a field either');
 
@@ -9901,8 +9893,9 @@ const efReads = (cut(efAuth.slice(efAuth.indexOf('EDITOR_READS = frozenset({')),
   'EDITOR_READS = frozenset({', '})').match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
 const efOwned = (cut(efAuth, 'SECTION_FIELDS = frozenset({', '})')
   .match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
-// Nineteen since 14 Dec 2026, when the hang tag stopped being typed at all.
-is(efReads.length, 19, 'nineteen keys are taken out of a data entry save');
+// Eleven since 14 Dec 2026, when the hang tag, the packing and the box
+// stopped being typed at all.
+is(efReads.length, 11, 'eleven keys are taken out of a data entry save');
 is(new Set(efReads).size, efReads.length, 'each listed once');
 is(efReads.filter((k) => !efOwned.includes(k)), [],
    'every one of them a key the sections own — the panel is not this list’s business');
@@ -9925,7 +9918,7 @@ const efTheirs = ['MeasurementsSection', 'BomSection', 'YarnSection', 'Operation
   .flatMap((n) => efWrites(efSrc(n)));
 is(efTheirs.includes('measurements') && efTheirs.includes('sizes')
    && efTheirs.includes('xs_weight_factor') && efTheirs.includes('colorways')
-   && efTheirs.includes('operations') && efTheirs.includes('tension')
+   && efTheirs.includes('operations') && efTheirs.includes('total_ends')
    && efTheirs.includes('distressed'), true,
    'the reading of what the four write finds what they write');
 is(efTheirs.filter((k) => efReads.includes(k)), [],
@@ -9968,7 +9961,7 @@ const efYellow = (form, role, marks = []) => efNine.filter(
 const efWith = (patch) => ({ ...efFull(), ...patch });
 is(efYellow(efFull(), 'editor'), [], 'a style with everything filled in has no yellow button');
 is(efYellow(efFull(), 'checker'), ['bom', 'yarn'],
-   'but for the checking account two are: a yarn list and nine figures nobody has confirmed');
+   'but for the checking account two are: a yarn list and seven figures nobody has confirmed');
 is(efYellow(efWith({ gauge: '' }), 'editor'), ['measurements'],
    'one empty box on the Index Matrix lights the Index Matrix');
 is(efYellow(efWith({ ply: 0 }), 'editor'), [], '0 is an answer, not an empty box');
@@ -10008,7 +10001,7 @@ is(efYellow(efWith({ colorways: [{ ...efFull().colorways[0], sub_to: '', sub_rea
 is(efYellow(efWith({ colorways: [] }), 'editor'), [], 'no colours at all is not a yellow box');
 // The yarn section is entered and then checked, so whose turn it is
 // depends on who is looking.
-const efMark = (value) => [{ section: 'yarn', field: 'tension', value, confirmed_by: 'wayan' }];
+const efMark = (value) => [{ section: 'yarn', field: 'details', value, confirmed_by: 'wayan' }];
 const efAllMarks = (form) => [
   ...efWants.MARKED.yarn.map((field) => (
     { section: 'yarn', field, value: String(form[field]), confirmed_by: 'wayan' })),
@@ -10016,16 +10009,16 @@ const efAllMarks = (form) => [
     value: efWants.bomSignature(cw.bom), confirmed_by: 'wayan' })),
 ];
 is(efYellow(efFull(), 'checker', efAllMarks(efFull())), [],
-   'all nine confirmed: nothing on the yarn is anybody’s turn');
+   'all seven confirmed: nothing on the yarn is anybody’s turn');
 is(efYellow(efFull(), 'checker', efAllMarks(efFull()).slice(1)), ['yarn'],
    'one left unconfirmed is the checking account’s turn');
 is(efYellow(efFull(), 'editor', []), [], 'and not the data entry account’s: it is filled in');
 is(efYellow(efFull(), 'checker', efAllMarks(efFull()).map((m) => (
-  m.field === 'tension' ? { ...m, section: 'sku' } : m))), ['yarn'],
+  m.field === 'details' ? { ...m, section: 'sku' } : m))), ['yarn'],
    'a check filed under another section is not a check on this figure');
-is(efYellow(efWith({ tension: 'NEW' }), 'checker', efAllMarks(efFull())), ['yarn'],
+is(efYellow(efWith({ details: 'NEW' }), 'checker', efAllMarks(efFull())), ['yarn'],
    'a figure edited since it was confirmed wants a look again');
-is(efYellow(efWith({ tension: '' }), 'editor', efMark('T')), ['yarn'],
+is(efYellow(efWith({ details: '' }), 'editor', efMark('D')), ['yarn'],
    'and emptied, it is the data entry account’s turn again');
 is(efYellow(efFull(), 'checker', null), ['bom', 'yarn'],
    'marks still on their way read as none, exactly as the boxes do');
@@ -10041,14 +10034,14 @@ is(efYellow(efBare, 'editor'), [],
 is(efYellow(efBare, 'checker', efAllMarks(efBare)), ['packaging', 'shipping', 'pricing'],
    'and three for the checking account, which can still type in them');
 for (const role of ['guest', null]) {
-  is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], tension: '' }, role), [],
+  is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], details: '' }, role), [],
      `${role || 'nobody signed in'} is never asked: none of the nine is theirs`);
 }
 // The operator was in that list until 10 Dec 2026, and is asked for one
 // thing now: a colour's name, the one box in the nine that is theirs.
-is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], tension: '' }, 'operator'), ['bom'],
+is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], details: '' }, 'operator'), ['bom'],
    'the operator is asked for the one box that is theirs: a colour with no name');
-is(efYellow({ ...efBare, gauge: '', colorways: [{ name: 'NAVY', bom: [] }], tension: '' }, 'operator'), [],
+is(efYellow({ ...efBare, gauge: '', colorways: [{ name: 'NAVY', bom: [] }], details: '' }, 'operator'), [],
    'and for nothing once it has one');
 is(efYellow(efWith({ sizes: efFull().sizes.map((x) => (
   x.size === 'X/L' ? { ...x, pcs_per_box: '' } : x)) }), 'checker', efAllMarks(efFull())),
@@ -10067,7 +10060,7 @@ is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), fal
 // MarkedField added to a section trips the count here, and the fix is to
 // teach wants.js the new box, not to change the number.
 const efAsks = {
-  MeasurementsSection: 8, BomSection: 2, PackagingSection: 9, ShippingSection: 4,
+  MeasurementsSection: 7, BomSection: 2, PackagingSection: 1, ShippingSection: 4,
   PricingSection: 3, YarnSection: 0, OperationsSection: 0, CostingSection: 0,
   CostingInput: 0, SalesforceSyncSection: 0, Blueprint: 0,
 };
@@ -10076,15 +10069,15 @@ for (const [name, n] of Object.entries(efAsks)) {
      `${name} asks ${n} time${n === 1 ? '' : 's'}, and wants.js knows each`);
 }
 for (const name of Object.keys(efAsks)) {
-  is((efSrc(name).match(/<MarkedField /g) || []).length, name === 'YarnSection' ? 9 : 0,
-     `${name}: ${name === 'YarnSection' ? 'nine checked figures' : 'no checked figures'}`);
+  is((efSrc(name).match(/<MarkedField /g) || []).length, name === 'YarnSection' ? 7 : 0,
+     `${name}: ${name === 'YarnSection' ? 'seven checked figures' : 'no checked figures'}`);
 }
 const efAsked = (name) => [...efSrc(name).matchAll(/ask\(form\.([a-z_0-9]+),/g)].map((m) => m[1]);
 const efAttr = [...efSrc('MeasurementsSection').matchAll(/\n  \['([a-z_]+)', '/g)].map((m) => m[1]);
 is(efAttr.length, 9, 'the Index Matrix lists nine attributes');
 is([...efAsked('MeasurementsSection'), ...efAttr].sort(), [...efWants.ASKED.measurements].sort(),
    'the Index Matrix’s plain keys are the ones wants.js reads');
-is(efAsked('PackagingSection').sort(), [...efWants.ASKED.packaging].sort(), 'Packaging’s too');
+is([efAsked('PackagingSection'), efWants.ASKED.packaging], [[], undefined], 'Packaging has none');
 is(efAsked('ShippingSection').sort(), [...efWants.ASKED.shipping].sort(), 'and Shipping’s');
 is(efAsked('PricingSection').sort(), ['retail_price', 'sample_price', 'wholesale_price'],
    'Pricing asks for three prices');
@@ -10096,7 +10089,7 @@ is(/wanted=\{sellsWholesale && ask\(form\.wholesale_price,/.test(efSrc('PricingS
    && /wanted=\{sellsSy && ask\(form\.retail_price,/.test(efSrc('PricingSection')), true,
    'which is how the section asks them');
 is([...efSrc('YarnSection').matchAll(/<MarkedField \{\.\.\.mark\('([a-z_]+)'\)\}/g)].map((m) => m[1]),
-   efWants.MARKED.yarn, 'the yarn section’s nine, in its own order');
+   efWants.MARKED.yarn, 'the yarn section’s seven, in its own order');
 for (const [name, form] of [['MeasurementsSection', 'wanted={ask(r.values[s],'],
   ['MeasurementsSection', 'wanted={ask(smWeight,'],
   ['MeasurementsSection', 'wanted={ask(form[key], why)}'],
@@ -11502,8 +11495,8 @@ is((niMx.match(/<AddStyle season=\{season\} collections=\{collections\}/g) || []
 // -- the parts: one list, said twice --
 const pyParts = [...niSpan(niRepo, 'IMPORT_PARTS = (', '\n)\n').matchAll(/^\s+"([a-z]+)",/gm)].map((m) => m[1]);
 is(pyParts, ['card', 'photo', 'colorways', 'bom', 'index', 'yarn', 'operations',
-             'packaging', 'shipping', 'costing'], 'ten parts on the server');
-is(jsParts.map((p) => p.key), pyParts, 'and the same ten, in the same order, as tick boxes');
+             'shipping', 'costing'], 'nine parts on the server (there is no packaging to bring since 14 Dec 2026)');
+is(jsParts.map((p) => p.key), pyParts, 'and the same nine, in the same order, as tick boxes');
 is(ALL_PARTS, pyParts, 'all of which start ticked');
 is(jsParts.every((p) => p.label && p.says), true, 'each with a name and a line saying what is in it');
 // Every column a part names is a real one the import would otherwise have
@@ -11511,7 +11504,7 @@ is(jsParts.every((p) => p.label && p.says), true, 'each with a name and a line s
 const niSkip = niSpan(niRepo, '_IMPORT_SKIP = {', '\n}\n');
 const niCols = [...niSpan(niRepo, '_IMPORT_PART_COLUMNS = {', '\n}\n\n\ndef _import_part_of')
   .matchAll(/"([a-z_0-9]+)"(?!:)/g)].map((m) => m[1]);
-is(niCols.length > 40, true, 'the parts name their columns');
+is(niCols.length > 30, true, 'the parts name their columns');
 is(niCols.filter((c) => niSkip.includes(`"${c}"`)), [], 'none of which is one the import never brings');
 is(niCols.filter((c, i) => niCols.indexOf(c) !== i), [], 'and none is claimed by two parts');
 is(/def _import_part_of\(column: str\) -> str:[\s\S]{0,300}?return "card"/.test(niRepo), true,
@@ -11559,7 +11552,7 @@ is(togglePart(['card'], 'photo'), ['card', 'photo'], 'and ticks it, kept in the 
 is(togglePart(ALL_PARTS, 'colorways').includes('bom'), false, 'unticking the colourways unticks the BOM with them');
 is(togglePart(['card'], 'bom'), ['card', 'colorways', 'bom'], 'and ticking the BOM ticks the colourways');
 is(togglePart(ALL_PARTS, 'bom').includes('colorways'), true, 'but the colourways can come without the BOM');
-// Each box that is still ticked, in turn. (Clicking all ten blindly would
+// Each box that is still ticked, in turn. (Clicking all of them blindly would
 // tick the BOM back on, the colourways having just taken it off.)
 is(ALL_PARTS.reduce((picked, k) => (picked.includes(k) ? togglePart(picked, k) : picked), ALL_PARTS), [],
    'everything can be unticked');
@@ -11672,8 +11665,8 @@ is(ims.SELL_CHANNELS, /^WHS_CHANNELS = \[([^\]]*)\]$/m.exec(repoPy)[1].match(/"[
 const teAlex = { ...imsAlex, colorways: imsAlex.colorways.map((c, i) => ({ ...c, id: 70 + i })) };
 const teRows = ims.expandRows([teAlex, imsNoSize, imsBareStyle]);
 const teRow = teRows[1];                 // X/S, the second colour
-is(ims.cellTarget(imsAt('bagging'), teRow, 'FLAT'),
-   { style_id: 1, key: 'bagging', label: 'BAGGING METHOD', value: 'FLAT' },
+is(ims.cellTarget(imsAt('ship'), teRow, 'SEA'),
+   { style_id: 1, key: 'ship', label: 'SHIP VIA', value: 'SEA' },
    'a style’s cell is sent with the style and nothing narrower');
 is(ims.cellTarget(imsAt('pre_wt'), teRow, '0.22'),
    { style_id: 1, key: 'pre_wt', label: 'PRE COMPONENT WT (PC WT)', value: '0.22', size: 'X/S' },
@@ -11683,20 +11676,20 @@ is(ims.cellTarget(imsAt('restrict'), teRow, 'NO X'),
    'a colour’s with the colour it is on');
 is([ims.cellTarget(imsAt('reps'), teRow, 'X').value, ims.cellTarget(imsAt('reps'), teRow, '').value],
    [true, false], 'and a tick as a yes or a no');
-is([ims.reachOf(imsAt('bagging')), ims.reachOf(imsAt('pre_wt')), ims.reachOf(imsAt('restrict')), ims.reachOf(imsAt('landed'))],
+is([ims.reachOf(imsAt('ship')), ims.reachOf(imsAt('pre_wt')), ims.reachOf(imsAt('restrict')), ims.reachOf(imsAt('landed'))],
    ['every row of this style', 'every colour of this size', 'every size of this colour', ''],
    'the cell says how many rows it will change before anybody types');
 // The box is the style's though it is printed on a size's row.
-is([imsAt('box_l').of, imsAt('box_l').edit.on, imsAt('pcs').edit.on], ['size', 'style', 'size'],
-   'the box is typed for the whole style; the pieces in it for one size');
-is(/"box_l": \("box_length_cm", NUM\),/.test(teEdit) && /"pcs": \("pcs_per_box", INT\),/.test(cut(teEdit, 'SIZE_CELLS = {', 'COLOUR_CELLS = {')),
-   true, 'which is where the server stores each');
+is([imsAt('box_l').of, imsAt('box_l').edit, imsAt('pcs').edit.on], ['size', null, 'size'],
+   'the box is printed on each size and not typed; the pieces in it are, for one size');
+is(!/"box_[ldh]":/.test(teEdit) && /"pcs": \("pcs_per_box", INT\),/.test(cut(teEdit, 'SIZE_CELLS = {', 'COLOUR_CELLS = {')),
+   true, 'and the server takes the one and not the other');
 const teBoxed = ims.expandRows([{ ...imsBareStyle, box_length_cm: 48 }])[0];
 is(imsSay('box_l', teBoxed), imsSay('box_l', { style: imsBareStyle, size: { box_l: 48 }, cw: null }),
-   'a box typed on a style with no size yet shows on its row');
+   'the box of a style with no size yet shows on its row');
 
 // -- which rows --
-is(ims.canEditCell(imsAt('bagging'), teRow) && ims.canEditCell(imsAt('pre_wt'), teRow)
+is(ims.canEditCell(imsAt('ship'), teRow) && ims.canEditCell(imsAt('pre_wt'), teRow)
    && ims.canEditCell(imsAt('restrict'), teRow), true, 'a whole row takes all three kinds');
 const teNoSize = teRows.find((r) => r.style.id === 2);
 const teBare = teRows.find((r) => r.style.id === 3);
@@ -11704,7 +11697,7 @@ is([ims.canEditCell(imsAt('pre_wt'), teNoSize), /no sizes yet/.test(ims.whyLocke
    [false, true], 'a style with no size has no size cell to type into, and the page says why');
 is([ims.canEditCell(imsAt('restrict'), teBare), /no colours yet/.test(ims.whyLocked(imsAt('restrict'), teBare))],
    [false, true], 'nor a style with no colour a colour cell');
-is(ims.canEditCell(imsAt('bagging'), teBare), true, 'its own cells are open all the same');
+is(ims.canEditCell(imsAt('ship'), teBare), true, 'its own cells are open all the same');
 is(/worked out by the\s+costing/.test(ims.whyLocked(imsAt('landed'), teRow).replace(/\s+/g, ' ')), true,
    'and a worked-out cell says that it is, rather than only not opening');
 
@@ -11716,7 +11709,7 @@ is(ims.draftOf(imsAt('pre_wt'), teRow), '0.216', 'written the short way, so open
 is(ims.draftOf(imsAt('c1_pct'), teRow), '97.9339', 'a yarn’s share to all its places, not the two the cell shows');
 is([ims.draftOf(imsAt('reps'), { ...teRow, cw: { ...teRow.cw, reps_color: true } }), ims.draftOf(imsAt('reps'), teRow)],
    ['X', ''], 'a tick as the X the cell prints');
-is(ims.draftOf(imsAt('bagging'), teRow), '', 'and nothing for a cell nobody has filled in');
+is(ims.draftOf(imsAt('ship'), teRow), '', 'and nothing for a cell nobody has filled in');
 is(/if \(said === first\) \{ settled\.current = true; onClose\(row, column, move\); return; \}/.test(imsPage), true,
    'a box closed saying what it opened with saves nothing');
 
@@ -11739,13 +11732,13 @@ is(/settled\.current = false;\n\s*setBusy\(false\); setBad\(why\);\n\s*onRefused
 is(ims.suggestionsFor(imsAt('c2_color'), [teAlex]),
    ['YCA BREAKER WHITE - 658', 'YCA KHAKI - 749', 'YCA MYKONOS - 916'],
    'a yarn is offered from every slot of every colour, so a name in use is picked, not retyped');
-is(ims.suggestionsFor(imsAt('construction'), [teAlex, imsBareStyle]), ['MACHINE KNIT'],
+is(ims.suggestionsFor(imsAt('details'), [{ ...teAlex, details: 'POCKET' }, imsBareStyle]), ['POCKET'],
    'a text column offers what the season already says in it');
 is(ims.suggestionsFor(imsAt('pre_wt'), [teAlex]), [], 'a figure offers nothing');
 
 // -- after a save --
 const teData = { ...imsData, styles: [teAlex, imsNoSize, imsBareStyle] };
-const teNew = { ...teAlex, bagging_method: 'FLAT' };
+const teNew = { ...teAlex, ship_via: 'SEA' };
 const teMerged = ims.mergeStyle(teData, teNew);
 is([teMerged.styles[0] === teNew, teMerged.styles[1] === imsNoSize, teMerged.styles[2] === imsBareStyle,
     teMerged.season === teData.season, teMerged.operations === teData.operations],
@@ -11918,6 +11911,92 @@ is(/row\["no_xl"\] != was_no_xl:\n\s*_assign_sizes\(cur, style_id\)/.test(
    'and NO X/L on the Pricing Matrix is the same box');
 is(/if style\["no_xl"\]:\n\s*cur\.execute\("DELETE FROM style_sizes[\s\S]{0,140}?z\.code = 'X\/L'"/.test(azRepo), true,
    'unticked takes X/L off, and only X/L');
+
+// ---- construction, tension and the packing are fixed ----
+// Asked for on 14 Dec 2026: "make the Value for Construction MACHINE KNIT is
+// automatic and uneditable. Also with Tension make it Always LIHAT POLA for
+// now" — and, of Tension, "also uneditable". Held as the hang tag is: every
+// reader gets the two answers, and nothing can write another under them.
+console.log('\n-- construction, tension and the packing are fixed --');
+const fxJs = await import('../src/fixed.js');
+const fxRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const fxSheet = fs.readFileSync('backend/app/im_sheet.py', 'utf8');
+const fxEdit = fs.readFileSync('backend/app/im_sheet_edit.py', 'utf8');
+const fxAuth = fs.readFileSync('backend/app/auth.py', 'utf8');
+const fxBare = (s) => s.replace(/^\s*#.*$/gm, '');
+is(fxJs.FIXED, { construction: 'MACHINE KNIT', tension: 'LIHAT POLA',
+  bagging_method: 'MIX BULK PACKING', polybag_sticker: 'PCS PER BAG STICKER ONLY',
+  packing_method: 'LGHT VAC PACK', packing_in_box: 'FLAT',
+  box_labeling: 'BARCODED SHIPPING LABEL' }, 'the answers, as they were asked for');
+is(Object.fromEntries([.../^FIXED = \{([\s\S]*?)^\}/m.exec(fxRepo)[1]
+  .matchAll(/"(\w+)": "([^"]+)",/g)].map((m) => [m[1], m[2]])), fxJs.FIXED,
+   'the server and the pages hold the same ones');
+is(/out\.update\(FIXED\)/.test(fxRepo), true, 'a loaded style is given them');
+is(/s\.update\(repo\.FIXED\)/.test(fxSheet) && !Object.keys(fxJs.FIXED).some((k) => new RegExp(`s\\.${k}\\b`).test(fxSheet)), true,
+   'and so is every style on the IM Sheet, which no longer reads the columns');
+for (const key of ['construction', 'tension']) {
+  const quoted = new RegExp(`"${key}"`);
+  is(quoted.test(fxBare(/^FLAT = \[([\s\S]*?)^\]/m.exec(fxRepo)[1])), false,
+     `a save does not write ${key}, whatever the form sends`);
+  is(quoted.test(fxBare(/^_OPTION_COLS = \(([\s\S]*?)^\)/m.exec(fxRepo)[1])), false,
+     `${key} is not offered as a list to pick from`);
+  is(quoted.test(fxBare(fxAuth)), false, `${key} is no section’s to write`);
+  is(new RegExp(`"${key}": \\(`).test(fxEdit), false, `the IM Sheet’s ${key} cell is refused on the server`);
+  is(imsAt(key).edit, null, 'and not opened on the page');
+  is(imsSay(key, { style: { ...fxJs.FIXED }, size: null, cw: null }), fxJs.FIXED[key],
+     'where it is still printed, in its column');
+  const box = new RegExp(`<input className="input" readOnly tabIndex=\\{-1\\}\\n\\s*value=\\{FIXED\\.${key}\\}`);
+  is(box.test(efSrc('YarnSection')) && !new RegExp(`(field|mark)\\('${key}'\\)`).test(efSrc('YarnSection')), true,
+     `the Yarn section shows ${key} in a box that is read, with no Confirm on it`);
+  is(Object.values(efWants.ASKED).flat().includes(key) || efWants.MARKED.yarn.includes(key), false,
+     `${key} never turns a button yellow: there is nothing to enter`);
+}
+is(/value=\{FIXED\.construction\}/.test(efSrc('MeasurementsSection'))
+   && !/field\('construction'\)/.test(efSrc('MeasurementsSection')), true,
+   'the Index Matrix’s copy of Construction is shut too');
+is(/field\('matrix_construction'\)/.test(efSrc('MeasurementsSection')), true,
+   'and the stitch pattern beside it is still typed');
+
+// The packing: "for packaging, Make the value for all of the attributes as
+// in the screenshot by default and uneditable so whenever a style is added
+// this value is added, and the only is editable for Pacakgin is the PIECES
+// PER BOX section" (14 Dec 2026).
+const fxPack = efSrc('PackagingSection');
+const fxFlat = fxBare(/^FLAT = \[([\s\S]*?)^\]/m.exec(fxRepo)[1]);
+for (const [key, cell] of [['bagging_method', 'bagging'], ['polybag_sticker', 'polybag'],
+  ['packing_method', 'packing'], ['packing_in_box', 'in_box'], ['box_labeling', 'box_label']]) {
+  is([fxFlat.includes(`"${key}"`), fxBare(fxAuth).includes(`"${key}"`), fxEdit.includes(`"${key}"`),
+      imsAt(cell).edit], [false, false, false, null], `nothing can write ${key}`);
+  is(imsSay(cell, { style: { ...fxJs.FIXED }, size: null, cw: null }), fxJs.FIXED[key],
+     'and the IM Sheet prints it');
+  is(fxPack.includes(`['${key}', '`), true, 'and so does the Packaging section');
+}
+is(/<SetBox value=\{FIXED\[key\]\}/.test(fxPack) && /<input className="input" readOnly tabIndex=\{-1\}/.test(fxPack), true,
+   'in boxes that are read');
+is((fxPack.match(/onChange=/g) || []).length === 1 && /onChange=\{setPcs\(x\.size\)\}/.test(fxPack), true,
+   'the pieces per box are the only thing on it that can be typed');
+is((fxRepo.match(/\{\*\*r, "packing_method": FIXED\["packing_method"\]\}/g) || []).length, 2,
+   'the Database list and its export print the same packing method');
+
+// The box: given to a new style, and never changed on one that has its own.
+is(fxJs.BOX, { box_length_cm: 48, box_depth_cm: 41, box_height_cm: 39 }, 'the standard box');
+is(/^BOX = \{"box_length_cm": 48, "box_depth_cm": 41, "box_height_cm": 39\}$/m.test(fxRepo), true,
+   'the same on the server');
+is(/if key not in payload or col in BOX:\n\s*continue/.test(fxRepo), true,
+   'a save does not write the box, whatever the form sends');
+is(/if is_new:\n\s*values\.update\(BOX\)/.test(cut(fxRepo, 'def write_style(', '# Everything that goes when a style does.')), true,
+   'but a new style is given it');
+is(/values\.update\(BOX\)/.test(cut(fxRepo, 'def import_style(', 'def _append_to_matrix_order(')), true,
+   'and so is an imported one, in place of last season’s');
+is(/"box_type_id", \*FIXED, \*BOX,/.test(fxRepo), true, 'which is not copied');
+is(/\.\.\.BOX, pcs_per_box: ''/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
+   'the page shows it before the first save');
+is(/<SetBox value=\{form\[key\] \?\? ''\}/.test(fxPack), true, 'and an older style’s own box after');
+is(/for \(const k of Object\.keys\(BOX\)\) f\[k\] = s\[k\] \?\? '';/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
+   'a style saved with no box is not shown the standard one');
+const fxCost = efSrc('CostingInput');
+is(/box_length_cm/.test(fxCost) && !/update\(\{ \[k\]: v \}\)/.test(fxCost) && !/useBox/.test(fxCost), true,
+   'the costing card reads the box and cannot change it either');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

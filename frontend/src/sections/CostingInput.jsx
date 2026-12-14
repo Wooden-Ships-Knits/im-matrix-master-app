@@ -123,7 +123,6 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
   const boxKeys = [['box_length_cm', 'L'], ['box_depth_cm', 'D'], ['box_height_cm', 'H']];
   const boxEst = boxKeys.map(([k]) => est(k));
   const boxBlank = boxKeys.every(([k]) => blank(form[k]));
-  const useBox = () => update(Object.fromEntries(boxKeys.map(([k], i) => [k, boxEst[i]?.value ?? form[k]])));
 
   // ---- operations: summarised; edited on the Operations screen
   const ref = rows.find((r) => r.size === 'M/L' && r.variant === 'FAF')
@@ -242,13 +241,14 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
 
       <Line label="Box" hint="cm, L × D × H" note={boxBlank ? <EstNote e={boxEst[0]} /> : null}>
         <div className="ci-box3">
+          {/* Read, not typed: a style is given its box when it is made
+              (fixed.js, BOX). */}
           {boxKeys.map(([k, l], i) => (
-            <NumberInput key={k} value={form[k] ?? ''} min="0" aria-label={`Box ${l}`}
-              placeholder={boxEst[i] ? num(boxEst[i].value, 1) : l}
-              onChange={(v) => update({ [k]: v })} />
+            <input key={k} className="input" readOnly tabIndex={-1} value={form[k] ?? ''}
+              aria-label={`Box ${l}`} title="The box is set automatically and is not typed in"
+              placeholder={boxEst[i] ? num(boxEst[i].value, 1) : l} />
           ))}
         </div>
-        {boxBlank && <Use value={boxEst[0]?.value} what="box" onUse={useBox} />}
       </Line>
 
       <Line label="Admin %" hint="× the season's admin base" note={blank(form.admin_pct) ? <EstNote e={admin} /> : null}>

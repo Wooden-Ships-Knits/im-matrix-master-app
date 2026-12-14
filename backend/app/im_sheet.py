@@ -69,11 +69,10 @@ SELECT s.id, s.style_name, s.status, s.style_number,
        col.name AS collection,
        s.whs_channel, s.sell_000, s.sell_sy, s.finishing_000, s.finishing_sy,
        s.final_finishing_category,
-       s.construction, s.composition_care, s.logo_label, s.details,
-       s.total_ends, s.gauge_detail, s.tension, s.color_sequence,
+       s.composition_care, s.logo_label, s.details,
+       s.total_ends, s.gauge_detail, s.color_sequence,
        s.knit_minutes_prod, s.knit_minutes_dev, s.knit_minutes_breakdown,
-       s.bagging_method, s.polybag_sticker, s.packing_method,
-       s.ship_via, s.packing_in_box, s.special_instructions, s.box_labeling,
+       s.ship_via, s.special_instructions,
        s.based_body,
        s.finishing_home_price_idr, s.finishing_home_minutes,
        s.embroidery_price_idr, s.embroidery_minutes,
@@ -207,6 +206,9 @@ def _read(cur, season: str, style_id: int | None = None) -> tuple[list, int]:
         s["colorways"] = []
         # The hang tag follows the season and is not stored (repo.HANG_TAGS).
         s["hang_tag"] = repo.hang_tag_for(season)
+        # Construction, tension and the packing are the same on every style
+        # (repo.FIXED).
+        s.update(repo.FIXED)
 
     cur.execute(narrow(SIZES), args)
     for r in cur.fetchall():

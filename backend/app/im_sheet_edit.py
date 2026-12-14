@@ -51,13 +51,13 @@ STYLE_CELLS = {
     "whs_code": ("whs_code", TEXT),
     "cc": ("cc_marker", TEXT),
     # -- how it is knitted --
-    "construction": ("construction", TEXT),
+    # Not the construction or the tension: the same on every style and not
+    # typed (repo.FIXED, 14 Dec 2026).
     "care": ("composition_care", TEXT),
     "logo": ("logo_label", TEXT),
     "details": ("details", TEXT),
     "ends": ("total_ends", TEXT),
     "gauge_full": ("gauge_detail", TEXT),
-    "tension": ("tension", TEXT),
     # -- how long it takes --
     "min_prod": ("knit_minutes_prod", NUM),
     "min_dev": ("knit_minutes_dev", NUM),
@@ -68,20 +68,12 @@ STYLE_CELLS = {
     "embro_min": ("embroidery_minutes", NUM),
     # -- how it is packed --
     # Not the hang tag: it follows the season (repo.HANG_TAGS, 14 Dec 2026
-    # — "make this automatic and uneditable").
-    "bagging": ("bagging_method", TEXT),
-    "polybag": ("polybag_sticker", TEXT),
-    "packing": ("packing_method", TEXT),
+    # — "make this automatic and uneditable"). Nor how it is bagged and
+    # packed, nor the box: only the pieces in it are typed (repo.FIXED and
+    # repo.BOX, the same day).
     "ship": ("ship_via", TEXT),
-    "in_box": ("packing_in_box", TEXT),
     "special": ("special_instructions", TEXT),
-    "box_label": ("box_labeling", TEXT),
     "based_body": ("based_body", TEXT),
-    # The box is the STYLE's, though the sheet prints it on a size's row:
-    # the costing reads one box for the garment (v_style_costing).
-    "box_l": ("box_length_cm", NUM),
-    "box_d": ("box_depth_cm", NUM),
-    "box_h": ("box_height_cm", NUM),
     # -- what it costs, and to land --
     "admin_pct": ("admin_pct", NUM),
     "tariff": ("hs_code", TEXT),
@@ -396,8 +388,8 @@ def set_cell(style_id: int, key: str, value, size: str | None = None,
     label = _text(label) or key
     if not editable(key):
         raise ValueError(
-            f"{label} is not typed into the sheet — it is worked out by the"
-            " costing, or it belongs to the season")
+            f"{label} is not typed into the sheet — it is set automatically,"
+            " worked out by the costing, or belongs to the season")
     try:
         with transaction() as conn, conn.cursor(row_factory=dict_row) as cur:
             # FOR UPDATE: two cells of one style saved at the same moment

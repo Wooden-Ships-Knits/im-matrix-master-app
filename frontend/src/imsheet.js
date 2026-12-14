@@ -251,8 +251,9 @@ export const buildColumns = (data) => {
     col('size', 'SIZE', 'code', 'size', Z((z) => text(z.size)), { w: W.tiny }),
 
     // -- how it is knitted --
-    col('construction', 'CONSTRUCTION', 'knit', 'style', S((s) => text(s.construction)),
-      { edit: eS('construction') }),
+    // Construction and tension are the same on every style and not typed
+    // (backend/app/repo.py, FIXED) — so neither has an `edit`.
+    col('construction', 'CONSTRUCTION', 'knit', 'style', S((s) => text(s.construction))),
     col('care', 'COMPOSITION & CARE LABEL', 'knit', 'style', S((s) => text(s.composition_care)),
       { w: W.long, edit: eS('composition_care') }),
     col('logo', 'LOGO LABEL', 'knit', 'style', S((s) => text(s.logo_label)),
@@ -263,8 +264,7 @@ export const buildColumns = (data) => {
       { w: W.short, edit: eS('total_ends') }),
     col('gauge_full', 'GAUGE (MACHINE)', 'knit', 'style', S((s) => text(s.gauge_detail)),
       { w: W.short, edit: eS('gauge_detail') }),
-    col('tension', 'TENSION', 'knit', 'style', S((s) => text(s.tension)),
-      { edit: eS('tension') }),
+    col('tension', 'TENSION', 'knit', 'style', S((s) => text(s.tension))),
     // A colour can carry its own sequence; where it does not, the style's.
     // Typed here it is the COLOUR's own — emptied, the style's shows again.
     col('sequence', 'COLOR SEQUENCE', 'knit', 'colour',
@@ -326,34 +326,32 @@ export const buildColumns = (data) => {
 
     // -- how it is packed --
     // Worked out from the season, not typed (backend/app/repo.py,
-    // HANG_TAGS) — so it has no `edit`.
+    // HANG_TAGS) — so it has no `edit`. Nor has how it is bagged and
+    // packed, which is the same on every style (FIXED), nor the box, which
+    // a style is given when it is made (BOX). Only PCS / BOX is typed.
     col('hang_tag', 'HANG TAG INSTRUCTIONS', 'pack', 'style', S((s) => text(s.hang_tag)),
       { w: W.long }),
-    col('bagging', 'BAGGING METHOD', 'pack', 'style', S((s) => text(s.bagging_method)),
-      { edit: eS('bagging_method') }),
+    col('bagging', 'BAGGING METHOD', 'pack', 'style', S((s) => text(s.bagging_method))),
     col('polybag', 'POLY BAG STICKER', 'pack', 'style', S((s) => text(s.polybag_sticker)),
-      { w: W.long, edit: eS('polybag_sticker') }),
-    col('packing', 'PACKING METHOD', 'pack', 'style', S((s) => text(s.packing_method)),
-      { edit: eS('packing_method') }),
+      { w: W.long }),
+    col('packing', 'PACKING METHOD', 'pack', 'style', S((s) => text(s.packing_method))),
     col('ship', 'SHIP VIA', 'pack', 'style', S((s) => text(s.ship_via)),
       { edit: eS('ship_via') }),
-    col('in_box', 'PACKING METHOD IN BOX', 'pack', 'style', S((s) => text(s.packing_in_box)),
-      { edit: eS('packing_in_box') }),
+    col('in_box', 'PACKING METHOD IN BOX', 'pack', 'style', S((s) => text(s.packing_in_box))),
     col('special', 'SPECIAL CUSTOMER ORDER INSTRUCTIONS', 'pack', 'style',
       S((s) => text(s.special_instructions)), { w: W.long, edit: eS('special_instructions') }),
     col('box_label', 'BOX LABELING', 'pack', 'style', S((s) => text(s.box_labeling)),
-      { w: W.long, edit: eS('box_labeling') }),
+      { w: W.long }),
     // The box is the STYLE's: the costing reads one box for the garment and
     // the sheet prints it on each size's row. So it is read off the size's
     // costing row where there is one — which is where an estimated box
-    // shows — and off the style where the style has no size yet; and typed
-    // into, it is the style's, on every row.
+    // shows — and off the style where the style has no size yet.
     col('box_l', 'BOX LENGTH', 'pack', 'size', (r) => fNum(boxOf(r, 'box_l', 'box_length_cm')),
-      { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'box_l', 'box_length_cm')) }),
+      { num: true }),
     col('box_d', 'BOX DEPTH', 'pack', 'size', (r) => fNum(boxOf(r, 'box_d', 'box_depth_cm')),
-      { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'box_d', 'box_depth_cm')) }),
+      { num: true }),
     col('box_h', 'BOX HEIGHT', 'pack', 'size', (r) => fNum(boxOf(r, 'box_h', 'box_height_cm')),
-      { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'box_h', 'box_height_cm')) }),
+      { num: true }),
     col('pcs', 'PCS / BOX', 'pack', 'size', Z((z) => fInt(z.pcs_per_box)),
       { num: true, edit: eZ('pcs_per_box', 'int') }),
     col('based_body', 'BASED BODY', 'pack', 'style', S((s) => text(s.based_body)),
@@ -462,7 +460,7 @@ export const buildColumns = (data) => {
 export const whyLocked = (column, row) => {
   const e = column?.edit;
   if (!e) {
-    return `${column?.label || 'This'} is not typed here — it is worked out by the`
+    return `${column?.label || 'This'} is not typed here — it is set automatically, worked out by the`
       + ' costing, or set on the season or on the style’s own page.';
   }
   if (e.on === 'size' && !row.size) {

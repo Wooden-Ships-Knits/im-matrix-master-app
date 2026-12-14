@@ -28,13 +28,12 @@ export const IMPORT_PARTS = [
   { key: 'index', label: 'Index Matrix',
     says: 'Measurements, gauge, construction, ply, sleeve and length' },
   { key: 'yarn', label: 'Yarn',
-    says: 'Composition and care, tension, total ends, colour sequence' },
+    says: 'Composition and care, total ends, colour sequence' },
   { key: 'operations', label: 'Operations', says: 'Each operation and its minutes' },
-  { key: 'packaging', label: 'Packaging', says: 'Bagging, packing and the box' },
   { key: 'shipping', label: 'Shipping',
     says: 'HS code, duty category, ship via, hang tag' },
   { key: 'costing', label: 'Sizes & costing',
-    says: 'The sizes, their weights, and the costing figures' },
+    says: 'The sizes, their weights and pieces per box, and the costing figures' },
 ];
 
 export const ALL_PARTS = IMPORT_PARTS.map((p) => p.key);

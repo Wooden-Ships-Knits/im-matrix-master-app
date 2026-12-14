@@ -1,4 +1,5 @@
 import { Field, MarkedField, TextInput, NumberInput, Combo } from '../components/ui.jsx';
+import { FIXED } from '../fixed.js';
 import { roundFixed } from '../format.js';
 import { gradeOf, offRatio, orderSizes, regradeSizes } from '../grading.js';
 
@@ -11,7 +12,9 @@ export default function YarnSection({
   // Every box on this grid is one answer somebody enters and somebody else
   // checks, so each is a MarkedField keyed by its form key — which is also
   // its key in field_marks. Gauge is not: it is read off the Matrix screen
-  // and nobody types it here, so there is nothing to confirm.
+  // and nobody types it here, so there is nothing to confirm. Nor are
+  // Construction and Tension: they are the same on every style (fixed.js,
+  // 14 Dec 2026 — "automatic and uneditable").
   const mark = (key) => ({
     section: 'yarn', field: key, value: form[key], marks, session, onConfirm,
   });
@@ -66,18 +69,19 @@ export default function YarnSection({
           <Combo value={form.material} onChange={field('material')}
             options={meta?.materials || []} placeholder="e.g. COTTON ACRYLIC 60/40" />
         </MarkedField>
-        <MarkedField {...mark('construction')} label="Construction" hint="How the garment is knitted">
-          <Combo value={form.construction} onChange={field('construction')}
-            options={['MACHINE KNIT', 'HAND KNIT', 'CROCHET']}
-            placeholder="e.g. MACHINE KNIT" />
-        </MarkedField>
+        <Field label="Construction" hint="The same on every style">
+          <input className="input" readOnly tabIndex={-1}
+            value={FIXED.construction}
+            title="Construction is set automatically and is not typed in" />
+        </Field>
         <Field label="Gauge" hint="From Matrix">
           <input className="input" value={form.gauge || ''} readOnly tabIndex={-1} />
         </Field>
-        <MarkedField {...mark('tension')} label="Tension">
-          <Combo value={form.tension} onChange={field('tension')}
-            options={meta?.options?.tension || []} placeholder="e.g. LIHAT POLA" />
-        </MarkedField>
+        <Field label="Tension" hint="The same on every style">
+          <input className="input" readOnly tabIndex={-1}
+            value={FIXED.tension}
+            title="Tension is set automatically and is not typed in" />
+        </Field>
         <MarkedField {...mark('total_ends')} label="Total ends">
           <Combo value={form.total_ends} onChange={field('total_ends')}
             options={meta?.options?.total_ends || []} placeholder="e.g. 2" />

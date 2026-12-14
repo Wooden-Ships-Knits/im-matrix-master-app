@@ -29,11 +29,15 @@ FLAT = [
     # The name it is sold under on the web store, when that is not the
     # one everything else matches on (migration 0035).
     "style_name_sy",
-    "construction", "composition_care", "color_sequence", "gauge_detail", "gauge",
-    "tension",
-    "total_ends", "logo_label", "details", "bagging_method", "polybag_sticker",
-    "packing_method", "packing_in_box", "box_labeling", "box_length_cm",
-    "box_depth_cm", "box_height_cm", "pcs_per_box", "ship_via", "hs_code",
+    # construction, tension and how it is bagged and packed are NOT here
+    # since 14 Dec 2026: they are the same on every style (FIXED, below), so
+    # a save does not write them.
+    "composition_care", "color_sequence", "gauge_detail", "gauge",
+    "total_ends", "logo_label", "details",
+    # The box is read here and not written: a new style is given the
+    # standard one and nothing changes it after (BOX, below).
+    "box_length_cm", "box_depth_cm", "box_height_cm",
+    "pcs_per_box", "ship_via", "hs_code",
     # hang_tag is NOT here since 14 Dec 2026: it is worked out from the
     # season (hang_tag_for, below), so a save does not write it and a load
     # does not read the column.
@@ -106,9 +110,54 @@ def hang_tag_for(season: str | None) -> str | None:
     return HANG_TAGS.get((season or "").strip().upper()[:1])
 
 
+# Answers that are the same on every style. Asked for on 14 Dec 2026:
+#
+#   "make the Value for Construction MACHINE KNIT is automatic and
+#    uneditable. Also with Tension make it Always LIHAT POLA for now"
+#
+# — and, of Tension, "also uneditable". Handled as the hang tag is: every
+# reader is given these, and nothing writes the columns. When the rule
+# arrived 15 styles had them filled in, all with exactly these two values,
+# and the rest were empty, so it hides nothing anybody typed.
+#
+# To let one be typed again ("for now"): take it out of here and out of
+# frontend/src/fixed.js, and put it back in FLAT, _OPTION_COLS,
+# auth.SECTION_FIELDS, the IM Sheet (im_sheet.STYLES, STYLE_CELLS and its
+# `edit` in imsheet.js), the Yarn section and wants.js. Styles saved in the
+# meantime have the column empty, so fill those first.
+#
+# styles.construction is the knit method. matrix_construction, the stitch
+# pattern the Matrix prints, is a different column and is still typed.
+#
+# The five packing answers joined them the same day: "for packaging, Make
+# the value for all of the attributes as in the screenshot by default and
+# uneditable ... the only is editable for Pacakgin is the PIECES PER BOX
+# section". The same 15 styles had those filled in, with these values.
+FIXED = {
+    "construction": "MACHINE KNIT",
+    "tension": "LIHAT POLA",
+    "bagging_method": "MIX BULK PACKING",
+    "polybag_sticker": "PCS PER BAG STICKER ONLY",
+    "packing_method": "LGHT VAC PACK",
+    "packing_in_box": "FLAT",
+    "box_labeling": "BARCODED SHIPPING LABEL",
+}
+
+# The box, in cm, that every NEW style is given — part of the same request:
+# "so whenever a style is added this value is added". Nobody types it.
+#
+# Not in FIXED, because it is not the same on every style. The seasons were
+# packed in different cartons (58x34x47 in S25, 41.7x35.9x36.9 in S26) and
+# the freight of each is worked out from its own (v_style_costing). So this
+# is written once, when a style is made, and a style that was there before
+# keeps the box it has — or none, where the costing goes on using its
+# estimate. Mirrored in frontend/src/fixed.js.
+BOX = {"box_length_cm": 48, "box_depth_cm": 41, "box_height_cm": 39}
+
+
 NUMERIC = {
     "admin_pct", "knit_minutes_dev", "finishing_home_price_idr",
-    "box_length_cm", "box_depth_cm", "box_height_cm", "whls_line_price_usd",
+    "whls_line_price_usd",
     "whls_retail_price_usd", "sy_retail_price_usd", "final_sale_price_usd",
     "price_000", "final_sample_price_usd",
 }
@@ -287,6 +336,7 @@ def load_style(style_id: int) -> dict | None:
                 out[UNALIAS.get(col, col)] = s.get(col)
             # Worked out, not stored (HANG_TAGS).
             out["hang_tag"] = hang_tag_for(s["season"])
+            out.update(FIXED)
 
             cur.execute(
                 """
@@ -499,7 +549,8 @@ def export_rows(season=None, q=None, color=None, size=None,
     with pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(sql, args)
-            return [dict(r) for r in cur.fetchall()]
+            return [{**r, "packing_method": FIXED["packing_method"]}
+                    for r in cur.fetchall()]
 
 
 def sheet_rows(season=None, q=None, color=None, size=None,
@@ -609,7 +660,8 @@ def sheet_rows(season=None, q=None, color=None, size=None,
     with pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(sql, args)
-            return [dict(r) for r in cur.fetchall()]
+            return [{**r, "packing_method": FIXED["packing_method"]}
+                    for r in cur.fetchall()]
 
 def related_styles(style_id: int) -> list[dict]:
     """The same garment in other seasons, newest first.
@@ -983,6 +1035,9 @@ _IMPORT_SKIP = {
     # no_xl is not here: the team prints that note, not PB, and it is about
     # the garment (too heavy, too dear in X/L) rather than this season.
     "finishing_000", "finishing_sy",
+    # The same on every style, or given to every new one: nothing to bring
+    # (FIXED and BOX, at the top).
+    "box_type_id", *FIXED, *BOX,
 }
 
 
@@ -991,7 +1046,7 @@ _IMPORT_SKIP = {
 # check box. so dont necessarily bring all the information."
 #
 # An import was all or nothing: every table and every column not in the
-# skip list above. Now it is these ten parts, each a tick box, and an
+# skip list above. Now it is these parts, each a tick box, and an
 # import with none named is still all of them — which is what the Matrix's
 # own import sends, so that one does exactly what it always did.
 #
@@ -1005,7 +1060,8 @@ IMPORT_PARTS = (
     "index",       # style_measurements and the Index Matrix attributes
     "yarn",        # the Yarn section's own columns
     "operations",  # style_operations and the minutes
-    "packaging",
+    # There was a "packaging" until 14 Dec 2026. What it brought is now the
+    # same on every new style; the pieces per box come with the sizes.
     "shipping",
     "costing",     # style_sizes — the sizes and their weights — and costing
 )
@@ -1018,14 +1074,14 @@ IMPORT_PARTS = (
 _IMPORT_PART_COLUMNS = {
     "photo": {"photo_url"},
     "index": {
-        "gauge_detail", "construction", "matrix_construction", "ply",
+        "gauge_detail", "matrix_construction", "ply",
         "yarn_type", "print_placement", "based_body", "bottom_type",
         "bottom_rib", "similar_style_past", "distressed", "sleeve_category",
         "sleeve_length", "length_category",
     },
     "yarn": {
         "color_sequence", "composition_care", "care_label_base", "details",
-        "knit_minutes_dev", "logo_label", "material_id", "tension",
+        "knit_minutes_dev", "logo_label", "material_id",
         "total_ends",
     },
     "operations": {
@@ -1034,11 +1090,6 @@ _IMPORT_PART_COLUMNS = {
         "final_finishing_category", "embroidery_minutes",
         "embroidery_price_idr",
     },
-    "packaging": {
-        "bagging_method", "polybag_sticker", "packing_method",
-        "packing_in_box", "box_labeling", "box_length_cm", "box_depth_cm",
-        "box_height_cm", "box_type_id", "pcs_per_box",
-    },
     "shipping": {
         "ship_via", "hang_tag", "special_instructions", "hs_code",
         "duty_category", "declared_value_usd",
@@ -1046,6 +1097,7 @@ _IMPORT_PART_COLUMNS = {
     "costing": {
         "admin_pct", "finishing_home_price_idr", "xs_weight_factor",
         "distribution_wt_add_kg", "vendor_extra_idr", "raw_extra_idr",
+        "pcs_per_box",
     },
 }
 
@@ -1165,6 +1217,8 @@ def import_style(source_id: int, season: str, collection: str | None = None,
             # drafts out, so a style imported onto a page would vanish from
             # the page that imported it. Same reasoning as addStyle.
             values["status"] = "active"
+            # A new style, so the standard box, not last season's.
+            values.update(BOX)
 
             names = list(values)
             # The deny-list design means a column added to styles is copied
@@ -1725,7 +1779,7 @@ def write_style(cur, payload: dict, style_id: int | None = None,
     values = {}
     for col in FLAT:
         key = UNALIAS.get(col, col)
-        if key not in payload:
+        if key not in payload or col in BOX:
             continue
         raw = payload[key]
         if col in NUMERIC:
@@ -1784,6 +1838,8 @@ def write_style(cur, payload: dict, style_id: int | None = None,
         values["status"] = _clean(payload.get("status")) or "draft"
     if is_new and not values.get("style_name"):
         raise ValueError("Style name is required")
+    if is_new:
+        values.update(BOX)
     if style_id and values.get("style_name"):
         # Read before the UPDATE below overwrites it — afterwards the
         # old spelling is gone and there is nothing to record.
@@ -2477,7 +2533,7 @@ def matrix_rows(season=None, collection=None, q=None,
                -- line: it says what the names below it are naming.
                s.colorway_tag,
                s.gauge, s.gauge_detail, s.matrix_construction,
-               s.construction, s.based_body,
+               s.based_body,
                s.print_placement, s.total_ends,
                s.bottom_type, s.bottom_rib, s.distressed,
                s.sleeve_category, s.sleeve_length, s.length_category,
@@ -3228,13 +3284,13 @@ def meta() -> dict:
 # suggestions. One tuple, because meta() aggregates all of them in a single
 # scan of styles and the keys of options{} must match it exactly.
 _OPTION_COLS = (
-    "construction", "bagging_method", "polybag_sticker",
-    "packing_method", "packing_in_box", "box_labeling",
+    # Not construction, tension or the packing: the same on every style
+    # (FIXED).
     # Not hang_tag: it follows the season and is not typed (HANG_TAGS).
     "ship_via", "hs_code", "duty_category",
     # knit details: gauge_detail is the form's "gauge",
     # gauge is the style-code digit (ALIAS above)
-    "gauge_detail", "gauge", "tension", "total_ends",
+    "gauge_detail", "gauge", "total_ends",
     "composition_care", "color_sequence",
     # matrix_construction is the stitch pattern the Matrix sheet prints — a
     # different column from "construction", which is the knit method.
@@ -3445,7 +3501,7 @@ MATRIX_FIELDS = [
     # the workbook's GG (MACHINE) row shows.
     {"key": "gauge_detail", "label": "GG (machine)"},
     # The Matrix construction, not the knit one on the Yarn screen — that is
-    # styles.construction and stays MACHINE KNIT.
+    # styles.construction and is MACHINE KNIT on every style (FIXED).
     {"key": "matrix_construction", "label": "Construction"},
     {"key": "print_placement", "label": "Printed"},
     {"key": "based_body", "label": "Base body"},
