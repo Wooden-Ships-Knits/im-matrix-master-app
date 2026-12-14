@@ -1244,6 +1244,9 @@ def import_style(source_id: int, season: str, collection: str | None = None,
                            distribution_wt_kg, pricing_wt_kg
                       FROM style_sizes WHERE style_id = %s
                 """, (new_id, source_id))
+            # And whichever of them that did not bring: all of them when the
+            # part was left unticked, or the ones the source never had.
+            _assign_sizes(cur, new_id)
 
             if "index" in want:
                 cur.execute("""
@@ -1623,6 +1626,72 @@ def _material_id(cur, name, season_id):
                          scope={"season_id": season_id} if season_id else None)
 
 
+# The sizes a style is made in, and what each is graded from S/M by: weight
+# times the first, pieces per box plus the second. grading.js holds the same
+# numbers for the browser, and the test suite fails if the two drift. X/S has
+# no weight factor here because it is the style's own (xs_weight_factor).
+SIZE_GRADES = {
+    "X/S": (None, 2),
+    "S/M": (1, 0),
+    "M/L": (1.1, -2),
+    "X/L": (1.21, -4),
+}
+
+
+def _stored_sizes(cur, style_id: int) -> set:
+    cur.execute("SELECT z.code FROM style_sizes ss JOIN sizes z ON z.id = ss.size_id"
+                " WHERE ss.style_id = %s", (style_id,))
+    return {r["code"] for r in cur.fetchall()}
+
+
+def _assign_sizes(cur, style_id: int) -> None:
+    """Give a style the sizes its X/L box says, and take X/L off if it is unticked.
+
+    Asked for on 14 Dec 2026, with a style on the IM Sheet that had a row
+    per colour and no size on any: "when a new style is added, does it now
+    automatically assign it's size? because I do want it auotmatically
+    assign. and X/L only exist when the checkbox is ticked".
+
+    It did not. The style page sends all four for a new style, but sizes
+    are the sections' and come out of an operator's save
+    (auth.strip_sections), and the Matrix's own add form never sent any. So
+    it is done here, behind every door a style is made through, rather than
+    asked of each of them.
+
+    X/S, S/M and M/L always; X/L only while `no_xl` is false. A size that is
+    already there is not touched. One that is added is graded from S/M when
+    S/M has figures, the way the style page grades it, and is blank when it
+    does not. The distribution and pricing weights are left for the costing
+    to work out, as they are for a weight typed by hand.
+    """
+    cur.execute("SELECT no_xl, xs_weight_factor FROM styles WHERE id = %s", (style_id,))
+    style = cur.fetchone()
+    if style["no_xl"]:
+        cur.execute("DELETE FROM style_sizes ss USING sizes z WHERE z.id = ss.size_id"
+                    " AND ss.style_id = %s AND z.code = 'X/L'", (style_id,))
+    for code, (grade, pcs) in SIZE_GRADES.items():
+        if code == "X/L" and style["no_xl"]:
+            continue
+        cur.execute(
+            """
+            INSERT INTO style_sizes (style_id, size_id, pre_component_wt_kg,
+                                     finished_wt_kg, pcs_per_box)
+            SELECT %(style)s, z.id, round(sm.pre_component_wt_kg * %(grade)s::numeric, 5),
+                   round(sm.finished_wt_kg * %(grade)s::numeric, 5),
+                   -- not a bare GREATEST: it skips a NULL, and one piece a
+                   -- box would be written where nothing is known
+                   CASE WHEN sm.pcs_per_box IS NOT NULL
+                        THEN GREATEST(1, sm.pcs_per_box + %(pcs)s::int) END
+              FROM sizes z
+              LEFT JOIN (SELECT ss.* FROM style_sizes ss JOIN sizes x ON x.id = ss.size_id
+                          WHERE ss.style_id = %(style)s AND x.code = 'S/M') sm ON true
+             WHERE z.id = %(size)s
+            ON CONFLICT (style_id, size_id) DO NOTHING
+            """,
+            {"style": style_id, "size": get_or_create(cur, "sizes", "code", code),
+             "grade": style["xs_weight_factor"] if grade is None else grade, "pcs": pcs})
+
+
 def save_style(payload: dict, style_id: int | None = None,
                keep_yarns: bool = False) -> int:
     """Create or replace a style and all its children, in one transaction."""
@@ -1723,6 +1792,14 @@ def write_style(cur, payload: dict, style_id: int | None = None,
         if was:
             _record_rename(cur, style_id, "style",
                            was["style_name"], values["style_name"])
+    # The X/L box and the sizes as they stand before this save, for the
+    # sizes' turn below.
+    was_no_xl, had_xl = None, False
+    if style_id:
+        cur.execute("SELECT no_xl FROM styles WHERE id = %s", (style_id,))
+        stored = cur.fetchone()
+        was_no_xl = stored["no_xl"] if stored else None
+        had_xl = "X/L" in _stored_sizes(cur, style_id)
     if style_id:
         sets = ", ".join(f"{k} = %s" for k in values)
         cur.execute(
@@ -1916,6 +1993,22 @@ def write_style(cur, payload: dict, style_id: int | None = None,
                  _int(row.get("pcs_per_box")) or values.get("pcs_per_box"),
                  pre, dist, pricing),
             )
+
+    # A new style is given its sizes, and so is one whose X/L box has just
+    # been ticked or unticked (14 Dec 2026, _assign_sizes).
+    #
+    # Otherwise X/L stays as it was, whatever the list above said about it.
+    # The box is the operator's and the size list is the checker's, so a
+    # checker's page opened before the box was changed sends the old list —
+    # which would put an unticked X/L back, or take a ticked one away.
+    now_no_xl = values.get("no_xl", was_no_xl)
+    if is_new or now_no_xl != was_no_xl or (
+            "sizes" in payload and not now_no_xl and had_xl
+            and "X/L" not in _stored_sizes(cur, style_id)):
+        _assign_sizes(cur, style_id)
+    elif now_no_xl and not had_xl:
+        cur.execute("DELETE FROM style_sizes ss USING sizes z WHERE z.id = ss.size_id"
+                    " AND ss.style_id = %s AND z.code = 'X/L'", (style_id,))
 
     for order, cw in enumerate(payload.get("colorways") or []):
         name = _clean(cw.get("name"))
@@ -3631,6 +3724,12 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
     sets.append("updated_at = now()")
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
+            was_no_xl = None
+            if "no_xl" in fields:
+                cur.execute("SELECT no_xl FROM styles WHERE id = %s FOR UPDATE",
+                            (style_id,))
+                was = cur.fetchone()
+                was_no_xl = was["no_xl"] if was else None
             # The style first, so an unknown id fails here rather than on the
             # sizes' foreign key.
             cur.execute(
@@ -3641,6 +3740,10 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
             if not row:
                 raise ValueError(f"no style {style_id}")
             row = dict(row)
+            # NO X/L pressed on the card is the same box as the style
+            # page's, so it does the same to the sizes.
+            if "no_xl" in fields and row["no_xl"] != was_no_xl:
+                _assign_sizes(cur, style_id)
             if has_weight:
                 _set_weight_sm(cur, style_id, weight)
                 cur.execute(

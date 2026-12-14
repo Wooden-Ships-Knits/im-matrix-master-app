@@ -2082,14 +2082,19 @@ export default function StyleEditor() {
                       is the fact worth reading. Inverted here, in one
                       place, rather than in both of them.
 
-                      No confirm step: unlike the warehouse boxes this
-                      cascades to nothing. */}
+                      It decides the sizes themselves since 14 Dec 2026:
+                      "X/L only exist when the checkbox is ticked". Saving
+                      it unticked takes the X/L row off the style, and
+                      ticked puts one on, graded from S/M (repo.py,
+                      _assign_sizes). No confirm step, because ticking it
+                      again gives back what unticking took. */}
                   <div>
                     <div className="group-label">Sizes</div>
                     <div className="checks-row">
                       <CheckBox label="X/L" checked={!form.no_xl}
                         title={'Ticked: this style is made up to X/L.'
-                          + ' Untick it and it stops at M/L, and the Pricing'
+                          + ' Untick it and it stops at M/L: the X/L size is'
+                          + ' taken off when you save, and the Pricing'
                           + ' Matrix card prints NO X/L.'}
                         onChange={(v) => update({ no_xl: !v })} />
                       {/* What the box adds up to, the way the warehouse

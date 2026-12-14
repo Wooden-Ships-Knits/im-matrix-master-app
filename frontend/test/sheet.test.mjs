@@ -11404,31 +11404,35 @@ is(/strip_panel/.test(cut(asStyles, 'def create_style(', 'def update_style(')
    'and making one does not, since there is nothing stored for a dropped name to come back from');
 
 // -- the button --
+// A component of its own since 14 Dec 2026, when the IM Sheet's bar was
+// given the same one (see "the same button, on the IM Sheet", below).
 const asBar = cut(asHome, '<header className="band home-bar">', '</header>');
+const asBtn = fs.readFileSync('frontend/src/sections/AddStyleButton.jsx', 'utf8');
 // Comments out first: the request is quoted in one, word for word.
-const asBarLive = asBar.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+const asBarLive = cut(asBtn, 'export default function AddStyleButton()', 'createPortal(\n')
+  .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
 is(/aria-label="Add a new style to IM \(Database\)"/.test(asBarLive), true,
-   'the button is named what was asked for, in the bar');
-is(/Add a new style<span className="home-add-tail"> to IM \(Database\)<\/span>/.test(asBarLive), true,
+   'the button is named what was asked for');
+is(/Add a new style<span className="band-add-tail"> to IM \(Database\)<\/span>/.test(asBarLive), true,
    'and says so, in two pieces');
 // The second piece goes when the bar cannot hold it: at 1440px the whole
 // label put the search on a second row, 95px of header where there were 53.
-is(/@media \(max-width: 1600px\) \{\n  \.home-bar \.home-add-tail \{ display: none; \}\n\}/
+is(/@media \(max-width: 1600px\) \{\n  \.home-bar \.band-add-tail \{ display: none; \}\n\}/
   .test(asCss), true, 'the tail is dropped under 1600px');
 // Tablet View's bar has no "PRODUCT DATA MANAGEMENT" on it and holds the
 // whole label from 1280 up. Said in that view's own block, because
 // nothing above it may read the attribute.
-is(/@media \(min-width: 1280px\) \{\n  :root\[data-view="tablet"\] \.home-bar \.home-add-tail \{ display: inline; \}\n\}/
+is(/@media \(min-width: 1280px\) \{\n  :root\[data-view="tablet"\] \.home-bar \.band-add-tail \{ display: inline; \}\n\}/
   .test(asCss.slice(asCss.indexOf('/* ================= Tablet View ================='))), true,
    'and Tablet View keeps it from 1280px up, in its own block');
-is(asBar.indexOf('<ViewSwitch />') < asBar.indexOf('className="btn-chip home-add"')
-   && asBar.indexOf('className="btn-chip home-add"') < asBar.indexOf('className="home-find"'), true,
+is(asBar.indexOf('<ViewSwitch />') < asBar.indexOf('<AddStyleButton />')
+   && asBar.indexOf('<AddStyleButton />') < asBar.indexOf('className="home-find"'), true,
    'in the stretch that was framed: after the view switch, before the search');
-is(/const mayAdd = canAddStyle\(readSession\(\)\);/.test(asHome), true, 'it asks the one question');
-is(/className="btn-chip home-add"\n\s*disabled=\{!mayAdd\}/.test(asBar), true,
+is(/useState\(\(\) => canAddStyle\(readSession\(\)\)\)/.test(asBtn), true, 'it asks the one question');
+is(/className="btn-chip band-add"\n\s*disabled=\{!mayAdd\}/.test(asBtn), true,
    'and is greyed, not hidden, for an account that may not');
-is(/title=\{mayAdd \? '[^']+'\n\s*: ADD_LOCKED\}/.test(asBar), true, 'with a sentence saying whose it is');
-is(/const ADD_LOCKED = 'Only the checker and superadmin accounts/.test(asHome), true,
+is(/title=\{mayAdd \? '[^']+'\n\s*: ADD_LOCKED\}/.test(asBtn), true, 'with a sentence saying whose it is');
+is(/const ADD_LOCKED = 'Only the checker and superadmin accounts/.test(asBtn), true,
    'which names the two accounts');
 // It went straight to /new for an hour. Now it asks first: new, or from
 // a past season (NewOrImport.jsx), and "New style" is what goes to /new.
@@ -11437,9 +11441,9 @@ is(/onClick=\{\(\) => navigate\('\/new'\)\}/.test(
    'a blank style is one press further on');
 is(/<Route path="\/new" element=\{<StyleEditor key="new" \/>\} \/>/
   .test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true, 'which is a page that exists');
-is(/\.home-bar \.home-add \{[^}]*white-space: nowrap;/.test(asCss), true,
+is(/\.home-bar \.band-add \{[^}]*white-space: nowrap;/.test(asCss), true,
    'the label stays on one line, so the bar stays one row');
-is(/\.home-bar \.home-add:disabled \{[^}]*cursor: not-allowed;/.test(asCss), true,
+is(/\.home-bar \.band-add:disabled \{[^}]*cursor: not-allowed;/.test(asCss), true,
    'and the greyed one looks like it cannot be pressed');
 
 // -- the page it opens --
@@ -11460,7 +11464,7 @@ const niDoor = fs.readFileSync('frontend/src/sections/NewOrImport.jsx', 'utf8');
 const niUi = fs.readFileSync('frontend/src/sections/ImportStyle.jsx', 'utf8');
 const niRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
 const niRoute = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
-const niHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const niBtn = fs.readFileSync('frontend/src/sections/AddStyleButton.jsx', 'utf8');
 const niMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 const niCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
 const { IMPORT_PARTS: jsParts, ALL_PARTS, togglePart } = await import('../src/importParts.js');
@@ -11474,9 +11478,10 @@ const niSpan = (text, from, to) => {
 };
 
 // -- the two doors --
-is(/onClick=\{\(\) => setAddOpen\(true\)\}/.test(niSpan(niHome, 'className="btn-chip home-add"', '</button>')), true,
+is(/onClick=\{press\}/.test(niSpan(niBtn, 'className="btn-chip band-add"', '</button>'))
+   && /const press = \(\) => \{\n\s*setOpen\(true\);/.test(niBtn), true,
    'the button opens the question instead of going straight to a blank style');
-is(/\{addOpen && \(\n\s*<NewOrImport season=\{season\}/.test(niHome), true, 'which is a dialog on the front door');
+is(/\{open && createPortal\(\n\s*<NewOrImport season=\{season\}/.test(niBtn), true, 'which is a dialog over the page');
 is(/<strong>New style<\/strong>/.test(niDoor) && /<strong>Import a style from past seasons<\/strong>/.test(niDoor), true,
    'two doors, named as they were asked for');
 is(/onClick=\{\(\) => navigate\('\/new'\)\}/.test(niDoor), true, 'New style goes to the style editor, blank');
@@ -11585,7 +11590,7 @@ is(/disabled=\{busy \|\| !name\.trim\(\) \|\| \(newInto && !into\.trim\(\)\)\}/.
    'and Import waits for it, rather than quietly importing into no collection');
 is(/get_or_create\(\n\s*cur, "collections", "name", collection,\n\s*scope=\{"season_id": season_id\},\n\s*\) if _clean\(collection\) else None/
   .test(niBody), true, 'the server makes it in that season if it is not there');
-is(/setCollectionsBySeason\(m\?\.collections_by_season \|\| \{\}\);/.test(niHome), true,
+is(/setCollectionsBySeason\(m\?\.collections_by_season \|\| \{\}\)/.test(niBtn), true,
    'from the season’s own collections');
 is(/\.import-dialog \{ max-height: calc\(100vh - 48px\); overflow-y: auto; \}/.test(niCss), true,
    'and the taller dialog scrolls inside itself rather than off the screen');
@@ -11865,6 +11870,54 @@ is(/wrap\.current\.scrollTop = at \* ROW_H;/.test(imsPage)
    'the sheet opens at the style, after the effect that puts it at the top');
 is(/if \(linked && linked !== readSeason\(\)\) writeSeason\(linked\);/.test(imsPage), true,
    'in the season the link names');
+
+// ---- the same button, on the IM Sheet ----
+// Asked for on 14 Dec 2026, with the sheet's bar on screen and nothing in
+// it after the tab: "in IM Sheet Header, let's add a button to add a new
+// style. the same way as the button in the homepage."
+console.log('\n-- the same button, on the IM Sheet --');
+const sbSheet = fs.readFileSync('frontend/src/pages/ImSheet.jsx', 'utf8');
+const sbHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const sbBtn = fs.readFileSync('frontend/src/sections/AddStyleButton.jsx', 'utf8');
+const sbCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const sbBar = cut(sbSheet, '<header className="band mx-bar">', '</header>');
+is(sbBar.indexOf('IM Sheet</span>') < sbBar.indexOf('<AddStyleButton />')
+   && sbBar.indexOf('<AddStyleButton />') < sbBar.indexOf('<SeasonTag />'), true,
+   'on the bar, between the tab and the season');
+// One component, so the two cannot come to say or allow different things.
+is([sbSheet, sbHome].map((f) => /import AddStyleButton from '\.\.\/sections\/AddStyleButton\.jsx';/.test(f)),
+   [true, true], 'and it is the front door’s own, not a copy');
+is([sbSheet, sbHome].some((f) => /<NewOrImport|ADD_LOCKED/.test(f)), false,
+   'neither page keeps a piece of it');
+is(/document\.body,\n\s*\)\}/.test(sbBtn), true,
+   'the dialog is on the page, not trapped in a bar that has its own layer');
+is(/\.mx-bar \.band-add, \.home-bar \.band-add \{/.test(sbCss)
+   && /\.mx-bar \.band-add:disabled, \.home-bar \.band-add:disabled \{/.test(sbCss), true,
+   'and it is drawn the same on both bars');
+
+// ---- a style's sizes, given to it ----
+// Asked for on 14 Dec 2026, with a style on the IM Sheet that had no sizes:
+// "I do want it auotmatically assign. and X/L only exist when the checkbox
+// is ticked".
+console.log('\n-- a style is given its sizes --');
+const azRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const { gradeOf: azGrade, PCS_STEP: azPcs, SIZE_ORDER: azOrder } = await import('../src/grading.js');
+const azPy = [...cut(azRepo, 'SIZE_GRADES = {', 'def _stored_sizes(')
+  .matchAll(/"(\w\/\w)": \((None|[\d.]+), (-?\d+)\)/g)];
+is(azPy.map((m) => m[1]), azOrder, 'the server knows the same four sizes as the browser');
+is(azPy.map((m) => [m[2] === 'None' ? 0.92 : Number(m[2]), Number(m[3])]),
+   azOrder.map((z) => [azGrade(z, 0.92), azPcs[z]]),
+   'and grades weight and pieces per box by the same numbers');
+const azSave = cut(azRepo, 'def write_style(', '# Everything that goes when a style does.');
+is(/if is_new or now_no_xl != was_no_xl or \(/.test(azSave), true,
+   'a new style is given them, and one whose X/L box was changed');
+is(/_assign_sizes\(cur, new_id\)/.test(cut(azRepo, 'def import_style(', 'def _append_to_matrix_order(')), true,
+   'an imported one too, whatever was ticked');
+is(/row\["no_xl"\] != was_no_xl:\n\s*_assign_sizes\(cur, style_id\)/.test(
+     cut(azRepo, 'def update_matrix_fields(', 'def set_matrix_order(')), true,
+   'and NO X/L on the Pricing Matrix is the same box');
+is(/if style\["no_xl"\]:\n\s*cur\.execute\("DELETE FROM style_sizes[\s\S]{0,140}?z\.code = 'X\/L'"/.test(azRepo), true,
+   'unticked takes X/L off, and only X/L');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

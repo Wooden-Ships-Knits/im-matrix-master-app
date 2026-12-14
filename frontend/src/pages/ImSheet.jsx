@@ -10,6 +10,7 @@ import { readSeason, useSeason, seasonName, writeSeason } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import BandRight from '../components/BandRight.jsx';
+import AddStyleButton from '../sections/AddStyleButton.jsx';
 import ColumnPicker from '../components/ColumnPicker.jsx';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import { csvOf, download } from '../csv.js';
@@ -670,6 +671,10 @@ export default function ImSheet() {
           <div className="mx-sheets">
             <span className="card-title tab on">IM Sheet</span>
           </div>
+          {/* The front door's own button, asked for here on 14 Dec 2026:
+              "let's add a button to add a new style. the same way as the
+              button in the homepage." */}
+          <AddStyleButton />
           <SeasonTag />
           <BandRight />
         </div>

@@ -3204,10 +3204,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 /* "Add a new style to IM (Database)", in the stretch between the view
    switch and the search (12 Dec 2026). One line, however narrow the bar:
    a label that wraps makes the bar two rows tall for one button. Greyed
-   for the accounts that may not press it, and the hover does not answer. */
-.home-bar .home-add { gap: 7px; white-space: nowrap; font-weight: 600; }
-.home-bar .home-add:disabled { opacity: 0.45; cursor: not-allowed; }
-.home-bar .home-add:disabled:hover { background: rgba(255, 255, 255, 0.11); }
+   for the accounts that may not press it, and the hover does not answer.
+   The IM Sheet's bar carries the same button since 14 Dec 2026. */
+.mx-bar .band-add, .home-bar .band-add { gap: 7px; white-space: nowrap; font-weight: 600; }
+.mx-bar .band-add:disabled, .home-bar .band-add:disabled { opacity: 0.45; cursor: not-allowed; }
+.mx-bar .band-add:disabled:hover, .home-bar .band-add:disabled:hover { background: rgba(255, 255, 255, 0.11); }
 /* " to IM (Database)", which goes when there is no room for it. Measured:
    with the whole label the bar wants about 1,560px in Windows View, and
    at 1536 and 1440 the search dropped to a second row (95px of bar for
@@ -3215,7 +3216,7 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    up; that is said in its own block at the foot of this file, with the
    rest of what that view changes. */
 @media (max-width: 1600px) {
-  .home-bar .home-add-tail { display: none; }
+  .home-bar .band-add-tail { display: none; }
 }
 
 /* ---- Which yarn, on the bar ----
@@ -7180,11 +7181,11 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .home-bar .band-row:first-child { padding-right: 256px; }
 /* "Add a new style to IM (Database)" in full from 1280 up: this bar has
    no "PRODUCT DATA MANAGEMENT" beside the mark, so the whole label fits
-   where Windows View has had to drop its second half (.home-add-tail).
+   where Windows View has had to drop its second half (.band-add-tail).
    Measured at 1280: one row, the search at 110px. Under that it is "Add
    a new style", as it is on a narrow desk. */
 @media (min-width: 1280px) {
-  :root[data-view="tablet"] .home-bar .home-add-tail { display: inline; }
+  :root[data-view="tablet"] .home-bar .band-add-tail { display: inline; }
 }
 /* The corner — undo, redo, and who is signed in — on the two bars this
    view redraws. Named, not `.band`: the Matrix's bar is 52px tall and
