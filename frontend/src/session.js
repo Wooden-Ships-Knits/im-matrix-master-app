@@ -81,6 +81,14 @@ export const MATRIX_WRITERS = ['operator', 'superadmin'];
 // board and the photographs on it. Everybody reads it — when a garment
 // goes out is what the rest of the work is timed against.
 export const PLAN_WRITERS = ['operator', 'superadmin'];
+// And ADDING a style from the front door, since 12 Dec 2026: the "Add a
+// new style to IM (Database)" button on the home bar. "only Checker and
+// superadmin can click that for now."
+//
+// Beside PANEL_WRITERS, not instead of it — the operator still makes a
+// style by adding a card on the Matrix. This list is who gets the button
+// and an open style card on the page it leads to.
+export const STYLE_ADDERS = ['checker', 'superadmin'];
 
 // And WHICH sections, since 10 Dec 2026: "Editor dont have to input
 // anything in Shipping, Costing, Pricing, Salesforce Sync, Pacakging. so
@@ -121,6 +129,8 @@ export const canEditPanel = (session) => PANEL_WRITERS.includes(session?.role);
 export const canEditMatrix = (session) => MATRIX_WRITERS.includes(session?.role);
 /** May keep the release plan. Everybody may read it. */
 export const canEditPlan = (session) => PLAN_WRITERS.includes(session?.role);
+/** May add a style from the front door. */
+export const canAddStyle = (session) => STYLE_ADDERS.includes(session?.role);
 
 /**
  * Yellow means it is YOUR turn.

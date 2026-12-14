@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Wordmark from '../components/Wordmark.jsx';
 import { api } from '../api.js';
 import { useSeason, writeSeason, readSeason, seasonName } from '../season.js';
+import { canAddStyle, readSession } from '../session.js';
 // The boards and the words that find them. Each card is a name and a
 // picture of the sheet, nothing else — the front door is a set of doors,
 // not a page to read — so what somebody types has to be matched against
@@ -14,7 +15,8 @@ import {
 import SheetThumb from '../components/SheetThumb.jsx';
 import BandRight from '../components/BandRight.jsx';
 import ViewSwitch from '../components/ViewSwitch.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload } from 'lucide-react';
+import NewOrImport from '../sections/NewOrImport.jsx';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload, Sheet } from 'lucide-react';
 
 // One picture each. They shared the magnifier on the reasoning that they
 // are all look-ups, which is true and useless: four identical icons in a
@@ -23,13 +25,14 @@ import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook,
 //
 // So: what each one is ABOUT. The release plan is a calendar of drops, the
 // margins are a percentage against a band, Spec & Pola is drawn with a
-// compass and a ruler. Browse keeps the magnifier, being the one that
-// really is a search.
+// compass and a ruler, the IM Sheet is a spreadsheet. Browse keeps the
+// magnifier, being the one that really is a search.
 const INDEX_ICON = {
   'Release Plan': CalendarDays,
   Margins: Percent,
   'Spec & Pola': DraftingCompass,
   'Salesforce Sync': CloudUpload,
+  'IM Sheet': Sheet,
 };
 const IndexIcon = ({ label }) => {
   const Icon = INDEX_ICON[label] || TextSearch;
@@ -90,9 +93,16 @@ const writeOrder = (value) => {
 // the work.
 const DEFAULT_SEASON_FROM_TOP = 2;
 
+// What the greyed "Add a new style" button says to an account that may
+// not press it. Whose it is, not only that it is not yours.
+const ADD_LOCKED = 'Only the checker and superadmin accounts add a new style'
+  + ' here, for now.';
+
 export default function Home() {
   const season = useSeason();
   const navigate = useNavigate();
+  // Read once: signing in or out remounts the whole app.
+  const mayAdd = canAddStyle(readSession());
   // What was typed into the search box. It narrows the cards rather than
   // searching the data — the boards are the things being chosen between,
   // and there are ten of them, not ten thousand.
@@ -172,6 +182,12 @@ export default function Home() {
   // null while the list is still coming. Distinguished from [] so the
   // picker can say which of the two it is.
   const [seasons, setSeasons] = useState(null);
+  // "Add a new style to IM (Database)": the two-door dialog (NewOrImport),
+  // and each season's collections for the door that imports — a copy has
+  // to be told which one it lands in. Kept from the meta this page already
+  // fetches for the season list.
+  const [addOpen, setAddOpen] = useState(false);
+  const [collectionsBySeason, setCollectionsBySeason] = useState({});
   const [failed, setFailed] = useState(false);
   // Adding a season. It used to live beside the Matrix's own picker; with
   // the season chosen here instead, this is the only place left that lists
@@ -186,6 +202,7 @@ export default function Home() {
       .then((m) => {
         const codes = (m?.seasons || []).map((s) => s.code);
         setSeasons(codes);
+        setCollectionsBySeason(m?.collections_by_season || {});
         // Open on a season rather than on a question. Nobody comes to
         // the front door to pick S25; they come to get into the season
         // the team is in, and until now that was two clicks every time.
@@ -317,11 +334,45 @@ export default function Home() {
               carried to every screen behind this one. */}
           <ViewSwitch />
 
+          {/* A new style, from the front door. Asked for on 12 Dec 2026,
+              with this stretch of the bar framed in red: "let's add
+              button 'Add a new style to IM (Database)' at the header in
+              homepage. only Checker and superadmin can click that for
+              now."
+
+              CLICK, so everybody signed in sees it and two accounts can
+              press it (session.js, STYLE_ADDERS). Greyed with a sentence
+              rather than hidden: a button that is there for the person at
+              the next desk and missing for you reads as a broken page,
+              and the sentence says whose it is. The server holds the same
+              line (auth.require_style_maker).
+
+              The label is in two pieces so the second can go when the
+              bar is too narrow for all of it (styles.css, .home-add-tail):
+              in full it pushed the search onto a row of its own at
+              1440px, and a second row of header is the thing this bar
+              was rebuilt to be rid of. The name read out is always the
+              whole one. */}
+          <button type="button" className="btn-chip home-add"
+            disabled={!mayAdd}
+            aria-label="Add a new style to IM (Database)"
+            title={mayAdd ? 'Open a blank style and add it to the database'
+              : ADD_LOCKED}
+            onClick={() => setAddOpen(true)}>
+            <CirclePlus size={16} strokeWidth={2.2} aria-hidden="true" />
+            <span>
+              Add a new style<span className="home-add-tail"> to IM (Database)</span>
+            </span>
+          </button>
+
           {/* Enter opens the board when only one is left, so a board can
               be reached by typing its name and nothing else. */}
           <form className="home-find" onSubmit={(e) => {
             e.preventDefault();
-            const only = [...matrices, ...colour, ...indexes];
+            // Every row on the page. This read `...colour` until 12 Dec
+            // 2026 — the name `design` had before 9 Dec — which is not
+            // defined, so Enter threw and opened nothing at all.
+            const only = [...matrices, ...design, ...planning, ...indexes];
             if (only.length !== 1) return;
             if (only[0].href) window.location.href = only[0].href;
             else navigate(hrefFor(only[0]));
@@ -339,6 +390,14 @@ export default function Home() {
           <BandRight viewSwitch={false} />
         </div>
       </header>
+
+      {/* New, or from a past season (12 Dec 2026). Only ever opened by the
+          button above, which only the accounts that may add can press. */}
+      {addOpen && (
+        <NewOrImport season={season}
+          collections={collectionsBySeason[season] || []}
+          onClose={() => setAddOpen(false)} />
+      )}
 
       {/* The two things the panel used to say when they happen, and
           nothing when they do not. */}

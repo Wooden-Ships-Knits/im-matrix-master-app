@@ -8,7 +8,7 @@ import {
 } from '../channel.js';
 import { readSeason } from '../season.js';
 import { readView, shortBelow, useView } from '../view.js';
-import { canConfirm, canEditPanel, canEditSection, canEditSections,
+import { canAddStyle, canConfirm, canEditPanel, canEditSection, canEditSections,
          canNameColorways,
          cellState, readSession } from '../session.js';
 import { sectionWants } from '../wants.js';
@@ -335,7 +335,17 @@ export default function StyleEditor() {
   // the editor's and the checker's. Every refusal that matters happens at
   // the API (auth.strip_panel and require_panel_writer) — this is so
   // nobody is handed a box that will throw their typing away.
-  const mayEditPanel = canEditPanel(session);
+  //
+  // Except on a style that does not exist yet, since 12 Dec 2026. The
+  // checking account adds one from the front door ("Add a new style to IM
+  // (Database)", session.js STYLE_ADDERS) and a style is added by naming
+  // it — so on /new its card is open to that account too. Once it is
+  // saved there is an id, and the card is the operator's again.
+  const mayEditPanel = canEditPanel(session) || (!id && canAddStyle(session));
+  // The photograph is not part of that. Its upload is a route of its own
+  // and still the panel's alone (uploads.py), so an adder who picked a
+  // picture would save the style and then be refused the photo.
+  const mayEditPhoto = canEditPanel(session);
   /* NONE of the SKU strip's three typed cells is the panel's, asked for
      on 9 Dec 2026. They sit on the style card but they are the book's own
      numbering rather than what the garment is:
@@ -1662,8 +1672,8 @@ export default function StyleEditor() {
                           garment or one of fourteen colours is an invitation
                           to overwrite the wrong one. */}
                       <button type="button" className="photo-btn"
-                        disabled={!mayEditPanel}
-                        title={mayEditPanel ? undefined : PANEL_LOCKED}
+                        disabled={!mayEditPhoto}
+                        title={mayEditPhoto ? undefined : PANEL_LOCKED}
                         onClick={() => fileRef.current?.click()}>
                         <Camera size={16} />
                         {/* Named by the colour on screen. The first colour is

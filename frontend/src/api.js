@@ -93,6 +93,11 @@ export const api = {
     request(`/api/costing/checks${season ? `?season=${encodeURIComponent(season)}` : ''}`),
   costingSeasons: () => request('/api/costing/seasons'),
 
+  // The IM Sheet: a season the way its IM MASTER workbook is laid out.
+  // Each style once, with its sizes and its colours beside it; the page
+  // multiplies them into the workbook's rows (imsheet.js).
+  imSheet: (code) => request(`/api/im-sheet/${encodeURIComponent(code)}`),
+
   // Spec & pola sheets (migration 0040): one per style, or loose ones
   // started from scratch. A sheet is saved whole, naming the version it
   // started from; a 409 means somebody else saved it in between.

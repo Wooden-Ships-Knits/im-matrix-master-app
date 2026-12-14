@@ -20,7 +20,7 @@ from . import photos
 from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import (checklist, colors, costing, matrix, meta, release_plan, reports, sales, spec,
+from .routers import (checklist, colors, costing, im_sheet, matrix, meta, release_plan, reports, sales, spec,
                       styles, uploads)
 from .settings import settings
 
@@ -83,6 +83,7 @@ app.include_router(uploads.router)
 app.include_router(release_plan.router)
 app.include_router(costing.router)
 app.include_router(spec.router)
+app.include_router(im_sheet.router)
 
 
 # Two ways in, and only two. Signing in cannot need a token, or there would
@@ -183,7 +184,15 @@ if photos.on_gcs():
         if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*(/[a-z0-9][a-z0-9._+-]*)*",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")
-        return RedirectResponse(photos.link(name), status_code=307)
+        # no-store, said out loud. The link in this redirect dies in an
+        # hour (photos.SIGNED_FOR), so a browser that keeps the REDIRECT
+        # any longer goes on following it to a 400 from Google and shows
+        # an empty frame. frontend/nginx.conf did exactly that to it —
+        # stamped it immutable for a year along with everything else under
+        # /uploads/ (12 Dec 2026). The photo itself is still cached: that
+        # is Google's answer to the signed link, not this one.
+        return RedirectResponse(photos.link(name), status_code=307,
+                                headers={"Cache-Control": "no-store"})
 else:
     app.mount("/uploads", StaticFiles(directory=settings.upload_dir),
               name="uploads")
@@ -192,9 +201,13 @@ else:
 @app.middleware("http")
 async def _photo_cache(request: Request, call_next):
     """Photos are immutable — every upload gets a fresh random name — so the
-    browser may keep them for ever. nginx adds this in production; adding it
-    here too makes the dev stack cache the same way, which matters when the
-    Matrix layout shows 300 photos per season."""
+    browser may keep them for ever, which matters when the Matrix layout
+    shows 300 photos per season.
+
+    Only a 200, which is a file off the uploads volume. A 307 to the bucket
+    is NOT immutable — its link expires — and says no-store for itself
+    above. This is the one place that header is set: nginx used to add its
+    own to everything under /uploads/, the redirects included."""
     response = await call_next(request)
     if request.url.path.startswith("/uploads/") and response.status_code == 200:
         response.headers["Cache-Control"] = "public, immutable, max-age=31536000"

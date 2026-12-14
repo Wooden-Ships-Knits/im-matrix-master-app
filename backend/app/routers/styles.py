@@ -180,19 +180,30 @@ def name_history(style_id: int):
 
 
 @router.post("/{style_id}/import", status_code=201)
-def import_style(style_id: int, payload: dict = Body(...)):
+def import_style(style_id: int, payload: dict = Body(...),
+                 who: dict = Depends(auth.require_style_maker)):
     """Copy this style into a season as the same garment.
 
     `style_id` is the SOURCE — the style being imported from — so the call
     reads "import from 1217 into S27". The copy shares the source's product,
     which is what makes the two show as the same garment in related.
+
+    `parts` is which of it to bring (repo.IMPORT_PARTS), since 12 Dec 2026:
+    the front door's import ticks them one by one. Left out, it is all of
+    them, which is what the Matrix's import sends.
+
+    An import MAKES a style, so it asks what making one asks. It had no
+    gate of its own until the same day — anybody signed in could post
+    here, the data entry account included, which is the account that is
+    refused a new style by name.
     """
     season = payload.get("season")
     if not season:
         raise HTTPException(status_code=400, detail="season is required")
     try:
         return repo.import_style(style_id, season,
-                                 payload.get("collection"), payload.get("name"))
+                                 payload.get("collection"), payload.get("name"),
+                                 payload.get("parts"))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -255,15 +266,22 @@ def unlink(style_id: int, who: dict = Depends(auth.require_panel_writer)):
 
 @router.post("", status_code=201)
 def create_style(payload: dict = Body(...),
-                 who: dict = Depends(auth.require_panel_writer)):
+                 who: dict = Depends(auth.require_style_maker)):
     # Making a style IS the panel: a new one is a name and a season and
-    # nothing else, and both of those are the operator's. An editor or a
-    # checker is refused outright rather than having the payload emptied,
+    # nothing else. Two accounts may: the operator, whose panel it is, and
+    # since 12 Dec 2026 the checking one, from "Add a new style to IM
+    # (Database)" on the front door (auth.STYLE_ADDERS). The data entry
+    # account is refused outright rather than having the payload emptied,
     # which would create a style with no name.
     #
-    # The sections still come out, because an operator does not fill those
-    # in either. The editor disables those boxes; this is the half that
-    # holds when the request did not come from the editor.
+    # The panel is NOT taken out here for anybody — there is no stored
+    # style for a dropped name to come back from. It is taken out of every
+    # save AFTER this one (update_style, strip_panel), so a checker names
+    # a style once, when adding it, and the operator keeps it from there.
+    #
+    # The sections still come out of an operator's, because an operator
+    # does not fill those in either. The editor disables those boxes; this
+    # is the half that holds when the request did not come from the editor.
     role = who["role"]
     payload = auth.strip_sections(payload, role)
     payload = auth.strip_checker_only(payload, role)

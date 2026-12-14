@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, Shirt, CornerDownLeft } from 'lucide-react';
 import { api } from '../api.js';
+import { ALL_PARTS, IMPORT_PARTS, togglePart } from '../importParts.js';
 
 /**
  * Import an existing style into this season, as the same garment.
@@ -16,13 +17,36 @@ import { api } from '../api.js';
  *
  * Shown as a dialog rather than inside the add card: the card is 160px wide
  * and this needs a search field and a list of results.
+ *
+ * TWO DOORS, since 12 Dec 2026. The Matrix opens it from a collection's add
+ * slot, as it always has: the collection is the slot's and everything comes
+ * across. The front door opens it from "Add a new style to IM (Database)"
+ * with `pickParts` — "we could choose what to import by clicking a check
+ * box. so dont necessarily bring all the information" — and with
+ * `collections`, the target season's, because there is no slot to say
+ * which one and the account adding from there cannot move a style
+ * afterwards.
  */
-export default function ImportStyle({ season, collection, onClose, onImported }) {
+export default function ImportStyle({
+  season, collection, collections = null, pickParts = false, onClose, onImported,
+}) {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState([]);
   const [searching, setSearching] = useState(false);
   const [chosen, setChosen] = useState(null);
   const [name, setName] = useState('');
+  // What to bring. Everything, until a box is unticked: an import that
+  // brought nothing by default would be a blank style with a link on it,
+  // and the person would have to find that out afterwards.
+  const [parts, setParts] = useState(ALL_PARTS);
+  // Which collection it lands in, when this door has no slot to say.
+  const [into, setInto] = useState('');
+  // A collection the season does not have yet, typed instead of picked.
+  // Asked for on 12 Dec 2026, with the list open on a new season's two
+  // collections: "put option to add a new collection." The server makes a
+  // collection the first time a style is put in one (repo.get_or_create),
+  // so there is nothing to make here — only a name to be let through.
+  const [newInto, setNewInto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -57,7 +81,11 @@ export default function ImportStyle({ season, collection, onClose, onImported })
     try {
       const made = await api.importStyle(chosen.id, {
         season,
-        collection: collection === 'No collection' ? '' : collection,
+        collection: collections ? into.trim()
+          : (collection === 'No collection' ? '' : collection),
+        // Only from the door that asks. Left out, the server brings all
+        // of it, which is what the Matrix's import has always meant.
+        ...(pickParts ? { parts } : {}),
         // Only sent when it was actually changed, so the server keeps the
         // source's name rather than being handed back what it already has.
         name: name.trim() && name.trim() !== chosen.name ? name.trim() : null,
@@ -75,7 +103,7 @@ export default function ImportStyle({ season, collection, onClose, onImported })
       <div className="dialog import-dialog" role="dialog" aria-modal="true"
         aria-label="Import an existing style"
         onKeyDown={(e) => { if (e.key === 'Escape' && !busy) onClose(); }}>
-        <h3>Import an existing style</h3>
+        <h3>{pickParts ? 'Import a style from past seasons' : 'Import an existing style'}</h3>
         <p className="import-sub">
           Into <strong>{season}</strong>
           {collection && collection !== 'No collection'
@@ -118,22 +146,101 @@ export default function ImportStyle({ season, collection, onClose, onImported })
               />
             </label>
 
-            {/* Said plainly, because the thing people get wrong about a copy
-                is assuming it copied more than it did. */}
-            <ul className="import-carries">
-              <li className="yes">
-                Colourways and their yarns, sizes and weights, measurements,
-                trims, minutes, and the attribute block
-              </li>
-              <li className="yes">
-                Linked to {chosen.season} as the same garment, keeping its
-                style number
-              </li>
-              <li className="no">
-                Not the checklist, notes, pen marks or prices — those are
-                this season&rsquo;s to decide
-              </li>
-            </ul>
+            {collections && (
+              <div className="import-rename">
+                <span>Collection in {season}</span>
+                {/* Beside the list, not an entry inside it — the same
+                    reasoning as the season picker on the home bar: an
+                    "add" row in a list reads as one more collection right
+                    up until somebody picks it by mistake. */}
+                <div className="import-into">
+                  {newInto ? (
+                    <input className="input" autoFocus value={into}
+                      placeholder="New collection name"
+                      aria-label={`New collection in ${season}`}
+                      onChange={(e) => setInto(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => {
+                        // Back to the list, not out of the dialog.
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setNewInto(false); setInto('');
+                        }
+                      }} />
+                  ) : (
+                    <select className="input" value={into}
+                      aria-label={`Collection for the imported style in ${season}`}
+                      onChange={(e) => setInto(e.target.value)}>
+                      <option value="">No collection</option>
+                      {collections.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  )}
+                  <button type="button" className="btn-chip ghost" disabled={busy}
+                    onClick={() => { setNewInto((was) => !was); setInto(''); }}>
+                    {newInto ? 'Choose existing' : '+ New collection'}
+                  </button>
+                </div>
+                {newInto && (
+                  <small className="import-into-note">
+                    {collections.some((c) => c.trim().toUpperCase() === into.trim())
+                      ? `${season} already has this collection — the style will join it.`
+                      : `Made in ${season} when the style is imported.`}
+                  </small>
+                )}
+              </div>
+            )}
+
+            {pickParts ? (
+              <>
+                {/* One box per part, each saying what is in it. The words
+                    are the editor's section names, so "Packaging" here is
+                    the Packaging the person will open in a minute. */}
+                <fieldset className="import-parts" disabled={busy}>
+                  <legend>
+                    <span>What to bring</span>
+                    <button type="button" className="import-parts-all"
+                      onClick={() => setParts(ALL_PARTS)}>All</button>
+                    <button type="button" className="import-parts-all"
+                      onClick={() => setParts([])}>None</button>
+                  </legend>
+                  {IMPORT_PARTS.map((p) => (
+                    <label key={p.key} className="import-part">
+                      <input type="checkbox" checked={parts.includes(p.key)}
+                        onChange={() => setParts((was) => togglePart(was, p.key))} />
+                      <span>
+                        <strong>{p.label}</strong>
+                        <small>{p.says}</small>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+                <ul className="import-carries">
+                  <li className="yes">
+                    Always linked to {chosen.season} as the same garment
+                  </li>
+                  <li className="no">
+                    Never the checklist, notes, pen marks or prices — those
+                    are this season&rsquo;s to decide
+                  </li>
+                </ul>
+              </>
+            ) : (
+              /* Said plainly, because the thing people get wrong about a
+                 copy is assuming it copied more than it did. */
+              <ul className="import-carries">
+                <li className="yes">
+                  Colourways and their yarns, sizes and weights, measurements,
+                  trims, minutes, and the attribute block
+                </li>
+                <li className="yes">
+                  Linked to {chosen.season} as the same garment, keeping its
+                  style number
+                </li>
+                <li className="no">
+                  Not the checklist, notes, pen marks or prices — those are
+                  this season&rsquo;s to decide
+                </li>
+              </ul>
+            )}
 
             {error && <p className="import-error" role="alert">{error}</p>}
 
@@ -143,7 +250,7 @@ export default function ImportStyle({ season, collection, onClose, onImported })
                 Cancel
               </button>
               <button type="submit" className="btn btn-save"
-                disabled={busy || !name.trim()}>
+                disabled={busy || !name.trim() || (newInto && !into.trim())}>
                 {busy ? 'Importing…' : 'Import into ' + season}
               </button>
             </div>

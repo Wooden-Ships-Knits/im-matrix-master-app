@@ -1,0 +1,518 @@
+/**
+ * The IM Sheet's rows and columns: a season laid out the way its IM MASTER
+ * workbook is.
+ *
+ * Asked for on 12 Dec 2026: "we will list it out like the template of IM
+ * MASTER each season with our proper data ... we will show it like the IM
+ * excel file where the breakdown each style is percolor and per size."
+ *
+ * Held here rather than in the page because this is the part that can be
+ * quietly wrong — which rows a style takes, in what order, and which table
+ * each column is read from — and none of it needs a browser to check
+ * (frontend/test/sheet.test.mjs).
+ *
+ * THE ROWS. The workbook is one row per SIZE x COLOURWAY. Read off S27's
+ * own sheet, style 795 has four sizes and two colours and takes eight rows:
+ * both colours of X/S, then both of S/M, then M/L, then X/L. Size on the
+ * outside, colour on the inside. `expandRows` multiplies them back out of
+ * what the server sends, which is each style once with its sizes and its
+ * colours beside it (backend/app/im_sheet.py).
+ *
+ * THE COLUMNS. In the workbook's order, under the workbook's own headings
+ * where it has one, so a figure can be found here where the eye already
+ * looks for it there. Each says which of the three things it belongs to:
+ *
+ *   style    written again on every row of the garment
+ *   size     changes with the size — the weights and every cost off them
+ *   colour   changes with the colour — the tag colour and its yarns
+ *
+ * Nothing is worked out here. A cell is a stored value or one of the
+ * costing views' figures, formatted.
+ */
+import { ESTIMATED, idr, num, pct, usd } from './costing.js';
+import { compare, passesFilters } from './attrs.js';
+
+/** One row per size x colour, sizes outermost, in the order they arrive. */
+export const expandRows = (styles) => {
+  const rows = [];
+  (styles || []).forEach((style) => {
+    // A style nobody has given a size, or a colour, still takes a row —
+    // with those cells blank, which is what the workbook does with a style
+    // that is half entered. Leaving it out would make the count a lie.
+    const sizes = style.sizes?.length ? style.sizes : [null];
+    const colours = style.colorways?.length ? style.colorways : [null];
+    sizes.forEach((size, si) => {
+      colours.forEach((cw, ci) => {
+        rows.push({ style, size, cw, key: `${style.id}:${si}:${ci}` });
+      });
+    });
+  });
+  return rows;
+};
+
+/**
+ * Where one garment ends and the next begins, and where one size of it
+ * does: the two rules the sheet draws across itself, and the shading that
+ * makes a garment's rows read as one block.
+ *
+ * Worked out from the rows being DRAWN, not carried on the row from
+ * `expandRows`: once a search has taken rows out, the first row of a style
+ * on screen is whichever of its rows is left, and a rule that only the
+ * original first row could draw would be missing from most of them.
+ */
+export const markRows = (rows) => {
+  let shade = true;
+  return rows.map((r, i) => {
+    const prev = rows[i - 1];
+    const newStyle = !prev || prev.style.id !== r.style.id;
+    if (newStyle) shade = !shade;
+    return { newStyle, newSize: newStyle || prev.size !== r.size, shade };
+  });
+};
+
+/* ---- what a cell says ------------------------------------------------ */
+// Blank, not a dash. A sheet of 150 columns with a dash in every empty
+// cell is a sheet of dashes; the workbook leaves them empty and so does
+// this.
+const blank = (v) => v === null || v === undefined || v === '';
+const text = (v) => (blank(v) ? '' : String(v));
+const f = (fmt, ...more) => (v) => (blank(v) ? '' : fmt(v, ...more));
+const fKg = (v) => (blank(v) ? '' : String(Number(Number(v).toFixed(4))));
+const fNum = f(num, 2);
+const fInt = f(num, 0);
+const fIdr = f(idr);
+const fUsd = f(usd, 2);
+const fUsd4 = f(usd, 4);
+const fPct = f(pct, 1);
+const fPct2 = f(pct, 2);
+// The workbook writes a yarn's share as a fraction (0.9793) and the
+// database as a percentage (97.9339). Said as a percentage, to two places,
+// which is what somebody reading a BOM expects to see.
+const fShare = (v) => (blank(v) ? '' : `${Number(Number(v).toFixed(2))}%`);
+const tick = (v) => (v === true ? 'X' : '');
+
+/** The yarn in one slot of a colour, or undefined. */
+const yarnAt = (cw, slot) => (cw?.yarns || []).find((y) => y.slot === slot);
+
+/**
+ * What the costing leaned on for this size, in a line.
+ *
+ * The figures in the cost columns are the costing view's, and the view
+ * fills a gap with an estimate where it has one and leaves a hole where it
+ * does not. A cost that looks typed and was guessed is the thing the
+ * workbook cannot tell you; this column is where the sheet does.
+ */
+export const costingNote = (size) => {
+  if (!size) return '';
+  const said = [];
+  const est = (size.estimated || []).map((k) => ESTIMATED[k] || k);
+  if (est.length) said.push(`estimated: ${est.join(', ')}`);
+  if ((size.missing || []).length) said.push(`missing: ${size.missing.join(', ')}`);
+  return said.join(' · ');
+};
+
+/* ---- the sections ---------------------------------------------------- */
+// The workbook's own left-to-right: what the row is, how it is knitted,
+// what each colour is made of, what it weighs, how long it takes, how it is
+// packed, what it costs, what it costs to land, and what it sells for.
+export const IM_GROUPS = [
+  ['code', 'Code'],
+  ['knit', 'Construction'],
+  ['yarn', 'Yarn, by colour'],
+  ['colour', 'Colour'],
+  ['weight', 'Weights'],
+  ['make', 'Knitting & operations'],
+  ['pack', 'Packing & box'],
+  ['cost', 'Costs'],
+  ['duty', 'Duty & freight'],
+  ['price', 'Prices & margins'],
+];
+
+// Widths in px. The table is laid out fixed (styles.css, .ims) so a column
+// is as wide when row 2,000 scrolls in as it was on row 1 — an auto layout
+// would resize under the reader every time a longer value arrived.
+//
+// Every heading carries a funnel since 12 Dec 2026 ("make the header
+// filterable"), which takes 23px of it. The narrow columns are that much
+// wider than a figure needs, so the heading still fits beside it.
+const W = { tiny: 84, num: 116, short: 124, text: 170, long: 250 };
+
+const col = (key, label, group, of, cell, { num: isNum = false, w } = {}) => ({
+  key, label, group, of, cell, num: isNum, w: w || (isNum ? W.num : W.text),
+});
+// Three readers, one per table. A row with no size or no colour answers
+// blank rather than throwing.
+const S = (pick) => (r) => pick(r.style);
+const Z = (pick) => (r) => (r.size ? pick(r.size, r.style) : '');
+const C = (pick) => (r) => (r.cw ? pick(r.cw, r.style) : '');
+
+/**
+ * The two columns that stay put while the rest scrolls: which garment and
+ * size the row is, and which colour. They are the workbook's DESCRIPTION
+ * and WS TAG COLOR, moved to the left edge the way the team freezes panes.
+ */
+export const FROZEN = [
+  // "ALEX STRIPED CREW COTTON - X/S": the name and the size in one cell,
+  // which is how the workbook writes it.
+  col('description', 'DESCRIPTION', 'code', 'style',
+    (r) => (r.size ? `${r.style.style_name} - ${r.size.size}` : r.style.style_name),
+    { w: 300 }),
+  col('colour', 'WS TAG COLOR', 'code', 'colour', C((c) => text(c.ws_tag_color)),
+    { w: 190 }),
+];
+
+/**
+ * Every column the season's sheet has, in the workbook's order.
+ *
+ * `data` is what the server sent: the season supplies three cells of the
+ * code, `max_slot` says how many yarn slots to draw, and `operations` which
+ * operations anybody typed minutes for.
+ */
+export const buildColumns = (data) => {
+  const season = data?.season || {};
+  const slots = Math.max(0, Number(data?.max_slot) || 0);
+  const ops = data?.operations || [];
+
+  const yarn = [];
+  for (let n = 1; n <= slots; n += 1) {
+    yarn.push(
+      col(`c${n}_pct`, `C${n}Y%`, 'yarn', 'colour',
+        C((c) => fShare(yarnAt(c, n)?.percent)), { num: true, w: W.tiny + 8 }),
+      col(`c${n}_ends`, `C${n} ENDS`, 'yarn', 'colour',
+        C((c) => fNum(yarnAt(c, n)?.ends)), { num: true, w: W.tiny + 8 }),
+      col(`c${n}_color`, `COLOR${n}`, 'yarn', 'colour',
+        C((c) => text(yarnAt(c, n)?.color)), { w: 210 }),
+    );
+  }
+
+  return [
+    // -- the code: K 58 C 3 W 795 -000 --
+    col('cat', 'CAT', 'code', 'style', () => text(season.cat_code), { w: W.tiny }),
+    col('season_no', 'SEASON', 'code', 'style', () => text(season.season_number), { w: W.tiny + 12 }),
+    col('content', 'CONTENT', 'code', 'style', S((s) => text(s.content)), { w: W.tiny + 20 }),
+    col('gauge', 'GAUGE', 'code', 'style', S((s) => text(s.gauge)), { w: W.tiny + 6 }),
+    col('letter', 'STYLE', 'code', 'style', () => text(season.style_letter), { w: W.tiny }),
+    col('number', '#', 'code', 'style', S((s) => text(s.style_number)), { num: true, w: W.tiny }),
+    col('whs_code', 'WHS', 'code', 'style', S((s) => text(s.whs_code)), { w: W.tiny + 6 }),
+    col('cc', 'CC', 'code', 'style', S((s) => text(s.cc_marker)), { w: W.short }),
+    col('collection', 'COLLECTION', 'code', 'style', S((s) => text(s.collection))),
+    // Which finishing this row is costed on. The workbook has one row per
+    // size and colour, so one finishing is the row (im_sheet.py).
+    col('finishing', 'FINAL FINISHING CATEGORY', 'code', 'size', Z((z) => text(z.variant)),
+      { w: W.short }),
+    col('sells', 'SOLD IN', 'code', 'style', S((s) => text(s.whs_channel)), { w: W.short }),
+    col('size', 'SIZE', 'code', 'size', Z((z) => text(z.size)), { w: W.tiny }),
+
+    // -- how it is knitted --
+    col('construction', 'CONSTRUCTION', 'knit', 'style', S((s) => text(s.construction))),
+    col('care', 'COMPOSITION & CARE LABEL', 'knit', 'style', S((s) => text(s.composition_care)),
+      { w: W.long }),
+    col('logo', 'LOGO LABEL', 'knit', 'style', S((s) => text(s.logo_label))),
+    col('details', 'DETAILS', 'knit', 'style', S((s) => text(s.details)), { w: W.long }),
+    col('ends', 'TTL ENDS', 'knit', 'style', S((s) => text(s.total_ends)), { w: W.short }),
+    col('gauge_full', 'GAUGE (MACHINE)', 'knit', 'style', S((s) => text(s.gauge_detail)), { w: W.short }),
+    col('tension', 'TENSION', 'knit', 'style', S((s) => text(s.tension))),
+    // A colour can carry its own sequence; where it does not, the style's.
+    col('sequence', 'COLOR SEQUENCE', 'knit', 'colour',
+      (r) => text(r.cw?.color_sequence || r.style.color_sequence), { w: W.long }),
+
+    // -- what each colour is made of --
+    ...yarn,
+
+    // -- the colour itself --
+    col('cw_whs', 'WHS (COLOUR)', 'colour', 'colour', C((c) => text(c.whs_channel)), { w: W.short }),
+    col('reps', 'REPS COLOR?', 'colour', 'colour', C((c) => tick(c.reps_color)), { w: W.short }),
+    col('restrict', 'SELL RESTRICTION', 'colour', 'colour', C((c) => text(c.sell_restriction))),
+
+    // -- what it weighs --
+    col('pre_wt', 'PRE COMPONENT WT (PC WT)', 'weight', 'size', Z((z) => fKg(z.pre_wt)),
+      { num: true, w: 136 }),
+    col('wt_low', 'LOW TOLERANCE', 'weight', 'size', Z((z) => fKg(z.wt_low_tolerance)), { num: true }),
+    col('wt_high', 'HIGH TOLERANCE', 'weight', 'size', Z((z) => fKg(z.wt_high_tolerance)), { num: true }),
+    col('dist_wt', 'DISTRIBUTION WT', 'weight', 'size', Z((z) => fKg(z.dist_wt)),
+      { num: true, w: 136 }),
+    col('pricing_wt', 'WT FOR PRICING INFO', 'weight', 'size', Z((z) => fKg(z.pricing_wt)), { num: true }),
+    col('fin_wt', 'FINISHED KGS / ITEM', 'weight', 'size', Z((z) => fKg(z.fin_wt)), { num: true }),
+
+    // -- how long it takes --
+    col('vendor', 'PRODUCTION VENDOR', 'make', 'style', () => text(season.default_production_vendor)),
+    col('min_prod', 'MINUTES PER PC — PROD LINE', 'make', 'style',
+      S((s) => fNum(s.knit_minutes_prod)), { num: true, w: 136 }),
+    col('min_dev', 'MINUTES PER PC — DEV', 'make', 'style',
+      S((s) => fNum(s.knit_minutes_dev)), { num: true, w: 136 }),
+    col('min_breakdown', 'MINUTES PER PC WITH BREAKDOWN', 'make', 'style',
+      S((s) => text(s.knit_minutes_breakdown)), { w: W.long }),
+    col('knit_min', 'KNITTING MINUTES (COSTED)', 'make', 'size', Z((z) => fNum(z.knit_min)),
+      { num: true, w: 136 }),
+    // One column per operation somebody typed minutes for. The workbook
+    // prices each operation; what is stored is the minutes, and the price
+    // of all of them together is the costing view's OPERATIONS, further on.
+    ...ops.map((o) => col(`op_${o.code}`, `${o.name} (MIN)`, 'make', 'style',
+      S((s) => fNum(s.ops?.[o.code])), { num: true, w: 128 })),
+    col('op_min', 'OPERATION MINUTES (COSTED)', 'make', 'size', Z((z) => fNum(z.op_min)),
+      { num: true, w: 136 }),
+    col('home_price', 'FINISHING BAWA PULANG', 'make', 'style',
+      S((s) => fIdr(s.finishing_home_price_idr)), { num: true, w: 136 }),
+    col('home_min', 'WAKTU FINISHING (MENIT)', 'make', 'style',
+      S((s) => fNum(s.finishing_home_minutes)), { num: true, w: 136 }),
+    col('embro_price', 'HARGA EMBROIDERY', 'make', 'style',
+      S((s) => fIdr(s.embroidery_price_idr)), { num: true, w: 136 }),
+    col('embro_min', 'WAKTU EMBRO (MENIT)', 'make', 'style',
+      S((s) => fNum(s.embroidery_minutes)), { num: true, w: 136 }),
+
+    // -- how it is packed --
+    col('hang_tag', 'HANG TAG INSTRUCTIONS', 'pack', 'style', S((s) => text(s.hang_tag)), { w: W.long }),
+    col('bagging', 'BAGGING METHOD', 'pack', 'style', S((s) => text(s.bagging_method))),
+    col('polybag', 'POLY BAG STICKER', 'pack', 'style', S((s) => text(s.polybag_sticker)), { w: W.long }),
+    col('packing', 'PACKING METHOD', 'pack', 'style', S((s) => text(s.packing_method))),
+    col('ship', 'SHIP VIA', 'pack', 'style', S((s) => text(s.ship_via))),
+    col('in_box', 'PACKING METHOD IN BOX', 'pack', 'style', S((s) => text(s.packing_in_box))),
+    col('special', 'SPECIAL CUSTOMER ORDER INSTRUCTIONS', 'pack', 'style',
+      S((s) => text(s.special_instructions)), { w: W.long }),
+    col('box_label', 'BOX LABELING', 'pack', 'style', S((s) => text(s.box_labeling)), { w: W.long }),
+    col('box_l', 'BOX LENGTH', 'pack', 'size', Z((z) => fNum(z.box_l)), { num: true }),
+    col('box_d', 'BOX DEPTH', 'pack', 'size', Z((z) => fNum(z.box_d)), { num: true }),
+    col('box_h', 'BOX HEIGHT', 'pack', 'size', Z((z) => fNum(z.box_h)), { num: true }),
+    col('pcs', 'PCS / BOX', 'pack', 'size', Z((z) => fInt(z.pcs_per_box)), { num: true }),
+    col('based_body', 'BASED BODY', 'pack', 'style', S((s) => text(s.based_body))),
+    col('box_wt', 'EMPTY BOX WT', 'pack', 'size', Z((z) => fKg(z.empty_box_wt)), { num: true }),
+    col('gross', 'GROSS KG / FULL BOX', 'pack', 'size', Z((z) => fNum(z.gross_kg)), { num: true }),
+    col('lbs', 'ACTUAL WT LBS / ITEM', 'pack', 'size', Z((z) => fKg(z.lbs_per_item)), { num: true }),
+    col('vol_box', 'VOLUMETRIC KG FULL BOX', 'pack', 'size', Z((z) => fNum(z.volumetric_kg_box)),
+      { num: true }),
+    col('vol_item', 'VOLUMETRIC KG / ITEM', 'pack', 'size', Z((z) => fKg(z.volumetric_kg_item)),
+      { num: true }),
+
+    // -- what it costs --
+    col('material', 'MATERIAL', 'cost', 'size', Z((z) => text(z.material_name))),
+    col('material_price', 'MATERIAL PRICE / KG (IDR)', 'cost', 'size',
+      Z((z) => fIdr(z.material_price_idr)), { num: true, w: 136 }),
+    col('vendor_price', 'VENDOR PRICE (IDR)', 'cost', 'size', Z((z) => fIdr(z.vendor_idr)),
+      { num: true, w: 136 }),
+    col('raw', 'RAW MATERIALS BY WT (IDR)', 'cost', 'size', Z((z) => fIdr(z.raw_idr)),
+      { num: true, w: 136 }),
+    col('knit_price', 'KNITTING PRICE (IDR)', 'cost', 'size', Z((z) => fIdr(z.knit_idr)),
+      { num: true, w: 136 }),
+    col('ops_price', 'OPERATIONS (IDR)', 'cost', 'size', Z((z) => fIdr(z.ops_idr)),
+      { num: true, w: 136 }),
+    col('total', 'TOTAL ALL COSTS', 'cost', 'size', Z((z) => fUsd(z.total_usd)), { num: true }),
+    col('admin_pct', 'ADMIN %', 'cost', 'size', Z((z) => fNum(z.admin_pct)), { num: true }),
+    col('admin', 'ADMIN. (IDR)', 'cost', 'size', Z((z) => fIdr(z.admin_idr)), { num: true }),
+    col('labels', 'LABELS & TAG COST (IDR)', 'cost', 'size', Z((z) => fIdr(z.labels_idr)),
+      { num: true, w: 136 }),
+    col('recv', 'RECEIVING COST IN BALI', 'cost', 'size', Z((z) => fUsd(z.recv_usd)),
+      { num: true, w: 136 }),
+    col('recv_sell', 'RECEIVING COST — SELLING PRICE', 'cost', 'size',
+      Z((z) => fUsd(z.recvsell_usd)), { num: true, w: 146 }),
+    col('extra', 'EXTRA CHARGES - BOXES', 'cost', 'size', Z((z) => fUsd4(z.extra_usd)),
+      { num: true, w: 136 }),
+    col('pack_fee', 'PACKAGING FEE', 'cost', 'size', Z((z) => fUsd4(z.pack_usd)), { num: true }),
+    col('cost_note', 'COSTED FROM', 'cost', 'size', Z((z) => costingNote(z)), { w: W.long }),
+
+    // -- what it costs to land --
+    col('duty_cat', 'DUTY CATEG', 'duty', 'size',
+      (r) => text(r.size?.duty_category || r.style.duty_category), { w: W.short }),
+    col('tariff', 'TARIFF CATEGORY', 'duty', 'style', S((s) => text(s.hs_code)), { w: 130 }),
+    col('declared', 'DECLARED VALUE', 'duty', 'size', Z((z) => fUsd(z.declared_usd)), { num: true }),
+    col('duty_rate', 'DUTY RATE', 'duty', 'size', Z((z) => fPct2(z.duty_rate)), { num: true }),
+    col('duty_tax', 'DUTY TAX', 'duty', 'size', Z((z) => fUsd(z.duty_tax)), { num: true }),
+    col('duty_usa', 'DUTY TO USA (WHS 000)', 'duty', 'size', Z((z) => fUsd(z.duty_usd)),
+      { num: true, w: 128 }),
+    col('customs', 'CUSTOMS', 'duty', 'size', Z((z) => fUsd(z.customs_usd)), { num: true }),
+    col('dhl', 'DHL AIR FRT / ITEM', 'duty', 'size', Z((z) => fUsd(z.dhl_air_usd)), { num: true }),
+    col('dhl_vol', 'DHL VOLUMETRIC AIR FRT / ITEM', 'duty', 'size', Z((z) => fUsd(z.frt_usd)),
+      { num: true, w: 146 }),
+    col('sea_c', 'SEA-C FRT / ITEM', 'duty', 'size', Z((z) => fUsd4(z.sea_c_usd)), { num: true }),
+    col('sea_p', 'SEA-P FRT / ITEM', 'duty', 'size', Z((z) => fUsd4(z.sea_p_usd)), { num: true }),
+    col('outgoing', 'OUTGOING FREIGHT', 'duty', 'size', Z((z) => fUsd(z.outf_usd)), { num: true }),
+    col('landed', 'DHL LANDED VOLUMETRIC AIR COST', 'duty', 'size', Z((z) => fUsd(z.landed_usd)),
+      { num: true, w: 146 }),
+    col('landed_sy1', 'LANDED — SY ONLY, 1 PC', 'duty', 'size', Z((z) => fUsd(z.sy1_usd)),
+      { num: true, w: 136 }),
+    col('landed_sy2', 'LANDED — SY ONLY, 2 PCS', 'duty', 'size', Z((z) => fUsd(z.sy2_usd)),
+      { num: true, w: 136 }),
+
+    // -- what it sells for --
+    col('whls', 'WHLS LINE PRICE', 'price', 'size',
+      (r) => fUsd(r.size?.whls ?? r.style.whls_line_price_usd), { num: true }),
+    col('whls_reps', 'WHLS AFTER REPS COMMISSION', 'price', 'size',
+      Z((z) => fUsd(z.whls_after_commission)), { num: true, w: 146 }),
+    col('whls_margin', 'WHLS MARGIN', 'price', 'size', Z((z) => fPct(z.margin_whls)), { num: true }),
+    col('retail', 'FINAL RETAIL PRICE', 'price', 'size',
+      (r) => fUsd(r.size?.retail ?? r.style.whls_retail_price_usd), { num: true }),
+    col('markup', 'FINAL MARK UP', 'price', 'size', Z((z) => fNum(z.final_mark_up)), { num: true }),
+    col('retail_margin', 'RETAIL MARGIN (SY, 1 PC)', 'price', 'size',
+      Z((z) => fPct(z.margin_retail_1pc)), { num: true, w: 136 }),
+    col('sy_retail', 'SY RETAIL PRICE', 'price', 'style', S((s) => fUsd(s.sy_retail_price_usd)),
+      { num: true }),
+    col('sale', 'SALE PRICE', 'price', 'style', S((s) => fUsd(s.final_sale_price_usd)), { num: true }),
+    col('sample', 'FINAL SAMPLE PRICE', 'price', 'style', S((s) => fUsd(s.final_sample_price_usd)),
+      { num: true }),
+    col('repeat_note', 'SIMILAR & REPEAT PRICE', 'price', 'style',
+      S((s) => text(s.similar_repeat_price_note)), { w: W.long }),
+    col('pack_volume', 'PACKING VOLUME', 'price', 'size', Z((z) => fNum(z.packing_volume)),
+      { num: true }),
+  ];
+};
+
+/** The keys of the columns no row has anything in. */
+export const bareColumns = (columns, rows) => {
+  const bare = new Set(columns.map((c) => c.key));
+  for (const r of rows) {
+    if (bare.size === 0) break;
+    for (const c of columns) {
+      if (bare.has(c.key) && c.cell(r) !== '') bare.delete(c.key);
+    }
+  }
+  return bare;
+};
+
+/**
+ * What a cell says, by row and column key — worked out once and kept.
+ *
+ * The headings' funnels (ColumnFilter) filter on what is DRAWN, as Browse's
+ * sheet does: "$63.00", not 63. That means asking every row what every
+ * filtered column says, and again for each column's list of values, and a
+ * rupiah figure is not free to format. So an answer is remembered against
+ * its row, and the rows are the same objects until the season is loaded
+ * again — at which point the WeakMap lets go of them by itself.
+ */
+export const reader = (columns) => {
+  const by = new Map(columns.map((c) => [c.key, c]));
+  const said = new WeakMap();
+  return (row, key) => {
+    let mine = said.get(row);
+    if (!mine) { mine = new Map(); said.set(row, mine); }
+    let text = mine.get(key);
+    if (text === undefined) {
+      const c = by.get(key);
+      text = c ? c.cell(row) : '';
+      mine.set(key, text);
+    }
+    return text;
+  };
+};
+
+// The figure in a cell of figures: "$1,204.50" is 1204.5, "−$5.00" is -5,
+// "28.75%" is 28.75. null where there is none to read.
+const figure = (text) => {
+  const digits = String(text).replace(/−/g, '-').replace(/[^0-9.-]/g, '');
+  if (digits === '' || digits === '-') return null;
+  const n = Number(digits);
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * How a column's values are put in order, for its sort and for the list
+ * its funnel offers.
+ *
+ * A column of figures by the FIGURE. The shared `compare` reads digits
+ * inside text, which is right for "3B + 12GG" and wrong for rupiah: it
+ * reads "1,000" as a 1 and puts it before "999". Blanks go last either
+ * way round, which is `compare`'s rule and kept.
+ */
+export const orderOf = (column) => (a, b, dir = 'asc') => {
+  if (a === b) return 0;
+  if (a === '') return 1;
+  if (b === '') return -1;
+  if (column?.num) {
+    const x = figure(a);
+    const y = figure(b);
+    if (x !== null && y !== null && x !== y) return dir === 'desc' ? y - x : x - y;
+  }
+  return compare(a, b, dir);
+};
+
+/**
+ * The rows in the order one column puts them, or as they came.
+ *
+ * `sort` is { key, dir } or null. Null is the workbook's own order, which
+ * is what the sheet opens in. The sort is stable, so rows that say the
+ * same thing stay in that order among themselves.
+ */
+export const sortRows = (rows, sort, columns, textOf) => {
+  const column = sort && columns.find((c) => c.key === sort.key);
+  if (!column) return rows;
+  const cmp = orderOf(column);
+  return [...rows].sort((x, y) => cmp(textOf(x, column.key), textOf(y, column.key), sort.dir));
+};
+
+/**
+ * What each column's funnel has to offer, { [key]: values }.
+ *
+ * Counted over the rows the OTHER columns allow, the way a spreadsheet
+ * does — attrs.js's valuesFor, with this sheet's ordering — plus whatever
+ * the column already keeps, or a value could be ticked off and then be
+ * impossible to tick back on.
+ */
+export const optionsFor = (rows, columns, picks, textOf) => {
+  const out = {};
+  for (const c of columns) {
+    const seen = new Set(Array.isArray(picks[c.key]) ? picks[c.key] : []);
+    for (const r of rows) {
+      if (passesFilters(r, picks, c.key, textOf)) seen.add(textOf(r, c.key));
+    }
+    const cmp = orderOf(c);
+    out[c.key] = [...seen].sort((a, b) => cmp(a, b));
+  }
+  return out;
+};
+
+/**
+ * The rows that answer to what was typed, to the size picked, and to what
+ * the headings' funnels keep.
+ *
+ * The search is matched against the name, the colour and the style number
+ * together, and every word has to match something — "ali mint" is the MINT
+ * rows of ALI.
+ *
+ * `picks` is { [column key]: the cell texts kept }, attrs.js's shape and
+ * rule: a key that is absent is a column with no filter. `textOf` is how a
+ * cell is read (`reader`), and is needed only when there are picks.
+ */
+export const filterRows = (rows, { find = '', size = '', picks = null, textOf = null } = {}) => {
+  const words = String(find || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const held = Boolean(picks && textOf && Object.keys(picks).length > 0);
+  if (words.length === 0 && !size && !held) return rows;
+  return rows.filter((r) => {
+    if (size && r.size?.size !== size) return false;
+    if (held && !passesFilters(r, picks, null, textOf)) return false;
+    if (words.length === 0) return true;
+    const hay = [r.style.style_name, r.cw?.ws_tag_color, r.style.style_number,
+      r.style.collection].filter((v) => v != null).join(' ').toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+};
+
+/**
+ * The sizes the season has, in the order the size table lists them.
+ *
+ * Read off the rows rather than hard-coded: X/S, S/M, M/L and X/L are the
+ * four today and a fifth would be a row in `sizes`, not a change here.
+ */
+export const sizesOf = (styles) => {
+  const at = new Map();
+  (styles || []).forEach((s) => (s.sizes || []).forEach((z) => {
+    if (!at.has(z.size)) at.set(z.size, z.sort_order ?? 99);
+  }));
+  return [...at.entries()].sort((a, b) => a[1] - b[1]).map(([code]) => code);
+};
+
+/**
+ * Which slice of a long list a window is showing.
+ *
+ * The sheet is thousands of rows of one height, so only the ones on screen
+ * are drawn and the rest are two blank blocks above and below (ImSheet.jsx).
+ * `over` rows either side are drawn as well, so a fast scroll does not
+ * outrun the page and show white.
+ */
+export const windowOf = (count, rowH, scrollTop, viewH, over = 12) => {
+  // Never further down than the list goes. A search can take 2,700 rows
+  // away while the pane is still scrolled to where row 1,900 was; without
+  // this the window would sit past the end, draw no rows at all, and hold
+  // the pane down there with a blank block as tall as the rows it skipped.
+  const top = Math.max(0, Math.min(scrollTop, count * rowH - viewH));
+  const first = Math.max(0, Math.floor(top / rowH) - over);
+  const last = Math.min(count, Math.ceil((top + viewH) / rowH) + over);
+  return { first, last, above: first * rowH, below: (count - last) * rowH };
+};

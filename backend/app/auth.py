@@ -13,6 +13,9 @@ since 12 Dec 2026 a fifth account that is all of them at once:
             the person entering the figures.
   checker   everything editor may do, and confirming what was entered. A
             confirmed field goes grey and stops asking to be looked at.
+            And, since 12 Dec 2026, ADDING a style from the front door
+            (STYLE_ADDERS) — the one thing about the style itself that is
+            not the operator's alone.
   guest     reads, and nothing else. No password.
   superadmin  everything the other three may do, in one account. Asked for
             on 12 Dec 2026: "super admin that has access to all. so it's
@@ -104,6 +107,19 @@ MATRIX_WRITERS = (OPERATOR, SUPERADMIN)
 # that happen to belong to one account today, and three lines to change
 # rather than one that moves all of them.
 PLAN_WRITERS = (OPERATOR, SUPERADMIN)
+# May ADD A STYLE to the database from the front door — the "Add a new
+# style to IM (Database)" button on the home bar. Asked for on 12 Dec 2026:
+# "only Checker and superadmin can click that for now."
+#
+# BESIDE the panel's list, not instead of it. The operator still makes a
+# style by adding a card on the Matrix, and that is the same route; so
+# making one is refused only to an account in NEITHER list
+# (require_style_maker). Everything else about the style itself — renaming
+# it, moving its season, its photograph, deleting it — stays the panel's.
+#
+# Its own list because of "for now": who may add from the front door is
+# one line to change, and it moves nothing else when it does.
+STYLE_ADDERS = (CHECKER, SUPERADMIN)
 # Not a role a person can have: a standing token issued to another system,
 # which may read and may not write. There is no password behind it and no
 # expiry on it, so it is kept in the environment rather than signed — see
@@ -270,10 +286,14 @@ def require_panel_writer(
         authorization: str | None = Header(default=None)) -> dict:
     """For the things that ARE the style, rather than figures about it.
 
-    Making one, deleting one, its photograph and the seasons it is linked
-    to. A save is not here: a save carries both halves, and the panel half
-    is dropped from it by `strip_panel` so an editor's section work still
-    lands. These four have no section half to let through.
+    Deleting one, its photograph and the seasons it is linked to. A save
+    is not here: a save carries both halves, and the panel half is dropped
+    from it by `strip_panel` so an editor's section work still lands.
+    These have no section half to let through.
+
+    MAKING one was here until 12 Dec 2026 and has a gate of its own now
+    (require_style_maker), because a second account may do that and none
+    of the rest.
 
     The message says which account does it rather than only saying no.
     """
@@ -283,6 +303,26 @@ def require_panel_writer(
             403, "The style itself — its name, season, warehouse, photo and"
                  " whether it exists — is the operator account's. Yours fills"
                  " in the sections.")
+    return who
+
+
+def require_style_maker(
+        authorization: str | None = Header(default=None)) -> dict:
+    """For making a style, which two jobs do from two places.
+
+    The operator adds a card on the Matrix (PANEL_WRITERS); the checking
+    account adds one from the front door (STYLE_ADDERS, 12 Dec 2026). Both
+    arrive at the same route, so the route asks whether the account is in
+    EITHER list. The data entry account is in neither and is refused
+    outright, as before — emptying its payload instead would make a style
+    with no name.
+    """
+    who = _who(authorization)
+    if who["role"] not in PANEL_WRITERS and who["role"] not in STYLE_ADDERS:
+        raise HTTPException(
+            403, "A new style is added by the checking account from the"
+                 " front door, or by the operator account on the Matrix."
+                 " Yours fills in the sections.")
     return who
 
 

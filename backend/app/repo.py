@@ -950,6 +950,103 @@ _IMPORT_SKIP = {
 }
 
 
+# WHAT TO BRING, since 12 Dec 2026. Asked for with the front door's "Import a
+# style from past seasons": "we could choose what to import by clicking a
+# check box. so dont necessarily bring all the information."
+#
+# An import was all or nothing: every table and every column not in the
+# skip list above. Now it is these ten parts, each a tick box, and an
+# import with none named is still all of them — which is what the Matrix's
+# own import sends, so that one does exactly what it always did.
+#
+# Named for the editor's sections where a part IS a section, because those
+# are the words the person ticking the boxes already uses.
+IMPORT_PARTS = (
+    "card",        # the rest of the styles row: warehouse, SY name, code
+    "photo",       # styles.photo_url
+    "colorways",   # style_colorways
+    "bom",         # colorway_yarns and style_trims. Needs the colourways.
+    "index",       # style_measurements and the Index Matrix attributes
+    "yarn",        # the Yarn section's own columns
+    "operations",  # style_operations and the minutes
+    "packaging",
+    "shipping",
+    "costing",     # style_sizes — the sizes and their weights — and costing
+)
+
+# Which part a styles column belongs to. A column in NONE of these is the
+# card's: the same deny-list bargain as _IMPORT_SKIP, one level down. A
+# spec column added to styles tomorrow is copied with the card without
+# anyone editing this, and a wrong copy is visible where a missing one is
+# not.
+_IMPORT_PART_COLUMNS = {
+    "photo": {"photo_url"},
+    "index": {
+        "gauge_detail", "construction", "matrix_construction", "ply",
+        "yarn_type", "print_placement", "based_body", "bottom_type",
+        "bottom_rib", "similar_style_past", "distressed", "sleeve_category",
+        "sleeve_length", "length_category",
+    },
+    "yarn": {
+        "color_sequence", "composition_care", "care_label_base", "details",
+        "knit_minutes_dev", "logo_label", "material_id", "tension",
+        "total_ends",
+    },
+    "operations": {
+        "knit_minutes_prod", "knit_minutes_breakdown", "knit_minutes_basis",
+        "finishing_home_minutes", "finishing_location",
+        "final_finishing_category", "embroidery_minutes",
+        "embroidery_price_idr",
+    },
+    "packaging": {
+        "bagging_method", "polybag_sticker", "packing_method",
+        "packing_in_box", "box_labeling", "box_length_cm", "box_depth_cm",
+        "box_height_cm", "box_type_id", "pcs_per_box",
+    },
+    "shipping": {
+        "ship_via", "hang_tag", "special_instructions", "hs_code",
+        "duty_category", "declared_value_usd",
+    },
+    "costing": {
+        "admin_pct", "finishing_home_price_idr", "xs_weight_factor",
+        "distribution_wt_add_kg", "vendor_extra_idr", "raw_extra_idr",
+    },
+}
+
+
+def _import_part_of(column: str) -> str:
+    """The part a styles column is copied with. The card's, unless named."""
+    for part, columns in _IMPORT_PART_COLUMNS.items():
+        if column in columns:
+            return part
+    return "card"
+
+
+def _import_parts(parts) -> frozenset:
+    """The parts an import was asked for, checked. None is all of them.
+
+    An unknown name is refused rather than dropped: a tick box whose key
+    was misspelt would otherwise import nothing for it and say it had.
+    """
+    if parts is None:
+        return frozenset(IMPORT_PARTS)
+    if (not isinstance(parts, (list, tuple, set, frozenset))
+            or not all(isinstance(p, str) for p in parts)):
+        raise ValueError("parts is a list of names")
+    want = frozenset(parts)
+    unknown = sorted(want - set(IMPORT_PARTS))
+    if unknown:
+        raise ValueError(
+            f"{', '.join(unknown)} is not a part of a style that can be"
+            f" imported. The parts are {', '.join(IMPORT_PARTS)}.")
+    # A yarn line hangs off a colourway's row. There is nowhere to put one
+    # on a style that was not given the colours.
+    if "bom" in want and "colorways" not in want:
+        raise ValueError("The BOM cannot be imported without the colourways"
+                         " its yarns belong to")
+    return want
+
+
 def _import_columns(cur) -> list[str]:
     """The style columns an import copies, read from the table itself.
 
@@ -966,7 +1063,7 @@ def _import_columns(cur) -> list[str]:
 
 
 def import_style(source_id: int, season: str, collection: str | None = None,
-                 name: str | None = None) -> dict:
+                 name: str | None = None, parts=None) -> dict:
     """Copy an existing style into a season as the same garment.
 
     The repeat workflow. Most of next season's sheet is last season's sheet,
@@ -986,8 +1083,15 @@ def import_style(source_id: int, season: str, collection: str | None = None,
     product_identifiers between products but not product_colorways, and so
     would orphan the colour identities the sales matcher reads.
 
+    `parts` says how much of that comes across (IMPORT_PARTS), since 12 Dec
+    2026. None is all of it. Whatever is left out is simply not there on
+    the copy: its columns take the table's defaults and its rows are not
+    made. The name, the season and the shared product are not parts — they
+    are what an import IS — so even an import of nothing is linked.
+
     Returns the new style: {id, name, season, collection, style_number}.
     """
+    want = _import_parts(parts)
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT * FROM styles WHERE id = %s", (source_id,))
@@ -1014,7 +1118,8 @@ def import_style(source_id: int, season: str, collection: str | None = None,
             new_name = _clean(name) or src["style_name"]
             new_name = new_name.upper()
 
-            cols = _import_columns(cur)
+            cols = [c for c in _import_columns(cur)
+                    if _import_part_of(c) in want]
             values = {c: src[c] for c in cols}
             values["style_name"] = new_name
             values["season_id"] = season_id
@@ -1054,12 +1159,15 @@ def import_style(source_id: int, season: str, collection: str | None = None,
             # them, and this map is read by id — so a reordered RETURNING
             # would hang each colour's yarns off the wrong colour. Silently:
             # every row still exists and every count still matches.
+            #
+            # Not asked for, not read: `remap` stays empty and everything
+            # below that hangs off a colour finds nothing to hang off.
             cur.execute("""
                 SELECT id, product_colorway_id, ws_tag_color, whs_channel,
                        reps_color, color_sequence, sell_restriction, sort_order, zone
-                  FROM style_colorways WHERE style_id = %s
+                  FROM style_colorways WHERE style_id = %s AND %s
                  ORDER BY sort_order, id
-            """, (source_id,))
+            """, (source_id, "colorways" in want))
             remap = {}
             for cw in cur.fetchall():
                 cur.execute("""
@@ -1074,44 +1182,54 @@ def import_style(source_id: int, season: str, collection: str | None = None,
                 remap[cw["id"]] = cur.fetchone()["id"]
 
             # The bill of materials: which yarn, in which slot, at what
-            # percentage and how many ends.
-            for old, new in remap.items():
+            # percentage and how many ends. And the trims, which are the
+            # other half of what the garment is made of.
+            if "bom" in want:
+                for old, new in remap.items():
+                    cur.execute("""
+                        INSERT INTO colorway_yarns
+                            (colorway_id, slot, yarn_color_id, percent, ends, component)
+                        SELECT %s, slot, yarn_color_id, percent, ends, component
+                          FROM colorway_yarns WHERE colorway_id = %s
+                    """, (new, old))
                 cur.execute("""
-                    INSERT INTO colorway_yarns
-                        (colorway_id, slot, yarn_color_id, percent, ends, component)
-                    SELECT %s, slot, yarn_color_id, percent, ends, component
-                      FROM colorway_yarns WHERE colorway_id = %s
-                """, (new, old))
+                    INSERT INTO style_trims (style_id, material_id, qty_per_piece)
+                    SELECT %s, material_id, qty_per_piece
+                      FROM style_trims WHERE style_id = %s
+                """, (new_id, source_id))
 
-            cur.execute("""
-                INSERT INTO style_sizes
-                    (style_id, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
-                     distribution_wt_kg, pricing_wt_kg)
-                SELECT %s, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
-                       distribution_wt_kg, pricing_wt_kg
-                  FROM style_sizes WHERE style_id = %s
-            """, (new_id, source_id))
+            # The sizes the garment comes in, and what each one weighs.
+            if "costing" in want:
+                cur.execute("""
+                    INSERT INTO style_sizes
+                        (style_id, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
+                         distribution_wt_kg, pricing_wt_kg)
+                    SELECT %s, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
+                           distribution_wt_kg, pricing_wt_kg
+                      FROM style_sizes WHERE style_id = %s
+                """, (new_id, source_id))
 
-            cur.execute("""
-                INSERT INTO style_measurements (style_id, size_id, point, value_cm)
-                SELECT %s, size_id, point, value_cm
-                  FROM style_measurements WHERE style_id = %s
-            """, (new_id, source_id))
-
-            cur.execute("""
-                INSERT INTO style_trims (style_id, material_id, qty_per_piece)
-                SELECT %s, material_id, qty_per_piece
-                  FROM style_trims WHERE style_id = %s
-            """, (new_id, source_id))
+            if "index" in want:
+                cur.execute("""
+                    INSERT INTO style_measurements (style_id, size_id, point, value_cm)
+                    SELECT %s, size_id, point, value_cm
+                      FROM style_measurements WHERE style_id = %s
+                """, (new_id, source_id))
 
             # Operations carry their colourway where they have one, remapped
             # to the copy's own row. A NULL stays NULL: that is an operation
             # on the style rather than on one colour.
+            #
+            # One that belongs to a colour which did not come across is left
+            # behind with it. Kept as an operation on the whole style it
+            # would be minutes charged to every colour for work done on one.
             cur.execute("""
                 SELECT operation_id, colorway_id, minutes, price_idr
-                  FROM style_operations WHERE style_id = %s
-            """, (source_id,))
+                  FROM style_operations WHERE style_id = %s AND %s
+            """, (source_id, "operations" in want))
             for op in cur.fetchall():
+                if op["colorway_id"] and op["colorway_id"] not in remap:
+                    continue
                 cur.execute(
                     "INSERT INTO style_operations"
                     " (style_id, operation_id, colorway_id, minutes, price_idr)"

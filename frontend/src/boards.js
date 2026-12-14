@@ -58,6 +58,11 @@ export const INDEXES = [
   // list is the part worth arguing about, and it can be argued about now.
   { page: '/salesforce', label: 'Salesforce Sync',
     find: 'salesforce sync shop store upload send push ecommerce variants sf' },
+  // The season laid out the way its IM MASTER workbook is: one row per
+  // size and colour of a style, under the workbook's own headings. Read
+  // only — it is the workbook to look things up in, filled from the app.
+  { page: '/im-sheet', label: 'IM Sheet',
+    find: 'im master excel workbook spreadsheet rows sku breakdown per-size weights' },
 ];
 
 /**

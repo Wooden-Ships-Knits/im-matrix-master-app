@@ -1265,6 +1265,9 @@ const PAGE_ROUTE = {
   // Salesforce Sync (9 Dec): which styles go to the shop. The screen
   // before the connection — see the page itself.
   'SalesforceSync.jsx': '/salesforce',
+  // The IM Sheet (12 Dec): the season laid out the way its IM MASTER
+  // workbook is, from its card in Misc. like every other board.
+  'ImSheet.jsx': '/im-sheet',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1290,6 +1293,8 @@ const BARE_BAND = {
   'PlaygroundBoard.jsx': [],
   // Same again: the page says what it is and the wordmark goes back.
   'SalesforceSync.jsx': [],
+  // And again: its band names the sheet, and the wordmark goes back.
+  'ImSheet.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -1337,11 +1342,24 @@ is(/GZipMiddleware, minimum_size=1024, compresslevel=6/.test(pfMain), true,
 is(/gzip on;/.test(pfNginx) && /application\/json/.test(pfNginx), true,
    'and nginx compresses what it serves itself');
 // Photos never change under a URL — every upload gets a fresh token — so
-// both servers may say immutable.
-is(/location \/uploads\/ \{[^}]*immutable/s.test(pfNginx), true,
-   'nginx lets the browser keep photos for ever');
+// a photo FILE may be kept for ever. A redirect to the bucket may not: its
+// signed link is good for an hour. nginx stamped both "immutable, a year"
+// (add_header applies to a 307 too), the browser kept the redirect, and an
+// hour on every photo already seen was an expired link it never re-asked
+// about — "why the image is blank like this" (12 Dec 2026). So the backend
+// alone says how long, since only it knows which of the two it is sending.
+const pfLive = pfNginx.replace(/^\s*#.*$/gm, '');
+const pfUploads = (pfLive.match(/location \/uploads\/ \{[^}]*\}/s) || [''])[0];
+is(/proxy_pass http:\/\/backend:8080;/.test(pfUploads), true,
+   'nginx hands /uploads/ to the backend');
+is(/add_header|expires/.test(pfUploads), false,
+   'and adds no cache header of its own there, which would land on the redirects too');
 is(/_photo_cache/.test(pfMain) && /max-age=31536000/.test(pfMain), true,
-   'and the dev stack caches them the same way');
+   'the backend lets the browser keep a photo file for ever');
+is(/startswith\("\/uploads\/"\) and response\.status_code == 200/.test(pfMain), true,
+   'a file only, never a redirect');
+is(/RedirectResponse\(photos\.link\(name\), status_code=307,\s*headers=\{"Cache-Control": "no-store"\}\)/.test(pfMain), true,
+   'and the redirect to a signed link says not to keep it');
 
 // Three grids draw hundreds of photos; none may load eagerly.
 for (const f of ['frontend/src/sections/SheetCard.jsx',
@@ -2766,7 +2784,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 14, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 15, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3659,7 +3677,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
               'Sales Historical', 'Playground',
               'Color Board', 'Spec & Pola', 'Release Plan',
-              'Browse', 'Margins', 'Salesforce Sync'],
+              'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet'],
    'an empty box shows every board, in its own order');
 is(hits('salesforce'), ['Salesforce Sync'], 'and its name finds it alone');
 // Both, and rightly: SY-AV is the availability sheet for the shop, and
@@ -3712,8 +3730,17 @@ is(/<h2 className="home-section-title">[\s\S]{0,400}?Misc\.\{resetFor\('indexes'
 // somewhere the search box's Enter key does not.
 is(/\{indexes\.map\(\(\{ page, label \}\) => \(\n\s*<Link key=\{label\} \{\.\.\.dragFor\('indexes', label\)\} to=\{page\}>/
    .test(seasonHome), true, 'the card is the board, not a copy of it');
-is(/const only = \[\.\.\.matrices, \.\.\.colour, \.\.\.indexes\];/.test(seasonHome),
+// This pinned `...colour` until 12 Dec 2026 — the name `design` had before
+// 9 Dec. Nothing by that name is defined any more, so Enter threw and
+// opened nothing; a test that reads the source could not tell. Every row
+// of cards on the page is counted, or a search that leaves one card in
+// Design would be opened as if it had left none.
+is(/const only = \[\.\.\.matrices, \.\.\.design, \.\.\.planning, \.\.\.indexes\];/.test(seasonHome),
    true, 'and Enter can open it like any other');
+is(/const (matrices|design|planning|indexes) = orderBoards\(/g.test(seasonHome)
+   && ['matrices', 'design', 'planning', 'indexes'].every((n) => (
+     new RegExp(`const ${n} = orderBoards\\(`).test(seasonHome))), true,
+   'and every list it counts is one the page really has');
 // The section it is in is its own: gated on the wrong list, typing
 // "swatches" would show Browse and typing "browse" would hide it.
 is(/\{indexes\.length > 0 && \(\n\s*<section className="home-section">\n\s*<h2 className="home-section-title">/
@@ -6947,16 +6974,16 @@ console.log('\n-- the superadmin is every job at once --');
 // browser. So the thing to pin is that NO list leaves it out — a list
 // added tomorrow without it is the one place this account is refused,
 // and nothing else would notice.
-const everyList = [...authPy.matchAll(/^([A-Z_]*(?:WRITERS|CONFIRMERS)) = \(([^)]*)\)$/gm)];
+const everyList = [...authPy.matchAll(/^([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \(([^)]*)\)$/gm)];
 is(everyList.map((m) => m[1]),
    ['WRITERS', 'SECTION_WRITERS', 'CONFIRMERS', 'PANEL_WRITERS',
-    'MATRIX_WRITERS', 'PLAN_WRITERS'],
-   'the six lists the server decides from');
+    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS'],
+   'the seven lists the server decides from');
 is(everyList.filter((m) => !/\bSUPERADMIN\b/.test(m[2])).map((m) => m[1]), [],
    'and the superadmin is in every one of them');
-const jsLists = [...sessGate.matchAll(/^export const ([A-Z_]*(?:WRITERS|CONFIRMERS)) = \[([^\]]*)\];$/gm)];
+const jsLists = [...sessGate.matchAll(/^export const ([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \[([^\]]*)\];$/gm)];
 is(jsLists.map((m) => m[1]), everyList.map((m) => m[1]),
-   'the browser keeps the same six');
+   'the browser keeps the same seven');
 is(jsLists.filter((m) => !/'superadmin'/.test(m[2])).map((m) => m[1]), [],
    'with the superadmin in every one of those too');
 for (const [, name, body] of jsLists) {
@@ -9068,9 +9095,14 @@ is(/PANEL_KEEPS = frozenset\(\{"colorways"\}\)/.test(ppAuth), true,
 is(/taken out the same way rather than\n    refused/.test(ppAuth), true,
    'taken out of the save rather than the save being refused');
 
-// -- the four that have no section half to let through --
+// -- the ones that have no section half to let through --
+// Making a style was the first of these until 12 Dec 2026. It is still
+// refused outright rather than emptied, by a gate of its own that lets the
+// checking account through as well (see "adding a style from the front
+// door", at the foot of this file).
+is(/def create_style\(payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_style_maker\)\)/
+  .test(ppStyles), true, 'making a style is refused outright, not emptied');
 for (const [what, re] of [
-  ['making a style', /def create_style\(payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_panel_writer\)\)/],
   ['deleting one', /def delete_style\(style_id: int,\n\s*who: dict = Depends\(auth\.require_panel_writer\)\)/],
   ['linking a season', /def link\(style_id: int, payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_panel_writer\)\)/],
   ['unlinking one', /def unlink\(style_id: int, who: dict = Depends\(auth\.require_panel_writer\)\)/],
@@ -9123,7 +9155,7 @@ is(ppRepo.indexOf('    is_new = style_id is None')
    'and the question is asked before it is used');
 
 // -- the screen --
-is(/const mayEditPanel = canEditPanel\(session\);/.test(ppEd), true,
+is(/const mayEditPanel = canEditPanel\(session\) \|\| \(!id && canAddStyle\(session\)\);/.test(ppEd), true,
    'the editor asks the question once');
 // A <fieldset disabled> shuts every control inside it, including ones
 // added later — which a prop threaded through a dozen fields would not.
@@ -9172,7 +9204,7 @@ is(/const mayEditStyleNo = canConfirm\(session\);/.test(ppEd), true,
    'and the style number asks the confirming one');
 
 // -- the photo and the bin --
-is(/<button type="button" className="photo-btn"\n\s*disabled=\{!mayEditPanel\}/.test(ppEd),
+is(/<button type="button" className="photo-btn"\n\s*disabled=\{!mayEditPhoto\}/.test(ppEd),
    true, 'the photo cannot be changed by an account that does not own it');
 is(/disabled=\{!mayEditPanel \|\| !canFlag \|\| flagging\}/.test(ppEd), true,
    'nor NEED NEW PHOTO raised');
@@ -10467,7 +10499,7 @@ is(vsCorner.indexOf('<ViewSwitch compact />') > 0, true, 'and inside the one ele
 // Every screen, by way of the corner.
 const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.jsx'));
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
-is(vsInner.length, 13, 'thirteen screens behind the door');
+is(vsInner.length, 14, 'fourteen screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -11020,6 +11052,533 @@ is(/\.ops-name \{ flex: 1 1 auto; min-width: 0; font-size: 0\.94rem; display: fl
 // -- the server --
 is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)$/m.test(atRepo), true,
    'the server takes a mark under operations, or Confirm answers 400');
+
+// ---- the IM Sheet: a season the way its IM MASTER workbook is laid out ----
+// Asked for on 12 Dec 2026: "we will list it out like the template of IM
+// MASTER each season with our proper data ... we will show it like the IM
+// excel file where the breakdown each style is percolor and per size."
+//
+// What can be quietly wrong here is which rows a style takes and in what
+// order, and which of the three tables a column is read from — a weight
+// read off the style would print one size's figure on all four sizes and
+// look entirely plausible.
+console.log('\n-- the IM Sheet: one row per size and colour --');
+const ims = await import('../src/imsheet.js');
+const imsSrc = fs.readFileSync('frontend/src/imsheet.js', 'utf8');
+const imsPage = fs.readFileSync('frontend/src/pages/ImSheet.jsx', 'utf8');
+const imsPy = fs.readFileSync('backend/app/im_sheet.py', 'utf8');
+const imsRoute = fs.readFileSync('backend/app/routers/im_sheet.py', 'utf8');
+const imsMain = fs.readFileSync('backend/app/main.py', 'utf8');
+const imsApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
+const imsHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const imsCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+
+// Style 795 of S27, as its workbook has it: four sizes, two colours.
+const imsSize = (size, order, pre, pcs) => ({
+  size, sort_order: order, variant: 'FAF', pre_wt: pre, pcs_per_box: pcs,
+  total_usd: 11 + order, whls: 61, retail: 140, estimated: [], missing: [] });
+const imsAlex = {
+  id: 1, style_name: 'ALEX STRIPED CREW COTTON', style_number: 795, status: 'active',
+  construction: 'MACHINE KNIT', ops: { LINK: 27 },
+  sizes: [imsSize('X/S', 1, '0.2160', 26), imsSize('S/M', 2, '0.2400', 24),
+          imsSize('M/L', 3, '0.2640', 22), imsSize('X/L', 4, '0.2904', 20)],
+  colorways: [
+    { ws_tag_color: 'BREAKER WHITE/MYKONOS', whs_channel: '000', yarns: [
+      { slot: 1, percent: 97.9339, ends: 1, color: 'YCA BREAKER WHITE - 658' },
+      { slot: 2, percent: 2.0661, ends: null, color: 'YCA MYKONOS - 916' }] },
+    { ws_tag_color: 'KHAKI/BREAKER WHITE', whs_channel: '000', yarns: [
+      { slot: 1, percent: 97.9339, ends: 1, color: 'YCA KHAKI - 749' }] },
+  ],
+};
+// Half entered: a style with a colour and no size, and one with neither.
+const imsNoSize = { id: 2, style_name: 'NO SIZE YET', sizes: [], ops: {},
+  colorways: [{ ws_tag_color: 'RED', yarns: [] }] };
+const imsBareStyle = { id: 3, style_name: 'JUST A NAME', sizes: [], colorways: [], ops: {} };
+const imsData = {
+  season: { code: 'S27', season_number: 58, cat_code: 'K', style_letter: 'W' },
+  operations: [{ code: 'LINK', name: 'Link' }],
+  max_slot: 2,
+  styles: [imsAlex, imsNoSize, imsBareStyle],
+};
+const imsRows = ims.expandRows(imsData.styles);
+const imsCols = ims.buildColumns(imsData);
+const imsAt = (key) => [...ims.FROZEN, ...imsCols].find((c) => c.key === key);
+const imsSay = (key, row) => imsAt(key).cell(row);
+const imsFirst = (r) => r.cw.ws_tag_color.split('/')[0];
+
+// -- the rows --
+is(imsRows.length, 4 * 2 + 1 + 1, 'sizes times colours, and a row each for the half entered');
+is(imsRows.slice(0, 8).map((r) => `${r.size.size} ${imsFirst(r)}`),
+   ['X/S BREAKER WHITE', 'X/S KHAKI', 'S/M BREAKER WHITE', 'S/M KHAKI',
+    'M/L BREAKER WHITE', 'M/L KHAKI', 'X/L BREAKER WHITE', 'X/L KHAKI'],
+   'size on the outside, colour on the inside: the workbook’s own order');
+is(new Set(imsRows.map((r) => r.key)).size, imsRows.length, 'every row has a key of its own');
+is([imsRows[8].size, imsRows[8].cw.ws_tag_color], [null, 'RED'],
+   'a style with no size still takes a row for its colour');
+is([imsRows[9].size, imsRows[9].cw], [null, null], 'and a style with neither takes one');
+is(ims.expandRows(undefined), [], 'nothing in, nothing out');
+
+// -- what a cell is read from --
+is(imsSay('description', imsRows[0]), 'ALEX STRIPED CREW COTTON - X/S',
+   'the name and the size in one cell, as the workbook writes it');
+is(imsSay('description', imsRows[9]), 'JUST A NAME', 'and the name alone where there is no size');
+is(imsRows.slice(0, 8).map((r) => imsSay('pre_wt', r)),
+   ['0.216', '0.216', '0.24', '0.24', '0.264', '0.264', '0.2904', '0.2904'],
+   'a weight is the SIZE’s: it changes down the sizes and not across the colours');
+is(imsRows.slice(0, 8).map((r) => imsSay('pcs', r)), ['26', '26', '24', '24', '22', '22', '20', '20'],
+   'so are the pieces in a box');
+is(new Set(imsRows.slice(0, 8).map((r) => imsSay('construction', r))).size, 1,
+   'what the garment is, is written again on every row of it');
+is(imsRows.slice(0, 2).map((r) => imsSay('c1_color', r)),
+   ['YCA BREAKER WHITE - 658', 'YCA KHAKI - 749'], 'a yarn is the COLOUR’s');
+is([imsSay('c2_color', imsRows[0]), imsSay('c2_color', imsRows[1])], ['YCA MYKONOS - 916', ''],
+   'and a slot a colour does not fill is blank on that colour only');
+is(imsSay('c1_pct', imsRows[0]), '97.93%', 'a share is said as a percentage');
+is([imsSay('cat', imsRows[0]), imsSay('season_no', imsRows[0]), imsSay('letter', imsRows[0]),
+    imsSay('number', imsRows[0])], ['K', '58', 'W', '795'],
+   'the code’s parts: three from the season, one from the style');
+is(imsSay('op_LINK', imsRows[0]), '27', 'an operation’s minutes, under its own name');
+is([imsSay('pre_wt', imsRows[8]), imsSay('c1_color', imsRows[9]), imsSay('whls', imsRows[9])],
+   ['', '', ''], 'a row with no size or no colour answers blank, and does not throw');
+const imsEvery = imsRows.flatMap((r) => [...ims.FROZEN, ...imsCols].map((c) => c.cell(r)));
+is(imsEvery.filter((v) => typeof v !== 'string').length, 0,
+   'every cell of every row is text: the search, the export and "is it empty" all read it');
+is(imsEvery.includes('—'), false, 'and an empty one is empty, not a dash');
+
+// -- the columns --
+const imsKeys = imsCols.map((c) => c.key);
+is(new Set(imsKeys).size, imsKeys.length, 'no two columns share a key');
+is(imsKeys.filter((k) => /^c\d+_/.test(k)),
+   ['c1_pct', 'c1_ends', 'c1_color', 'c2_pct', 'c2_ends', 'c2_color'],
+   'three columns a yarn slot, for as many slots as the season fills');
+is(ims.buildColumns({ ...imsData, max_slot: 0 }).some((c) => c.group === 'yarn'), false,
+   'and none at all for a season with no yarn lines');
+is([...new Set(imsCols.map((c) => c.group))], ims.IM_GROUPS.map(([k]) => k),
+   'the sections run in the workbook’s order, and every one of them has columns');
+is(imsCols.filter((c) => !['style', 'size', 'colour'].includes(c.of)).map((c) => c.key), [],
+   'every column says which of the three tables it is read from');
+is(['pre_wt', 'dist_wt', 'fin_wt', 'pcs', 'total', 'landed', 'vendor_price']
+  .map((k) => imsAt(k).of), Array(7).fill('size'),
+   'weight, and every cost that hangs off it, is per size (columns.md §2.2)');
+is(ims.FROZEN.map((c) => c.key), ['description', 'colour'],
+   'two columns stay put: which garment and size, and which colour');
+is(imsKeys.includes('description') || imsKeys.includes('colour'), false,
+   'and neither is drawn a second time among the rest');
+const imsBare = ims.bareColumns(imsCols, imsRows);
+is([imsBare.has('pre_wt'), imsBare.has('tension')], [false, true],
+   'a column is bare when nothing in the season fills it, and only then');
+
+// -- finding --
+is(ims.filterRows(imsRows, { find: 'alex khaki' }).map((r) => r.size.size),
+   ['X/S', 'S/M', 'M/L', 'X/L'], 'two words narrow: the KHAKI rows of ALEX');
+is(ims.filterRows(imsRows, { find: '795' }).length, 8, 'the style number finds its style');
+is(ims.filterRows(imsRows, { size: 'M/L' }).map(imsFirst),
+   ['BREAKER WHITE', 'KHAKI'], 'a size picked is that size’s rows');
+is(ims.filterRows(imsRows, {}) === imsRows, true, 'and nothing asked is every row, the same list');
+is(ims.sizesOf(imsData.styles), ['X/S', 'S/M', 'M/L', 'X/L'],
+   'the sizes offered are the ones the season has, in the size table’s order');
+
+// -- the funnels in the headings --
+// Asked for on 12 Dec 2026: "make the header filterable". The funnel is
+// Browse's (ColumnFilter) and so are the rules (attrs.js); what is this
+// sheet's own is reading a cell, and putting figures in order.
+const imsEveryCol = [...ims.FROZEN, ...imsCols];
+const imsText = ims.reader(imsEveryCol);
+is(imsText(imsRows[0], 'pre_wt'), imsSay('pre_wt', imsRows[0]), 'a cell is read as it is drawn');
+is(imsText(imsRows[0], 'no-such-column'), '', 'and a column that is not there says nothing');
+let imsAsked = 0;
+const imsCounting = ims.reader([{ key: 'k', cell: () => { imsAsked += 1; return 'said'; } }]);
+imsCounting(imsRows[0], 'k'); imsCounting(imsRows[0], 'k'); imsCounting(imsRows[1], 'k');
+is(imsAsked, 2, 'once per row and column, however often it is asked');
+
+const imsKept = (picks) => ims.filterRows(imsRows, { picks, textOf: imsText });
+is(imsKept({ colour: ['KHAKI/BREAKER WHITE'] }).map((r) => r.size.size), ['X/S', 'S/M', 'M/L', 'X/L'],
+   'a colour ticked in the heading keeps that colour’s rows');
+is(imsKept({ colour: ['KHAKI/BREAKER WHITE'], pcs: ['26', '24'] }).map((r) => r.size.size), ['X/S', 'S/M'],
+   'two headings narrow together');
+is(imsKept({ pre_wt: [''] }).map((r) => r.style.style_name), ['NO SIZE YET', 'JUST A NAME'],
+   '(Blank) is a choice: the rows with no weight yet');
+is(imsKept({}) === imsRows, true, 'and no funnel set is every row, the same list');
+is(ims.filterRows(imsRows, { find: 'alex', size: 'X/S', picks: { colour: ['KHAKI/BREAKER WHITE'] },
+                             textOf: imsText }).length, 1,
+   'the search, the size and a funnel all have to agree');
+
+// What a funnel offers is what the OTHER funnels leave, as a spreadsheet's.
+const imsOffer = (picks, keys) => ims.optionsFor(
+  imsRows, imsEveryCol.filter((c) => keys.includes(c.key)), picks, imsText);
+is(imsOffer({}, ['colour']).colour, ['BREAKER WHITE/MYKONOS', 'KHAKI/BREAKER WHITE', 'RED', ''],
+   'every colour in the season, and blank last');
+is(imsOffer({ pcs: ['26'] }, ['colour', 'pcs']),
+   { colour: ['BREAKER WHITE/MYKONOS', 'KHAKI/BREAKER WHITE'], pcs: ['20', '22', '24', '26', ''] },
+   'narrowing one column narrows the next, and not itself');
+is(imsOffer({ colour: ['GONE'] }, ['colour']).colour.includes('GONE'), true,
+   'a value that is kept stays on offer, or it could never be unticked');
+
+// Figures by the figure. Read as text, "1,000" is a 1 and sorts before 999.
+const imsMoney = ims.orderOf({ num: true });
+is(['999', '1,000', '', '47,043', '198,493'].sort((a, b) => imsMoney(a, b)),
+   ['999', '1,000', '47,043', '198,493', ''], 'rupiah in the order of the amount, blank last');
+is(['$63.00', '$145.00', '−$5.00', '$9.50'].sort((a, b) => imsMoney(a, b, 'desc')),
+   ['$145.00', '$63.00', '$9.50', '−$5.00'], 'dollars too, either way round, a loss below nothing');
+is(['', '3', '20'].sort((a, b) => imsMoney(a, b, 'desc')), ['20', '3', ''],
+   'and blank is last whichever way it is sorted');
+is(['3B + 12GG', '3B + 3GG', '12GG'].sort((a, b) => ims.orderOf({ num: false })(a, b)),
+   ['3B + 3GG', '3B + 12GG', '12GG'], 'words are put in order the way the other sheets do it');
+
+const imsSorted = (sort) => ims.sortRows(imsRows, sort, imsEveryCol, imsText);
+is(imsSorted(null) === imsRows, true, 'unsorted is the workbook’s own order, the same list');
+is(imsSorted({ key: 'gone', dir: 'asc' }) === imsRows, true, 'as is a sort on a column that is not there');
+is(imsSorted({ key: 'pcs', dir: 'asc' }).slice(0, 8).map((r) => `${r.size.size} ${imsFirst(r)}`),
+   ['X/L BREAKER WHITE', 'X/L KHAKI', 'M/L BREAKER WHITE', 'M/L KHAKI',
+    'S/M BREAKER WHITE', 'S/M KHAKI', 'X/S BREAKER WHITE', 'X/S KHAKI'],
+   'sorted by a figure, and rows that say the same keep the order they had');
+is(imsSorted({ key: 'pcs', dir: 'desc' })[0].size.size, 'X/S', 'and the other way round');
+is(imsRows[0].size.size, 'X/S', 'sorting copies: the rows it was given are as they were');
+
+is(/import ColumnFilter from '\.\.\/components\/ColumnFilter\.jsx';/.test(imsPage), true,
+   'the funnel is the one the other sheets have, not a second one');
+is(/import \{ compare, passesFilters \} from '\.\/attrs\.js';/.test(imsSrc), true,
+   'and it keeps and drops rows by their rules');
+is((imsPage.match(/\{funnel\(c\)\}/g) || []).length, 2,
+   'a funnel in every heading: the frozen two and the rest');
+is(/<Funnel column=\{c\} rows=\{searched\} picks=\{picks\} textOf=\{textOf\}/.test(imsPage), true,
+   'what a funnel offers is what the search and the size left');
+// A hundred columns' lists is a quarter of a second on load and a tenth on
+// every letter typed (measured on S27, 12 Dec 2026). One column's is 3ms.
+is(/\(armed \? optionsFor\(rows, \[column\], picks, textOf\)\[column\.key\] : \[\]\)/.test(imsPage)
+   && /onPointerDownCapture=\{arm\} onFocusCapture=\{arm\}/.test(imsPage), true,
+   'and a list is worked out for the funnel being reached for, not for all of them');
+// Un-ticking everything empties the sheet. With the headings gone too, the
+// panel being ticked in went with them.
+is(/\{all\.length === 0 \? \(/.test(imsPage) && !/\{rows\.length === 0 \? \(/.test(imsPage), true,
+   'a filter that leaves no rows leaves the headings, and the funnels in them');
+is(/const Row = memo\(function Row\(/.test(imsPage), true,
+   'a row that has not changed is not drawn again on every frame of a scroll');
+is(/sortRows\(filterRows\(searched, \{ picks, textOf \}\), sort, every, textOf\)/.test(imsPage), true,
+   'the rows drawn — and so the ones counted and exported — are the filtered, sorted ones');
+is(/setPicks\(\{\}\); setSort\(null\);\n    let live = true;/.test(imsPage), true,
+   'another season starts with no funnel set: its values are not this one’s');
+is(/\}, \[find, size, season, picks, sort\]\);/.test(imsPage), true,
+   'and a funnel or a sort takes the sheet back to its top row');
+is(/className="btn-chip ims-clear"/.test(imsPage)
+   && /onClick=\{\(\) => \{ setPicks\(\{\}\); setSort\(null\); \}\}/.test(imsPage), true,
+   'what is filtering is said above the sheet, with the way to take it all off');
+is(/\.ims \.colf-btn\.on, \.ims \.colf-btn\.sorted \{\n\s*background: #fff;/.test(imsCss), true,
+   'a funnel that is filtering shows white on the dark header');
+
+// -- the rules across the sheet --
+const imsMarks = ims.markRows(imsRows);
+is(imsMarks.map((m) => +m.newStyle).join(''), '1000000011', 'a rule where a garment begins');
+is(imsMarks.map((m) => +m.newSize).join(''), '1010101011', 'and a lighter one where a size does');
+is([imsMarks[0].shade, imsMarks[7].shade, imsMarks[8].shade, imsMarks[9].shade],
+   [false, false, true, false], 'a garment’s rows are shaded together, every other garment');
+// After a search the first row LEFT is the first row, whatever it was before.
+is(ims.markRows(ims.filterRows(imsRows, { find: 'khaki' }))[0].newStyle, true,
+   'the rules are drawn from the rows on screen, not carried over from all of them');
+
+// -- only the rows on screen are drawn --
+is(ims.windowOf(2762, 30, 0, 600, 12), { first: 0, last: 32, above: 0, below: 81900 },
+   'at the top: the rows in view and twelve more');
+is(ims.windowOf(2762, 30, 30000, 600, 12), { first: 988, last: 1032, above: 29640, below: 51900 },
+   'in the middle: twelve either side, and the rest as two blank blocks');
+is(ims.windowOf(10, 30, 0, 600), { first: 0, last: 10, above: 0, below: 0 },
+   'a short list is drawn whole');
+// A search has just left four rows and the pane is still where row 1,000
+// was. Drawn from there the sheet would be an empty block 29,640px tall
+// with nothing in it, and nothing to scroll back to.
+is(ims.windowOf(4, 30, 30000, 600), { first: 0, last: 4, above: 0, below: 0 },
+   'a pane scrolled past a list that has just got shorter still draws it');
+is(ims.windowOf(2762, 30, 999999, 600), { first: 2730, last: 2762, above: 81900, below: 0 },
+   'and past the end of a long one is the end of it');
+is(ims.windowOf(0, 30, 0, 600), { first: 0, last: 0, above: 0, below: 0 }, 'no rows is no window');
+is((/const ROW_H = (\d+);/.exec(imsPage) || [])[1],
+   (/--ims-row: (\d+)px;/.exec(imsCss) || [])[1],
+   'the row height the window divides by is the one the stylesheet draws');
+is(/\.ims \{[^}]*table-layout: fixed;/.test(imsCss), true,
+   'and the table is laid out fixed, so a column is as wide on row 2,000 as on row 1');
+is(/rows\.slice\(win\.first, win\.last\)\.map/.test(imsPage), true,
+   'the page draws the window and nothing else');
+// The section titles are held just right of the frozen columns as the
+// sheet scrolls sideways. That offset is a number in the stylesheet, and
+// it is only right while it is the frozen columns' widths added up.
+is((/\.ims-band-title \{[^}]*left: (\d+)px;/.exec(imsCss) || [])[1],
+   String(ims.FROZEN.reduce((sum, c) => sum + c.w, 0) + 10),
+   'a section title is held ten pixels clear of the frozen columns');
+// Seen in a browser on 12 Dec 2026: with the cells' own overflow: hidden
+// the title stuck to its cell, not to the pane, and scrolled away with it.
+is(/\.ims \.ims-bands th\.ims-band \{ overflow: clip; \}/.test(imsCss), true,
+   'and its cell clips without becoming the thing the title sticks to');
+
+// -- nothing is worked out twice --
+is(/import \{ ESTIMATED, idr, num, pct, usd \} from '\.\/costing\.js';/.test(imsSrc), true,
+   'the figures are formatted by the costing screens’ own formatters');
+is(/LEFT JOIN v_style_costing v ON/.test(imsPy) && /FROM v_sku_costing/.test(imsPy), true,
+   'and every calculated one is read from the costing views');
+// The one rule that had to be said again: which finishing is the row.
+const imsFlat = (text) => text.replace(/::text|::numeric/g, '').replace(/\s+/g, ' ').trim();
+const imsRule = imsFlat(/COSTED_VARIANT = """([\s\S]*?)"""/.exec(imsPy)[1]);
+is(imsRule, "CASE WHEN s.finishing_000 = 'FAH' AND COALESCE(s.finishing_home_price_idr, 0) > 0 "
+   + "THEN 'FAH' ELSE 'FAF' END",
+   'a row is costed finished at home only where the style is and has a price for it');
+is(imsFlat(cut(fs.readFileSync('backend/migrations/versions/0039_costing.py', 'utf8'),
+               'CREATE VIEW v_sku_costing AS', 'def downgrade')).includes(`WHERE v.variant = ${imsRule}`),
+   true, 'which is v_sku_costing’s own rule: two rules would put one finishing’s weights beside the other’s costs');
+is(/\{variant\}/.test(imsPy) && /\.format\(variant=COSTED_VARIANT\)/.test(imsPy), true,
+   'and the sizes are joined to the costing on it');
+is(/\b(INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b/.test(imsPy), false, 'the module writes nothing');
+is(/@router\.(post|put|patch|delete)/.test(imsRoute), false, 'and neither does its route');
+
+// -- the way in --
+is(/prefix="\/api\/im-sheet"/.test(imsRoute) && /@router\.get\("\/\{season\}"\)/.test(imsRoute), true,
+   'the sheet is asked for by season');
+is(/app\.include_router\(im_sheet\.router\)/.test(imsMain), true, 'and the app serves it');
+is(/<Route path="\/im-sheet" element=\{<ImSheet \/>\} \/>/.test(imsApp), true, 'the page has an address');
+is(INDEX_BOARDS.map((b) => b.page).includes('/im-sheet'), true, 'its card is in Misc.');
+is(/'IM Sheet': Sheet,/.test(imsHome), true, 'with a picture of its own');
+is(hits('im sheet'), ['IM Sheet'], 'its name finds it alone');
+is(hits('workbook'), ['IM Sheet'], 'so does the word for what it is laid out like');
+is(hits('master'), ['Master', 'IM Sheet'], '"master" finds both masters, the Matrix’s and the IM’s');
+is(hits('excel'), ['Margins', 'IM Sheet'], 'and "excel" both screens that are held against the workbook');
+
+// ---- adding a style from the front door ----
+// Asked for on 12 Dec 2026, with a stretch of the home bar framed in red:
+// "let's add button 'Add a new style to IM (Database)' at the header in
+// homepage. only Checker and superadmin can click that for now."
+//
+// A button that leads to a form its own account cannot fill in is not a
+// button, so this is three things that have to agree: who is offered it,
+// whose style card is open on /new, and who the server lets make one.
+console.log('\n-- adding a style from the front door --');
+const asAuth = fs.readFileSync('backend/app/auth.py', 'utf8');
+const asStyles = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+const asUp = fs.readFileSync('backend/app/routers/uploads.py', 'utf8');
+const asHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const asEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+const asCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const { canAddStyle, canEditPanel: asPanel, STYLE_ADDERS: jsAdders } = await import('../src/session.js');
+
+// -- who --
+is(/^STYLE_ADDERS = \(CHECKER, SUPERADMIN\)$/m.test(asAuth), true,
+   'the checker and the superadmin, on the server');
+is(jsAdders, ['checker', 'superadmin'], 'and the same two in the browser');
+is(['operator', 'editor', 'checker', 'superadmin', 'guest'].map((role) => canAddStyle({ role })),
+   [false, false, true, true, false], 'so two accounts are offered the button and three are not');
+is(canAddStyle(null), false, 'and nobody signed in is');
+// Beside the panel's list, not folded into it: the operator did not gain
+// the front door and the checker did not gain the panel.
+is(asPanel({ role: 'checker' }), false, 'the checker still does not own the style card');
+is(/^PANEL_WRITERS = \(OPERATOR, SUPERADMIN\)$/m.test(asAuth), true,
+   'and the panel’s own list is as it was');
+
+// -- the server --
+is(/def require_style_maker\([\s\S]{0,900}?if who\["role"\] not in PANEL_WRITERS and who\["role"\] not in STYLE_ADDERS:\n\s*raise HTTPException\(\n\s*403,/
+  .test(asAuth), true, 'making a style is refused only to an account in neither list');
+is(/def create_style\(payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_style_maker\)\)/
+  .test(asStyles), true, 'and that is the gate on the route');
+// One route, counted. The front door must not have opened anything else:
+// deleting, linking and the photographs are still the panel's alone.
+// Two, since the import was given the same gate later the same day: an
+// import makes a style too (see "new, or from a past season", below).
+is((asStyles.match(/Depends\(auth\.require_style_maker\)/g) || []).length, 2,
+   'on that route and on importing, and no other');
+is((asUp.match(/Depends\(auth\.require_style_maker\)/g) || []).length, 0,
+   'the photographs are not part of it');
+// The panel is taken out of every LATER save, which is what makes adding
+// a one-time thing: the name a checker gives a style is the operator's
+// to change from then on.
+const asUpdate = cut(asStyles, 'def update_style(', 'def update_operations(');
+is(/payload = auth\.strip_panel\(payload, role\)/.test(asUpdate), true,
+   'a save after that still loses the panel for a checker');
+is(/strip_panel/.test(cut(asStyles, 'def create_style(', 'def update_style(')
+  .replace(/^\s*#.*$/gm, '')), false,
+   'and making one does not, since there is nothing stored for a dropped name to come back from');
+
+// -- the button --
+const asBar = cut(asHome, '<header className="band home-bar">', '</header>');
+// Comments out first: the request is quoted in one, word for word.
+const asBarLive = asBar.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+is(/aria-label="Add a new style to IM \(Database\)"/.test(asBarLive), true,
+   'the button is named what was asked for, in the bar');
+is(/Add a new style<span className="home-add-tail"> to IM \(Database\)<\/span>/.test(asBarLive), true,
+   'and says so, in two pieces');
+// The second piece goes when the bar cannot hold it: at 1440px the whole
+// label put the search on a second row, 95px of header where there were 53.
+is(/@media \(max-width: 1600px\) \{\n  \.home-bar \.home-add-tail \{ display: none; \}\n\}/
+  .test(asCss), true, 'the tail is dropped under 1600px');
+// Tablet View's bar has no "PRODUCT DATA MANAGEMENT" on it and holds the
+// whole label from 1280 up. Said in that view's own block, because
+// nothing above it may read the attribute.
+is(/@media \(min-width: 1280px\) \{\n  :root\[data-view="tablet"\] \.home-bar \.home-add-tail \{ display: inline; \}\n\}/
+  .test(asCss.slice(asCss.indexOf('/* ================= Tablet View ================='))), true,
+   'and Tablet View keeps it from 1280px up, in its own block');
+is(asBar.indexOf('<ViewSwitch />') < asBar.indexOf('className="btn-chip home-add"')
+   && asBar.indexOf('className="btn-chip home-add"') < asBar.indexOf('className="home-find"'), true,
+   'in the stretch that was framed: after the view switch, before the search');
+is(/const mayAdd = canAddStyle\(readSession\(\)\);/.test(asHome), true, 'it asks the one question');
+is(/className="btn-chip home-add"\n\s*disabled=\{!mayAdd\}/.test(asBar), true,
+   'and is greyed, not hidden, for an account that may not');
+is(/title=\{mayAdd \? '[^']+'\n\s*: ADD_LOCKED\}/.test(asBar), true, 'with a sentence saying whose it is');
+is(/const ADD_LOCKED = 'Only the checker and superadmin accounts/.test(asHome), true,
+   'which names the two accounts');
+// It went straight to /new for an hour. Now it asks first: new, or from
+// a past season (NewOrImport.jsx), and "New style" is what goes to /new.
+is(/onClick=\{\(\) => navigate\('\/new'\)\}/.test(
+     fs.readFileSync('frontend/src/sections/NewOrImport.jsx', 'utf8')), true,
+   'a blank style is one press further on');
+is(/<Route path="\/new" element=\{<StyleEditor key="new" \/>\} \/>/
+  .test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true, 'which is a page that exists');
+is(/\.home-bar \.home-add \{[^}]*white-space: nowrap;/.test(asCss), true,
+   'the label stays on one line, so the bar stays one row');
+is(/\.home-bar \.home-add:disabled \{[^}]*cursor: not-allowed;/.test(asCss), true,
+   'and the greyed one looks like it cannot be pressed');
+
+// -- the page it opens --
+is(/const mayEditPanel = canEditPanel\(session\) \|\| \(!id && canAddStyle\(session\)\);/.test(asEd), true,
+   'on a style that does not exist yet the card is open to an adder as well');
+is(/const mayEditPhoto = canEditPanel\(session\);/.test(asEd), true,
+   'but not the photograph, whose upload is still the panel’s alone');
+
+// ---- new, or from a past season ----
+// Asked for on 12 Dec 2026, an hour after the button: "before we are
+// brought to the style editor, let's put an option New style and import a
+// Style from past seasons. a New style will bring to style editor page.
+// while import a Style from past seasons, we will have to type a name. then
+// click on option that show up. then we could choose what to import by
+// clicking a check box. so dont necessarily bring all the information."
+console.log('\n-- new, or from a past season --');
+const niDoor = fs.readFileSync('frontend/src/sections/NewOrImport.jsx', 'utf8');
+const niUi = fs.readFileSync('frontend/src/sections/ImportStyle.jsx', 'utf8');
+const niRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const niRoute = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+const niHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const niMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const niCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const { IMPORT_PARTS: jsParts, ALL_PARTS, togglePart } = await import('../src/importParts.js');
+// From `from` to the first `to` AFTER it. `cut` looks for `to` from the top
+// of the file, which is no use for an ending as common as a closing brace.
+const niSpan = (text, from, to) => {
+  const a = text.indexOf(from);
+  const b = a < 0 ? -1 : text.indexOf(to, a + from.length);
+  if (a < 0 || b < 0) throw new Error(`"${from}" is no longer where this test looks for it`);
+  return text.slice(a, b);
+};
+
+// -- the two doors --
+is(/onClick=\{\(\) => setAddOpen\(true\)\}/.test(niSpan(niHome, 'className="btn-chip home-add"', '</button>')), true,
+   'the button opens the question instead of going straight to a blank style');
+is(/\{addOpen && \(\n\s*<NewOrImport season=\{season\}/.test(niHome), true, 'which is a dialog on the front door');
+is(/<strong>New style<\/strong>/.test(niDoor) && /<strong>Import a style from past seasons<\/strong>/.test(niDoor), true,
+   'two doors, named as they were asked for');
+is(/onClick=\{\(\) => navigate\('\/new'\)\}/.test(niDoor), true, 'New style goes to the style editor, blank');
+is(/<ImportStyle\n\s*season=\{season\}\n\s*collections=\{collections\}\n\s*pickParts/.test(niDoor), true,
+   'the other opens the import dialog, asked to offer the parts');
+is(/navigate\(`\/edit\/\$\{made\.id\}`\)/.test(niDoor), true, 'and that one ends in the style editor too, on the copy');
+// An import lands in the season chosen on the bar. With none chosen the
+// door is shut and says why, rather than opening a dialog that cannot finish.
+is(/className="add-choice" disabled=\{!season\}/.test(niDoor), true, 'no season, no import');
+// The file this is NOT. sections/AddStyle.jsx is the Matrix's own form
+// and was there first; writing the dialog over it took the Matrix's away.
+is(/export default function AddStyle\(\{\n\s*season, collections = \[\], collection = '', busy = false, onAdd,\n\}\)/
+  .test(fs.readFileSync('frontend/src/sections/AddStyle.jsx', 'utf8')), true,
+   'the Matrix’s add-a-style form is still the Matrix’s');
+is((niMx.match(/<AddStyle season=\{season\} collections=\{collections\}/g) || []).length, 2,
+   'and still drawn in both of its places');
+
+// -- the parts: one list, said twice --
+const pyParts = [...niSpan(niRepo, 'IMPORT_PARTS = (', '\n)\n').matchAll(/^\s+"([a-z]+)",/gm)].map((m) => m[1]);
+is(pyParts, ['card', 'photo', 'colorways', 'bom', 'index', 'yarn', 'operations',
+             'packaging', 'shipping', 'costing'], 'ten parts on the server');
+is(jsParts.map((p) => p.key), pyParts, 'and the same ten, in the same order, as tick boxes');
+is(ALL_PARTS, pyParts, 'all of which start ticked');
+is(jsParts.every((p) => p.label && p.says), true, 'each with a name and a line saying what is in it');
+// Every column a part names is a real one the import would otherwise have
+// copied: a typo here would silently leave that column with the card.
+const niSkip = niSpan(niRepo, '_IMPORT_SKIP = {', '\n}\n');
+const niCols = [...niSpan(niRepo, '_IMPORT_PART_COLUMNS = {', '\n}\n\n\ndef _import_part_of')
+  .matchAll(/"([a-z_0-9]+)"(?!:)/g)].map((m) => m[1]);
+is(niCols.length > 40, true, 'the parts name their columns');
+is(niCols.filter((c) => niSkip.includes(`"${c}"`)), [], 'none of which is one the import never brings');
+is(niCols.filter((c, i) => niCols.indexOf(c) !== i), [], 'and none is claimed by two parts');
+is(/def _import_part_of\(column: str\) -> str:[\s\S]{0,300}?return "card"/.test(niRepo), true,
+   'a column no part names is the card’s, so a new one is still copied');
+
+// -- the server: only what was asked for --
+const niBody = cut(niRepo, 'def import_style(', 'def _append_to_matrix_order');
+is(/def import_style\(source_id: int, season: str, collection: str \| None = None,\n\s*name: str \| None = None, parts=None\) -> dict:/
+  .test(niRepo), true, 'parts is optional');
+is(/if parts is None:\n\s*return frozenset\(IMPORT_PARTS\)/.test(niRepo), true,
+   'and left out it is all of them, which is what the Matrix’s import sends');
+is(/api\.importStyle\(chosen\.id, \{[\s\S]{0,400}?\.\.\.\(pickParts \? \{ parts \} : \{\}\),/.test(niUi), true,
+   'the dialog only names parts from the door that asks');
+is(/cols = \[c for c in _import_columns\(cur\)\n\s*if _import_part_of\(c\) in want\]/.test(niBody), true,
+   'the styles columns are narrowed to the parts wanted');
+for (const [part, what, re] of [
+  ['colorways', 'the colourways', /FROM style_colorways WHERE style_id = %s AND %s\n[\s\S]{0,80}?\(source_id, "colorways" in want\)/],
+  ['bom', 'the yarns and the trims', /if "bom" in want:\n[\s\S]{0,500}?INSERT INTO colorway_yarns[\s\S]{0,500}?INSERT INTO style_trims/],
+  ['costing', 'the sizes', /if "costing" in want:\n\s*cur\.execute\("""\n\s*INSERT INTO style_sizes/],
+  ['index', 'the measurements', /if "index" in want:\n\s*cur\.execute\("""\n\s*INSERT INTO style_measurements/],
+  ['operations', 'the operations', /FROM style_operations WHERE style_id = %s AND %s\n[\s\S]{0,80}?\(source_id, "operations" in want\)/],
+]) {
+  is(re.test(niBody), true, `${what} come across only with "${part}"`);
+}
+// An operation on one colour, when the colours were left behind: dropped,
+// not turned into an operation on the whole style.
+is(/if op\["colorway_id"\] and op\["colorway_id"\] not in remap:\n\s*continue/.test(niBody), true,
+   'an operation on a colour that did not come is left with it');
+// What an import IS, whatever is ticked.
+is(/values\["product_id"\] = product_id/.test(niBody) && /_append_to_matrix_order\(cur, new_id\)/.test(niBody), true,
+   'the link and the place on the sheet are not parts');
+is(/unknown = sorted\(want - set\(IMPORT_PARTS\)\)\n\s*if unknown:\n\s*raise ValueError\(/.test(niRepo), true,
+   'a part that does not exist is refused, not ignored');
+is(/if "bom" in want and "colorways" not in want:\n\s*raise ValueError\(/.test(niRepo), true,
+   'and so is the BOM without the colourways its yarns hang off');
+is(/payload\.get\("collection"\), payload\.get\("name"\),\n\s*payload\.get\("parts"\)\)/.test(niRoute), true,
+   'the route passes them through');
+// An import makes a style, and had no gate of its own until this day.
+is(/def import_style\(style_id: int, payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_style_maker\)\)/
+  .test(niRoute), true, 'importing asks what making a style asks');
+
+// -- the tick boxes --
+is(togglePart(ALL_PARTS, 'photo'), ALL_PARTS.filter((k) => k !== 'photo'), 'a box unticks its own part');
+is(togglePart(['card'], 'photo'), ['card', 'photo'], 'and ticks it, kept in the list’s order');
+is(togglePart(ALL_PARTS, 'colorways').includes('bom'), false, 'unticking the colourways unticks the BOM with them');
+is(togglePart(['card'], 'bom'), ['card', 'colorways', 'bom'], 'and ticking the BOM ticks the colourways');
+is(togglePart(ALL_PARTS, 'bom').includes('colorways'), true, 'but the colourways can come without the BOM');
+// Each box that is still ticked, in turn. (Clicking all ten blindly would
+// tick the BOM back on, the colourways having just taken it off.)
+is(ALL_PARTS.reduce((picked, k) => (picked.includes(k) ? togglePart(picked, k) : picked), ALL_PARTS), [],
+   'everything can be unticked');
+is(/const \[parts, setParts\] = useState\(ALL_PARTS\);/.test(niUi), true, 'the dialog opens with everything ticked');
+is(/\{IMPORT_PARTS\.map\(\(p\) => \(\n\s*<label key=\{p\.key\} className="import-part">\n\s*<input type="checkbox" checked=\{parts\.includes\(p\.key\)\}\n\s*onChange=\{\(\) => setParts\(\(was\) => togglePart\(was, p\.key\)\)\} \/>/
+  .test(niUi), true, 'one real checkbox per part');
+is(/onClick=\{\(\) => setParts\(ALL_PARTS\)\}>All<\/button>/.test(niUi)
+   && /onClick=\{\(\) => setParts\(\[\]\)\}>None<\/button>/.test(niUi), true, 'with All and None beside them');
+is(/\{pickParts \? \(/.test(niUi), true, 'and only from the door that asked for them');
+// The Matrix's import is the same dialog, unasked: no boxes, its slot's collection.
+is(/<ImportStyle\n\s*season=\{season\}\n\s*collection=\{importInto\}/.test(niMx), true,
+   'the Matrix opens it as it always did');
+is(/pickParts/.test(niMx), false, 'without the tick boxes');
+// Where it lands. The front door has no slot to say, and a checker cannot
+// move a style afterwards.
+is(/collection: collections \? into\.trim\(\)\n\s*: \(collection === 'No collection' \? '' : collection\),/.test(niUi), true,
+   'the front door’s import is told its collection in the dialog');
+// "put option to add a new collection" — the list open on a season with
+// two of them. A name typed instead of picked; the server makes a
+// collection the first time a style lands in one, in that season only.
+is(/\{newInto \? 'Choose existing' : '\+ New collection'\}/.test(niUi), true,
+   'a new collection can be named, from a button beside the list');
+is(/<option value="">\+|<option[^>]*>\s*\+ New/.test(niUi), false,
+   'beside it, not a row inside it that reads as one more collection');
+is(/placeholder="New collection name"[\s\S]{0,200}?onChange=\{\(e\) => setInto\(e\.target\.value\.toUpperCase\(\)\)\}/.test(niUi), true,
+   'typed in upper case, like every other name');
+is(/disabled=\{busy \|\| !name\.trim\(\) \|\| \(newInto && !into\.trim\(\)\)\}/.test(niUi), true,
+   'and Import waits for it, rather than quietly importing into no collection');
+is(/get_or_create\(\n\s*cur, "collections", "name", collection,\n\s*scope=\{"season_id": season_id\},\n\s*\) if _clean\(collection\) else None/
+  .test(niBody), true, 'the server makes it in that season if it is not there');
+is(/setCollectionsBySeason\(m\?\.collections_by_season \|\| \{\}\);/.test(niHome), true,
+   'from the season’s own collections');
+is(/\.import-dialog \{ max-height: calc\(100vh - 48px\); overflow-y: auto; \}/.test(niCss), true,
+   'and the taller dialog scrolls inside itself rather than off the screen');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
