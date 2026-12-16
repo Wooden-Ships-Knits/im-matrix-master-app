@@ -1,5 +1,4 @@
 import { Field, MarkedField, TextInput, NumberInput, Combo } from '../components/ui.jsx';
-import { FIXED } from '../fixed.js';
 import { roundFixed } from '../format.js';
 import { gradeOf, offRatio, orderSizes, regradeSizes } from '../grading.js';
 
@@ -69,19 +68,6 @@ export default function YarnSection({
           <Combo value={form.material} onChange={field('material')}
             options={meta?.materials || []} placeholder="e.g. COTTON ACRYLIC 60/40" />
         </MarkedField>
-        <Field label="Construction" hint="The same on every style">
-          <input className="input" readOnly tabIndex={-1}
-            value={FIXED.construction}
-            title="Construction is set automatically and is not typed in" />
-        </Field>
-        <Field label="Gauge" hint="From Matrix">
-          <input className="input" value={form.gauge || ''} readOnly tabIndex={-1} />
-        </Field>
-        <Field label="Tension" hint="The same on every style">
-          <input className="input" readOnly tabIndex={-1}
-            value={FIXED.tension}
-            title="Tension is set automatically and is not typed in" />
-        </Field>
         <MarkedField {...mark('total_ends')} label="Total ends">
           <Combo value={form.total_ends} onChange={field('total_ends')}
             options={meta?.options?.total_ends || []} placeholder="e.g. 2" />
