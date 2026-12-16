@@ -61,6 +61,7 @@ const Spec = lazyPage(() => import('./pages/Spec.jsx'));
 const SalesforceSync = lazyPage(() => import('./pages/SalesforceSync.jsx'));
 const PlaygroundBoard = lazyPage(() => import('./pages/PlaygroundBoard.jsx'));
 const ImSheet = lazyPage(() => import('./pages/ImSheet.jsx'));
+const Parameter = lazyPage(() => import('./pages/Parameter.jsx'));
 
 /**
  * The floor under lazy(): without a boundary, a chunk that cannot be
@@ -182,6 +183,7 @@ export default function App() {
             <Route path="/salesforce" element={<SalesforceSync />} />
             <Route path="/playground" element={<PlaygroundBoard />} />
             <Route path="/im-sheet" element={<ImSheet />} />
+            <Route path="/parameters" element={<Parameter />} />
             <Route path="/spec/style/:styleId" element={<Spec />} />
             <Route path="/spec/sheet/:sheetId" element={<Spec />} />
           </Routes>

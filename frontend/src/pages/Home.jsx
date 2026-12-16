@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import Wordmark from '../components/Wordmark.jsx';
 import { api } from '../api.js';
@@ -15,7 +16,9 @@ import SheetThumb from '../components/SheetThumb.jsx';
 import BandRight from '../components/BandRight.jsx';
 import ViewSwitch from '../components/ViewSwitch.jsx';
 import AddStyleButton from '../sections/AddStyleButton.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload, Sheet } from 'lucide-react';
+import NewSeason from '../sections/NewSeason.jsx';
+import { useToast } from '../components/ui.jsx';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal } from 'lucide-react';
 
 // One picture each. They shared the magnifier on the reasoning that they
 // are all look-ups, which is true and useless: four identical icons in a
@@ -32,6 +35,7 @@ const INDEX_ICON = {
   'Spec & Pola': DraftingCompass,
   'Salesforce Sync': CloudUpload,
   'IM Sheet': Sheet,
+  Parameter: SlidersHorizontal,
 };
 const IndexIcon = ({ label }) => {
   const Icon = INDEX_ICON[label] || TextSearch;
@@ -95,6 +99,7 @@ const DEFAULT_SEASON_FROM_TOP = 2;
 export default function Home() {
   const season = useSeason();
   const navigate = useNavigate();
+  const showToast = useToast();
   // What was typed into the search box. It narrows the cards rather than
   // searching the data — the boards are the things being chosen between,
   // and there are ten of them, not ten thousand.
@@ -175,13 +180,12 @@ export default function Home() {
   // picker can say which of the two it is.
   const [seasons, setSeasons] = useState(null);
   const [failed, setFailed] = useState(false);
-  // Adding a season. It used to live beside the Matrix's own picker; with
+  // Making a season. It used to live beside the Matrix's own picker; with
   // the season chosen here instead, this is the only place left that lists
-  // them, so it is the only place a new one can be made.
+  // them, so it is the only place a new one can be made. A dialog since 15
+  // Dec 2026, which asks whether it starts empty or as a copy of a past
+  // season (sections/NewSeason.jsx).
   const [adding, setAdding] = useState(false);
-  const [code, setCode] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState('');
 
   useEffect(() => {
     api.meta()
@@ -216,28 +220,18 @@ export default function Home() {
     page || (`/matrix?season=${encodeURIComponent(season)}`
       + (sheet ? `&sheet=${sheet}` : '')));
 
-  const addSeason = async () => {
-    const want = code.trim().toUpperCase();
-    // The server generates season_number and the code's own columns from
-    // this, so a code it cannot parse is refused here rather than there.
-    if (!/^[SF]\d{2}$/.test(want)) {
-      setProblem('A season code is S or F and two digits, like F29.');
-      return;
-    }
-    setSaving(true);
-    setProblem('');
+  // A season made in the dialog: the list again, and the app pointed at it.
+  const madeSeason = async (want, made) => {
+    setAdding(false);
     try {
-      await api.addMeta('season', want);
       const fresh = await api.meta();
       setSeasons((fresh?.seasons || []).map((x) => x.code));
-      setCode('');
-      setAdding(false);
-      writeSeason(want);        // land in the season that was just made
-    } catch (err) {
-      setProblem(err.message || 'Could not add that season.');
-    } finally {
-      setSaving(false);
-    }
+    } catch { /* the list is stale until a reload; the season is made */ }
+    writeSeason(want);
+    showToast?.(made?.source
+      ? `${want} made with ${made.styles} ${made.styles === 1 ? 'style' : 'styles'} from ${made.source}`
+      : `${want} made`, 'success');
+    if (made?.styles) navigate(`/matrix?season=${encodeURIComponent(want)}`);
   };
 
   // Newest first, which is the order the server sends: F28, S28, F27…
@@ -267,52 +261,37 @@ export default function Home() {
           <Wordmark to={null} />
 
           <div className="home-bar-pick">
-            {adding ? (
-              <>
-                <input className="input" autoFocus value={code}
-                  placeholder="e.g. F29" aria-label="New season code"
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); addSeason(); }
-                    if (e.key === 'Escape') { setCode(''); setAdding(false); setProblem(''); }
-                  }} />
-                <button type="button" className="btn-chip"
-                  disabled={saving} onClick={addSeason}>
-                  {saving ? 'Adding…' : 'Add'}
-                </button>
-                <button type="button" className="btn-chip ghost"
-                  onClick={() => { setCode(''); setAdding(false); setProblem(''); }}>
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <>
-                {/* The season, named in full — FALL 27, not F27. It is the
-                    one thing on this bar that says where the whole app is
-                    pointed, and the panel it replaced said it in 2.6rem
-                    type. */}
-                <select className="input home-bar-season" value={season}
-                  disabled={seasons === null}
-                  aria-label="Season"
-                  onChange={(e) => writeSeason(e.target.value)}>
-                  <option value="">
-                    {seasons === null ? 'Loading seasons…' : 'Choose a season…'}
-                  </option>
-                  {options.map((c) => (
-                    <option key={c} value={c}>{seasonName(c)}</option>
-                  ))}
-                </select>
-                {/* Beside the picker, not an entry inside it — an "add"
-                    option in a select reads as a season right up until
-                    somebody picks it by mistake. */}
-                <button type="button" className="mx-season-add"
-                  title="Add a season" aria-label="Add a season"
-                  onClick={() => setAdding(true)}>
-                  <Plus size={15} strokeWidth={2.6} />
-                </button>
-              </>
-            )}
+            {/* The season, named in full — FALL 27, not F27. It is the
+                one thing on this bar that says where the whole app is
+                pointed, and the panel it replaced said it in 2.6rem
+                type. */}
+            <select className="input home-bar-season" value={season}
+              disabled={seasons === null}
+              aria-label="Season"
+              onChange={(e) => writeSeason(e.target.value)}>
+              <option value="">
+                {seasons === null ? 'Loading seasons…' : 'Choose a season…'}
+              </option>
+              {options.map((c) => (
+                <option key={c} value={c}>{seasonName(c)}</option>
+              ))}
+            </select>
+            {/* Beside the picker, not an entry inside it — an "add"
+                option in a select reads as a season right up until
+                somebody picks it by mistake. */}
+            <button type="button" className="mx-season-add"
+              title="Make a new season, empty or as a copy of a past one"
+              aria-label="New season"
+              disabled={seasons === null}
+              onClick={() => setAdding(true)}>
+              <Plus size={15} strokeWidth={2.6} />
+            </button>
           </div>
+          {adding && createPortal(
+            <NewSeason codes={seasons || []} onClose={() => setAdding(false)}
+              onMade={madeSeason} />,
+            document.body,
+          )}
 
           {/* Windows View / Tablet View (view.js). Beside the season
               because it is the same kind of answer: given once, here, and
@@ -358,9 +337,9 @@ export default function Home() {
 
       {/* The two things the panel used to say when they happen, and
           nothing when they do not. */}
-      {(problem || failed) && (
+      {failed && (
         <p className="result-count home-note">
-          {problem || 'The season list did not load. Reload the page — '
+          {'The season list did not load. Reload the page — '
             + 'without it there is nothing to choose from.'}
         </p>
       )}

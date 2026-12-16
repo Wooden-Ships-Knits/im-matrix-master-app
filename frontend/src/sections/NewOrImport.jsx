@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FilePlus2, History } from 'lucide-react';
 import { useToast } from '../components/ui.jsx';
-import ImportStyle from './ImportStyle.jsx';
+import ImportMany from './ImportMany.jsx';
 
 /**
  * What "Add a new style to IM (Database)" opens, since 12 Dec 2026.
@@ -14,11 +14,13 @@ import ImportStyle from './ImportStyle.jsx';
  * to type a name. then click on option that show up. then we could choose
  * what to import by clicking a check box."
  *
- * So: two doors. The first is the blank page it always was. The second is
- * the Matrix's own import dialog (ImportStyle) — the same search, the same
- * list, the same link between the two seasons — asked to offer the parts
- * one by one. Both end in the style editor, on a blank style or on the
- * copy.
+ * So: two doors. The first is the blank page it always was. The second
+ * imports from a past season — as many styles as are ticked since 15 Dec
+ * 2026 (ImportMany), each bringing the parts it is told to. One copy ends
+ * in the style editor, on it; several end on the Matrix, where they are.
+ *
+ * Opened from "Add a new style to IM (Database)". A whole season is copied
+ * from the "+" beside the season instead, as it is made (NewSeason).
  *
  * Not sections/AddStyle.jsx, which is the Matrix's own add-a-style form —
  * a name and a collection, typed into the sheet.
@@ -27,22 +29,26 @@ import ImportStyle from './ImportStyle.jsx';
  * Without one there is nowhere to land it, and that door says so rather
  * than opening onto a dialog that cannot finish.
  */
-export default function NewOrImport({ season, collections, onClose }) {
+export default function NewOrImport({ season, onClose }) {
   const navigate = useNavigate();
   const showToast = useToast();
   const [importing, setImporting] = useState(false);
 
   if (importing) {
     return (
-      <ImportStyle
+      <ImportMany
         season={season}
-        collections={collections}
-        pickParts
         onClose={onClose}
         onImported={(made, from) => {
-          showToast?.(`${made.name} imported from ${from.season}`
-            + ' and linked as the same garment', 'success');
-          navigate(`/edit/${made.id}`);
+          if (made.length === 1) {
+            showToast?.(`${made[0].name} imported from ${from}`
+              + ' and linked as the same garment', 'success');
+            navigate(`/edit/${made[0].id}`);
+            return;
+          }
+          showToast?.(`${made.length} styles imported from ${from} into ${season}`
+            + ', each linked as the same garment', 'success');
+          navigate(`/matrix?season=${encodeURIComponent(season)}`);
         }}
       />
     );
@@ -68,10 +74,10 @@ export default function NewOrImport({ season, collections, onClose }) {
             title={season ? undefined : 'Choose a season first — an import has to land in one.'}
             onClick={() => setImporting(true)}>
             <History size={26} strokeWidth={1.7} aria-hidden="true" />
-            <strong>Import a style from past seasons</strong>
+            <strong>Import styles from past seasons</strong>
             <span>
               {season
-                ? `Find it by name, tick what to bring, and it lands in ${season}.`
+                ? `Tick as many as you need, say what each brings, and they land in ${season}.`
                 : 'Choose a season first — an import has to land in one.'}
             </span>
           </button>

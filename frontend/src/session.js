@@ -95,6 +95,10 @@ export const STYLE_ADDERS = ['checker', 'superadmin'];
 // every section of every style from one screen, so it is the account that
 // is already every job. Everybody still reads the sheet.
 export const SHEET_WRITERS = ['superadmin'];
+// And CHANGING THE PARAMETERS, the constants a season is costed with
+// (pages/Parameter.jsx). One figure there moves every style in the season.
+// Everybody still reads them.
+export const PARAMETER_WRITERS = ['superadmin'];
 
 // And WHICH sections, since 10 Dec 2026: "Editor dont have to input
 // anything in Shipping, Costing, Pricing, Salesforce Sync, Pacakging. so
@@ -139,6 +143,8 @@ export const canEditPlan = (session) => PLAN_WRITERS.includes(session?.role);
 export const canAddStyle = (session) => STYLE_ADDERS.includes(session?.role);
 /** May type into the IM Sheet. Everybody may read it. */
 export const canEditSheet = (session) => SHEET_WRITERS.includes(session?.role);
+/** May change a season's constants. Everybody may read them. */
+export const canEditParameters = (session) => PARAMETER_WRITERS.includes(session?.role);
 
 /**
  * Yellow means it is YOUR turn.

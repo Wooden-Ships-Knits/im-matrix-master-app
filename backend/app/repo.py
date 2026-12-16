@@ -1182,177 +1182,381 @@ def import_style(source_id: int, season: str, collection: str | None = None,
     want = _import_parts(parts)
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT * FROM styles WHERE id = %s", (source_id,))
-            src = cur.fetchone()
-            if not src:
-                raise LookupError(f"no style {source_id}")
+            return _import_into(cur, source_id, season, collection, name, want)
 
-            season_id = _season_id(cur, season)
-            if not season_id:
-                raise ValueError(f"{season!r} is not a season code")
-            collection_id = get_or_create(
-                cur, "collections", "name", collection,
-                scope={"season_id": season_id},
-            ) if _clean(collection) else None
 
-            # The source needs a product before the copy can share it. Most
-            # styles have one; the ones that do not are exactly the ones the
-            # manual link used to refuse with "Both styles need a product
-            # first", and an import should not fail for that reason.
-            _ensure_product(cur, source_id)
-            cur.execute("SELECT product_id FROM styles WHERE id = %s", (source_id,))
-            product_id = cur.fetchone()["product_id"]
+# Most at once. A season's sheet is a few hundred styles, and this is one
+# transaction: a long one holds its locks for as long as it runs.
+IMPORT_MANY_MAX = 300
 
-            new_name = _clean(name) or src["style_name"]
-            new_name = new_name.upper()
 
-            cols = [c for c in _import_columns(cur)
-                    if _import_part_of(c) in want]
-            values = {c: src[c] for c in cols}
-            values["style_name"] = new_name
-            values["season_id"] = season_id
-            values["collection_id"] = collection_id
-            values["product_id"] = product_id
-            # Created ready to work on, not as a draft: the sheet filters
-            # drafts out, so a style imported onto a page would vanish from
-            # the page that imported it. Same reasoning as addStyle.
-            values["status"] = "active"
-            # A new style, so the standard box, not last season's.
-            values.update(BOX)
+def import_styles(season: str, items) -> list[dict]:
+    """Copy several styles into a season at once, each with its own parts.
 
-            names = list(values)
-            # The deny-list design means a column added to styles is copied
-            # without anyone editing this function — which is the point, and
-            # also how it broke: design_marks (jsonb, 0026) arrives from
-            # psycopg as a dict, and a bare dict cannot be bound back into
-            # %s. Every jsonb value is re-wrapped, so the NEXT jsonb column
-            # is copied instead of 500ing every import for a day.
-            cur.execute(
-                f"INSERT INTO styles ({', '.join(names)})"
-                f" VALUES ({', '.join(['%s'] * len(names))}) RETURNING id",
-                [Jsonb(values[c]) if isinstance(values[c], (dict, list))
-                 else values[c] for c in names])
-            new_id = cur.fetchone()["id"]
+    Asked for on 15 Dec 2026, from the "+" beside the season on the front
+    door: "the user can choose which styles to be imported and also a break
+    down if that style also add everything or just few information like
+    colorways, photo etc."
 
-            # The colourways, and the map from the old row to the new one —
-            # the bill of materials and the per-colour operations both hang
-            # off style_colorways.id, not off the colour's name.
-            #
-            # product_colorway_id comes across untouched, which is the point:
-            # it is the colour's identity on the shared product, and it is
-            # what makes a sales line for OCEAN BLUE in two seasons merge.
-            #
-            # mark and highlight do not: they are this season's pen marks.
-            # One INSERT per colour, rather than one INSERT ... SELECT for the
-            # lot. The set version would be shorter, but RETURNING does not
-            # promise to hand the ids back in the order the SELECT produced
-            # them, and this map is read by id — so a reordered RETURNING
-            # would hang each colour's yarns off the wrong colour. Silently:
-            # every row still exists and every count still matches.
-            #
-            # Not asked for, not read: `remap` stays empty and everything
-            # below that hangs off a colour finds nothing to hang off.
+    `items` is a list of {id, parts, collection}: the style to copy, what of
+    it to bring (IMPORT_PARTS; None is all of it) and the collection it lands
+    in (None or empty is none). Each is import_style's own copy.
+
+    ONE transaction for the lot. Ten styles of which the seventh fails, one
+    at a time, would leave six copies made and a person who has to work out
+    which six before trying again — and trying the ten again would make the
+    six twice. All of them or none of them, and the refusal names the style
+    it stopped at.
+
+    Every item is checked before anything is written, so a typo in the last
+    one's parts does not cost the database a rollback of the first 200.
+    """
+    if not isinstance(items, list) or not items:
+        raise ValueError("Pick at least one style to import")
+    checked = _import_items(items, IMPORT_MANY_MAX)
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            return _import_checked(cur, season, checked)
+
+
+def _import_items(items, most: int) -> list[tuple]:
+    """The styles an import was asked for, checked: (id, parts, collection).
+
+    Every item before anything is written, so a typo in the last one's parts
+    does not cost the database a rollback of the first 200.
+    """
+    if not isinstance(items, list):
+        raise ValueError("The styles to import are a list")
+    if len(items) > most:
+        raise ValueError(f"At most {most} styles at once; {len(items)} were picked")
+    checked = []
+    seen = set()
+    for it in items:
+        if not isinstance(it, dict):
+            raise ValueError("Each style to import is {id, parts, collection}")
+        try:
+            sid = int(it.get("id"))
+        except (TypeError, ValueError):
+            raise ValueError(f"{it.get('id')!r} is not a style id") from None
+        # The same style twice would be two copies of one garment in one
+        # season, from one press: never what was meant.
+        if sid in seen:
+            raise ValueError(f"Style {sid} was picked twice")
+        seen.add(sid)
+        collection = it.get("collection")
+        if collection is not None and not isinstance(collection, str):
+            raise ValueError("A collection is a name")
+        checked.append((sid, _import_parts(it.get("parts")), collection))
+    return checked
+
+
+def _import_checked(cur, season: str, checked) -> list[dict]:
+    """Copy each checked item, in a transaction the caller opened.
+
+    A failure names the style it stopped at, and says that nothing was
+    imported: the caller's transaction is rolled back by the raise.
+    """
+    made = []
+    for sid, want, collection in checked:
+        try:
+            made.append(_import_into(cur, sid, season, collection, None, want))
+        except (LookupError, ValueError) as exc:
+            cur.execute("SELECT style_name FROM styles WHERE id = %s", (sid,))
+            row = cur.fetchone()
+            what = row["style_name"] if row else f"style {sid}"
+            raise type(exc)(f"Nothing was imported. {what}: {exc}") from exc
+    return made
+
+
+# A whole season, which is more than a pick from one: F26 has 316 styles.
+SEASON_COPY_MAX = 1000
+
+
+def create_season(code: str, source: str | None = None, items=None,
+                  rates: bool = True) -> dict:
+    """Make a season: empty, or as a copy of a past one.
+
+    Asked for on 15 Dec 2026: "when creating a new seasons add choice to copy
+    information from the past seasons". Until then a season was made empty
+    and its styles were imported into it afterwards — two steps, and the
+    second was easy to miss.
+
+    `source` empty is a fresh season, made as _season_id has always made
+    one (on the newest season's rates). With a `source`:
+      - `items` is the source's styles to bring, each {id, parts,
+        collection} as for import_styles. Empty is none: the season and its
+        rates only.
+      - `rates` brings the source's own constants (the Parameter page) and
+        its duty categories, in place of the newest season's. A copy of F28
+        is costed as F28 was, until somebody changes a number.
+
+    ONE transaction, the season with the styles: a copy that fails at the
+    250th style leaves no season behind, so pressing again does not meet
+    "F29 exists already" over 249 styles nobody asked to keep.
+    """
+    code = (_clean(code) or "").upper()
+    if not re.fullmatch(r"[SF]\d{2}", code):
+        raise ValueError("A season code is S or F and two digits, like F29.")
+    source = (_clean(source) or "").upper() or None
+    if source == code:
+        raise ValueError("A season cannot be copied from itself")
+    checked = _import_items(items or [], SEASON_COPY_MAX) if source else []
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT 1 FROM seasons WHERE code = %s", (code,))
+            if cur.fetchone():
+                raise ValueError(f"{code} exists already")
+            source_id = None
+            if source:
+                cur.execute("SELECT id FROM seasons WHERE code = %s", (source,))
+                row = cur.fetchone()
+                if not row:
+                    raise LookupError(f"There is no season {source} to copy")
+                source_id = row["id"]
+            season_id = _season_id(cur, code)
+            if source_id and rates:
+                _copy_season_rates(cur, source_id, season_id)
+            made = _import_checked(cur, code, checked) if checked else []
+    return {"season": code, "source": source, "styles": len(made),
+            "rates_from": source if source_id and rates else None}
+
+
+def _copy_season_rates(cur, source_id: int, season_id: int) -> None:
+    """The source season's constants and duty categories, onto a new season.
+
+    Every season_rates column but the keys, read from the table, so a
+    constant added later is copied without anyone editing this. The row
+    _season_id gave the new season (the newest season's) is replaced. A
+    source with no rates leaves that row as it is.
+    """
+    cur.execute("""
+        SELECT column_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'season_rates'
+           AND column_name NOT IN ('id', 'season_id')
+         ORDER BY ordinal_position
+    """)
+    cols = ", ".join(r["column_name"] for r in cur.fetchall())
+    cur.execute("SELECT 1 FROM season_rates WHERE season_id = %s", (source_id,))
+    if cur.fetchone():
+        cur.execute("DELETE FROM season_rates WHERE season_id = %s", (season_id,))
+        cur.execute(f"INSERT INTO season_rates (season_id, {cols})"
+                    f" SELECT %s, {cols} FROM season_rates WHERE season_id = %s",
+                    (season_id, source_id))
+    # What the costing joins a style's duty category to, by season.
+    cur.execute("""
+        INSERT INTO duty_categories
+            (season_id, code, tariff_code, usa_duty_rate, declared_value_usd, description)
+        SELECT %s, code, tariff_code, usa_duty_rate, declared_value_usd, description
+          FROM duty_categories WHERE season_id = %s
+    """, (season_id, source_id))
+
+
+def importable_styles(source: str, into: str) -> list[dict]:
+    """A season's styles, as the import that copies them lists them.
+
+    Each with the collection it is in, and `already`: the name it goes by in
+    `into` when the same garment is there already, imported before or linked
+    by hand. Sharing a product IS being the same garment (related_styles
+    joins on it), so that is what is asked. The screen will not copy one of
+    those again, which would put the garment on the sheet twice.
+
+    In the order the Matrix draws them, collection by collection.
+    """
+    with pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("""
-                SELECT id, product_colorway_id, ws_tag_color, whs_channel,
-                       reps_color, color_sequence, sell_restriction, sort_order, zone
-                  FROM style_colorways WHERE style_id = %s AND %s
-                 ORDER BY sort_order, id
-            """, (source_id, "colorways" in want))
-            remap = {}
-            for cw in cur.fetchall():
-                cur.execute("""
-                    INSERT INTO style_colorways
-                        (style_id, product_colorway_id, ws_tag_color, whs_channel,
-                         reps_color, color_sequence, sell_restriction, sort_order, zone)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                 RETURNING id
-                """, (new_id, cw["product_colorway_id"], cw["ws_tag_color"],
-                      cw["whs_channel"], cw["reps_color"], cw["color_sequence"],
-                      cw["sell_restriction"], cw["sort_order"], cw["zone"]))
-                remap[cw["id"]] = cur.fetchone()["id"]
-
-            # The bill of materials: which yarn, in which slot, at what
-            # percentage and how many ends. And the trims, which are the
-            # other half of what the garment is made of.
-            if "bom" in want:
-                for old, new in remap.items():
-                    cur.execute("""
-                        INSERT INTO colorway_yarns
-                            (colorway_id, slot, yarn_color_id, percent, ends, component)
-                        SELECT %s, slot, yarn_color_id, percent, ends, component
-                          FROM colorway_yarns WHERE colorway_id = %s
-                    """, (new, old))
-                cur.execute("""
-                    INSERT INTO style_trims (style_id, material_id, qty_per_piece)
-                    SELECT %s, material_id, qty_per_piece
-                      FROM style_trims WHERE style_id = %s
-                """, (new_id, source_id))
-
-            # The sizes the garment comes in, and what each one weighs.
-            if "costing" in want:
-                cur.execute("""
-                    INSERT INTO style_sizes
-                        (style_id, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
-                         distribution_wt_kg, pricing_wt_kg)
-                    SELECT %s, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
-                           distribution_wt_kg, pricing_wt_kg
-                      FROM style_sizes WHERE style_id = %s
-                """, (new_id, source_id))
-            # And whichever of them that did not bring: all of them when the
-            # part was left unticked, or the ones the source never had.
-            _assign_sizes(cur, new_id)
-
-            if "index" in want:
-                cur.execute("""
-                    INSERT INTO style_measurements (style_id, size_id, point, value_cm)
-                    SELECT %s, size_id, point, value_cm
-                      FROM style_measurements WHERE style_id = %s
-                """, (new_id, source_id))
-
-            # Operations carry their colourway where they have one, remapped
-            # to the copy's own row. A NULL stays NULL: that is an operation
-            # on the style rather than on one colour.
-            #
-            # One that belongs to a colour which did not come across is left
-            # behind with it. Kept as an operation on the whole style it
-            # would be minutes charged to every colour for work done on one.
-            cur.execute("""
-                SELECT operation_id, colorway_id, minutes, price_idr
-                  FROM style_operations WHERE style_id = %s AND %s
-            """, (source_id, "operations" in want))
-            for op in cur.fetchall():
-                if op["colorway_id"] and op["colorway_id"] not in remap:
-                    continue
-                cur.execute(
-                    "INSERT INTO style_operations"
-                    " (style_id, operation_id, colorway_id, minutes, price_idr)"
-                    " VALUES (%s, %s, %s, %s, %s)",
-                    (new_id, op["operation_id"],
-                     remap.get(op["colorway_id"]) if op["colorway_id"] else None,
-                     op["minutes"], op["price_idr"]))
-
-            # The name, filed against the shared product for this season, so
-            # a sales line arriving under it matches. save_style does this for
-            # a style it creates; an import creates one without going through
-            # it, and a copy that no report can find is worse than no copy.
-            cur.execute(
-                "INSERT INTO product_identifiers (product_id, kind, value, season_id)"
-                " VALUES (%s, 'style_name', %s, %s) ON CONFLICT DO NOTHING",
-                (product_id, new_name, season_id))
-
-            # Last in its collection, which is where the slot that imported
-            # it sits.
-            _append_to_matrix_order(cur, new_id)
-
-            cur.execute("""
-                SELECT s.id, s.style_name AS name, s.style_number,
-                       se.code AS season, c.name AS collection
+                SELECT s.id, s.style_name AS name, s.status,
+                       s.photo_url AS image_path, col.name AS collection,
+                       (SELECT count(*) FROM style_colorways c2
+                         WHERE c2.style_id = s.id) AS colorway_count,
+                       (SELECT t.style_name
+                          FROM styles t JOIN seasons ts ON ts.id = t.season_id
+                         WHERE ts.code = %(into)s
+                           AND t.product_id = s.product_id
+                         ORDER BY t.id LIMIT 1) AS already
                   FROM styles s
-                  LEFT JOIN seasons se ON se.id = s.season_id
-                  LEFT JOIN collections c ON c.id = s.collection_id
-                 WHERE s.id = %s
-            """, (new_id,))
-            return dict(cur.fetchone())
+                  JOIN seasons se ON se.id = s.season_id
+                  LEFT JOIN collections col ON col.id = s.collection_id
+                 WHERE se.code = %(source)s
+                 ORDER BY col.name NULLS LAST, s.matrix_order NULLS LAST,
+                          s.style_name
+            """, {"source": source, "into": into})
+            return [dict(r) for r in cur.fetchall()]
+
+
+def _import_into(cur, source_id: int, season: str, collection, name, want) -> dict:
+    """import_style's copy, inside a transaction somebody else opened."""
+    cur.execute("SELECT * FROM styles WHERE id = %s", (source_id,))
+    src = cur.fetchone()
+    if not src:
+        raise LookupError(f"no style {source_id}")
+
+    season_id = _season_id(cur, season)
+    if not season_id:
+        raise ValueError(f"{season!r} is not a season code")
+    collection_id = get_or_create(
+        cur, "collections", "name", collection,
+        scope={"season_id": season_id},
+    ) if _clean(collection) else None
+
+    # The source needs a product before the copy can share it. Most
+    # styles have one; the ones that do not are exactly the ones the
+    # manual link used to refuse with "Both styles need a product
+    # first", and an import should not fail for that reason.
+    _ensure_product(cur, source_id)
+    cur.execute("SELECT product_id FROM styles WHERE id = %s", (source_id,))
+    product_id = cur.fetchone()["product_id"]
+
+    new_name = _clean(name) or src["style_name"]
+    new_name = new_name.upper()
+
+    cols = [c for c in _import_columns(cur)
+            if _import_part_of(c) in want]
+    values = {c: src[c] for c in cols}
+    values["style_name"] = new_name
+    values["season_id"] = season_id
+    values["collection_id"] = collection_id
+    values["product_id"] = product_id
+    # Created ready to work on, not as a draft: the sheet filters
+    # drafts out, so a style imported onto a page would vanish from
+    # the page that imported it. Same reasoning as addStyle.
+    values["status"] = "active"
+    # A new style, so the standard box, not last season's.
+    values.update(BOX)
+
+    names = list(values)
+    # The deny-list design means a column added to styles is copied
+    # without anyone editing this function — which is the point, and
+    # also how it broke: design_marks (jsonb, 0026) arrives from
+    # psycopg as a dict, and a bare dict cannot be bound back into
+    # %s. Every jsonb value is re-wrapped, so the NEXT jsonb column
+    # is copied instead of 500ing every import for a day.
+    cur.execute(
+        f"INSERT INTO styles ({', '.join(names)})"
+        f" VALUES ({', '.join(['%s'] * len(names))}) RETURNING id",
+        [Jsonb(values[c]) if isinstance(values[c], (dict, list))
+         else values[c] for c in names])
+    new_id = cur.fetchone()["id"]
+
+    # The colourways, and the map from the old row to the new one —
+    # the bill of materials and the per-colour operations both hang
+    # off style_colorways.id, not off the colour's name.
+    #
+    # product_colorway_id comes across untouched, which is the point:
+    # it is the colour's identity on the shared product, and it is
+    # what makes a sales line for OCEAN BLUE in two seasons merge.
+    #
+    # mark and highlight do not: they are this season's pen marks.
+    # One INSERT per colour, rather than one INSERT ... SELECT for the
+    # lot. The set version would be shorter, but RETURNING does not
+    # promise to hand the ids back in the order the SELECT produced
+    # them, and this map is read by id — so a reordered RETURNING
+    # would hang each colour's yarns off the wrong colour. Silently:
+    # every row still exists and every count still matches.
+    #
+    # Not asked for, not read: `remap` stays empty and everything
+    # below that hangs off a colour finds nothing to hang off.
+    cur.execute("""
+        SELECT id, product_colorway_id, ws_tag_color, whs_channel,
+               reps_color, color_sequence, sell_restriction, sort_order, zone
+          FROM style_colorways WHERE style_id = %s AND %s
+         ORDER BY sort_order, id
+    """, (source_id, "colorways" in want))
+    remap = {}
+    for cw in cur.fetchall():
+        cur.execute("""
+            INSERT INTO style_colorways
+                (style_id, product_colorway_id, ws_tag_color, whs_channel,
+                 reps_color, color_sequence, sell_restriction, sort_order, zone)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+         RETURNING id
+        """, (new_id, cw["product_colorway_id"], cw["ws_tag_color"],
+              cw["whs_channel"], cw["reps_color"], cw["color_sequence"],
+              cw["sell_restriction"], cw["sort_order"], cw["zone"]))
+        remap[cw["id"]] = cur.fetchone()["id"]
+
+    # The bill of materials: which yarn, in which slot, at what
+    # percentage and how many ends. And the trims, which are the
+    # other half of what the garment is made of.
+    if "bom" in want:
+        for old, new in remap.items():
+            cur.execute("""
+                INSERT INTO colorway_yarns
+                    (colorway_id, slot, yarn_color_id, percent, ends, component)
+                SELECT %s, slot, yarn_color_id, percent, ends, component
+                  FROM colorway_yarns WHERE colorway_id = %s
+            """, (new, old))
+        cur.execute("""
+            INSERT INTO style_trims (style_id, material_id, qty_per_piece)
+            SELECT %s, material_id, qty_per_piece
+              FROM style_trims WHERE style_id = %s
+        """, (new_id, source_id))
+
+    # The sizes the garment comes in, and what each one weighs.
+    if "costing" in want:
+        cur.execute("""
+            INSERT INTO style_sizes
+                (style_id, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
+                 distribution_wt_kg, pricing_wt_kg)
+            SELECT %s, size_id, pre_component_wt_kg, finished_wt_kg, pcs_per_box,
+                   distribution_wt_kg, pricing_wt_kg
+              FROM style_sizes WHERE style_id = %s
+        """, (new_id, source_id))
+    # And whichever of them that did not bring: all of them when the
+    # part was left unticked, or the ones the source never had.
+    _assign_sizes(cur, new_id)
+
+    if "index" in want:
+        cur.execute("""
+            INSERT INTO style_measurements (style_id, size_id, point, value_cm)
+            SELECT %s, size_id, point, value_cm
+              FROM style_measurements WHERE style_id = %s
+        """, (new_id, source_id))
+
+    # Operations carry their colourway where they have one, remapped
+    # to the copy's own row. A NULL stays NULL: that is an operation
+    # on the style rather than on one colour.
+    #
+    # One that belongs to a colour which did not come across is left
+    # behind with it. Kept as an operation on the whole style it
+    # would be minutes charged to every colour for work done on one.
+    cur.execute("""
+        SELECT operation_id, colorway_id, minutes, price_idr
+          FROM style_operations WHERE style_id = %s AND %s
+    """, (source_id, "operations" in want))
+    for op in cur.fetchall():
+        if op["colorway_id"] and op["colorway_id"] not in remap:
+            continue
+        cur.execute(
+            "INSERT INTO style_operations"
+            " (style_id, operation_id, colorway_id, minutes, price_idr)"
+            " VALUES (%s, %s, %s, %s, %s)",
+            (new_id, op["operation_id"],
+             remap.get(op["colorway_id"]) if op["colorway_id"] else None,
+             op["minutes"], op["price_idr"]))
+
+    # The name, filed against the shared product for this season, so
+    # a sales line arriving under it matches. save_style does this for
+    # a style it creates; an import creates one without going through
+    # it, and a copy that no report can find is worse than no copy.
+    cur.execute(
+        "INSERT INTO product_identifiers (product_id, kind, value, season_id)"
+        " VALUES (%s, 'style_name', %s, %s) ON CONFLICT DO NOTHING",
+        (product_id, new_name, season_id))
+
+    # Last in its collection, which is where the slot that imported
+    # it sits.
+    _append_to_matrix_order(cur, new_id)
+
+    cur.execute("""
+        SELECT s.id, s.style_name AS name, s.style_number,
+               se.code AS season, c.name AS collection
+          FROM styles s
+          LEFT JOIN seasons se ON se.id = s.season_id
+          LEFT JOIN collections c ON c.id = s.collection_id
+         WHERE s.id = %s
+    """, (new_id,))
+    return dict(cur.fetchone())
 
 
 def _append_to_matrix_order(cur, style_id: int) -> None:

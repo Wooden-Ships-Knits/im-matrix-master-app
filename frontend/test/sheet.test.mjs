@@ -1268,6 +1268,8 @@ const PAGE_ROUTE = {
   // The IM Sheet (12 Dec): the season laid out the way its IM MASTER
   // workbook is, from its card in Misc. like every other board.
   'ImSheet.jsx': '/im-sheet',
+  // Parameter (14 Dec): the constants a season is costed with.
+  'Parameter.jsx': '/parameters',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1295,6 +1297,7 @@ const BARE_BAND = {
   'SalesforceSync.jsx': [],
   // And again: its band names the sheet, and the wordmark goes back.
   'ImSheet.jsx': [],
+  'Parameter.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -2784,7 +2787,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 15, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 16, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3677,7 +3680,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
               'Sales Historical', 'Playground',
               'Color Board', 'Spec & Pola', 'Release Plan',
-              'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet'],
+              'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet', 'Parameter'],
    'an empty box shows every board, in its own order');
 is(hits('salesforce'), ['Salesforce Sync'], 'and its name finds it alone');
 // Both, and rightly: SY-AV is the availability sheet for the shop, and
@@ -4051,7 +4054,9 @@ for (const [name, page] of [['the Matrix', seasonMx], ['the design sheets', seas
 
 // Adding a season went with the picker. The front door is the only screen
 // that lists the seasons now, so it is the only one that can make one.
-is(/\/\^\[SF\]\\d\{2\}\$\//.test(seasonHome), true,
+// In a dialog of its own since 15 Dec 2026 (sections/NewSeason.jsx).
+is(/<NewSeason codes=\{seasons \|\| \[\]\}/.test(seasonHome)
+   && /\/\^\[SF\]\\d\{2\}\$\//.test(fs.readFileSync('frontend/src/sections/NewSeason.jsx', 'utf8')), true,
    'the front door is where a season is added, and checks the code');
 is(/api\.addMeta\('season'/.test(seasonMx), false,
    'and the Matrix no longer adds one');
@@ -6977,13 +6982,14 @@ console.log('\n-- the superadmin is every job at once --');
 const everyList = [...authPy.matchAll(/^([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \(([^)]*)\)$/gm)];
 is(everyList.map((m) => m[1]),
    ['WRITERS', 'SECTION_WRITERS', 'CONFIRMERS', 'PANEL_WRITERS',
-    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS', 'SHEET_WRITERS'],
-   'the eight lists the server decides from');
+    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS', 'SHEET_WRITERS',
+    'PARAMETER_WRITERS'],
+   'the nine lists the server decides from');
 is(everyList.filter((m) => !/\bSUPERADMIN\b/.test(m[2])).map((m) => m[1]), [],
    'and the superadmin is in every one of them');
 const jsLists = [...sessGate.matchAll(/^export const ([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \[([^\]]*)\];$/gm)];
 is(jsLists.map((m) => m[1]), everyList.map((m) => m[1]),
-   'the browser keeps the same eight');
+   'the browser keeps the same nine');
 is(jsLists.filter((m) => !/'superadmin'/.test(m[2])).map((m) => m[1]), [],
    'with the superadmin in every one of those too');
 for (const [, name, body] of jsLists) {
@@ -9607,16 +9613,16 @@ const tvFree = tvSelectors.filter((s) => !(
   s.startsWith(':root[data-view="tablet"]')
   || s.startsWith('.dock') || s.startsWith('.view-switch')));
 is(tvFree, [], 'not one of them can apply outside Tablet View');
-// Scoped: the front door and the style editor. The Matrix sheets, Browse
-// and the reports are desk work and dense on purpose, and a rule that
-// fattened every .input in the app would have broken them.
+// Every .input rule names the place it is for. The editor's own come
+// after the ones for the other pages, and those leave the editor out, so
+// its 52px boxes stay what they were.
 const tvInputs = tvSelectors.filter((s) => /\.input\b/.test(s));
 is(tvInputs.length > 8, true, 'the boxes are restyled');
-is(tvInputs.filter((s) => !/\.section-card|\.home-bar|\.ed-band|\.strip-cell/.test(s)), [],
-   'but only in a section, on the folded card and on the two bars');
+const tvPlace = /\.section-card|\.home-bar|\.ed-band|\.strip-cell|\.page:not\(\.page-editor\)|\.dialog|\.mx-bar|\.band-right|\.sp-filters|\.im-from-season|\.ns-code/;
+is(tvInputs.filter((s) => !tvPlace.test(s)), [], 'each in a place it names, none across the whole app');
 const tvCorner = tvSelectors.filter((s) => /\.band-undo-btn|\.band-out|\.acct-/.test(s));
-is(tvCorner.filter((s) => !/\.home-bar|\.ed-band/.test(s)), [],
-   'and the corner only on those two bars — the Matrix bar keeps its 34px');
+is(tvCorner.filter((s) => !/\.home-bar|\.ed-band|\.band-right|\.sheet-bar/.test(s)), [],
+   'and the corner on every bar, the print preview\'s too');
 
 // What a finger needs.
 is(/:root\[data-view="tablet"\] \.section-card \.input,\n:root\[data-view="tablet"\] \.section-card select\.input \{\n  min-height: 52px; padding: 11px 14px; font-size: 1\.0625rem;\n\}/
@@ -10498,7 +10504,7 @@ is(vsCorner.indexOf('<ViewSwitch compact />') > 0, true, 'and inside the one ele
 // Every screen, by way of the corner.
 const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.jsx'));
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
-is(vsInner.length, 14, 'fourteen screens behind the door');
+is(vsInner.length, 15, 'fifteen screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -10569,7 +10575,7 @@ is(98 + 16 + 134 + 8, 256, 'undo and redo at 48px each, the name at 44px tall, a
 is(/@media \(max-width: 1600px\) \{\n  \.band:not\(\.home-bar\) \.logo-expand \{ display: none; \}\n\}/
   .test(vsCss), true, 'the wordmark’s long form steps aside under 1600px, behind the door');
 is(/@media \(max-width: 860px\) \{\n  \.logo-expand \{ display: none; \}\n\}/.test(vsCss), true,
-   'and on the door only where it always did');
+   'and below 860px everywhere');
 is(1600 > 1582, true, 'above the 1582px the editor’s row was measured to need for it');
 
 // On the one light bar that holds the corner, the colours turn round.
@@ -11136,7 +11142,8 @@ is(imsSay('c1_pct', imsRows[0]), '97.93%', 'a share is said as a percentage');
 is([imsSay('cat', imsRows[0]), imsSay('season_no', imsRows[0]), imsSay('letter', imsRows[0]),
     imsSay('number', imsRows[0])], ['K', '58', 'W', '795'],
    'the code’s parts: three from the season, one from the style');
-is(imsSay('op_LINK', imsRows[0]), '27', 'an operation’s minutes, under its own name');
+is([imsAt('op_LINK').label, imsSay('op_LINK', imsRows[0])], ['Link (MIN)', '27'],
+   'an operation’s minutes, under its own name, where the season has no labour rate');
 is([imsSay('pre_wt', imsRows[8]), imsSay('c1_color', imsRows[9]), imsSay('whls', imsRows[9])],
    ['', '', ''], 'a row with no size or no colour answers blank, and does not throw');
 const imsEvery = imsRows.flatMap((r) => [...ims.FROZEN, ...imsCols].map((c) => c.cell(r)));
@@ -11381,9 +11388,10 @@ is(/def create_style\(payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(a
 // One route, counted. The front door must not have opened anything else:
 // deleting, linking and the photographs are still the panel's alone.
 // Two, since the import was given the same gate later the same day: an
-// import makes a style too (see "new, or from a past season", below).
-is((asStyles.match(/Depends\(auth\.require_style_maker\)/g) || []).length, 2,
-   'on that route and on importing, and no other');
+// import makes a style too (see "new, or from a past season", below). Three
+// since 15 Dec 2026, when several styles could be imported at once.
+is((asStyles.match(/Depends\(auth\.require_style_maker\)/g) || []).length, 3,
+   'on that route and on the two imports, and no other');
 is((asUp.match(/Depends\(auth\.require_style_maker\)/g) || []).length, 0,
    'the photographs are not part of it');
 // The panel is taken out of every LATER save, which is what makes adding
@@ -11408,16 +11416,20 @@ is(/aria-label="Add a new style to IM \(Database\)"/.test(asBarLive), true,
    'the button is named what was asked for');
 is(/Add a new style<span className="band-add-tail"> to IM \(Database\)<\/span>/.test(asBarLive), true,
    'and says so, in two pieces');
-// The second piece goes when the bar cannot hold it: at 1440px the whole
-// label put the search on a second row, 95px of header where there were 53.
-is(/@media \(max-width: 1600px\) \{\n  \.home-bar \.band-add-tail \{ display: none; \}\n\}/
-  .test(asCss), true, 'the tail is dropped under 1600px');
-// Tablet View's bar has no "PRODUCT DATA MANAGEMENT" on it and holds the
-// whole label from 1280 up. Said in that view's own block, because
-// nothing above it may read the attribute.
-is(/@media \(min-width: 1280px\) \{\n  :root\[data-view="tablet"\] \.home-bar \.band-add-tail \{ display: inline; \}\n\}/
-  .test(asCss.slice(asCss.indexOf('/* ================= Tablet View ================='))), true,
-   'and Tablet View keeps it from 1280px up, in its own block');
+// The whole label stays, at every width and in both views: asked for
+// word for word. Nothing may hide its second piece.
+is(/band-add-tail[^{]*\{[^}]*display:\s*none/.test(asCss), false,
+   'no rule drops "to IM (Database)"');
+// What gives way on the door instead, under 1600px: the long form of the
+// wordmark, and a search that narrows (146px at 1280) but keeps one row.
+is(/@media \(max-width: 1600px\) \{\n  \.home-bar \.logo-expand \{ display: none; \}\n\}/
+  .test(asCss), true, 'the door drops "PRODUCT DATA MANAGEMENT" under 1600px');
+is(/\.home-bar \.home-find \{ flex: 1 1 96px; min-width: 0;/.test(asCss), true,
+   'and its search shrinks before anything wraps');
+// An upright tablet's IM Sheet bar has no room beside the season: the
+// button takes a line of its own there, whole.
+is(/:root\[data-view="tablet"\] \.mx-bar \.band-row:first-child > \.band-add \{ order: 3; \}/
+  .test(asCss), true, 'on an upright tablet the IM Sheet button moves to its own line');
 is(asBar.indexOf('<ViewSwitch />') < asBar.indexOf('<AddStyleButton />')
    && asBar.indexOf('<AddStyleButton />') < asBar.indexOf('className="home-find"'), true,
    'in the stretch that was framed: after the view switch, before the search');
@@ -11475,12 +11487,14 @@ is(/onClick=\{press\}/.test(niSpan(niBtn, 'className="btn-chip band-add"', '</bu
    && /const press = \(\) => \{\n\s*setOpen\(true\);/.test(niBtn), true,
    'the button opens the question instead of going straight to a blank style');
 is(/\{open && createPortal\(\n\s*<NewOrImport season=\{season\}/.test(niBtn), true, 'which is a dialog over the page');
-is(/<strong>New style<\/strong>/.test(niDoor) && /<strong>Import a style from past seasons<\/strong>/.test(niDoor), true,
-   'two doors, named as they were asked for');
+is(/<strong>New style<\/strong>/.test(niDoor) && /<strong>Import styles from past seasons<\/strong>/.test(niDoor), true,
+   'two doors, named as they were asked for (styles, many of them, since 15 Dec 2026)');
 is(/onClick=\{\(\) => navigate\('\/new'\)\}/.test(niDoor), true, 'New style goes to the style editor, blank');
-is(/<ImportStyle\n\s*season=\{season\}\n\s*collections=\{collections\}\n\s*pickParts/.test(niDoor), true,
-   'the other opens the import dialog, asked to offer the parts');
-is(/navigate\(`\/edit\/\$\{made\.id\}`\)/.test(niDoor), true, 'and that one ends in the style editor too, on the copy');
+is(/<ImportMany\n\s*season=\{season\}/.test(niDoor), true,
+   'the other opens the import of as many styles as are ticked');
+is(/if \(made\.length === 1\) \{[\s\S]{0,200}?navigate\(`\/edit\/\$\{made\[0\]\.id\}`\);/.test(niDoor)
+   && /navigate\(`\/matrix\?season=\$\{encodeURIComponent\(season\)\}`\);/.test(niDoor), true,
+   'one copy ends in the style editor, on it; several on the Matrix');
 // An import lands in the season chosen on the bar. With none chosen the
 // door is shut and says why, rather than opening a dialog that cannot finish.
 is(/className="add-choice" disabled=\{!season\}/.test(niDoor), true, 'no season, no import');
@@ -11516,8 +11530,8 @@ is(/def import_style\(source_id: int, season: str, collection: str \| None = Non
   .test(niRepo), true, 'parts is optional');
 is(/if parts is None:\n\s*return frozenset\(IMPORT_PARTS\)/.test(niRepo), true,
    'and left out it is all of them, which is what the Matrix’s import sends');
-is(/api\.importStyle\(chosen\.id, \{[\s\S]{0,400}?\.\.\.\(pickParts \? \{ parts \} : \{\}\),/.test(niUi), true,
-   'the dialog only names parts from the door that asks');
+is(/api\.importStyle\(chosen\.id, \{[\s\S]{0,600}?\}\);/.test(niUi) && !/parts/.test(niSpan(niUi, 'api.importStyle(', '});')), true,
+   'the Matrix’s one-style import names no parts, so it brings everything as it always did');
 is(/cols = \[c for c in _import_columns\(cur\)\n\s*if _import_part_of\(c\) in want\]/.test(niBody), true,
    'the styles columns are narrowed to the parts wanted');
 for (const [part, what, re] of [
@@ -11556,34 +11570,37 @@ is(togglePart(ALL_PARTS, 'bom').includes('colorways'), true, 'but the colourways
 // tick the BOM back on, the colourways having just taken it off.)
 is(ALL_PARTS.reduce((picked, k) => (picked.includes(k) ? togglePart(picked, k) : picked), ALL_PARTS), [],
    'everything can be unticked');
-is(/const \[parts, setParts\] = useState\(ALL_PARTS\);/.test(niUi), true, 'the dialog opens with everything ticked');
-is(/\{IMPORT_PARTS\.map\(\(p\) => \(\n\s*<label key=\{p\.key\} className="import-part">\n\s*<input type="checkbox" checked=\{parts\.includes\(p\.key\)\}\n\s*onChange=\{\(\) => setParts\(\(was\) => togglePart\(was, p\.key\)\)\} \/>/
-  .test(niUi), true, 'one real checkbox per part');
-is(/onClick=\{\(\) => setParts\(ALL_PARTS\)\}>All<\/button>/.test(niUi)
-   && /onClick=\{\(\) => setParts\(\[\]\)\}>None<\/button>/.test(niUi), true, 'with All and None beside them');
-is(/\{pickParts \? \(/.test(niUi), true, 'and only from the door that asked for them');
+const niMany = fs.readFileSync('frontend/src/sections/ImportMany.jsx', 'utf8');
+const niChooser = fs.readFileSync('frontend/src/sections/StyleChooser.jsx', 'utf8');
+is(/const \[shared, setShared\] = useState\(ALL_PARTS\);/.test(niMany), true, 'the dialog opens with everything ticked');
+is(/<PartsBoxes value=\{shared\} onChange=\{setShared\}/.test(niMany)
+   && /\{IMPORT_PARTS\.map\(\(p\) => \(\n\s*<label key=\{p\.key\} className="import-part">\n\s*<input type="checkbox" checked=\{value\.includes\(p\.key\)\}\n\s*onChange=\{\(\) => onChange\(togglePart\(value, p\.key\)\)\} \/>/
+  .test(niChooser), true, 'one real checkbox per part');
+is(/onClick=\{\(\) => onChange\(ALL_PARTS\)\}>All<\/button>/.test(niChooser)
+   && /onClick=\{\(\) => onChange\(\[\]\)\}>None<\/button>/.test(niChooser), true, 'with All and None beside them');
+is(/pickParts/.test(niUi), false, 'and the one-style dialog has no boxes any more: it is the Matrix’s alone');
 // The Matrix's import is the same dialog, unasked: no boxes, its slot's collection.
 is(/<ImportStyle\n\s*season=\{season\}\n\s*collection=\{importInto\}/.test(niMx), true,
    'the Matrix opens it as it always did');
 is(/pickParts/.test(niMx), false, 'without the tick boxes');
 // Where it lands. The front door has no slot to say, and a checker cannot
 // move a style afterwards.
-is(/collection: collections \? into\.trim\(\)\n\s*: \(collection === 'No collection' \? '' : collection\),/.test(niUi), true,
-   'the front door’s import is told its collection in the dialog');
+is(/collection: keep \? \(r\.collection \|\| ''\) : into\.trim\(\),/.test(fs.readFileSync('frontend/src/importParts.js', 'utf8')), true,
+   'the front door’s import keeps each style’s collection, or puts them all in one');
 // "put option to add a new collection" — the list open on a season with
 // two of them. A name typed instead of picked; the server makes a
 // collection the first time a style lands in one, in that season only.
-is(/\{newInto \? 'Choose existing' : '\+ New collection'\}/.test(niUi), true,
+is(/\{newInto \? 'Choose existing' : '\+ New collection'\}/.test(niMany), true,
    'a new collection can be named, from a button beside the list');
-is(/<option value="">\+|<option[^>]*>\s*\+ New/.test(niUi), false,
+is(/<option value="">\+|<option[^>]*>\s*\+ New/.test(niMany), false,
    'beside it, not a row inside it that reads as one more collection');
-is(/placeholder="New collection name"[\s\S]{0,200}?onChange=\{\(e\) => setInto\(e\.target\.value\.toUpperCase\(\)\)\}/.test(niUi), true,
+is(/placeholder="New collection name"[\s\S]{0,200}?onChange=\{\(e\) => setInto\(e\.target\.value\.toUpperCase\(\)\)\}/.test(niMany), true,
    'typed in upper case, like every other name');
-is(/disabled=\{busy \|\| !name\.trim\(\) \|\| \(newInto && !into\.trim\(\)\)\}/.test(niUi), true,
+is(/disabled=\{!count \|\| busy \|\| \(!keep && newInto && !into\.trim\(\)\)\}/.test(niMany), true,
    'and Import waits for it, rather than quietly importing into no collection');
 is(/get_or_create\(\n\s*cur, "collections", "name", collection,\n\s*scope=\{"season_id": season_id\},\n\s*\) if _clean\(collection\) else None/
   .test(niBody), true, 'the server makes it in that season if it is not there');
-is(/setCollectionsBySeason\(m\?\.collections_by_season \|\| \{\}\)/.test(niBtn), true,
+is(/setCollections\(m\?\.collections_by_season\?\.\[season\] \|\| \[\]\);/.test(niMany), true,
    'from the season’s own collections');
 is(/\.import-dialog \{ max-height: calc\(100vh - 48px\); overflow-y: auto; \}/.test(niCss), true,
    'and the taller dialog scrolls inside itself rather than off the screen');
@@ -11614,8 +11631,8 @@ is(/def require_sheet_writer\([\s\S]{0,300}?if who\["role"\] not in SHEET_WRITER
 is(/@router\.patch\("\/cell"\)\ndef set_cell\(payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_sheet_writer\)\):/
   .test(imsRoute), true, 'and the route that stores a cell asks that question');
 is(/const mayEdit = useMemo\(\(\) => canEditSheet\(readSession\(\)\), \[\]\);/.test(imsPage)
-   && /<tbody onDoubleClick=\{mayEdit \? openCell : undefined\}>/.test(imsPage), true,
-   'the page does not listen for the double click from anybody else');
+   && /<tbody onDoubleClick=\{mayEdit \? \(ev\) => openCell\(ev\) : undefined\}\n\s*onClick=\{mayEdit && tablet \? tapCell : undefined\}>/.test(imsPage), true,
+   'the page does not listen for the double click, or the tap, from anybody else');
 
 // -- which columns: the page's list and the server's are one list --
 const teKeys = (name) => {
@@ -11858,8 +11875,8 @@ is(/const imSheetHref = id && saved\.season\n/.test(siEd), true,
    'for any saved style, a draft too: the IM Sheet lists them all');
 is(/if \(dirty\) leaveTo\(imSheetHref\); else navigate\(imSheetHref\);/.test(siEd), true,
    'and unsaved work prompts first');
-is(/wrap\.current\.scrollTop = at \* ROW_H;/.test(imsPage)
-   && imsPage.indexOf('scrollTop = at * ROW_H') > imsPage.indexOf('scrollTop = 0;'), true,
+is(/wrap\.current\.scrollTop = at \* rowH;/.test(imsPage)
+   && imsPage.indexOf('scrollTop = at * rowH') > imsPage.indexOf('scrollTop = 0;'), true,
    'the sheet opens at the style, after the effect that puts it at the top');
 is(/if \(linked && linked !== readSeason\(\)\) writeSeason\(linked\);/.test(imsPage), true,
    'in the season the link names');
@@ -11880,8 +11897,12 @@ is(sbBar.indexOf('IM Sheet</span>') < sbBar.indexOf('<AddStyleButton />')
 // One component, so the two cannot come to say or allow different things.
 is([sbSheet, sbHome].map((f) => /import AddStyleButton from '\.\.\/sections\/AddStyleButton\.jsx';/.test(f)),
    [true, true], 'and it is the front door’s own, not a copy');
-is([sbSheet, sbHome].some((f) => /<NewOrImport|ADD_LOCKED/.test(f)), false,
+is([sbSheet, sbHome].some((f) => /ADD_LOCKED/.test(f)), false,
    'neither page keeps a piece of it');
+// Through the button only. The front door's "+" makes a season, which can
+// be a copy of a past one (15 Dec 2026), not a second way into this dialog.
+is([/<NewOrImport/.test(sbSheet), /<NewOrImport/.test(sbHome)], [false, false],
+   'both open it through the button alone');
 is(/document\.body,\n\s*\)\}/.test(sbBtn), true,
    'the dialog is on the page, not trapped in a bar that has its own layer');
 is(/\.mx-bar \.band-add, \.home-bar \.band-add \{/.test(sbCss)
@@ -11997,6 +12018,199 @@ is(/for \(const k of Object\.keys\(BOX\)\) f\[k\] = s\[k\] \?\? '';/.test(fs.rea
 const fxCost = efSrc('CostingInput');
 is(/box_length_cm/.test(fxCost) && !/update\(\{ \[k\]: v \}\)/.test(fxCost) && !/useBox/.test(fxCost), true,
    'the costing card reads the box and cannot change it either');
+
+// ---- the Parameter page ----
+// Asked for on 14 Dec 2026, over the Misc. row: "let's add a widget button
+// called Parameter. that bring us to the settings. this settings is setting
+// a parameter that change the constant that affect the formula. see in
+// excel file that operations comes actuall in thousand number."
+console.log('\n-- the Parameter page --');
+const pmMod = await import('../src/parameters.js');
+const pmPy = fs.readFileSync('backend/app/parameters.py', 'utf8');
+const pmRoute = fs.readFileSync('backend/app/routers/parameters.py', 'utf8');
+const pmPage = fs.readFileSync('frontend/src/pages/Parameter.jsx', 'utf8');
+const pmMain = fs.readFileSync('backend/app/main.py', 'utf8');
+const pmApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
+
+// -- the way in --
+is(INDEX_BOARDS.at(-1).label, 'Parameter', 'its card is the last in Misc.');
+is(hits('parameter'), ['Parameter'], 'its name finds it alone');
+is(/<Route path="\/parameters" element=\{<Parameter \/>\} \/>/.test(pmApp), true, 'the page has an address');
+is(/app\.include_router\(parameters\.router\)/.test(pmMain), true, 'and the app serves it');
+is(/who: dict = Depends\(auth\.require_parameter_writer\)/.test(pmRoute), true,
+   'only an account that may change them reaches the save');
+is(['operator', 'editor', 'checker', 'guest', 'superadmin'].map((role) => sessMod.canEditParameters({ role })),
+   [false, false, false, false, true], 'which is the superadmin');
+is(/readOnly=\{!mayEdit\}/.test(pmPage), true, 'everybody else reads the boxes');
+
+// -- the workbook's formula --
+const pmHour = 37606.7422 * 1.6;
+is(Math.round(pmMod.minutesIdr(26, pmHour)), 26074, '26 minutes of LINK is 26,074, as in the S27 IM MASTER');
+is(pmMod.minutesIdr(0, pmHour), 0, 'no minutes cost nothing');
+is([pmMod.minutesIdr(null, pmHour), pmMod.minutesIdr('', pmHour), pmMod.minutesIdr(26, null)], [null, null, null],
+   'and nothing is made up where one half is missing');
+const pmSheet = { ...imsData, season: { ...imsData.season, labour_idr_per_hour: pmHour } };
+const pmCol = ims.buildColumns(pmSheet).find((c) => c.key === 'op_LINK');
+is([pmCol.label, pmCol.cell(imsRows[0]), pmCol.note(imsRows[0])], ['Link (IDR)', '27,077', '27 minutes'],
+   'the IM Sheet prints an operation in rupiah and keeps its minutes in the hint');
+is([ims.draftOf(pmCol, imsRows[0]), pmCol.edit.says], ['27', 'the minutes'],
+   'and what is typed there is still the minutes');
+
+// -- a percentage is a fraction underneath --
+const pmPct = { key: 'p', pct: true };
+for (const [kept, seen] of [['0.2875', '28.75'], ['0.0035', '0.35'], ['0.02', '2'], ['0', '0'], ['0.5', '50']]) {
+  is([pmMod.shown(pmPct, kept), pmMod.stored(pmPct, seen)], [seen, kept], `${kept} is shown as ${seen}% and goes back exact`);
+}
+is(pmMod.stored(pmPct, ''), null, 'an emptied box is nothing, not zero');
+is(pmMod.changedOf([{ key: 'a' }, { key: 'b' }, { key: 'c' }], { a: '16500', b: '1.6', c: null },
+                   { a: '16500.0', b: '1.7', c: '' }).map((f) => f.key), ['b'],
+   'only a figure that differs is a change');
+
+// -- what the server lets through --
+const pmKeys = [...pmPy.matchAll(/^ {8}\("([a-z0-9_]+)",/gm)].map((m) => m[1]);
+is(pmKeys.length > 30 && new Set(pmKeys).size === pmKeys.length, true, 'every constant is offered once');
+for (const k of ['exchange_rate_idr_usd', 'labour_rate_idr_per_hour', 'labour_multiplier']) {
+  is(pmKeys.includes(k), true, `${k} is one of them`);
+}
+is(/cost_recipe|knit_minutes_basis|raw_by_pricing_wt/.test(pmKeys.join()), false,
+   'and the shape of the formula is not');
+is(/raise Stale\(/.test(pmPy) && /HTTPException\(409/.test(pmRoute), true,
+   'a figure somebody else has changed since is not overwritten');
+
+// Asked for on 15 Dec 2026: "please optmize all pages for the tablet
+// version". What can be quietly wrong: the IM Sheet draws only the rows on
+// screen and finds them by height, so a height the page and the stylesheet
+// disagree on puts every row in the wrong place further down.
+console.log('\n-- Tablet View: every other screen --');
+const taRow = (css) => /--ims-row: (\d+)px/.exec(css)?.[1];
+is([/const ROW_H = (\d+);/.exec(imsPage)?.[1], /const ROW_H_TABLET = (\d+);/.exec(imsPage)?.[1]],
+   [taRow(tvCssAll.slice(0, tvCssAll.length - tvCss.length)), taRow(tvCss)],
+   'the IM Sheet rows are one height in the page and in the stylesheet, in both views');
+is(/const rowH = tablet \? ROW_H_TABLET : ROW_H;/.test(imsPage)
+   && /windowOf\(rows\.length, rowH, /.test(imsPage), true, 'and the rows on screen are found with it');
+is(/const tapCell = \(ev\) => openCell\(ev, true\);/.test(imsPage)
+   && /if \(why\) \{ if \(!quiet\) showToast\(why, 'error'\); return; \}/.test(imsPage), true,
+   'a tap opens a cell, and says nothing on one that is not typed in');
+is(tvSelectors.filter((s) => /\.page(?![\w.-])/.test(s) && !/:not\(\.page-editor\)|\.card-title\.tab/.test(s)), [],
+   'what is for the other pages leaves the style editor out');
+is(['.sheet-photo-add', '.pmx-photo-add', '.sy-shot .sy-add', '.pg-off', '.rpb-col-x', '.sheet-note-open', '.import-pick']
+  .filter((c) => !tvSelectors.some((s) => s.endsWith(` ${c}`))), [],
+   'no button waits for a pointer to arrive before it is drawn');
+is(/@media screen and \(max-width: 1159px\) \{\n  :root\[data-view="tablet"\] \.sheet \{ zoom: /.test(tvCss)
+   && (tvCss.match(/\.sheet \{ zoom/g) || []).length === (tvCss.match(/@media screen and [^{]*\{\n  :root\[data-view="tablet"\] \.sheet \{ zoom/g) || []).length,
+   true, 'the print sheet is made smaller on the screen only, never on paper');
+
+// Asked for on 15 Dec 2026, with the "+" beside the season framed in red:
+// "it's better to show a button 'Import Style from past seaons or new' then
+// if Import styles is clicked, the user can choose which styles to be
+// imported and also a break down if that style also add everything or just
+// few information like colorways, photo etc".
+//
+// What can be quietly wrong: half an import (six of ten made, and pressing
+// again makes those six twice), a garment imported into a season that has
+// it already, and a style's own parts lost for the shared ones.
+console.log('\n-- importing many styles at once --');
+const mnRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const mnRoute = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+const mnUi = fs.readFileSync('frontend/src/sections/ImportMany.jsx', 'utf8');
+const mnHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const mnParts = await import('../src/importParts.js');
+
+// -- the server: all or nothing --
+const mnMany = cut(mnRepo, 'def import_styles(', 'def importable_styles(');
+is(/with transaction\(\) as conn:\n\s*with conn\.cursor\(row_factory=dict_row\) as cur:\n\s*return _import_checked\(cur, season, checked\)/.test(mnMany)
+   && /for sid, want, collection in checked:\n\s*try:\n\s*made\.append\(_import_into\(cur, sid, season, collection, None, want\)\)/.test(mnMany), true,
+   'every style is copied inside one transaction');
+is(mnMany.indexOf('checked = _import_items(items, IMPORT_MANY_MAX)') < mnMany.indexOf('with transaction()'), true,
+   'and every item is checked before anything is written');
+is(/raise type\(exc\)\(f"Nothing was imported\. \{what\}: \{exc\}"\) from exc/.test(mnMany), true,
+   'a failure says that nothing was imported, and which style it stopped at');
+is(/if sid in seen:\n\s*raise ValueError/.test(mnMany), true, 'one style ticked twice is refused');
+is(/checked\.append\(\(sid, _import_parts\(it\.get\("parts"\)\), collection\)\)/.test(mnMany), true,
+   'each style’s parts are checked the way the one-style import checks them');
+is(/checked = _import_items\(items, IMPORT_MANY_MAX\)/.test(mnMany)
+   && /if len\(items\) > most:\n\s*raise ValueError/.test(mnRepo), true, 'and there is a most at once');
+// The one-style import is the same copy, not a second one.
+is(/return _import_into\(cur, source_id, season, collection, name, want\)/.test(cut(mnRepo, 'def import_style(', 'IMPORT_MANY_MAX')), true,
+   'the one-style import and the many-style one make the same copy');
+is(/@router\.post\("\/import-many", status_code=201\)\ndef import_many\(payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_style_maker\)\):/.test(mnRoute), true,
+   'importing many asks what making a style asks');
+is(mnRoute.indexOf('@router.get("/importable")') < mnRoute.indexOf('@router.get("/{style_id}")')
+   && mnRoute.indexOf('@router.post("/import-many"') < mnRoute.indexOf('@router.post("/{style_id}'), true,
+   'both routes come before /{style_id}, which would take their names for an id');
+
+// -- the garment the season has already --
+is(/AND t\.product_id = s\.product_id/.test(cut(mnRepo, 'def importable_styles(', 'def _import_into(')), true,
+   'a style says when the season has its garment already, by the product the two share');
+const mnList = fs.readFileSync('frontend/src/sections/StyleChooser.jsx', 'utf8');
+is(/disabled=\{Boolean\(r\.already\) \|\| busy\}/.test(mnList), true, 'and that one cannot be ticked');
+is(/const free = list\.filter\(\(r\) => !r\.already\);/.test(mnList), true, 'not even by ticking its whole collection');
+
+// -- what each brings --
+const mnRows = [{ id: 1, collection: 'BEACH' }, { id: 2, collection: null }, { id: 3, collection: 'BEACH' }];
+const mnShared = ['card', 'photo'];
+is(mnParts.importItems(mnRows, { 1: null, 2: ['colorways'] }, mnShared, true, ''),
+   [{ id: 1, parts: ['card', 'photo'], collection: 'BEACH' },
+    { id: 2, parts: ['colorways'], collection: '' }],
+   'only the ticked styles go, each with its own parts or the shared ones, in the collection it was in');
+is(mnParts.importItems(mnRows, { 3: null }, mnShared, false, ' NEW ONE '),
+   [{ id: 3, parts: ['card', 'photo'], collection: 'NEW ONE' }], 'or all into the one collection named');
+is(mnParts.importItems(mnRows, { 1: [] }, mnShared, true, '')[0].parts, [],
+   'a style told to bring nothing brings nothing, rather than the shared parts');
+is([mnParts.partsLabel(mnParts.ALL_PARTS), mnParts.partsLabel([]), mnParts.partsLabel(['card', 'photo'])],
+   ['Everything', 'Only the name', '2 of 9 parts'], 'and its button says how much');
+is(/onChange=\{\(\) => setOwn\(r\.id, togglePart\(parts, p\.key\)\)\}/.test(mnList), true,
+   'a style’s own boxes tie the BOM to the colourways, as the shared ones do');
+
+// -- where it opens --
+const mnCodes = ['F28', 'S28', 'F27', 'S27', 'F26', 'S26', 'F25'];
+is([mnParts.defaultSource(mnCodes, 'S27'), mnParts.defaultSource(mnCodes, 'F28'),
+    mnParts.defaultSource(['S27', 'F26'], 'S27'), mnParts.defaultSource(['S27'], 'S27')],
+   ['S26', 'F27', 'F26', ''], 'on the same half of the year before, or the newest season before it');
+is([mnParts.defaultSource(mnCodes, 'F29'), mnParts.defaultSource(['F28', 'S28', 'F27'], 'S30'),
+    mnParts.defaultSource(['F28', 'S28'], 'S27')],
+   ['F28', 'F28', 'F28'], 'and for a season not made yet, the newest one before it (or any, when none is)');
+
+// Asked for on 15 Dec 2026: "when creating a new seasons add choice to copy
+// information from the past seasons … so create a fresh seasons or a copy
+// paste from past seasons". What can be quietly wrong: a season left behind
+// by a copy that failed half way, a copy costed on another season's rates,
+// and a copy that an account which may not make styles can start.
+console.log('\n-- a new season: fresh, or a copy --');
+const nsUi = fs.readFileSync('frontend/src/sections/NewSeason.jsx', 'utf8');
+const nsMeta = fs.readFileSync('backend/app/routers/meta.py', 'utf8');
+const nsMake = cut(mnRepo, 'def create_season(', 'def _copy_season_rates(');
+const nsRates = cut(mnRepo, 'def _copy_season_rates(', 'def importable_styles(');
+is(/onClick=\{\(\) => setAdding\(true\)\}/.test(mnHome) && !/home-plus/.test(mnHome), true,
+   'the + beside the season opens the new season, nothing in between');
+is(/<strong>Fresh<\/strong>/.test(nsUi) && /<strong>Copy from a past season<\/strong>/.test(nsUi), true,
+   'which asks: fresh, or a copy of a past season');
+is(/disabled=\{!mayCopy \|\| busy\}/.test(nsUi) && /const \[mayCopy\] = useState\(\(\) => canAddStyle\(readSession\(\)\)\);/.test(nsUi)
+   && /@router\.post\("\/season\/copy", status_code=201\)\ndef copy_season\(payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_style_maker\)\):/.test(nsMeta), true,
+   'a copy makes styles, so only whoever may make a style can start one, here and on the server');
+is(nsMeta.indexOf('@router.post("/season/copy"') < nsMeta.indexOf('@router.post("/{kind}"'), true,
+   'and its route is read before the one that adds any list entry');
+is(/setPicked\(Object\.fromEntries\(\(r \|\| \[\]\)\.map\(\(x\) => \[x\.id, null\]\)\)\);/.test(nsUi), true,
+   'every style starts ticked: a copy is the season again, less what does not run');
+is(/if \(copy && !sure\) \{ setSure\(true\); return; \}/.test(nsUi), true,
+   'a copy is said back once, how many and from where, before it runs');
+is(/items: importItems\(rows, picked, shared, true, ''\),/.test(nsUi), true,
+   'each style into the collection it was in');
+is(/api\.importableStyles\(source, NOT_YET\)/.test(nsUi) && /const NOT_YET = 'new';/.test(nsUi), true,
+   'the list is not asked against the season it comes from, which would mark every style as there already');
+// The server: one transaction, the season with its styles.
+is(/with transaction\(\) as conn:[\s\S]*?season_id = _season_id\(cur, code\)[\s\S]*?_copy_season_rates\(cur, source_id, season_id\)[\s\S]*?made = _import_checked\(cur, code, checked\)/.test(nsMake), true,
+   'the season, its rates and its styles are made in one transaction');
+is(nsMake.indexOf('checked = _import_items(') < nsMake.indexOf('with transaction()'), true,
+   'every style checked before the season is made');
+is(/if cur\.fetchone\(\):\n\s*raise ValueError\(f"\{code\} exists already"\)/.test(nsMake), true,
+   'a season that exists is not copied over');
+is(/if source == code:\n\s*raise ValueError/.test(nsMake), true, 'nor copied from itself');
+is(/AND column_name NOT IN \('id', 'season_id'\)/.test(nsRates)
+   && /DELETE FROM season_rates WHERE season_id = %s/.test(nsRates)
+   && /INSERT INTO duty_categories/.test(nsRates), true,
+   'the copy is costed on the source’s rates and duty categories, every column but the keys');
+is(/SEASON_COPY_MAX = 1000/.test(mnRepo), true, 'and a whole season fits: F26 has 316 styles');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

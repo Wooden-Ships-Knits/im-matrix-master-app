@@ -2258,6 +2258,78 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 @media (max-width: 520px) { .add-choices { grid-template-columns: 1fr; } }
 .import-chosen .dialog-actions { margin-top: auto; }
 
+/* Import styles from a past season, as many as are ticked (15 Dec 2026).
+   Wider than the one-style dialog: a list of a season's styles, each with
+   room for what it brings. The list scrolls; the parts and the button stay
+   in the dialog under it. */
+.im-dialog { max-width: 760px; display: flex; flex-direction: column; gap: 14px; }
+.im-dialog .import-sub { margin: 0 !important; }
+.im-from { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.im-from-season { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.im-from-season .input { width: 110px; }
+.im-from .import-search { flex: 1 1 240px; }
+.im-list {
+  border: 1px solid var(--border, #d4d4d4); border-radius: 10px;
+  flex: 0 0 auto; height: min(380px, 42vh); min-height: 180px;
+  overflow-y: auto; padding: 4px 10px 10px;
+}
+/* Three to a row: the list above is what the dialog is for. */
+.im-dialog .import-parts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 700px) { .im-dialog .import-parts { grid-template-columns: 1fr 1fr; } }
+.im-group-head {
+  position: sticky; top: -4px; z-index: 1; display: flex; align-items: center; gap: 8px;
+  padding: 10px 2px 6px; background: #fff; border-bottom: 1px solid var(--border);
+  font-size: 0.78rem; letter-spacing: 0.05em; text-transform: uppercase;
+}
+.im-group-head span { color: var(--muted); font-weight: 600; }
+.im-group-head .import-parts-all { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 0.82rem; }
+.im-group ul { list-style: none; margin: 0; padding: 0; }
+.im-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 4px 4px; border-radius: 8px; }
+.im-row.on { background: #eef4ee; }
+.im-row.had { opacity: 0.55; }
+.im-pick { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 3px 0; }
+.im-row.had .im-pick { cursor: default; }
+.im-pick input { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--green-deep); }
+.im-name { display: flex; flex-direction: column; min-width: 0; }
+.im-name strong { font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-name small { font-size: 0.74rem; color: var(--muted); }
+.im-parts-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  padding: 4px 10px; border: 1px solid var(--border, #d4d4d4); border-radius: 999px;
+  background: #fff; font: inherit; font-size: 0.78rem; font-weight: 700; color: var(--text);
+}
+.im-parts-btn.own { border-color: var(--green-deep); color: var(--green-deep); }
+.im-parts-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.im-row-parts { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 6px 26px; }
+.im-chip {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  padding: 4px 10px; border: 1px solid var(--border, #d4d4d4); border-radius: 999px;
+  background: #fff; font-size: 0.78rem; font-weight: 600;
+}
+.im-chip:has(input:checked) { background: var(--green-deep); border-color: var(--green-deep); color: #fff; }
+.im-chip input { margin: 0; width: 13px; height: 13px; accent-color: #fff; }
+.im-into { display: flex; flex-direction: column; gap: 8px; font-size: 0.88rem; }
+.im-radio { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
+.im-radio input { margin: 0; accent-color: var(--green-deep); }
+.im-radio-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.im-radio-row .import-into { flex: 1 1 280px; }
+.im-actions { align-items: center; }
+.im-count { margin-right: auto; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+
+/* A new season (15 Dec 2026): the code, then empty or a copy. The copy
+   opens the same list as the import above, everything ticked. */
+.ns-code { display: flex; flex-direction: column; gap: 5px; }
+.ns-code span { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.ns-code .input { width: 140px; font-weight: 700; letter-spacing: 0.04em; }
+.ns-problem { color: #b4383c; font-size: 0.8rem; font-weight: 600; }
+.ns-choices { margin-bottom: 0; }
+.ns-choices .add-choice.on { border-color: var(--green-deep); box-shadow: 0 0 0 2px var(--green-deep) inset; }
+.ns-dialog:not(.is-copy) { max-width: 560px; }
+.ns-rates { font-size: 0.88rem; }
+.ns-sure { display: flex; flex-direction: column; gap: 14px; }
+.ns-sure-q { margin: 0 !important; color: var(--text) !important; font-size: 1.02rem !important; }
+.im-all { display: flex; justify-content: flex-end; padding: 8px 2px 0; }
+
 /* The search bar sits between choosing what to load and the sheet itself, so
    it reads as narrowing rather than as another filter to fill in. */
 .mx-search {
@@ -3209,14 +3281,19 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .mx-bar .band-add, .home-bar .band-add { gap: 7px; white-space: nowrap; font-weight: 600; }
 .mx-bar .band-add:disabled, .home-bar .band-add:disabled { opacity: 0.45; cursor: not-allowed; }
 .mx-bar .band-add:disabled:hover, .home-bar .band-add:disabled:hover { background: rgba(255, 255, 255, 0.11); }
-/* " to IM (Database)", which goes when there is no room for it. Measured:
-   with the whole label the bar wants about 1,560px in Windows View, and
-   at 1536 and 1440 the search dropped to a second row (95px of bar for
-   53). Tablet View's bar is tighter built and holds all of it from 1280
-   up; that is said in its own block at the foot of this file, with the
-   rest of what that view changes. */
+/* The whole label, always: "I think you need to explicitly say Add a new
+   style to IM (Database)" (15 Dec 2026), with the short "Add a new style"
+   on screen. It had dropped " to IM (Database)" under 1600px, because at
+   1536 and 1440 the whole label put the search on a second row. The
+   search gives up the room instead: it narrows before anything wraps. */
+.home-bar .home-find { flex: 1 1 96px; min-width: 0; justify-content: flex-end; }
+.home-bar .home-find-box { width: 100%; max-width: 210px; }
+.home-bar input.home-find-input { width: 100%; }
+/* And "PRODUCT DATA MANAGEMENT" beside the mark goes first, as it does on
+   every other bar: at 1280 and 1440 the label and the search together did
+   not fit beside it, and the bar went to two rows. */
 @media (max-width: 1600px) {
-  .home-bar .band-add-tail { display: none; }
+  .home-bar .logo-expand { display: none; }
 }
 
 /* ---- Which yarn, on the bar ----
@@ -7073,6 +7150,33 @@ select.ims-cell { padding: 0 5px; }
   .ims-wrap { height: auto; overflow: visible; }
 }
 
+/* ---------------- Parameter ---------------- */
+/* A season's constants. The head says whose they are and works the
+   operation formula on what is in the boxes; the bar with Save only comes
+   up when something has been changed. */
+.pm-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 32px; margin-bottom: 16px; }
+.pm-intro { flex: 1 1 320px; }
+.pm-sub { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; max-width: 60ch; }
+.pm-formula {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 10px 14px; border-radius: var(--radius-sm);
+  background: var(--inset); font-size: 0.9rem; font-variant-numeric: tabular-nums;
+}
+.pm-formula-k { color: var(--muted); font-size: 0.8rem; }
+.pm-fill { display: flex; align-items: center; gap: 10px; flex-basis: 100%; font-size: 0.88rem; }
+.pm-fill select.input { width: auto; }
+.pm-group { margin-bottom: 16px; }
+.pm-group .input[readonly] { background: var(--inset); color: var(--muted); }
+.pm-group .input.pm-changed { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.08); }
+.pm-bar {
+  position: sticky; bottom: 12px; z-index: 20;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-radius: var(--radius);
+  background: var(--card); border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lift);
+}
+.pm-bar > span { margin-right: auto; font-weight: 600; font-size: 0.9rem; }
+
 /* ================= Tablet View =================
    Asked for on 10 Dec 2026: "currently is good for windows… not optimized
    for tablet user", so the data entry account can work on a tablet — a
@@ -7096,10 +7200,8 @@ select.ims-cell { padding: 0 5px; }
      3. FINGERS, NOT POINTERS. 48px and up for anything pressed in a
         section, 17px in every box, and nothing that only answers a hover.
 
-   Scoped on purpose to the front door and the style editor. The Matrix
-   sheets, Browse and the reports are desk work, dense by design, and a
-   rule that fattened every .input in the app would have broken them to
-   improve a screen nobody asked about.
+   The front door and the style editor first; every other screen since
+   15 Dec 2026, in a part of its own further down.
    ---------------------------------------------------------------- */
 
 /* ---- The switch, in the front door's bar ----
@@ -7179,14 +7281,6 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .home-bar .band-right { top: 8px; right: 14px; }
 /* The corner at finger size with the longest name is 248, and 8 clear. */
 :root[data-view="tablet"] .home-bar .band-row:first-child { padding-right: 256px; }
-/* "Add a new style to IM (Database)" in full from 1280 up: this bar has
-   no "PRODUCT DATA MANAGEMENT" beside the mark, so the whole label fits
-   where Windows View has had to drop its second half (.band-add-tail).
-   Measured at 1280: one row, the search at 110px. Under that it is "Add
-   a new style", as it is on a narrow desk. */
-@media (min-width: 1280px) {
-  :root[data-view="tablet"] .home-bar .band-add-tail { display: inline; }
-}
 /* The corner — undo, redo, and who is signed in — on the two bars this
    view redraws. Named, not `.band`: the Matrix's bar is 52px tall and
    keeps its 34px controls. */
@@ -7232,6 +7326,462 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .home-card:hover { transform: none; box-shadow: var(--shadow); }
 :root[data-view="tablet"] .home-card:hover .icon-frame { transform: none; }
 :root[data-view="tablet"] .home-card:active { background: var(--inset); }
+
+/* ================= Tablet View: every other screen =================
+   Asked for on 15 Dec 2026: "please optimze all pages for the tablet
+   version". Until then this view redrew the front door and the style
+   editor, and the rest of the app came up in its desk cut on the glass.
+
+   Measured before anything was changed, on all 22 screens both ways up:
+     - the bar was two to five lines of 34px controls, and on its side the
+       season, the collection and Print ran under undo and the name;
+     - the Matrix card asked a finger for 10px and 12px squares;
+     - photo, remove and note buttons waited for a pointer to arrive. On
+       glass nothing arrives, so they were invisible AND pressable: a tap
+       on a photograph could open the file picker;
+     - the spec drawing was 115px wide upright, and the print sheet made
+       the whole page wider than the screen.
+
+   `.page:not(.page-editor)` is "every page but the editor", which has its
+   own rules below and keeps them. */
+
+/* ---- The bar: one for every screen ----
+   The corner is laid out in the row instead of pinned over it, so nothing
+   can run under it and no page has to know how wide a name is. */
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) {
+  position: sticky; top: 0; z-index: 45; padding: 8px 14px;
+}
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-row { gap: 6px 14px; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-row:first-child { padding-right: 0; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-right {
+  position: relative; top: auto; right: auto; margin-left: auto; gap: 12px; order: 1;
+}
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-season-box ~ .band-right { margin-left: 0; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .view-switch.is-compact { margin-right: 0; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .view-switch-btn { min-height: 40px; padding: 0 12px; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-undo-btn { width: 44px; height: 42px; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-out { min-height: 44px; padding: 0 14px; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .logo-mark { font-size: 1.5rem; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .logo-expand { display: none; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .logo { min-height: 44px; display: inline-flex; align-items: center; }
+:root[data-view="tablet"] .band-season-box { flex: 0 0 auto; }
+:root[data-view="tablet"] .band-season { white-space: nowrap; min-height: 44px; align-items: center; padding: 0 16px; }
+:root[data-view="tablet"] .band-season-menu { max-height: 60vh; min-width: 200px; }
+:root[data-view="tablet"] .band-season-pick { min-height: 46px; padding: 10px 14px; font-size: 1.02rem; }
+:root[data-view="tablet"] .band-right .acct-item { min-height: 46px; padding: 10px 12px; font-size: 1rem; }
+:root[data-view="tablet"] .band-right .acct-form .input { min-height: 46px; font-size: 1rem; }
+:root[data-view="tablet"] .band-right .acct-go { min-height: 44px; }
+:root[data-view="tablet"] .band-link { min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; }
+
+/* Browse's filters, in its bar. */
+:root[data-view="tablet"] .band-switch { min-height: 44px; }
+:root[data-view="tablet"] .band-filters { flex: 1 1 360px; gap: 8px; flex-wrap: nowrap; }
+:root[data-view="tablet"] .band-input { min-height: 44px; font-size: 1rem; }
+:root[data-view="tablet"] .band-find { flex: 1 1 120px; width: auto; min-width: 0; }
+
+/* The tabs. One line always: it slides under a finger rather than wrap. */
+:root[data-view="tablet"] .mx-bar .mx-sheets {
+  flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; gap: 18px;
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+:root[data-view="tablet"] .mx-bar .mx-sheets::-webkit-scrollbar { display: none; }
+:root[data-view="tablet"] .mx-bar .card-title.tab {
+  flex: 0 0 auto; min-height: 44px; padding: 0 2px; font-size: 0.97rem;
+  display: inline-flex; align-items: center; white-space: nowrap;
+}
+:root[data-view="tablet"] .mx-bar span.card-title.tab.on { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 42px; }
+:root[data-view="tablet"] .mx-bar .mx-bar-views { gap: 14px; }
+:root[data-view="tablet"] .mx-bar .band-add,
+:root[data-view="tablet"] .mx-bar .mx-bar-views { flex: 0 0 auto; }
+/* The corner never drops to a line of its own: tabs slide and a long
+   style name is cut short, and the name is on the page under it anyway. */
+:root[data-view="tablet"] .mx-bar .band-row:first-child:not(:has(.mx-sheets > :nth-child(3))) { flex-wrap: nowrap; }
+@media (min-width: 1101px) {
+  :root[data-view="tablet"] .mx-bar .band-row:first-child { flex-wrap: nowrap; }
+}
+
+/* The Matrix's bar has a second line of switches and filters. Only the
+   first line stays on screen: the two together, at finger size, are a
+   quarter of a screen held sideways. The header box steps aside
+   (`contents`) so its first line can stick past the end of it. */
+:root[data-view="tablet"] .mx-bar:has(> .mx-bar-line) { display: contents; }
+:root[data-view="tablet"] .mx-bar:has(> .mx-bar-line) > .band-row {
+  position: relative; z-index: 44; padding: 6px 14px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.045) 0 2px,
+      transparent 2px 9px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.045) 0 2px,
+      transparent 2px 9px),
+    var(--band-dark);
+}
+:root[data-view="tablet"] .band.mx-bar:not(.home-bar):has(> .mx-bar-line) > .band-row:first-child {
+  position: sticky; top: 0; z-index: 45; padding: 8px 14px;
+}
+:root[data-view="tablet"] .mx-bar:has(> .mx-bar-line) > .mx-bar-line { margin-top: 0; padding: 0 14px 10px; gap: 8px 16px; }
+:root[data-view="tablet"] .mx-bar .input { min-height: 44px; padding: 8px 12px; font-size: 1rem; }
+:root[data-view="tablet"] .mx-bar select.input { padding-right: 32px; }
+:root[data-view="tablet"] .mx-bar .mx-season-add { width: 44px; height: 44px; }
+:root[data-view="tablet"] .mx-bar .btn-chip { min-height: 44px; padding: 4px 16px; }
+:root[data-view="tablet"] .mx-bar-yarns .btn-chip { min-height: 40px; padding: 4px 10px; font-size: 0.8rem; }
+:root[data-view="tablet"] .mx-bar-shows { gap: 10px; flex-wrap: wrap; }
+:root[data-view="tablet"] .mx-bar-shows .check { min-height: 44px; font-size: 0.9rem; }
+:root[data-view="tablet"] .mx-bar-shows .check .box { width: 24px; height: 24px; }
+:root[data-view="tablet"] .checkmenu-caret { min-width: 36px; min-height: 44px; justify-content: center; }
+:root[data-view="tablet"] .checkmenu-list { max-height: 60vh; min-width: 230px; }
+:root[data-view="tablet"] .checkmenu-all { min-height: 44px; font-size: 0.9rem; }
+:root[data-view="tablet"] .checkmenu-list .check.checkmenu-item { min-height: 44px; font-size: 0.95rem; }
+:root[data-view="tablet"] .mx-bar-pick { flex: 1 1 0; min-width: 600px; justify-content: flex-end; flex-wrap: nowrap; }
+:root[data-view="tablet"] .mx-bar-find { flex: 1 1 150px; min-width: 0; justify-content: flex-end; }
+:root[data-view="tablet"] .mx-bar-find .input { flex: 0 1 260px; min-width: 110px; }
+:root[data-view="tablet"] .mx-bar-coll { max-width: 190px; }
+:root[data-view="tablet"] .sug-list li { min-height: 44px; display: flex; align-items: center; font-size: 1rem; }
+
+@media (max-width: 1100px) {
+  /* Upright. The mark and the corner take the first line; six tabs take
+     the second; "Change" beside the season is what gives up its room. */
+  :root[data-view="tablet"] .band-season-note { display: none; }
+  /* "Add a new style to IM (Database)", whole, on a line of its own
+     under the mark: beside it, the corner would be pushed off the glass. */
+  :root[data-view="tablet"] .mx-bar .band-row:first-child:has(> .band-add) { flex-wrap: wrap; }
+  :root[data-view="tablet"] .mx-bar .band-row:first-child > .band-add { order: 3; }
+  :root[data-view="tablet"] .mx-bar .mx-sheets:has(> :nth-child(3)) { order: 2; flex: 1 0 100%; }
+  :root[data-view="tablet"] .mx-bar .mx-bar-views { order: 0; }
+  /* The filter starts the line that the search, the season and Print are
+     on; how many styles there are is at the head of each collection. */
+  :root[data-view="tablet"] .mx-bar-pick { min-width: 530px; }
+  :root[data-view="tablet"] .mx-bar .mx-bar-filter { padding-left: 0; border-left: 0; }
+  :root[data-view="tablet"] .mx-bar-find .result-count { display: none; }
+  :root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-row:first-child { column-gap: 10px; }
+  :root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-right { gap: 8px; }
+  :root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .view-switch-btn { padding: 0 11px; }
+  :root[data-view="tablet"] .band-season { padding: 0 12px; font-size: 0.95rem; }
+  :root[data-view="tablet"] .mx-bar-find { justify-content: flex-start; }
+  :root[data-view="tablet"] .mx-bar-find .input { flex: 1 1 150px; }
+  /* Links to other boards start a line of their own rather than leave
+     one of the four behind on the first. */
+  :root[data-view="tablet"] .band-row:has(> .band-link) { row-gap: 0; }
+  :root[data-view="tablet"] .band-row:has(> .band-link)::after { content: ''; order: 2; flex: 0 0 100%; height: 4px; }
+  :root[data-view="tablet"] .band-row > .band-link { order: 3; }
+  :root[data-view="tablet"] .band-filters { order: 2; flex: 1 0 100%; }
+  /* The front door in one screen, with the fifth card in Misc. */
+  :root[data-view="tablet"] .home-main { gap: 14px; padding: 12px 14px 16px; }
+  :root[data-view="tablet"] .home-section-title { margin-bottom: 8px; }
+  :root[data-view="tablet"] .home-section .home-card { min-height: 128px; }
+}
+
+/* ---- On the page: controls a finger can hit ---- */
+:root[data-view="tablet"] .page:not(.page-editor) { padding: 14px 14px 48px; }
+:root[data-view="tablet"] .page:not(.page-editor) .card-pad { padding: 18px 16px 20px; }
+:root[data-view="tablet"] .page:not(.page-editor) .input,
+:root[data-view="tablet"] .dialog .input { min-height: 46px; font-size: 1rem; }
+:root[data-view="tablet"] .page:not(.page-editor) .btn,
+:root[data-view="tablet"] .page:not(.page-editor) .btn-ghost,
+:root[data-view="tablet"] .page:not(.page-editor) .btn-chip,
+:root[data-view="tablet"] .page:not(.page-editor) .seg-btn,
+:root[data-view="tablet"] .dialog .btn,
+:root[data-view="tablet"] .dialog .btn-ghost,
+:root[data-view="tablet"] .dialog .btn-chip { min-height: 46px; }
+:root[data-view="tablet"] .page:not(.page-editor) .icon-btn { width: 46px; height: 46px; }
+:root[data-view="tablet"] .page:not(.page-editor) .check { min-height: 44px; }
+:root[data-view="tablet"] .page:not(.page-editor) .check .box { width: 26px; height: 26px; }
+:root[data-view="tablet"] .page:not(.page-editor) input[type="checkbox"],
+:root[data-view="tablet"] .dialog input[type="checkbox"] { min-width: 22px; min-height: 22px; accent-color: var(--green-deep); }
+:root[data-view="tablet"] .page:not(.page-editor) input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+:root[data-view="tablet"] .page:not(.page-editor) input[type="number"]::-webkit-outer-spin-button,
+:root[data-view="tablet"] .page:not(.page-editor) input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+:root[data-view="tablet"] .btn:hover,
+:root[data-view="tablet"] .ct-swatch:hover { transform: none; box-shadow: none; }
+:root[data-view="tablet"] .legend-head { min-height: 46px; }
+:root[data-view="tablet"] .combo-option { min-height: 46px; padding: 11px 14px; font-size: 1rem; }
+
+/* Dialogs: adding a style, importing one. */
+:root[data-view="tablet"] .dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+:root[data-view="tablet"] .import-hit { min-height: 52px; }
+:root[data-view="tablet"] .import-hit-name { font-size: 0.95rem; }
+:root[data-view="tablet"] .import-part { min-height: 44px; }
+:root[data-view="tablet"] .import-parts-all { min-height: 40px; padding: 0 6px; }
+
+/* A column's funnel and the column picker, opened. */
+:root[data-view="tablet"] .colf-btn { width: 34px; height: 36px; }
+:root[data-view="tablet"] .colf-sort { min-height: 44px; font-size: 0.9rem; }
+:root[data-view="tablet"] .colf-find { min-height: 44px; }
+:root[data-view="tablet"] .colf-find-input { font-size: 1rem; }
+:root[data-view="tablet"] .colf-find-clear,
+:root[data-view="tablet"] .colp-shut { min-width: 40px; min-height: 40px; align-items: center; justify-content: center; }
+:root[data-view="tablet"] .colf-link { min-height: 44px; padding: 0 8px; font-size: 0.88rem; }
+:root[data-view="tablet"] .colf-row,
+:root[data-view="tablet"] .colp-row { min-height: 42px; align-items: center; font-size: 0.95rem; }
+
+/* Nothing arrives on glass, so what waits for a pointer is drawn. */
+:root[data-view="tablet"] .sheet-photo-add,
+:root[data-view="tablet"] .pmx-photo-add,
+:root[data-view="tablet"] .sy-shot .sy-add {
+  opacity: 1; left: auto; right: 4px; top: auto; bottom: 4px; transform: none;
+  width: 40px; height: 40px; padding: 0; gap: 0; justify-content: center;
+  font-size: 0; color: #3a3a3a; background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #d0d0d0;
+}
+:root[data-view="tablet"] .sheet-photo-add svg,
+:root[data-view="tablet"] .pmx-photo-add svg,
+:root[data-view="tablet"] .sy-shot .sy-add svg { width: 18px; height: 18px; }
+:root[data-view="tablet"] .sheet-photo:hover .sy-badges { opacity: 1; }
+:root[data-view="tablet"] .pg-off,
+:root[data-view="tablet"] .csat-x { opacity: 1; width: 38px; height: 38px; }
+:root[data-view="tablet"] .rpb-col-x { opacity: 1; min-width: 38px; min-height: 38px; }
+:root[data-view="tablet"] .sy-grip,
+:root[data-view="tablet"] .import-pick { opacity: 1; }
+:root[data-view="tablet"] .page .card-title.tab:not(.mx-bar *) { min-height: 44px; }
+
+/* ---- Matrix Master ----
+   Three garments across upright and five on its side, where it was four
+   and seven: what is taken from the count is given to the controls. */
+:root[data-view="tablet"] .mx-sheet .sheet-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px 14px;
+}
+:root[data-view="tablet"] .mx-sheet .sheet-index { font-size: 0.95rem; }
+:root[data-view="tablet"] .mx-sheet button.sheet-index { min-height: 36px; }
+:root[data-view="tablet"] .mx-sheet .sheet-drag { width: 32px; height: 32px; top: 2px; }
+:root[data-view="tablet"] .mx-sheet .sheet-band { height: 30px; }
+:root[data-view="tablet"] .mx-sheet .sheet-mark { height: 30px; }
+:root[data-view="tablet"] .mx-sheet .sheet-next { min-height: 34px; gap: 14px; }
+:root[data-view="tablet"] .mx-sheet .sheet-next-dot { width: 24px; height: 24px; }
+:root[data-view="tablet"] .mx-sheet .sheet-name { font-size: 0.95rem; }
+:root[data-view="tablet"] .mx-sheet .sheet-repeat { font-size: 0.74rem; }
+:root[data-view="tablet"] .mx-sheet .sheet-note { font-size: 0.84rem; padding: 5px 6px; }
+:root[data-view="tablet"] .sheet-note-more { min-height: 36px; padding: 0 6px; }
+:root[data-view="tablet"] .sheet-note-open { opacity: 1; width: 38px; height: 38px; border-radius: 8px; }
+:root[data-view="tablet"] .sheet-note-panel textarea { font-size: 1rem; }
+:root[data-view="tablet"] .mx-sheet .sheet-tag { height: 34px; font-size: 0.78rem; }
+:root[data-view="tablet"] .mx-sheet .sheet-tag-input { font-size: 0.86rem; }
+:root[data-view="tablet"] .mx-sheet .sheet-step { font-size: 0.7rem; padding: 6px 0; }
+:root[data-view="tablet"] .mx-sheet .sheet-attrs { font-size: 0.84rem; line-height: 1.6; }
+/* A colour's row: its name, then the pen, the highlighter and remove. All
+   the same height, the blank ones too, or the rules under them stop
+   lining up across the sheet. */
+:root[data-view="tablet"] .mx-sheet .sheet-colours li { min-height: 28px; font-size: 0.8rem; }
+:root[data-view="tablet"] .mx-sheet .sheet-colour-pad { height: 28px; }
+:root[data-view="tablet"] .mx-sheet:has(.sheet-colour-del) .sheet-colours li { min-height: 40px; gap: 2px; }
+:root[data-view="tablet"] .mx-sheet:has(.sheet-colour-del) .sheet-colour-pad { height: 40px; }
+:root[data-view="tablet"] .mx-sheet .sheet-colour-name { height: 36px; padding: 0 2px; }
+:root[data-view="tablet"] .mx-sheet .sheet-colour-pen-dot,
+:root[data-view="tablet"] .mx-sheet .sheet-colour-lit,
+:root[data-view="tablet"] .mx-sheet .sheet-colour-del,
+:root[data-view="tablet"] .mx-sheet .sheet-colour-yes,
+:root[data-view="tablet"] .mx-sheet .sheet-colour-no {
+  width: 32px; height: 34px; border-radius: 6px; font-size: 0.86rem;
+}
+:root[data-view="tablet"] .mx-sheet .sheet-colour-del svg,
+:root[data-view="tablet"] .mx-sheet .sheet-colour-yes svg,
+:root[data-view="tablet"] .mx-sheet .sheet-colour-no svg { width: 16px; height: 16px; }
+:root[data-view="tablet"] .mx-sheet .sheet-colour-add button { height: 36px; }
+:root[data-view="tablet"] .mx-del { min-width: 40px; min-height: 40px; }
+/* The bin is for a card in the hand. Parked in the corner of a tablet it
+   covers a garment, so it comes when something is picked up. */
+:root[data-view="tablet"] .mx-bin { opacity: 0; pointer-events: none; }
+:root[data-view="tablet"]:has(.dragging) .mx-bin { opacity: 1; pointer-events: auto; }
+
+/* ---- Pricing ---- */
+:root[data-view="tablet"] .pmx-grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px 12px;
+}
+:root[data-view="tablet"] .pmx-name { font-size: 0.82rem; }
+:root[data-view="tablet"] .pmx-row { min-height: 44px; }
+:root[data-view="tablet"] .pmx-row.note { min-height: 40px; }
+:root[data-view="tablet"] .pmx-row > dt { font-size: 0.74rem; }
+:root[data-view="tablet"] .pmx-input { min-height: 40px; font-size: 1.1rem; }
+:root[data-view="tablet"] .pmx-side { font-size: 0.9rem; padding: 0 0.6em; }
+:root[data-view="tablet"] button.pmx-side { min-height: 40px; min-width: 48px; }
+:root[data-view="tablet"] .pmx-note-toggle { min-height: 40px; min-width: 80px; }
+
+/* ---- SY-AV, 000-AV, Shoot ---- */
+:root[data-view="tablet"] .sy-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+:root[data-view="tablet"] .sy-col { flex: 1 1 132px; }
+:root[data-view="tablet"] .sy-num { min-height: 34px; }
+:root[data-view="tablet"] .sy-style,
+:root[data-view="tablet"] .sy-color { font-size: 0.78rem; overflow-wrap: anywhere; }
+
+/* ---- Checklist ----
+   The ten steps and the count fit upright beside the name. The box is
+   34px and answers 8px past its own edge. */
+:root[data-view="tablet"] .chk-grid th,
+:root[data-view="tablet"] .chk-grid td { padding: 9px 3px; }
+:root[data-view="tablet"] .chk-grid .chk-style { padding-left: 12px; min-width: 190px; }
+:root[data-view="tablet"] .chk-grid thead th { white-space: normal; }
+:root[data-view="tablet"] .chk-grid .chk-style a { display: block; padding: 4px 0; }
+:root[data-view="tablet"] .chk-step { min-width: 44px; }
+:root[data-view="tablet"] .chk-count { padding-right: 12px; }
+:root[data-view="tablet"] .chk-box { position: relative; width: 32px; height: 32px; border-radius: 8px; }
+:root[data-view="tablet"] .chk-box::after { content: ''; position: absolute; inset: -8px -6px; }
+:root[data-view="tablet"] .chk-toggle { min-height: 46px; padding-bottom: 0; }
+:root[data-view="tablet"] .page:not(.page-editor) .chk-search-input { min-height: 42px; }
+
+/* ---- Color Sequence & Diagram, Color Table ---- */
+:root[data-view="tablet"] .design-mark { min-width: 48px; height: 44px; font-size: 1.05rem; }
+:root[data-view="tablet"] .design-zoom-at { min-width: 60px; min-height: 44px; font-size: 0.9rem; }
+:root[data-view="tablet"] .ct-chbtn,
+:root[data-view="tablet"] .ct-qbtn,
+:root[data-view="tablet"] .ct-palbtn { min-height: 44px; }
+:root[data-view="tablet"] .ct-swap li button,
+:root[data-view="tablet"] .ct-candlist li button,
+:root[data-view="tablet"] .ct-pop li button { min-height: 44px; align-items: center; }
+:root[data-view="tablet"] .ct-close { min-width: 44px; min-height: 44px; }
+
+/* ---- Release Plan ---- */
+:root[data-view="tablet"] .rp-modes button { min-height: 42px; padding: 0 18px; }
+:root[data-view="tablet"] .rpb-ctab { min-height: 44px; }
+:root[data-view="tablet"] .rpb-sblock-bar { height: 40px; }
+:root[data-view="tablet"] .rpb-sblock-bar > span { font-size: 0.78rem; }
+:root[data-view="tablet"] .rpb-sblock-x { width: 38px; height: 38px; }
+
+/* ---- Margins, Spec list, Salesforce ---- */
+:root[data-view="tablet"] .mg-pill { height: 42px; padding: 0 15px; font-size: 0.92rem; }
+:root[data-view="tablet"] .th-sort { min-height: 40px; }
+:root[data-view="tablet"] .mg-style { display: inline-flex; align-items: center; min-height: 32px; }
+:root[data-view="tablet"] .mg-rule { min-height: 44px; }
+:root[data-view="tablet"] .sp-filters .input { flex: 1 1 240px; width: auto; max-width: none; }
+:root[data-view="tablet"] .sp-name { display: inline-flex; align-items: center; min-height: 40px; }
+:root[data-view="tablet"] .page:not(.page-editor) .sp-open { display: inline-flex; align-items: center; }
+:root[data-view="tablet"] .sf-head .acc-head { min-height: 62px; padding: 12px 14px; }
+:root[data-view="tablet"] .sf-head .acc-name { flex: 1 1 auto; min-width: 0; font-size: 1.06rem; }
+:root[data-view="tablet"] .sf-head .sf-chan { flex: 0 0 78px; margin-left: 0; }
+:root[data-view="tablet"] .sf-head .sf-state { flex: 0 0 auto; margin-left: 0; white-space: nowrap; }
+:root[data-view="tablet"] .sf-variant { min-height: 50px; }
+:root[data-view="tablet"] .sf-rep { min-height: 38px; padding: 0 14px; }
+
+/* ---- Playground: a press adds a style, so the chips are for pressing ---- */
+:root[data-view="tablet"] .pg-pick { min-height: 44px; max-width: 250px; padding: 4px 14px 4px 5px; font-size: 0.78rem; }
+:root[data-view="tablet"] .pg-pick-shot { width: 34px; height: 34px; }
+:root[data-view="tablet"] .pg-picks { gap: 8px; }
+:root[data-view="tablet"] .pg-shelf-head,
+:root[data-view="tablet"] .pg-hit { min-height: 46px; }
+:root[data-view="tablet"] .page:not(.page-editor) .pg-find .input { min-height: 46px; font-size: 1rem; }
+:root[data-view="tablet"] .pg-card figcaption { font-size: 0.78rem; }
+
+/* ---- IM Sheet ----
+   --ims-row is read by the page as well (ROW_H_TABLET in ImSheet.jsx). */
+:root[data-view="tablet"] .page.ims-page { padding: 12px 14px 14px; --ims-row: 42px; }
+:root[data-view="tablet"] .ims-wrap { height: calc(100dvh - 152px); }
+:root[data-view="tablet"] .ims .ims-heads th { height: 54px; padding-right: 2px; }
+/* 24px drawn, so a short heading is not broken in two; it answers wider. */
+:root[data-view="tablet"] .ims .colf-btn { position: relative; width: 24px; }
+:root[data-view="tablet"] .ims .colf-btn::after { content: ''; position: absolute; inset: -8px -2px -8px -14px; }
+:root[data-view="tablet"] .ims td.ims-desc a { display: flex; align-items: center; height: 100%; }
+:root[data-view="tablet"] .ims-cell { font-size: 1rem; }
+:root[data-view="tablet"] .ims-toolbar { gap: 8px 10px; margin-bottom: 10px; }
+:root[data-view="tablet"] .ims-find { width: auto; flex: 1 1 130px; min-width: 0; max-width: 320px; }
+:root[data-view="tablet"] .ims-hint { font-size: 0.8rem; }
+:root[data-view="tablet"] .ims-bare { min-height: 44px; }
+@media (max-width: 1100px) {
+  :root[data-view="tablet"] .ims-wrap { height: calc(100dvh - 206px); }
+  :root[data-view="tablet"] .ims-find { min-width: 200px; }
+}
+/* Browse's own sheet, and Margins' table: as much of the glass as there is. */
+:root[data-view="tablet"] .sheetview td { padding: 11px 12px; font-size: 0.92rem; }
+:root[data-view="tablet"] .sheetview-wrap { max-height: calc(100dvh - 190px); }
+:root[data-view="tablet"] .mg-scroll { max-height: calc(100dvh - 332px); }
+@media (max-width: 1100px) {
+  /* The margin itself was off the right edge upright. */
+  :root[data-view="tablet"] .mg-scroll { max-height: calc(100dvh - 400px); }
+  :root[data-view="tablet"] .mg-table { min-width: 0; }
+  :root[data-view="tablet"] .mg-table th:first-child,
+  :root[data-view="tablet"] .mg-table td:first-child { white-space: normal; }
+  :root[data-view="tablet"] .mg-table .n { padding-left: 10px; }
+  :root[data-view="tablet"] .mg-table .mg-margin-col { padding-left: 14px; }
+}
+
+/* ---- Spec & Pola: the editor ----
+   Three columns need 1,200px. Upright the drawing takes the full width on
+   top, with the parts and the figures side by side under it. */
+:root[data-view="tablet"] body.sb-full #root { height: 100dvh; }
+:root[data-view="tablet"] .sb { font-size: 14px; }
+:root[data-view="tablet"] .sb-main { grid-template-columns: 236px minmax(0, 1fr) 320px; }
+:root[data-view="tablet"] .sb-top { gap: 8px 12px; padding: 8px 14px; }
+:root[data-view="tablet"] .sb-sticker input,
+:root[data-view="tablet"] .sb-sticker select { min-height: 42px; font-size: 14px; }
+:root[data-view="tablet"] .sb-sizes button { min-height: 42px; padding: 0 14px; }
+:root[data-view="tablet"] .sb-btn,
+:root[data-view="tablet"] .sb-danger { min-height: 42px; padding: 0 14px; }
+:root[data-view="tablet"] .sb-opt { min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+:root[data-view="tablet"] .sb-opts,
+:root[data-view="tablet"] .sb-pg,
+:root[data-view="tablet"] .sb-chips { gap: 6px; }
+:root[data-view="tablet"] .sb-chip { min-height: 42px; padding: 4px 11px; font-size: 13.5px; }
+:root[data-view="tablet"] .sb-chip-s { font-size: 11.5px; }
+:root[data-view="tablet"] .sb-seg button { min-height: 42px; padding: 0 14px; font-size: 13.5px; }
+:root[data-view="tablet"] .sb-sw { width: 34px; height: 34px; }
+:root[data-view="tablet"] .sb-link { min-height: 40px; font-size: 13.5px; }
+:root[data-view="tablet"] .sb-tabs button[data-tab] { min-height: 42px; white-space: nowrap; }
+:root[data-view="tablet"] .sb-zoom button { min-width: 44px; min-height: 42px; }
+:root[data-view="tablet"] .sb-fld input:not([type="range"]),
+:root[data-view="tablet"] .sb-fld select,
+:root[data-view="tablet"] .sb-rev-new input { min-height: 44px; font-size: 16px; }
+:root[data-view="tablet"] .sb-pgrid input { min-height: 40px; font-size: 15px; }
+:root[data-view="tablet"] .sb-shows li,
+:root[data-view="tablet"] .sb-chk { min-height: 40px; }
+:root[data-view="tablet"] .sb-mt th,
+:root[data-view="tablet"] .sb-mt td { padding: 10px 4px; }
+/* What a finger grabs on the drawing: the round ends, and the width a
+   line answers in. The lines themselves are drawn as they were. */
+:root[data-view="tablet"] .sb-canvas .sb-hd { r: 12px; }
+:root[data-view="tablet"] .sb-canvas .sb-vx { r: 11px; }
+:root[data-view="tablet"] .sb-canvas .sb-hit,
+:root[data-view="tablet"] .sb-canvas .sb-edge { stroke-width: 30; }
+@media (max-width: 1100px) {
+  :root[data-view="tablet"] .sb-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  :root[data-view="tablet"] .sb-center { grid-column: 1 / -1; grid-row: 1; }
+  :root[data-view="tablet"] .sb-left,
+  :root[data-view="tablet"] .sb-right { grid-row: 2; border-top: 1px solid var(--sb-line); }
+}
+
+/* ---- Print preview ----
+   A sheet is 297mm of paper. It is drawn smaller to fit the glass; what
+   the printer gets is untouched, because this is for the screen alone. */
+@media screen {
+  :root[data-view="tablet"] .sheet-bar { gap: 8px 10px; padding: 10px 14px; }
+  :root[data-view="tablet"] .sheet-bar .btn-chip,
+  :root[data-view="tablet"] .sheet-bar .sheet-pick,
+  :root[data-view="tablet"] .sheet-bar .btn { min-height: 44px; font-size: 1rem; }
+  :root[data-view="tablet"] .sheet-bar .sheet-pick { width: auto; flex: 0 1 auto; }
+  :root[data-view="tablet"] .sheet-bar .check { min-height: 44px; }
+  :root[data-view="tablet"] .sheet-bar .view-switch-btn { min-height: 40px; }
+  :root[data-view="tablet"] .sheet-bar .band-undo-btn { height: 42px; }
+  /* The corner ends the first line it fits on, after the five choices. It
+     was also white on white here: the name is drawn for the dark bar. */
+  :root[data-view="tablet"] .sheet-bar > :not(.btn-chip):not(.sheet-pick):not(.band-right) { order: 2; }
+  :root[data-view="tablet"] .sheet-bar > .band-right { order: 1; margin-left: auto; }
+  :root[data-view="tablet"] .sheet-bar .band-out { min-height: 42px; color: var(--muted); border-color: var(--border); background: #fff; }
+}
+@media screen and (max-width: 1159px) {
+  :root[data-view="tablet"] .sheet { zoom: 0.68; }
+}
+@media screen and (max-width: 779px) {
+  :root[data-view="tablet"] .sheet { zoom: 0.5; }
+}
+
+/* ---- Import styles from a past season (15 Dec 2026) ---- */
+:root[data-view="tablet"] .im-dialog { max-width: 820px; padding: 22px 20px; }
+:root[data-view="tablet"] .im-from-season .input { width: 120px; }
+:root[data-view="tablet"] .im-list { height: min(460px, 40dvh); }
+:root[data-view="tablet"] .im-group-head .import-parts-all { min-height: 40px; padding: 0 6px; }
+:root[data-view="tablet"] .im-pick { min-height: 48px; }
+:root[data-view="tablet"] .im-pick input { width: 24px; height: 24px; }
+:root[data-view="tablet"] .import-thumb { width: 36px; height: 44px; }
+:root[data-view="tablet"] .im-name strong { font-size: 0.95rem; }
+:root[data-view="tablet"] .im-name small { font-size: 0.8rem; }
+:root[data-view="tablet"] .im-parts-btn { min-height: 40px; padding: 0 14px; font-size: 0.86rem; }
+:root[data-view="tablet"] .im-chip { min-height: 40px; padding: 0 14px; font-size: 0.88rem; }
+:root[data-view="tablet"] .im-chip input { width: 16px; height: 16px; }
+:root[data-view="tablet"] .import-part { min-height: 40px; }
+:root[data-view="tablet"] .import-part input { width: 22px; height: 22px; }
+:root[data-view="tablet"] .im-radio { min-height: 44px; font-size: 0.95rem; }
+:root[data-view="tablet"] .im-radio input { width: 22px; height: 22px; }
+:root[data-view="tablet"] .ns-code .input { width: 160px; }
+:root[data-view="tablet"] .im-all .import-parts-all { min-height: 40px; padding: 0 6px; }
 
 /* ---- The editor's band ----
    One line. It was three at 800px, 185px of pine before the page began. */

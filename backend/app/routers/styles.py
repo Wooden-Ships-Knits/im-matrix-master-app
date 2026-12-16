@@ -27,6 +27,37 @@ def list_styles(
         limit=limit)
 
 
+@router.get("/importable")
+def importable(source: str = Query(..., min_length=1),
+               into: str = Query(..., min_length=1)):
+    """`source`'s styles, each saying whether `into` has the garment already.
+
+    What the front door's import lists. Declared before /{style_id}, like
+    /rows, so "importable" is not read as an id.
+    """
+    return repo.importable_styles(source, into)
+
+
+@router.post("/import-many", status_code=201)
+def import_many(payload: dict = Body(...),
+                who: dict = Depends(auth.require_style_maker)):
+    """Copy several styles into a season, all of them or none of them.
+
+    `{season, items: [{id, parts, collection}]}`. Each item is what
+    POST /{id}/import does for one style; together they are one
+    transaction (repo.import_styles). Asks what making a style asks.
+    """
+    season = payload.get("season")
+    if not season:
+        raise HTTPException(status_code=400, detail="season is required")
+    try:
+        return repo.import_styles(season, payload.get("items"))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/rows")
 def sheet_rows(
     season: str | None = Query(None),

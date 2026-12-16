@@ -131,6 +131,11 @@ STYLE_ADDERS = (CHECKER, SUPERADMIN)
 # account that is already both halves, and nobody else. Everybody still
 # READS the sheet.
 SHEET_WRITERS = (SUPERADMIN,)
+# May CHANGE THE PARAMETERS — a season's exchange rate, labour rate and the
+# other constants its formulas use (parameters.py). One figure there moves
+# the cost of every style in the season, so it starts with the one account
+# that is already every job. Everybody else reads them.
+PARAMETER_WRITERS = (SUPERADMIN,)
 # Not a role a person can have: a standing token issued to another system,
 # which may read and may not write. There is no password behind it and no
 # expiry on it, so it is kept in the environment rather than signed — see
@@ -346,6 +351,17 @@ def require_sheet_writer(
             403, "The IM Sheet is typed into by the superadmin account."
                  " Yours reads it, and enters the same figures on the"
                  " style's own page.")
+    return who
+
+
+def require_parameter_writer(
+        authorization: str | None = Header(default=None)) -> dict:
+    """For changing a season's constants. Reading them is everybody's."""
+    who = _who(authorization)
+    if who["role"] not in PARAMETER_WRITERS:
+        raise HTTPException(
+            403, "The parameters are changed by the superadmin account."
+                 " Yours reads them.")
     return who
 
 

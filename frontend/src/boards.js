@@ -63,6 +63,10 @@ export const INDEXES = [
   // only — it is the workbook to look things up in, filled from the app.
   { page: '/im-sheet', label: 'IM Sheet',
     find: 'im master excel workbook spreadsheet rows sku breakdown per-size weights' },
+  // The constants a season is costed with — the figures the workbook keeps
+  // above its header row. Asked for on 14 Dec 2026.
+  { page: '/parameters', label: 'Parameter',
+    find: 'parameter parameters setting settings constant constants formula exchange rate labour duty' },
 ];
 
 /**

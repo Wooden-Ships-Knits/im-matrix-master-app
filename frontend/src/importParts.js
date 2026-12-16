@@ -58,3 +58,52 @@ export const togglePart = (picked, key) => {
   }
   return ALL_PARTS.filter((k) => on.has(k));
 };
+
+/**
+ * Where the many-styles import opens: the same half of the year, a year
+ * before (S27 opens on S26), because that is where a repeat comes from.
+ * Without that season, the newest one before the target; without one of
+ * those, any other. `codes` is newest first, the way the server sends them.
+ */
+export const defaultSource = (codes, into) => {
+  const m = /^([SF])(\d{2})$/.exec(into || '');
+  if (m) {
+    const same = `${m[1]}${String(Number(m[2]) - 1).padStart(2, '0')}`;
+    if (codes.includes(same)) return same;
+  }
+  const at = codes.indexOf(into);
+  // A season being made is not in the list yet: the newest one before it.
+  const k = seasonKey(into);
+  const older = at >= 0 ? codes.slice(at + 1)
+    : codes.filter((c) => k !== null && seasonKey(c) !== null && seasonKey(c) < k);
+  return older[0] || codes.find((c) => c !== into) || '';
+};
+
+/** S27 before F27 before S28: a season's place in time, as a number. */
+export const seasonKey = (code) => {
+  const m = /^([SF])(\d{2})$/.exec(code || '');
+  return m ? Number(m[2]) * 2 + (m[1] === 'F' ? 1 : 0) : null;
+};
+
+/** How much of a style comes, in the fewest words. */
+export const partsLabel = (parts) => {
+  if (parts.length === ALL_PARTS.length) return 'Everything';
+  if (parts.length === 0) return 'Only the name';
+  return `${parts.length} of ${ALL_PARTS.length} parts`;
+};
+
+/**
+ * What the import is sent, from what the dialog holds.
+ *
+ * `picked` is {id: null | parts}: null follows `shared`, a list is that
+ * style's own. `keep` puts each style in the collection it was in (made in
+ * the new season if it is not there); otherwise every one goes into `into`,
+ * where '' is no collection.
+ */
+export const importItems = (rows, picked, shared, keep, into) => rows
+  .filter((r) => Object.prototype.hasOwnProperty.call(picked, r.id))
+  .map((r) => ({
+    id: r.id,
+    parts: picked[r.id] ?? shared,
+    collection: keep ? (r.collection || '') : into.trim(),
+  }));

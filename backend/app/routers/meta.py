@@ -2,9 +2,9 @@
 import hashlib
 import json
 
-from fastapi import APIRouter, Body, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 
-from .. import repo
+from .. import auth, repo
 
 router = APIRouter(prefix="/api/meta", tags=["meta"])
 
@@ -27,6 +27,25 @@ def get_meta(request: Request):
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     return Response(content=body, media_type="application/json", headers=headers)
+
+
+@router.post("/season/copy", status_code=201)
+def copy_season(payload: dict = Body(...),
+                who: dict = Depends(auth.require_style_maker)):
+    """Make a season as a copy of a past one (repo.create_season).
+
+    `{code, source, items: [{id, parts, collection}], rates}`. Copying makes
+    styles, so it asks what making a style asks; an empty season is still
+    POST /season, open as it was. Declared before /{kind}, which is one
+    segment and would not match this anyway, but is read first.
+    """
+    try:
+        return repo.create_season(payload.get("code"), payload.get("source"),
+                                  payload.get("items"), payload.get("rates", True) is not False)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/{kind}", status_code=201)

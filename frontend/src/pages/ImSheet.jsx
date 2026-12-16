@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Download, Pencil, X } from 'lucide-react';
 import { api } from '../api.js';
 import { canEditSheet, readSession } from '../session.js';
+import { useView } from '../view.js';
 import { useToast } from '../components/ui.jsx';
 import { readSeason, useSeason, seasonName, writeSeason } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
@@ -44,6 +45,8 @@ import {
 // Must match --ims-row in styles.css. The window is worked out from it, so
 // a row drawn taller than this scrolls the sheet out from under its bar.
 const ROW_H = 30;
+// The same for Tablet View, where --ims-row is 42px.
+const ROW_H_TABLET = 42;
 
 // Where each frozen column is held. The second sits where the first ends.
 const LEFT = FROZEN.map((_, i) => FROZEN.slice(0, i).reduce((sum, c) => sum + c.w, 0));
@@ -184,7 +187,7 @@ function CellEditor({ column, row, stylesRef, onSave, onClose, onRefused }) {
   const shared = {
     ref: box,
     className: `ims-cell${bad ? ' is-bad' : ''}${busy ? ' is-busy' : ''}`,
-    'aria-label': `${column.label} — ${reachOf(column)}`,
+    'aria-label': `${column.label}${column.edit.says ? `, ${column.edit.says}` : ''} — ${reachOf(column)}`,
     'aria-invalid': bad ? true : undefined,
     title: bad || undefined,
     onKeyDown,
@@ -258,12 +261,12 @@ const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
         const can = mayEdit && canEditCell(c, r);
         // Only where a cell can be cut short: a figure always fits its
         // column, a sentence may not.
-        const long = !c.num && said.length > 18 ? said : '';
+        const long = c.note ? c.note(r) : !c.num && said.length > 18 ? said : '';
         return (
           <td key={c.key} data-k={c.key}
             className={`${c.num ? 'num' : ''}${can ? ' can-edit' : ''}`.trim() || undefined}
             title={can
-              ? `${long ? `${long} — ` : ''}Double-click to type · changes ${reachOf(c)}`
+              ? `${long ? `${long} — ` : ''}Double-click to type${c.edit.says ? ` ${c.edit.says}` : ''} · changes ${reachOf(c)}`
               : long || undefined}>
             {said}
           </td>
@@ -298,6 +301,8 @@ function Sheet({ season, focusId }) {
   // even when emptied, or clearing the last value in a column would take
   // the column out from under the hand that is filling it in.
   const mayEdit = useMemo(() => canEditSheet(readSession()), []);
+  const tablet = useView() === 'tablet';
+  const rowH = tablet ? ROW_H_TABLET : ROW_H;
   const [typing, setTyping] = useState(null);
   const [touched, setTouched] = useState(() => new Set());
   const showToast = useToast();
@@ -407,7 +412,7 @@ function Sheet({ season, focusId }) {
     foundDone.current = true;
     const at = rows.findIndex((r) => r.style.id === focusId);
     if (at < 0) return;
-    wrap.current.scrollTop = at * ROW_H;
+    wrap.current.scrollTop = at * rowH;
     setScrollTop(wrap.current.scrollTop);
     setFound(focusId);
   }, [focusId, data, rows]);
@@ -426,7 +431,7 @@ function Sheet({ season, focusId }) {
   };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  const win = windowOf(rows.length, ROW_H, scrollTop, viewH);
+  const win = windowOf(rows.length, rowH, scrollTop, viewH);
   const shown = rows.slice(win.first, win.last);
 
   /* ---- typing into a cell --------------------------------------------- */
@@ -457,7 +462,12 @@ function Sheet({ season, focusId }) {
   // double click, because a single one is how a cell is read and its text
   // selected: a sheet that opened a box under every click could not be
   // looked at without something being changed.
-  const openCell = (ev) => {
+  // On glass one tap opens a cell: a double tap is a gesture the browser
+  // may want for itself. A cell that cannot be typed in says why to a
+  // double click; to a tap, which may only have been a touch on the way
+  // to a scroll, it says nothing.
+  const tapCell = (ev) => openCell(ev, true);
+  const openCell = (ev, quiet = false) => {
     if (!mayEdit) return;
     const td = ev.target.closest('td[data-k]');
     if (!td || td.classList.contains('ims-typing')) return;
@@ -467,7 +477,7 @@ function Sheet({ season, focusId }) {
     // The name is a link to the style's page, and is how it is renamed.
     if (column.key === FROZEN[0].key) return;
     const why = whyLocked(column, row);
-    if (why) { showToast(why, 'error'); return; }
+    if (why) { if (!quiet) showToast(why, 'error'); return; }
     // The double click selected a word of the cell; the box selects its own.
     window.getSelection()?.removeAllRanges();
     setTyping({ row: row.key, col: column.key });
@@ -580,7 +590,7 @@ function Sheet({ season, focusId }) {
         {mayEdit && (
           <span className="ims-hint"
             title="Enter saves · Tab saves and moves along the row · Esc puts it back">
-            <Pencil size={13} aria-hidden="true" /> Double-click a cell to type in it
+            <Pencil size={13} aria-hidden="true" /> {tablet ? 'Tap' : 'Double-click'} a cell to type in it
           </span>
         )}
 
@@ -622,7 +632,8 @@ function Sheet({ season, focusId }) {
               ))}
             </colgroup>
             {head}
-            <tbody onDoubleClick={mayEdit ? openCell : undefined}>
+            <tbody onDoubleClick={mayEdit ? (ev) => openCell(ev) : undefined}
+              onClick={mayEdit && tablet ? tapCell : undefined}>
               {win.above > 0 && (
                 <tr className="ims-gap" style={{ height: `${win.above}px` }}>
                   <td colSpan={span} />

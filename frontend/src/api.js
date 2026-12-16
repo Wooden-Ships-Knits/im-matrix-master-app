@@ -97,6 +97,12 @@ export const api = {
   // Each style once, with its sizes and its colours beside it; the page
   // multiplies them into the workbook's rows (imsheet.js).
   imSheet: (code) => request(`/api/im-sheet/${encodeURIComponent(code)}`),
+  // A season's constants, and the ones that changed sent back with what
+  // the page had read for them: { changes, was } (pages/Parameter.jsx).
+  parameters: (code) => request(`/api/parameters/${encodeURIComponent(code)}`),
+  saveParameters: (code, body) => request(`/api/parameters/${encodeURIComponent(code)}`, {
+    method: 'PUT', body: JSON.stringify(body),
+  }),
   // One cell of it, stored as typed — the superadmin account's. `cell` is
   // { style_id, key, value, size, colorway_id, label } (imsheet.js,
   // cellTarget); the answer is { style }, that style read again.
@@ -153,6 +159,20 @@ export const api = {
     request(`/api/styles/${id}/import`, {
       method: 'POST', body: JSON.stringify(data),
     }),
+  // A season's styles for the front door's import, each saying whether
+  // `into` has the same garment already; and several copied at once, all
+  // of them or none (repo.import_styles).
+  importableStyles: (source, into) =>
+    request(`/api/styles/importable?source=${encodeURIComponent(source)}`
+      + `&into=${encodeURIComponent(into)}`),
+  importStyles: (season, items) =>
+    request('/api/styles/import-many', {
+      method: 'POST', body: JSON.stringify({ season, items }),
+    }),
+  // Make a season as a copy of a past one: its rates, and the styles
+  // ticked (repo.create_season). A fresh season is still addMeta('season').
+  copySeason: (data) =>
+    request('/api/meta/season/copy', { method: 'POST', body: JSON.stringify(data) }),
   createStyle: (data) =>
     request('/api/styles', { method: 'POST', body: JSON.stringify(data) }),
   updateStyle: (id, data) =>

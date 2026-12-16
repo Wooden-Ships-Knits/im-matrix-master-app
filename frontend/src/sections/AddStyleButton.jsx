@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CirclePlus } from 'lucide-react';
-import { api } from '../api.js';
 import { useSeason } from '../season.js';
 import { canAddStyle, readSession } from '../session.js';
 import NewOrImport from './NewOrImport.jsx';
@@ -36,19 +35,9 @@ export default function AddStyleButton() {
   // Read once: signing in or out remounts the whole app.
   const [mayAdd] = useState(() => canAddStyle(readSession()));
   const [open, setOpen] = useState(false);
-  // Each season's collections, for the door that imports: a copy has to be
-  // told which one it lands in. Asked for on the press rather than with
-  // the page, since most visits never press it — and asked again on the
-  // next press, because an import can have made a new one.
-  const [collectionsBySeason, setCollectionsBySeason] = useState({});
-
+  // The import asks for the season's collections itself, when it opens.
   const press = () => {
     setOpen(true);
-    api.meta()
-      .then((m) => setCollectionsBySeason(m?.collections_by_season || {}))
-      // Nothing to say: the list is then only "No collection", and a new
-      // one can still be typed.
-      .catch(() => {});
   };
 
   return (
@@ -69,9 +58,7 @@ export default function AddStyleButton() {
           with a layer of its own, and a dialog inside it could never be
           drawn above anything the bar is under. */}
       {open && createPortal(
-        <NewOrImport season={season}
-          collections={collectionsBySeason[season] || []}
-          onClose={() => setOpen(false)} />,
+        <NewOrImport season={season} onClose={() => setOpen(false)} />,
         document.body,
       )}
     </>

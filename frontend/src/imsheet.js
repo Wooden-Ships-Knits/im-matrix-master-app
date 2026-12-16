@@ -41,6 +41,7 @@
  */
 import { ESTIMATED, idr, num, pct, usd } from './costing.js';
 import { compare, passesFilters } from './attrs.js';
+import { minutesIdr } from './parameters.js';
 
 /** One row per size x colour, sizes outermost, in the order they arrive. */
 export const expandRows = (styles) => {
@@ -147,8 +148,8 @@ export const IM_GROUPS = [
 // wider than a figure needs, so the heading still fits beside it.
 const W = { tiny: 84, num: 116, short: 124, text: 170, long: 250 };
 
-const col = (key, label, group, of, cell, { num: isNum = false, w, edit = null } = {}) => ({
-  key, label, group, of, cell, num: isNum, w: w || (isNum ? W.num : W.text), edit,
+const col = (key, label, group, of, cell, { num: isNum = false, w, edit = null, note = null } = {}) => ({
+  key, label, group, of, cell, num: isNum, w: w || (isNum ? W.num : W.text), edit, note,
 });
 // Three readers, one per table. A row with no size or no colour answers
 // blank rather than throwing.
@@ -208,6 +209,7 @@ export const buildColumns = (data) => {
   const season = data?.season || {};
   const slots = Math.max(0, Number(data?.max_slot) || 0);
   const ops = data?.operations || [];
+  const perHour = Number(season.labour_idr_per_hour) || null;
 
   const yarn = [];
   for (let n = 1; n <= slots; n += 1) {
@@ -303,12 +305,16 @@ export const buildColumns = (data) => {
       S((s) => text(s.knit_minutes_breakdown)), { w: W.long, edit: eS('knit_minutes_breakdown') }),
     col('knit_min', 'KNITTING MINUTES (COSTED)', 'make', 'size', Z((z) => fNum(z.knit_min)),
       { num: true, w: 136 }),
-    // One column per operation somebody typed minutes for. The workbook
-    // prices each operation; what is stored is the minutes, and the price
-    // of all of them together is the costing view's OPERATIONS, further on.
-    ...ops.map((o) => col(`op_${o.code}`, `${o.name} (MIN)`, 'make', 'style',
-      S((s) => fNum(s.ops?.[o.code])),
-      { num: true, w: 128, edit: ed('style', 'num', (r) => r.style.ops?.[o.code]) })),
+    // One column per operation somebody typed minutes for, printed as what
+    // it costs — 26,074 for 26 minutes of LINK, the workbook's own
+    // =(26/60)*($FQ$55*$FQ$54). What is stored, and typed, is the minutes;
+    // the labour rate is the season's (pages/Parameter.jsx). A season with
+    // no rate has nothing to multiply by, so it prints the minutes.
+    ...ops.map((o) => col(`op_${o.code}`, `${o.name} (${perHour ? 'IDR' : 'MIN'})`, 'make', 'style',
+      S((s) => (perHour ? fIdr(minutesIdr(s.ops?.[o.code], perHour)) : fNum(s.ops?.[o.code]))),
+      { num: true, w: 128,
+        note: (r) => (blank(r.style.ops?.[o.code]) ? '' : `${num(r.style.ops[o.code])} minutes`),
+        edit: { ...ed('style', 'num', (r) => r.style.ops?.[o.code]), says: 'the minutes' } })),
     col('op_min', 'OPERATION MINUTES (COSTED)', 'make', 'size', Z((z) => fNum(z.op_min)),
       { num: true, w: 136 }),
     col('home_price', 'FINISHING BAWA PULANG', 'make', 'style',
