@@ -18,7 +18,7 @@ export default function YarnSection({
     section: 'yarn', field: key, value: form[key], marks, session, onConfirm,
   });
 
-  const xsFactor = Number(form.xs_weight_factor) || 0.9;
+  const xsFactor = Number(form.xs_weight_factor) || 0.92;
   const sm = form.sizes.find((x) => x.size === 'S/M');
   const smWeight = sm && sm.weight_kg !== '' && sm.weight_kg != null
     ? Number(sm.weight_kg) : null;

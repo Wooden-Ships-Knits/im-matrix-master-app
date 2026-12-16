@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { ask, Field, NumberInput, Combo } from '../components/ui.jsx';
-import { FIXED } from '../fixed.js';
 import { gradedSizes, orderSizes, regradeSizes } from '../grading.js';
 
 // Every style is measured across and down, and only those two. The grid is
@@ -70,7 +69,7 @@ export default function MeasurementsSection({ form, update, meta }) {
     if (!sm && empty) return;
     const sizes = sm ? form.sizes : orderSizes(
       [...form.sizes, { size: 'S/M', weight_kg: '', pcs_per_box: '' }], meta?.sizes);
-    update({ sizes: regradeSizes(sizes, v, Number(form.xs_weight_factor) || 0.9) });
+    update({ sizes: regradeSizes(sizes, v, Number(form.xs_weight_factor) || 0.92) });
   };
 
   // One row per point of measure, carrying whatever is stored for it.

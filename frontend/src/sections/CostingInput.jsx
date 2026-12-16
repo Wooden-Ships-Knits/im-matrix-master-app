@@ -71,14 +71,14 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
   // X/S is S/M x 0.90 or x 0.92, per style. Once the style has weights its
   // own factor holds; before that, the one its estimate graded with (the same
   // product's, or what its yarn uses that half of the year), unless one is
-  // picked here first. The default 0.90 alone says nothing: it is wrong for
-  // most Fall styles.
+  // picked here first. The default 0.92 alone says nothing: it is wrong for
+  // COTTON and CHUNKY COTTON in Spring.
   const preOf = (z) => (rows.find((r) => r.size === z && r.variant === 'FAF') || rows.find((r) => r.size === z))?.pre_wt;
   const estFactor = preOf('X/S') && preOf('S/M')
     ? [0.9, 0.92].find((f) => Math.abs(preOf('X/S') / preOf('S/M') - f) < 0.003) ?? null : null;
   const hasWeights = form.sizes.some((x) => !blank(x.pre_wt_kg) || !blank(x.weight_kg));
   const factorFromEst = !hasWeights && !form.xs_factor_picked && estFactor != null;
-  const factor = factorFromEst ? estFactor : Number(form.xs_weight_factor) || 0.9;
+  const factor = factorFromEst ? estFactor : Number(form.xs_weight_factor) || 0.92;
   const basis = chain.style?.knit_minutes_basis || season.knit_minutes_basis || 'DEV';
   const knitKey = basis === 'PROD' ? 'knit_minutes_prod' : 'knit_minutes_dev';
 

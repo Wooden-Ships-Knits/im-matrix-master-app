@@ -199,7 +199,7 @@ const emptyForm = (season = '') => ({
   // minutes (S25 is costed on them), and the take-home price of a style
   // finished at home.
   knit_minutes_prod: '', finishing_home_price_idr: '',
-  xs_weight_factor: 0.9, whs_channel: '', finishing_location: '',
+  xs_weight_factor: 0.92, whs_channel: '', finishing_location: '',
   // Whether the style is graded up to X/L. Stored the other way round,
   // as no_xl: the Pricing Matrix prints NO X/L as a note on the card, so
   // the column is named for the note it feeds. One column, read two ways
