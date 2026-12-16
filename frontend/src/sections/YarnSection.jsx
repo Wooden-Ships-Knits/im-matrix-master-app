@@ -83,9 +83,6 @@ export default function YarnSection({
           <Combo value={form.color_sequence} onChange={field('color_sequence')}
             options={meta?.options?.color_sequence || []} />
         </MarkedField>
-        <MarkedField {...mark('logo_label')} label="Logo label">
-          <TextInput value={form.logo_label} onChange={field('logo_label')} />
-        </MarkedField>
       </div>
 
       <div className="group-label" style={{ marginTop: 26 }}>Finished weight per size (kg / item)</div>
