@@ -61,8 +61,7 @@ export const ASKED = {
 
 export const MARKED = {
   yarn: ['knit_minutes_dev', 'material', 'total_ends',
-    'composition_care', 'color_sequence', 'logo_label',
-    'details'],
+    'composition_care', 'color_sequence'],
 };
 
 /* What is stored for each point of measure, by size — built the way the
