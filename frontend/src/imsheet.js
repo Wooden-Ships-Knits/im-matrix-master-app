@@ -253,20 +253,12 @@ export const buildColumns = (data) => {
     col('size', 'SIZE', 'code', 'size', Z((z) => text(z.size)), { w: W.tiny }),
 
     // -- how it is knitted --
-    // Construction and tension are the same on every style and not typed
-    // (backend/app/repo.py, FIXED) — so neither has an `edit`.
-    col('construction', 'CONSTRUCTION', 'knit', 'style', S((s) => text(s.construction))),
     col('care', 'COMPOSITION & CARE LABEL', 'knit', 'style', S((s) => text(s.composition_care)),
       { w: W.long, edit: eS('composition_care') }),
-    col('logo', 'LOGO LABEL', 'knit', 'style', S((s) => text(s.logo_label)),
-      { edit: eS('logo_label') }),
-    col('details', 'DETAILS', 'knit', 'style', S((s) => text(s.details)),
-      { w: W.long, edit: eS('details') }),
     col('ends', 'TTL ENDS', 'knit', 'style', S((s) => text(s.total_ends)),
       { w: W.short, edit: eS('total_ends') }),
     col('gauge_full', 'GAUGE (MACHINE)', 'knit', 'style', S((s) => text(s.gauge_detail)),
       { w: W.short, edit: eS('gauge_detail') }),
-    col('tension', 'TENSION', 'knit', 'style', S((s) => text(s.tension))),
     // A colour can carry its own sequence; where it does not, the style's.
     // Typed here it is the COLOUR's own — emptied, the style's shows again.
     col('sequence', 'COLOR SEQUENCE', 'knit', 'colour',
