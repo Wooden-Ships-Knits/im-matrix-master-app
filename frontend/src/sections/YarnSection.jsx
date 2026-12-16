@@ -68,6 +68,9 @@ export default function YarnSection({
           <Combo value={form.material} onChange={field('material')}
             options={meta?.materials || []} placeholder="e.g. COTTON ACRYLIC 60/40" />
         </MarkedField>
+        <Field label="Gauge" hint="From Matrix">
+          <input className="input" value={form.gauge || ''} readOnly tabIndex={-1} />
+        </Field>
         <MarkedField {...mark('total_ends')} label="Total ends">
           <Combo value={form.total_ends} onChange={field('total_ends')}
             options={meta?.options?.total_ends || []} placeholder="e.g. 2" />
@@ -82,9 +85,6 @@ export default function YarnSection({
         </MarkedField>
         <MarkedField {...mark('logo_label')} label="Logo label">
           <TextInput value={form.logo_label} onChange={field('logo_label')} />
-        </MarkedField>
-        <MarkedField {...mark('details')} label="Details">
-          <TextInput value={form.details} onChange={field('details')} />
         </MarkedField>
       </div>
 
