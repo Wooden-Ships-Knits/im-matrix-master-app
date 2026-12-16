@@ -138,13 +138,6 @@ export default function MeasurementsSection({ form, update, meta }) {
           <Combo value={form.gauge} onChange={field('gauge')}
             options={opts.gauge_detail || []} placeholder="e.g. 3G + 3GP" />
         </Field>
-        {/* The knit method, the same on every style and not typed
-            (fixed.js, 14 Dec 2026). */}
-        <Field label="Construction" hint="The same on every style">
-          <input className="input" readOnly tabIndex={-1}
-            value={FIXED.construction}
-            title="Construction is set automatically and is not typed in" />
-        </Field>
         {/* A different field from the one above it, and the one the Matrix
             sheet prints: the stitch pattern, not the knit method. It is
             MACHINE KNIT on every style above and says nothing about
