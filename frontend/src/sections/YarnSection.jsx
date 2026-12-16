@@ -1,4 +1,4 @@
-import { Field, MarkedField, TextInput, NumberInput, Combo } from '../components/ui.jsx';
+import { Field, MarkedField, NumberInput, Combo } from '../components/ui.jsx';
 import { roundFixed } from '../format.js';
 import { gradeOf, offRatio, orderSizes, regradeSizes } from '../grading.js';
 
