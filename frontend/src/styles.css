@@ -7167,6 +7167,10 @@ select.ims-cell { padding: 0 5px; }
 .pm-fill select.input { width: auto; }
 .pm-group { margin-bottom: 16px; }
 .pm-group .input[readonly] { background: var(--inset); color: var(--muted); }
+/* An empty parameter box wears the app's wanted yellow (asked for 17 Dec 2026), via the
+   is-wanted class set in Parameter.jsx. Only when you can type in it: a read-only box is
+   not asking, so it keeps the grey above. A pending change is never empty, and this rule
+   is the more specific, so the green tint wins if the two ever meet. */
 .pm-group .input.pm-changed { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.08); }
 .pm-bar {
   position: sticky; bottom: 12px; z-index: 20;

@@ -188,7 +188,7 @@ export default function Parameter() {
                     <Field key={f.key} label={`${f.label} (${f.unit})`} hint={f.hint || undefined}>
                       <NumberInput value={says(f)} readOnly={!mayEdit} tabIndex={mayEdit ? undefined : -1}
                         aria-label={`${f.label}, ${f.unit}`} data-k={f.key}
-                        className={changed.includes(f) ? 'pm-changed' : ''}
+                        className={[changed.includes(f) && 'pm-changed', mayEdit && says(f) === '' && 'is-wanted'].filter(Boolean).join(' ')}
                         onChange={(v) => type(f, v)} />
                     </Field>
                   ))}
