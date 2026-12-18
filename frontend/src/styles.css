@@ -7054,6 +7054,36 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
   background: #fff; border-color: #fff; color: var(--green-deep);
 }
 .ims-funnel { display: inline-flex; flex: none; }
+
+/* A heading's colour (ImSheet.jsx, HEAD_COLORS; asked for on 18 Dec 2026).
+   Clicking the name walks green → yellow → grey → red → blue → pink →
+   black and round again. Green is the heading as drawn, so it has no
+   rule. The name is a button for anybody who may colour it, and is made
+   to look like the plain label a guest sees. */
+.ims .ims-tint-btn {
+  margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit;
+  line-height: inherit; text-align: left; cursor: pointer; border-radius: 3px;
+}
+.ims .ims-tint-btn:hover { text-decoration: underline; text-underline-offset: 2px; }
+.ims .ims-tint-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ims .ims-heads th.ims-tint-yellow { background: #F2CB45; color: #2B2410; }
+.ims .ims-heads th.ims-tint-grey   { background: #C8CCC9; color: #1F2421; }
+.ims .ims-heads th.ims-tint-red    { background: #C0392B; color: #fff; }
+.ims .ims-heads th.ims-tint-blue   { background: #2463B0; color: #fff; }
+.ims .ims-heads th.ims-tint-pink   { background: #F4B1C8; color: #3A1622; }
+.ims .ims-heads th.ims-tint-black  { background: #141414; color: #fff; }
+/* The three pale ones take dark text, so the funnel and an empty
+   column's dimmed name turn dark with it. */
+/* A funnel that is filtering or sorting keeps its white-and-green. */
+.ims .ims-heads th:is(.ims-tint-yellow, .ims-tint-grey, .ims-tint-pink) .colf-btn:not(.on):not(.sorted) {
+  color: rgba(0, 0, 0, 0.55);
+}
+.ims .ims-heads th:is(.ims-tint-yellow, .ims-tint-grey, .ims-tint-pink) .colf-btn:not(.on):not(.sorted):hover {
+  color: #000; background: rgba(0, 0, 0, 0.1);
+}
+.ims .ims-heads th:is(.ims-tint-yellow, .ims-tint-grey, .ims-tint-pink).is-bare { color: rgba(0, 0, 0, 0.45); }
+.ims .ims-heads th:is(.ims-tint-red, .ims-tint-blue, .ims-tint-black).is-bare { color: rgba(255, 255, 255, 0.55); }
 .ims-clear { gap: 5px; }
 /* "Nothing answers to that", under the headings of a sheet a filter has
    emptied. Held at the pane's left edge: the sheet above it is thirteen

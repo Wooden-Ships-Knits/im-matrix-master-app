@@ -4,7 +4,7 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, Pencil, X } from 'lucide-react';
 import { api } from '../api.js';
-import { canEditSheet, readSession } from '../session.js';
+import { canEditSheet, canWrite, readSession } from '../session.js';
 import { useView } from '../view.js';
 import { useToast } from '../components/ui.jsx';
 import { readSeason, useSeason, seasonName, writeSeason } from '../season.js';
@@ -52,6 +52,20 @@ const ROW_H_TABLET = 42;
 const LEFT = FROZEN.map((_, i) => FROZEN.slice(0, i).reduce((sum, c) => sum + c.w, 0));
 // How much of the pane's left edge the frozen columns cover.
 const FROZEN_W = FROZEN.reduce((sum, c) => sum + c.w, 0);
+
+// The colours a heading can be given, in the order a click walks them.
+// Asked for on 18 Dec 2026: "in IM, the header can be clicked and each time
+// changes the color". Green is the heading's own and comes first, so a
+// heading clicked all the way round is back to how the sheet draws it.
+// Kept on the server per season (migration 0054), so the team sees the
+// same marks; the list must match im_sheet.HEADER_COLORS there.
+export const HEAD_COLORS = ['green', 'yellow', 'grey', 'red', 'blue', 'pink', 'black'];
+const HEAD_NAMES = {
+  green: 'Green', yellow: 'Yellow', grey: 'Grey', red: 'Red',
+  blue: 'Blue', pink: 'Pink', black: 'Black',
+};
+export const nextColor = (color) => (
+  HEAD_COLORS[(HEAD_COLORS.indexOf(color || 'green') + 1) % HEAD_COLORS.length]);
 
 // Which columns are drawn, remembered. null is "all of them", and is what
 // is stored for it — so a column added to the sheet later shows up for
@@ -306,6 +320,25 @@ function Sheet({ season, focusId }) {
   const [typing, setTyping] = useState(null);
   const [touched, setTouched] = useState(() => new Set());
   const showToast = useToast();
+  // Heading colours: column key -> colour, green left out. Anybody signed
+  // in but a guest may click one round (the server checks the same).
+  const mayTint = useMemo(() => canWrite(readSession()), []);
+  const [tints, setTintState] = useState({});
+  // The same map, read by a click: quick clicks each start from the colour
+  // the one before left, not from the last render's.
+  const tintsNow = useRef({});
+  const setTints = useCallback((next) => {
+    tintsNow.current = next;
+    setTintState(next);
+  }, []);
+  // The newest click on each heading. Three quick clicks send three saves,
+  // and an older answer arriving last must not put an older colour back.
+  // Never reset: a save still on its way from the season just left must
+  // not match a click in the next one.
+  const tintSeq = useRef({});
+  // And the season on screen, so an answer for the one just left is dropped.
+  const seasonNow = useRef(season);
+  seasonNow.current = season;
 
   useEffect(() => {
     setData(null); setError('');
@@ -314,9 +347,10 @@ function Sheet({ season, focusId }) {
     // and open it on an empty sheet.
     setPicks({}); setSort(null);
     setTyping(null); setTouched(new Set());
+    setTints({});
     let live = true;
     api.imSheet(season)
-      .then((d) => { if (live) setData(d); })
+      .then((d) => { if (live) { setData(d); setTints(d.header_colors || {}); } })
       .catch((e) => { if (live) setError(e.message || 'The sheet did not load.'); });
     return () => { live = false; };
   }, [season]);
@@ -483,12 +517,54 @@ function Sheet({ season, focusId }) {
     setTyping({ row: row.key, col: column.key });
   };
 
+  // One click: the next colour at once, saved behind it. Should the save
+  // fail, the heading goes back to what it was and the reason is said.
+  const cycleTint = useCallback((key) => {
+    const with_ = (map, color) => {
+      const out = { ...map };
+      if (color === 'green') delete out[key]; else out[key] = color;
+      return out;
+    };
+    const was = tintsNow.current[key] || 'green';
+    const to = nextColor(was);
+    setTints(with_(tintsNow.current, to));
+    const seq = (tintSeq.current[key] || 0) + 1;
+    tintSeq.current[key] = seq;
+    api.setImSheetHeaderColor(season, key, to)
+      .then((d) => {
+        // Only this heading's answer is taken: another heading clicked
+        // meanwhile has its own save on the way.
+        if (tintSeq.current[key] !== seq || seasonNow.current !== season) return;
+        setTints(with_(tintsNow.current, (d.header_colors || {})[key] || 'green'));
+      })
+      .catch((e) => {
+        if (tintSeq.current[key] !== seq || seasonNow.current !== season) return;
+        setTints(with_(tintsNow.current, was));
+        showToast(e.message || 'The colour was not saved.', 'error');
+      });
+  }, [season, showToast, setTints]);
+
   // The headings, with a funnel in each. Held, because the sheet is drawn
   // again on every frame of a scroll and a hundred funnels have nothing to
   // say about that: they change when a filter, the sort or the columns do.
   // What a funnel offers is counted over `searched` — what the search and
   // the size left — and narrowed by the other funnels (optionsFor).
   const head = useMemo(() => {
+    // The heading's name is the button: the funnel beside it keeps its own
+    // click, so filtering is never one stray click away from a colour.
+    const label = (c) => {
+      const now = tints[c.key] || 'green';
+      if (!mayTint) return <span className="ims-label">{c.label}</span>;
+      return (
+        <button type="button" className="ims-label ims-tint-btn"
+          onClick={() => cycleTint(c.key)}
+          aria-label={`${c.label}: heading colour ${HEAD_NAMES[now]}. Click for ${HEAD_NAMES[nextColor(now)]}.`}
+          title={`${c.label} — ${tablet ? 'tap' : 'click'} for the next colour`}>
+          {c.label}
+        </button>
+      );
+    };
+    const tintOf = (c) => (tints[c.key] ? ` ims-tint-${tints[c.key]}` : '');
     const funnel = (c) => (
       <Funnel column={c} rows={searched} picks={picks} textOf={textOf}
         setPicks={setPicks} sort={sort} setSort={setSort} />
@@ -507,19 +583,19 @@ function Sheet({ season, focusId }) {
         </tr>
         <tr className="ims-heads">
           {FROZEN.map((c, i) => (
-            <th key={c.key} className="ims-frozen" style={{ left: `${LEFT[i]}px` }}>
+            <th key={c.key} className={`ims-frozen${tintOf(c)}`} style={{ left: `${LEFT[i]}px` }}>
               <span className="colf-head">
-                <span className="ims-label">{c.label}</span>
+                {label(c)}
                 {funnel(c)}
               </span>
             </th>
           ))}
           {drawn.map((c) => (
             <th key={c.key}
-              className={`${c.num ? 'num ' : ''}ims-g-${c.group}${bare.has(c.key) ? ' is-bare' : ''}`}
+              className={`${c.num ? 'num ' : ''}ims-g-${c.group}${bare.has(c.key) ? ' is-bare' : ''}${tintOf(c)}`}
               title={bare.has(c.key) ? `${c.label} — nothing entered this season` : c.label}>
               <span className="colf-head">
-                <span className="ims-label">{c.label}</span>
+                {label(c)}
                 {funnel(c)}
               </span>
             </th>
@@ -527,7 +603,7 @@ function Sheet({ season, focusId }) {
         </tr>
       </thead>
     );
-  }, [season, bands, drawn, bare, searched, picks, sort, textOf]);
+  }, [season, bands, drawn, bare, searched, picks, sort, textOf, tints, mayTint, cycleTint, tablet]);
 
   if (error) return <p className="costing-missing">{error}</p>;
   if (!data) return <p className="muted">Loading {seasonName(season)}…</p>;

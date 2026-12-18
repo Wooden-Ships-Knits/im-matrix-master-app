@@ -245,6 +245,18 @@ def one(cur, style_id: int) -> dict | None:
     return styles[0] if styles else None
 
 
+# The colours the team has given the headings (migration 0054). Green, the
+# heading's own, is never stored. HEADER_COLORS is the cycle a click walks
+# through, in the order it was asked for (18 Dec 2026).
+HEADER_COLORS = ("green", "yellow", "grey", "red", "blue", "pink", "black")
+
+HEADER_COLORS_OF = """
+SELECT h.column_key, h.color
+  FROM im_sheet_header_colors h JOIN seasons se ON se.id = h.season_id
+ WHERE se.code = %s
+"""
+
+
 def sheet(code: str) -> dict | None:
     """One season as the IM reads: its styles, and each one's sizes and
     colours. None when there is no such season.
@@ -275,6 +287,9 @@ def sheet(code: str) -> dict | None:
         cur.execute(OPERATIONS)
         operations = [dict(r) for r in cur.fetchall() if r["code"] in used]
 
+        cur.execute(HEADER_COLORS_OF, (code,))
+        header_colors = {r["column_key"]: r["color"] for r in cur.fetchall()}
+
     return {
         "season": dict(head),
         "operations": operations,
@@ -282,4 +297,7 @@ def sheet(code: str) -> dict | None:
         # they are used or not; this is the highest one any colour fills.
         "max_slot": max_slot,
         "styles": styles,
+        # Heading colours the team has set: column key -> colour. A column
+        # missing here is green.
+        "header_colors": header_colors,
     }

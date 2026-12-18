@@ -7108,7 +7108,8 @@ console.log('\n-- the Yarn section is marked field by field --');
 const yarnSrc = fs.readFileSync('frontend/src/sections/YarnSection.jsx', 'utf8');
 const marked = [...yarnSrc.matchAll(/\{\.\.\.mark\('([a-z_]+)'\)\}/g)]
   .map((m) => m[1]);
-is(marked.length, 7, 'seven figures on it can be confirmed');
+// Five since 16 Dec 2026 (a322cf4): logo label and details left it.
+is(marked.length, 5, 'five figures on it can be confirmed');
 is(marked.filter((k) => !sectionFields.includes(k)), [],
    'and the server counts every one of them as the section’s own');
 // Gauge is read off the Matrix screen. Confirming a figure nobody can type
@@ -10007,7 +10008,8 @@ is(efYellow(efWith({ colorways: [{ ...efFull().colorways[0], sub_to: '', sub_rea
 is(efYellow(efWith({ colorways: [] }), 'editor'), [], 'no colours at all is not a yellow box');
 // The yarn section is entered and then checked, so whose turn it is
 // depends on who is looking.
-const efMark = (value) => [{ section: 'yarn', field: 'details', value, confirmed_by: 'wayan' }];
+// color_sequence since 16 Dec 2026 (a322cf4), when details stopped being checked.
+const efMark = (value) => [{ section: 'yarn', field: 'color_sequence', value, confirmed_by: 'wayan' }];
 const efAllMarks = (form) => [
   ...efWants.MARKED.yarn.map((field) => (
     { section: 'yarn', field, value: String(form[field]), confirmed_by: 'wayan' })),
@@ -10020,11 +10022,11 @@ is(efYellow(efFull(), 'checker', efAllMarks(efFull()).slice(1)), ['yarn'],
    'one left unconfirmed is the checking account’s turn');
 is(efYellow(efFull(), 'editor', []), [], 'and not the data entry account’s: it is filled in');
 is(efYellow(efFull(), 'checker', efAllMarks(efFull()).map((m) => (
-  m.field === 'details' ? { ...m, section: 'sku' } : m))), ['yarn'],
+  m.field === 'color_sequence' ? { ...m, section: 'sku' } : m))), ['yarn'],
    'a check filed under another section is not a check on this figure');
-is(efYellow(efWith({ details: 'NEW' }), 'checker', efAllMarks(efFull())), ['yarn'],
+is(efYellow(efWith({ color_sequence: 'NEW' }), 'checker', efAllMarks(efFull())), ['yarn'],
    'a figure edited since it was confirmed wants a look again');
-is(efYellow(efWith({ details: '' }), 'editor', efMark('D')), ['yarn'],
+is(efYellow(efWith({ color_sequence: '' }), 'editor', efMark('S')), ['yarn'],
    'and emptied, it is the data entry account’s turn again');
 is(efYellow(efFull(), 'checker', null), ['bom', 'yarn'],
    'marks still on their way read as none, exactly as the boxes do');
@@ -10075,8 +10077,10 @@ for (const [name, n] of Object.entries(efAsks)) {
      `${name} asks ${n} time${n === 1 ? '' : 's'}, and wants.js knows each`);
 }
 for (const name of Object.keys(efAsks)) {
-  is((efSrc(name).match(/<MarkedField /g) || []).length, name === 'YarnSection' ? 7 : 0,
-     `${name}: ${name === 'YarnSection' ? 'seven checked figures' : 'no checked figures'}`);
+  // Five since 16 Dec 2026 (a322cf4): logo label and details left the
+  // yarn section's checked figures.
+  is((efSrc(name).match(/<MarkedField /g) || []).length, name === 'YarnSection' ? 5 : 0,
+     `${name}: ${name === 'YarnSection' ? 'five checked figures' : 'no checked figures'}`);
 }
 const efAsked = (name) => [...efSrc(name).matchAll(/ask\(form\.([a-z_0-9]+),/g)].map((m) => m[1]);
 const efAttr = [...efSrc('MeasurementsSection').matchAll(/\n  \['([a-z_]+)', '/g)].map((m) => m[1]);
@@ -11132,7 +11136,7 @@ is(imsRows.slice(0, 8).map((r) => imsSay('pre_wt', r)),
    'a weight is the SIZE’s: it changes down the sizes and not across the colours');
 is(imsRows.slice(0, 8).map((r) => imsSay('pcs', r)), ['26', '26', '24', '24', '22', '22', '20', '20'],
    'so are the pieces in a box');
-is(new Set(imsRows.slice(0, 8).map((r) => imsSay('construction', r))).size, 1,
+is(new Set(imsRows.slice(0, 8).map((r) => imsSay('gauge', r))).size, 1,
    'what the garment is, is written again on every row of it');
 is(imsRows.slice(0, 2).map((r) => imsSay('c1_color', r)),
    ['YCA BREAKER WHITE - 658', 'YCA KHAKI - 749'], 'a yarn is the COLOUR’s');
@@ -11171,7 +11175,8 @@ is(ims.FROZEN.map((c) => c.key), ['description', 'colour'],
 is(imsKeys.includes('description') || imsKeys.includes('colour'), false,
    'and neither is drawn a second time among the rest');
 const imsBare = ims.bareColumns(imsCols, imsRows);
-is([imsBare.has('pre_wt'), imsBare.has('tension')], [false, true],
+// embro_price since 16 Dec 2026, when tension left the sheet (c95773d).
+is([imsBare.has('pre_wt'), imsBare.has('embro_price')], [false, true],
    'a column is bare when nothing in the season fills it, and only then');
 
 // -- finding --
@@ -11262,7 +11267,7 @@ is(/const Row = memo\(function Row\(/.test(imsPage), true,
    'a row that has not changed is not drawn again on every frame of a scroll');
 is(/sortRows\(filterRows\(searched, \{ picks, textOf \}\), sort, every, textOf\)/.test(imsPage), true,
    'the rows drawn — and so the ones counted and exported — are the filtered, sorted ones');
-is(/setPicks\(\{\}\); setSort\(null\);\n    setTyping\(null\); setTouched\(new Set\(\)\);\n    let live = true;/.test(imsPage), true,
+is(/setPicks\(\{\}\); setSort\(null\);\n    setTyping\(null\); setTouched\(new Set\(\)\);\n    setTints\(\{\}\);\n    let live = true;/.test(imsPage), true,
    'another season starts with no funnel set: its values are not this one’s');
 is(/\}, \[find, size, season, picks, sort\]\);/.test(imsPage), true,
    'and a funnel or a sort takes the sheet back to its top row');
@@ -11332,11 +11337,14 @@ is(imsFlat(cut(fs.readFileSync('backend/migrations/versions/0039_costing.py', 'u
 is(/\{variant\}/.test(imsPy) && /\.format\(variant=COSTED_VARIANT\)/.test(imsPy), true,
    'and the sizes are joined to the costing on it');
 is(/\b(INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b/.test(imsPy), false, 'the module writes nothing');
-// Its route writes one thing since 14 Dec 2026 — a cell, by the superadmin
-// account — and that is another module's work (see "typing into the IM
-// Sheet", further down). The reading module itself still stores nothing.
-is(imsRoute.match(/@router\.(post|put|patch|delete)\([^)]*\)/g) || [], ['@router.patch("/cell")'],
-   'and its route writes one thing, a cell');
+// Its route writes two things: a cell since 14 Dec 2026, by the superadmin
+// account, and a heading's colour since 18 Dec 2026, by anybody but a
+// guest. Both are another module's work (im_sheet_edit.py; see "typing
+// into the IM Sheet" and "a heading's colour", further down). The reading
+// module itself still stores nothing.
+is(imsRoute.match(/@router\.(post|put|patch|delete)\([^)]*\)/g) || [],
+   ['@router.put("/{season}/header-color")', '@router.patch("/cell")'],
+   'and its route writes two things, a heading colour and a cell');
 
 // -- the way in --
 is(/prefix="\/api\/im-sheet"/.test(imsRoute) && /@router\.get\("\/\{season\}"\)/.test(imsRoute), true,
@@ -11749,7 +11757,7 @@ is(/settled\.current = false;\n\s*setBusy\(false\); setBad\(why\);\n\s*onRefused
 is(ims.suggestionsFor(imsAt('c2_color'), [teAlex]),
    ['YCA BREAKER WHITE - 658', 'YCA KHAKI - 749', 'YCA MYKONOS - 916'],
    'a yarn is offered from every slot of every colour, so a name in use is picked, not retyped');
-is(ims.suggestionsFor(imsAt('details'), [{ ...teAlex, details: 'POCKET' }, imsBareStyle]), ['POCKET'],
+is(ims.suggestionsFor(imsAt('special'), [{ ...teAlex, special_instructions: 'POCKET' }, imsBareStyle]), ['POCKET'],
    'a text column offers what the season already says in it');
 is(ims.suggestionsFor(imsAt('pre_wt'), [teAlex]), [], 'a figure offers nothing');
 
@@ -11963,18 +11971,17 @@ for (const key of ['construction', 'tension']) {
      `${key} is not offered as a list to pick from`);
   is(quoted.test(fxBare(fxAuth)), false, `${key} is no section’s to write`);
   is(new RegExp(`"${key}": \\(`).test(fxEdit), false, `the IM Sheet’s ${key} cell is refused on the server`);
-  is(imsAt(key).edit, null, 'and not opened on the page');
-  is(imsSay(key, { style: { ...fxJs.FIXED }, size: null, cw: null }), fxJs.FIXED[key],
-     'where it is still printed, in its column');
-  const box = new RegExp(`<input className="input" readOnly tabIndex=\\{-1\\}\\n\\s*value=\\{FIXED\\.${key}\\}`);
-  is(box.test(efSrc('YarnSection')) && !new RegExp(`(field|mark)\\('${key}'\\)`).test(efSrc('YarnSection')), true,
-     `the Yarn section shows ${key} in a box that is read, with no Confirm on it`);
+  // Since 16 Dec 2026 neither is shown at all: the IM Sheet's columns went
+  // in c95773d and the Yarn section's read-only boxes with them.
+  is(imsAt(key), undefined, `${key} is no longer a column on the IM Sheet`);
+  is(new RegExp(`FIXED\\.${key}|(field|mark)\\('${key}'\\)`).test(efSrc('YarnSection')), false,
+     `the Yarn section has no ${key} box`);
   is(Object.values(efWants.ASKED).flat().includes(key) || efWants.MARKED.yarn.includes(key), false,
      `${key} never turns a button yellow: there is nothing to enter`);
 }
-is(/value=\{FIXED\.construction\}/.test(efSrc('MeasurementsSection'))
-   && !/field\('construction'\)/.test(efSrc('MeasurementsSection')), true,
-   'the Index Matrix’s copy of Construction is shut too');
+// And the Index Matrix's copy went on 16 Dec 2026 (f067a58).
+is(/FIXED\.construction|field\('construction'\)/.test(efSrc('MeasurementsSection')), false,
+   'the Index Matrix has no Construction box either');
 is(/field\('matrix_construction'\)/.test(efSrc('MeasurementsSection')), true,
    'and the stitch pattern beside it is still typed');
 
@@ -11990,10 +11997,11 @@ for (const [key, cell] of [['bagging_method', 'bagging'], ['polybag_sticker', 'p
       imsAt(cell).edit], [false, false, false, null], `nothing can write ${key}`);
   is(imsSay(cell, { style: { ...fxJs.FIXED }, size: null, cw: null }), fxJs.FIXED[key],
      'and the IM Sheet prints it');
-  is(fxPack.includes(`['${key}', '`), true, 'and so does the Packaging section');
+  // The Packaging section stopped printing them on 16 Dec 2026 (0d2a790):
+  // the pieces per box are all it shows.
+  is(fxPack.includes(`['${key}', '`), false, 'and the Packaging section no longer prints it');
 }
-is(/<SetBox value=\{FIXED\[key\]\}/.test(fxPack) && /<input className="input" readOnly tabIndex=\{-1\}/.test(fxPack), true,
-   'in boxes that are read');
+is(/FIXED|SetBox|readOnly/.test(fxPack), false, 'nor any box there that is only read');
 is((fxPack.match(/onChange=/g) || []).length === 1 && /onChange=\{setPcs\(x\.size\)\}/.test(fxPack), true,
    'the pieces per box are the only thing on it that can be typed');
 is((fxRepo.match(/\{\*\*r, "packing_method": FIXED\["packing_method"\]\}/g) || []).length, 2,
@@ -12012,7 +12020,8 @@ is(/values\.update\(BOX\)/.test(cut(fxRepo, 'def import_style(', 'def _append_to
 is(/"box_type_id", \*FIXED, \*BOX,/.test(fxRepo), true, 'which is not copied');
 is(/\.\.\.BOX, pcs_per_box: ''/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
    'the page shows it before the first save');
-is(/<SetBox value=\{form\[key\] \?\? ''\}/.test(fxPack), true, 'and an older style’s own box after');
+is(/SetBox|box_length_cm/.test(fxPack), false,
+   'the box is no longer shown on the Packaging section (0d2a790)');
 is(/for \(const k of Object\.keys\(BOX\)\) f\[k\] = s\[k\] \?\? '';/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
    'a style saved with no box is not shown the standard one');
 const fxCost = efSrc('CostingInput');
@@ -12211,6 +12220,63 @@ is(/AND column_name NOT IN \('id', 'season_id'\)/.test(nsRates)
    && /INSERT INTO duty_categories/.test(nsRates), true,
    'the copy is costed on the source’s rates and duty categories, every column but the keys');
 is(/SEASON_COPY_MAX = 1000/.test(mnRepo), true, 'and a whole season fits: F26 has 316 styles');
+
+// ---- a heading's colour ----
+// Asked for on 18 Dec 2026: "in IM, the header can be clicked and each time
+// changes the color. color list: Green, Yellow, Grey, Red, Blue, Pink, Red,
+// Black" — Red is named twice; it is in the cycle once.
+console.log('\n-- a heading’s colour --');
+const hcList = JSON.parse(`[${/export const HEAD_COLORS = \[([^\]]*)\]/.exec(imsPage)[1].replace(/'/g, '"')}]`);
+is(hcList, ['green', 'yellow', 'grey', 'red', 'blue', 'pink', 'black'],
+   'the colours, in the order a click walks them, green first');
+is(/^HEADER_COLORS = \("green", "yellow", "grey", "red", "blue", "pink", "black"\)$/m.test(imsPy), true,
+   'and the server holds the same list');
+const hcMig = fs.readFileSync('backend/migrations/versions/0054_im_sheet_header_colors.py', 'utf8');
+is(/CHECK \(color IN\s*\('yellow', 'grey', 'red', 'blue', 'pink', 'black'\)\)/.test(hcMig), true,
+   'the table takes every colour but green, which is never stored');
+is(/PRIMARY KEY \(season_id, column_key\)/.test(hcMig) && /REFERENCES seasons\(id\) ON DELETE CASCADE/.test(hcMig), true,
+   'one colour per heading per season');
+const hcNext = (c) => hcList[(hcList.indexOf(c || 'green') + 1) % hcList.length];
+is(/export const nextColor = \(color\) => \(\n\s*HEAD_COLORS\[\(HEAD_COLORS\.indexOf\(color \|\| 'green'\) \+ 1\) % HEAD_COLORS\.length\]\);/.test(imsPage), true,
+   'a click is the next colour, and black goes round to green');
+is([hcNext(undefined), hcNext('pink'), hcNext('black')], ['yellow', 'black', 'green'], 'as the cycle reads');
+// Who: anybody but a guest. A colour is a mark on the sheet, not a figure.
+is(/@router\.put\("\/\{season\}\/header-color"\)\ndef set_header_color\(season: str, payload: dict = Body\(\.\.\.\),\n\s*who: str = Depends\(auth\.require_operator\)\):/.test(imsRoute), true,
+   'the server lets anybody signed in but a guest colour a heading');
+is(/const mayTint = useMemo\(\(\) => canWrite\(readSession\(\)\), \[\]\);/.test(imsPage), true,
+   'and the page asks the same question');
+is(/if \(!mayTint\) return <span className="ims-label">\{c\.label\}<\/span>;/.test(imsPage), true,
+   'a guest sees the plain name, with nothing to click');
+// What is clicked: the name, never the funnel beside it.
+is(/<button type="button" className="ims-label ims-tint-btn"\n\s*onClick=\{\(\) => cycleTint\(c\.key\)\}/.test(imsPage), true,
+   'the heading’s name is the button');
+is((imsPage.match(/\{label\(c\)\}\n\s*\{funnel\(c\)\}/g) || []).length, 2,
+   'on the frozen headings and on the rest, each beside its own funnel');
+// Saving: where, and what green does.
+// The last function in the module, so it runs to the end of the file.
+const hcFn = teEdit.slice(teEdit.indexOf('def set_header_color('));
+is(/if color == "green":\n\s*cur\.execute\("DELETE FROM im_sheet_header_colors"/.test(hcFn), true,
+   'green takes the heading’s row away');
+is(/ON CONFLICT \(season_id, column_key\)\n\s*DO UPDATE SET color = EXCLUDED\.color/.test(hcFn), true,
+   'any other colour replaces the one before');
+is(/"header_colors": header_colors,/.test(imsPy), true, 'the sheet is loaded with its colours');
+is(/setData\(d\); setTints\(d\.header_colors \|\| \{\}\);/.test(imsPage), true,
+   'and the page draws them from the first frame');
+// Three quick clicks: each starts where the last left, and only the newest
+// answer for a heading is taken.
+is(/const was = tintsNow\.current\[key\] \|\| 'green';/.test(imsPage), true,
+   'a click starts from the colour the click before left, not the last render’s');
+is((imsPage.match(/if \(tintSeq\.current\[key\] !== seq \|\| seasonNow\.current !== season\) return;/g) || []).length, 2,
+   'an older answer, or one for the season just left, is dropped');
+is(/setTints\(with_\(tintsNow\.current, was\)\);\n\s*showToast\(/.test(imsPage), true,
+   'a save that fails puts the colour back and says why');
+// Drawn: a rule per colour, and dark text on the three pale ones.
+for (const c of hcList.slice(1)) {
+  is(new RegExp(`\\.ims \\.ims-heads th\\.ims-tint-${c} +\\{ background: #[0-9A-F]{6}; color: #[0-9A-Fa-f]{3,6}; \\}`).test(asCss), true,
+     `${c} has its rule`);
+}
+is(/th:is\(\.ims-tint-yellow, \.ims-tint-grey, \.ims-tint-pink\) \.colf-btn:not\(\.on\):not\(\.sorted\) \{/.test(asCss), true,
+   'the funnel turns dark on the pale ones, unless it is filtering');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

@@ -11,6 +11,25 @@ from .. import auth, im_sheet, im_sheet_edit
 router = APIRouter(prefix="/api/im-sheet", tags=["im-sheet"])
 
 
+@router.put("/{season}/header-color")
+def set_header_color(season: str, payload: dict = Body(...),
+                     who: str = Depends(auth.require_operator)):
+    """Colour one heading of the season's sheet, for everybody.
+
+    Any signed-in account but a guest: a colour is a mark on the sheet, not
+    a figure in it, so it is not kept to the superadmin as typing is.
+    Answers with every heading colour the season has.
+    """
+    try:
+        colors = im_sheet_edit.set_header_color(
+            season, payload.get("key"), payload.get("color"))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"header_colors": colors}
+
+
 @router.get("/{season}")
 def sheet(season: str):
     """The season's styles, each with its sizes and its colours.

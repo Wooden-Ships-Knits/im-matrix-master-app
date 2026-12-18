@@ -103,6 +103,12 @@ export const api = {
   saveParameters: (code, body) => request(`/api/parameters/${encodeURIComponent(code)}`, {
     method: 'PUT', body: JSON.stringify(body),
   }),
+  // The colour of one heading, for the whole team (migration 0054): green,
+  // yellow, grey, red, blue, pink or black. Answers { header_colors }.
+  setImSheetHeaderColor: (season, key, color) => request(
+    `/api/im-sheet/${encodeURIComponent(season)}/header-color`, {
+      method: 'PUT', body: JSON.stringify({ key, color }),
+    }),
   // One cell of it, stored as typed — the superadmin account's. `cell` is
   // { style_id, key, value, size, colorway_id, label } (imsheet.js,
   // cellTarget); the answer is { style }, that style read again.

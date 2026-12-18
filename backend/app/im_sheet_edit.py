@@ -52,10 +52,10 @@ STYLE_CELLS = {
     "cc": ("cc_marker", TEXT),
     # -- how it is knitted --
     # Not the construction or the tension: the same on every style and not
-    # typed (repo.FIXED, 14 Dec 2026).
+    # typed (repo.FIXED, 14 Dec 2026). Nor the logo label or details: their
+    # columns left the sheet on 16 Dec 2026 (c95773d), so no cell of theirs
+    # can be opened to type into.
     "care": ("composition_care", TEXT),
-    "logo": ("logo_label", TEXT),
-    "details": ("details", TEXT),
     "ends": ("total_ends", TEXT),
     "gauge_full": ("gauge_detail", TEXT),
     # -- how long it takes --
@@ -423,3 +423,40 @@ def set_cell(style_id: int, key: str, value, size: str | None = None,
         # A figure the column has no room for: 1,000,000 kg in a cell that
         # holds five figures before the point. A message, not a 500.
         raise ValueError(f"{label}: that figure is too large to be right") from exc
+
+
+def set_header_color(code: str, key: str, color: str) -> dict:
+    """Give one heading of a season's sheet a colour, and answer with all of
+    that season's. Green takes the row away rather than storing it.
+
+    Here and not in im_sheet.py, which only reads. The colours and the
+    query that reads them back are that module's (HEADER_COLORS,
+    HEADER_COLORS_OF), so the sheet and this answer cannot disagree.
+
+    ValueError for a colour not in the list or a key that cannot be one;
+    LookupError for a season that does not exist.
+    """
+    color = (color or "").strip().lower()
+    if color not in im_sheet.HEADER_COLORS:
+        raise ValueError(f"{color or 'No colour'} is not one of the heading colours")
+    key = (key or "").strip()
+    if not key or len(key) > 80 or any(ord(ch) < 32 for ch in key):
+        raise ValueError("Which column?")
+    with transaction() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SELECT id FROM seasons WHERE code = %s", (code,))
+        row = cur.fetchone()
+        if not row:
+            raise LookupError(f"There is no season {code}")
+        if color == "green":
+            cur.execute("DELETE FROM im_sheet_header_colors"
+                        " WHERE season_id = %s AND column_key = %s",
+                        (row["id"], key))
+        else:
+            cur.execute("""
+                INSERT INTO im_sheet_header_colors (season_id, column_key, color)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (season_id, column_key)
+                DO UPDATE SET color = EXCLUDED.color, updated_at = now()""",
+                (row["id"], key, color))
+        cur.execute(im_sheet.HEADER_COLORS_OF, (code,))
+        return {r["column_key"]: r["color"] for r in cur.fetchall()}
