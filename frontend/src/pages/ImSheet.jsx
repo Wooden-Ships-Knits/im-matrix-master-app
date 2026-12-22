@@ -2,7 +2,7 @@ import {
   memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, Pencil, X } from 'lucide-react';
+import { Download, Lock, Pencil, Upload, X } from 'lucide-react';
 import { api } from '../api.js';
 import { canEditSheet, canWrite, readSession } from '../session.js';
 import { useView } from '../view.js';
@@ -16,8 +16,9 @@ import ColumnPicker from '../components/ColumnPicker.jsx';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import { csvOf, download } from '../csv.js';
 import {
-  FROZEN, IM_GROUPS, bareColumns, buildColumns, canEditCell, cellTarget, draftOf,
-  expandRows, filterRows, markRows, mergeStyle, nextEditable, optionsFor, reachOf,
+  FROZEN, IM_GROUPS, ROW_ID, bareColumns, buildColumns, canEditCell, cellTarget, draftOf,
+  expandRows, filterRows, markRows, mergeStyle, nextEditable, optionsFor, planImport, reachOf,
+  rowIdOf,
   reader, sizesOf, sortRows, suggestionsFor, whyLocked, windowOf,
 } from '../imsheet.js';
 
@@ -320,6 +321,11 @@ function Sheet({ season, focusId }) {
   const [typing, setTyping] = useState(null);
   const [touched, setTouched] = useState(() => new Set());
   const showToast = useToast();
+  // Import (22 Dec 2026): the file being read, and the summary of what it
+  // would change, shown until the person says yes or no.
+  const pickFile = useRef(null);
+  const [review, setReview] = useState(null);       // { name, plan }
+  const [importing, setImporting] = useState(false);
   // Heading colours: column key -> colour, green left out. Anybody signed
   // in but a guest may click one round (the server checks the same).
   const mayTint = useMemo(() => canWrite(readSession()), []);
@@ -625,8 +631,44 @@ function Sheet({ season, focusId }) {
     // What is on screen: these columns, the rows the search and the
     // funnels left, in the order they are sorted, with the text the cells
     // show — the same promise Browse's sheet makes (csv.js).
+    // ROW ID last: which style, size and colour the row is, so Import can
+    // find the row again whatever was done to the name or the order.
     download(`im-sheet-${season.toLowerCase()}-${when}.csv`,
-      csvOf(cols.map((c) => c.label), rows.map((r) => cols.map((c) => c.cell(r)))));
+      csvOf([...cols.map((c) => c.label), ROW_ID],
+        rows.map((r) => [...cols.map((c) => c.cell(r)), rowIdOf(r)])));
+  };
+
+  // Import (22 Dec 2026): the export, edited and sent back. Read first,
+  // shown as a list of every cell it would change, stored only on yes.
+  const readFile = async (file) => {
+    if (!file) return;
+    setImporting(true);
+    try {
+      const got = await api.readImSheetFile(file);
+      const plan = planImport(got.rows, every, all);
+      if (plan.error) showToast(plan.error, 'error');
+      else setReview({ name: file.name, plan });
+    } catch (e) {
+      showToast(e.message || 'That file could not be read', 'error');
+    } finally {
+      setImporting(false);
+      if (pickFile.current) pickFile.current.value = '';
+    }
+  };
+  const applyImport = async () => {
+    const cells = review.plan.changes.map((c) => c.cell);
+    setImporting(true);
+    try {
+      const r = await api.setImSheetCells(season, cells);
+      const d = await api.imSheet(season);
+      if (seasonNow.current === season) setData(d);
+      setReview(null);
+      showToast(`Updated ${r.cells} cell${r.cells === 1 ? '' : 's'} on ${r.styles} style${r.styles === 1 ? '' : 's'}`);
+    } catch (e) {
+      showToast(e.message || 'Nothing was updated', 'error');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const hidden = columns.filter((c) => bare.has(c.key)).length;
@@ -695,7 +737,25 @@ function Sheet({ season, focusId }) {
           title="The sheet as it stands — these columns, these rows">
           <Download size={14} /> Export
         </button>
+
+        {mayEdit && (
+          <>
+            <input ref={pickFile} type="file" hidden
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={(e) => readFile(e.target.files?.[0])} />
+            <button type="button" className="btn-chip export ims-import-btn"
+              onClick={() => pickFile.current?.click()} disabled={importing || !data}
+              title="Send back an exported sheet (.csv or .xlsx). Every cell it would change is listed before anything is saved.">
+              <Upload size={14} /> {importing && !review ? 'Reading…' : 'Import'}
+            </button>
+          </>
+        )}
       </div>
+
+      {review && (
+        <ImportReview name={review.name} plan={review.plan} busy={importing}
+          onCancel={() => !importing && setReview(null)} onConfirm={applyImport} />
+      )}
 
       {all.length === 0 ? (
         <p className="muted ims-none">{seasonName(season)} has no styles yet.</p>
@@ -736,6 +796,103 @@ function Sheet({ season, focusId }) {
         </div>
       )}
     </>
+  );
+}
+
+/* ---- the import's summary ---------------------------------------------- */
+// Which rows one change reaches, said the way the cell's own box says it.
+const whereOf = (c) => ({
+  style: 'All sizes and colours',
+  size: `${c.row.size?.size} · all colours`,
+  colour: `${c.row.cw?.ws_tag_color || 'Colour'} · all sizes`,
+}[c.column.edit.on]);
+
+const SHOW_CHANGES = 400;
+
+function ImportReview({ name, plan, busy, onCancel, onConfirm }) {
+  const { changes, locked, problems, unmatched, fixed } = plan;
+  const n = changes.length;
+  const styles = new Set(changes.map((c) => c.row.style.id)).size;
+  const lockedStyles = [...new Set(locked.map((c) => c.row.style.style_name))];
+  const plural = (k, word) => `${k.toLocaleString('en-US')} ${word}${k === 1 ? '' : 's'}`;
+  return (
+    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+      <div className="dialog ims-import" role="dialog" aria-modal="true" aria-label="Import summary">
+        <h3>{n ? `Update ${plural(n, 'cell')} on ${plural(styles, 'style')}?` : 'Nothing to update'}</h3>
+        <p className="ims-import-file">
+          {name} · {plural(plan.read, 'row')} read.
+          {n ? ' Nothing is saved until you press Update.' : ' Every cell the file can change already says what the file says.'}
+        </p>
+
+        {n > 0 && (
+          <div className="ims-import-list">
+            <table>
+              <thead>
+                <tr><th>Style</th><th>Where</th><th>Column</th><th>Now</th><th>New</th></tr>
+              </thead>
+              <tbody>
+                {changes.slice(0, SHOW_CHANGES).map((c) => (
+                  <tr key={c.target}>
+                    <td>{c.row.style.style_name}</td>
+                    <td className="ims-import-where">{whereOf(c)}</td>
+                    <td>{c.column.label}</td>
+                    <td className="ims-import-now">{c.now || <em>blank</em>}</td>
+                    <td className="ims-import-new">{c.next || <em>blank</em>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {n > SHOW_CHANGES && (
+              <p className="muted">…and {plural(n - SHOW_CHANGES, 'more change')}, all of which will be saved.</p>
+            )}
+          </div>
+        )}
+
+        {lockedStyles.length > 0 && (
+          <p className="ims-import-note">
+            <Lock size={13} aria-hidden="true" /> {plural(locked.length, 'change')} left alone,
+            because {lockedStyles.length === 1 ? 'this style is' : 'these styles are'} locked:
+            {' '}{lockedStyles.slice(0, 8).join(', ')}{lockedStyles.length > 8 ? ` and ${lockedStyles.length - 8} more` : ''}.
+            Unlock in the style editor to change {lockedStyles.length === 1 ? 'it' : 'them'}.
+          </p>
+        )}
+        {problems.length > 0 && (
+          <div className="ims-import-note is-bad">
+            <strong>{plural(problems.length, 'cell')} will not be imported:</strong>
+            <ul>
+              {problems.slice(0, 12).map((p, i) => (
+                <li key={i}>Row {p.line}, {p.name}: {p.text}</li>
+              ))}
+              {problems.length > 12 && <li>…and {problems.length - 12} more</li>}
+            </ul>
+          </div>
+        )}
+        {unmatched.length > 0 && (
+          <p className="ims-import-note">
+            {plural(unmatched.length, 'row')} of the file {unmatched.length === 1 ? 'is' : 'are'} not
+            in this season and {unmatched.length === 1 ? 'was' : 'were'} skipped
+            {' '}(row {unmatched.slice(0, 6).map((u) => u.line).join(', ')}{unmatched.length > 6 ? ', …' : ''}).
+          </p>
+        )}
+        {fixed.length > 0 && (
+          <p className="ims-import-note">
+            Changed in the file but not typed in the sheet, so not imported:
+            {' '}{fixed.slice(0, 10).join(', ')}{fixed.length > 10 ? ` and ${fixed.length - 10} more` : ''}.
+          </p>
+        )}
+
+        <div className="dialog-actions">
+          <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>
+            {n ? 'Cancel' : 'Close'}
+          </button>
+          {n > 0 && (
+            <button type="button" className="btn btn-save" onClick={onConfirm} disabled={busy} autoFocus>
+              {busy ? 'Updating…' : `Update ${plural(n, 'cell')}`}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 

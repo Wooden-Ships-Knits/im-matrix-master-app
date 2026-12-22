@@ -1,4 +1,4 @@
-"""PDM — API.
+"""Dev Dashboard (formerly PDM) — API.
 
 Serves the endpoints the existing React client calls (frontend/src/api.js) on
 top of the v2 schema. The mapping between the client's field names and the
@@ -10,6 +10,7 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
@@ -17,6 +18,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import photos
+from .repo import StyleLocked
 from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
@@ -40,7 +42,7 @@ async def lifespan(app: FastAPI):
     pool.close()
 
 
-app = FastAPI(title="PDM", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Dev Dashboard", version="0.2.0", lifespan=lifespan)
 
 # The season Matrix is 455KB of JSON raw and ~45KB gzipped, and it is fetched
 # on every visit to the page. Compression here rather than only in nginx so
@@ -60,6 +62,25 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):
     return JSONResponse(status_code=exc.status_code, content={"error": exc.detail})
+
+
+@app.exception_handler(StyleLocked)
+async def style_locked(request: Request, exc: StyleLocked):
+    """The same answer as the database's lock, asked before the write."""
+    return JSONResponse(status_code=423, content={"error": str(exc)})
+
+
+@app.exception_handler(psycopg.Error)
+async def database_error(request: Request, exc: psycopg.Error):
+    """A locked style (migration 0055) is a 423 with the database's sentence.
+
+    Raised by the database's own trigger, so every route that writes a style
+    is covered without catching it itself. Anything else is still a 500.
+    """
+    if getattr(exc, "sqlstate", None) == "SL423":
+        message = exc.diag.message_primary or "This style is locked."
+        return JSONResponse(status_code=423, content={"error": message})
+    raise exc
 
 
 @app.exception_handler(RequestValidationError)

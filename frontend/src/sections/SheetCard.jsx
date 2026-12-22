@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
-import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote } from 'lucide-react';
+import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 import { commaDecimal, roundFixed } from '../format.js';
 import { effectiveChannel } from '../channel.js';
@@ -621,6 +621,21 @@ function SheetCard({
   isOver = false,
   // Present on the Matrix screen: makes the attribute rows editable.
   onEdit = null,
+  // Present on the Matrix screen for anybody who may tick: the checklist
+  // chips become buttons, onStep(style, code, done). Yellow while a step
+  // is waiting, grey once it is done (asked for on 22 Dec 2026). Absent —
+  // on paper, on the report, for a guest — they stay the plain chips.
+  onStep = null,
+  // Present for the operator: a click on the name turns it into a box to
+  // retype it in, onRename(style, newName) (asked for on 22 Dec 2026). The
+  // same name the style editor and the IM sheet show — one database.
+  onRename = null,
+  // The style lock (22 Dec 2026), in the photo's top-right corner: "SHOW the
+  // lock switch in matrix as well". showLock draws it — the Matrix screen
+  // does, paper does not — and onLock(style, on) makes it a switch, for the
+  // accounts that may lock. Without onLock it only says the style is locked.
+  showLock = false,
+  onLock = null,
   // Present alongside onEdit: clicking a colourway cycles its pen colour.
   onMarkColour = null,
   // Present alongside onEdit: the swatch at the row's right edge cycles the
@@ -814,6 +829,25 @@ function SheetCard({
     await onAddColour?.(s, name, adding || 'main');
   };
 
+  // The name being retyped. While it is, the card stops being draggable:
+  // the box sits inside the card, and a press to select some of the name
+  // would otherwise pick the whole card up.
+  const [renaming, setRenaming] = useState(false);
+  const nameRef = useRef(null);
+  useEffect(() => {
+    if (!renaming) return;
+    nameRef.current?.focus();
+    nameRef.current?.select();
+  }, [renaming]);
+  const commitName = (raw) => {
+    setRenaming(false);
+    const next = String(raw || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    // Emptied is not a name: put back what was there rather than ask the
+    // server to refuse it.
+    if (!next || next === s.name) return;
+    onRename?.(s, next);
+  };
+
   const fileId = useId();
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -826,7 +860,7 @@ function SheetCard({
 
   return (
     <div ref={cardRef} className={classes.join(' ')} data-style-id={s.id}
-      {...(drag?.handlers || {})}>
+      {...(drag && !renaming ? drag.handlers : {})}>
       {drag && (
         <span className="sheet-drag" aria-hidden="true" title={drag.title}>
           <GripVertical size={13} />
@@ -1066,6 +1100,21 @@ function SheetCard({
           </>
         )}
 
+        {showLock && (onLock || s.locked) && (
+          <button type="button" role="switch" aria-checked={!!s.locked}
+            className={`sheet-lock${s.locked ? ' is-locked' : ''}`}
+            disabled={!onLock}
+            aria-label={`${s.locked ? 'Unlock' : 'Lock'} ${s.name}`}
+            title={s.locked
+              ? `${s.name} is locked${onLock ? '. Press to make it editable again.' : '.'}`
+              : `Lock ${s.name} so nothing on it can be changed or deleted`}
+            onClick={(e) => { e.stopPropagation(); onLock?.(s, !s.locked); }}
+            onDoubleClick={(e) => e.stopPropagation()}>
+            {s.locked ? <Lock size={11} strokeWidth={2.4} />
+              : <LockOpen size={11} strokeWidth={2.2} />}
+          </button>
+        )}
+
         {onPhoto && (
           <>
             {/* `hidden` as well as the class — see PriceCard. Without the
@@ -1178,11 +1227,42 @@ function SheetCard({
           nothing else to do — everything between carries a control — and
           the name is the thing somebody is reading when they decide to go
           and look at the style. */}
+      {/* For the operator a single click renames instead (22 Dec 2026),
+          and the photo is the way in. */}
       <div className={`sheet-name${nameMark ? ` mark-${nameMark}` : ''}${
-          open ? ' can-open' : ''}`}
-        onDoubleClick={open}
-        title={open ? `Double-click to open ${s.name}` : undefined}>
-        {s.name}
+          onRename ? ' can-rename' : open ? ' can-open' : ''}${
+          renaming ? ' is-renaming' : ''}`}
+        onClick={onRename && !renaming
+          ? (e) => { e.stopPropagation(); setRenaming(true); } : undefined}
+        onDoubleClick={renaming || onRename
+          ? (e) => e.stopPropagation() : open}
+        title={renaming ? undefined
+          : onRename ? `Click to rename ${s.name}`
+          : open ? `Double-click to open ${s.name}` : undefined}>
+        {renaming ? (
+          <textarea ref={nameRef} className="sheet-name-input"
+            defaultValue={s.name} rows={2} spellCheck={false}
+            aria-label={`New name for ${s.name}`}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onInput={(e) => {
+              // Upper-cased as it is typed, like the colourway names, so the
+              // box shows what will be stored. The caret stays put.
+              const el = e.currentTarget;
+              const at = el.selectionStart;
+              el.value = el.value.toUpperCase();
+              el.setSelectionRange(at, at);
+            }}
+            onKeyDown={(e) => {
+              // Enter saves — a name is one line, however it wraps.
+              if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+              if (e.key === 'Escape') {
+                e.currentTarget.value = s.name;
+                e.currentTarget.blur();
+              }
+            }}
+            onBlur={(e) => commitName(e.currentTarget.value)} />
+        ) : s.name}
       </div>
 
       {view === 'sales' ? (
@@ -1555,13 +1635,31 @@ function SheetCard({
             greys a row in. */}
         {steps.length > 0 && (
           <div className="sheet-steps">
-            {steps.map((st) => (
-              <span key={st.code}
-                className={`sheet-step${s.steps?.[st.code] ? ' done' : ''}`}
-                title={st.label}>
-                {st.code}
-              </span>
-            ))}
+            {steps.map((st) => {
+              const mark = s.steps?.[st.code];
+              if (!onStep) {
+                return (
+                  <span key={st.code}
+                    className={`sheet-step${mark ? ' done' : ''}`}
+                    title={st.label}>
+                    {st.code}
+                  </span>
+                );
+              }
+              return (
+                <button key={st.code} type="button"
+                  className={`sheet-step is-tick${mark ? ' done' : ' is-wanted'}`}
+                  aria-pressed={Boolean(mark)}
+                  aria-label={`${st.label} — ${s.name}`}
+                  title={mark
+                    ? `${st.label} — done${mark.by ? ` by ${mark.by}` : ''}. Press to undo it.`
+                    : `${st.label} — not done yet. Press when it is.`}
+                  onClick={(e) => { e.stopPropagation(); onStep(s, st.code, !mark); }}
+                  onDoubleClick={(e) => e.stopPropagation()}>
+                  {st.code}
+                </button>
+              );
+            })}
           </div>
         )}
 

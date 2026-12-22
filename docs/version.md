@@ -1,8 +1,8 @@
-# PDM — Versions
+# DEV DASHBOARD (formerly PDM) — Versions
 
 Newest first. A version is cut when the project changes phase, not on a schedule.
 
-**Current version: v1.5a.**
+**Current version: v1.6.**
 
 ---
 
@@ -12,6 +12,136 @@ Newest first. A version is cut when the project changes phase, not on a schedule
 > (2026-11-24) and the commits around it instead. v1.1 begins **after the two
 > `hide features` commits** of 2026-11-26, the point at which the rebuild
 > started being walked through with the team one screen at a time.
+
+---
+
+## v1.6 — DEV DASHBOARD, the IM Sheet, and a lock on a style
+
+**2026-12-22** · after v1.5a (`e044842`) · the commits `82f6e3b` to
+`dff0c41` (12–18 Dec) and the work of 19–22 Dec, committed as v1.6
+
+PDM is renamed DEV DASHBOARD. The season can now be read and typed in
+laid out like its IM MASTER workbook, and sent out to Excel and back. A
+style can be locked so nobody edits or deletes it by accident.
+
+> **How the meeting's words are read.** In the 20 Dec 2026 meeting, "input
+> it in IM" and "it flows to the Matrix" mean the old Excel flow. The app is
+> one database: the style editor, the Matrix and the IM Sheet read the same
+> rows and are always in step. Requests to "sync" them were left out.
+> What is still to do from that meeting is in `docs/next-update.md`.
+
+### Added
+
+**The IM Sheet** (`87359d6`, `0bb3b23`, `dff0c41`). A season laid out the
+way its IM MASTER workbook is: one row for each size × colour, under the
+workbook's own headings. A filter on every heading, a sort, a column
+picker and CSV export. "Show in IM Sheet" on the style editor opens it at
+that style.
+- **Typing in it** (`0bb3b23`): the superadmin account double-clicks a
+  stored cell and types. A worked-out figure (a cost, a margin) cannot be
+  typed into. A style cell changes every row of the style, a size cell
+  every colour of that size, and a colour cell every size of that colour.
+- **Heading colours** (migration **0054**): click a heading to cycle
+  Green, Yellow, Grey, Red, Blue, Pink, Black. Kept for each season and
+  seen by the whole team.
+- **Import** (22 Dec): the Excel round trip. Export, edit in Excel, then
+  Import the .csv or .xlsx. Before anything is saved, a summary lists
+  every cell that would change, with its old and new value. It is all
+  saved together or not at all.
+  - Export writes a ROW ID column last so each row can be found again.
+    Without it, rows are matched by DESCRIPTION and WS TAG COLOR.
+  - Formatting that Excel changes on its own ("$63.00" saved back as 63,
+    "97.93%" as 0.9793) does not count as a change.
+  - Left out and listed in the summary:
+    - locked styles;
+    - values a cell cannot take;
+    - one cell given two values;
+    - rows that are not in the season;
+    - calculated columns.
+  - Superadmin only, the same as typing. The .xlsx is read without a new
+    library (`backend/app/sheet_file.py`).
+
+**The superadmin account** (migration **0052**, `82f6e3b`). The fourth
+account, the only one that types into the IM Sheet.
+
+**Style lock** (migration **0055**). A switch on the style editor's
+title bar, and the same switch at the top right of each Matrix card's
+photo.
+- **What a locked style refuses:** every change and deletion, whatever
+  screen it comes from. This includes the style's colours, sizes,
+  measurements, BOM, operations, links and photos. Database triggers do
+  the refusing, so no screen can get round it. The answer is a 423 with
+  "<STYLE> is locked. Unlock it in the style editor to change it."
+- **What is still allowed:** moving the style on the Matrix and parking it.
+- **Unlocking** asks first ("Make <STYLE> editable?"), on both screens.
+- **Who:** the operator and superadmin accounts switch it. Everyone sees
+  it, and the editor shows "Locked" on each section.
+- **Copies:** a copy of a locked style starts unlocked.
+
+**Add a new style from anywhere** (`fe9f581`): the front door's button is
+also on the IM Sheet ("Add a new style to IM (Database)"). A new style
+gets its sizes automatically.
+
+**Parameter page** (`cab00af`): a season's constants, edited in one
+place. Empty boxes show in yellow (`be4b96f`). **New season**, and
+importing many styles at once from a past season.
+
+**Rename from the Matrix**: an operator clicks a card's name to change
+it. A locked style's name cannot be clicked.
+
+**Checklist back on the front door**, beside Release Plan, cut to five
+steps: POLA, SPEC, PB HAVE CHOSEN THE COLOR, HANGING SWATCH SPEC, HAVING
+SWATCH KNIT. On the Matrix cards a step's chip is yellow until it is done
+and grey once it is, and it can be clicked. The season list scrolls
+instead of growing.
+
+### Changed
+
+- **Name:** PDM is **DEV DASHBOARD** in the bar, on the login page, in
+  the tab title and on the API. In Tablet View the name stacks on two
+  lines, so each bar stays on one line. The tab icon and home-screen
+  icon are PT In Fashion's (`frontend/public/`).
+- **Fields that set themselves** (`5dd7a8c`, `f067a58`, `fdadf4d`,
+  `58740ef`): Construction, Tension, the hang tag, packing and the box
+  are set automatically and can no longer be edited. Construction, Logo
+  label, Details and Tension are gone from the yarn section and the IM
+  Sheet (`c95773d`, `a322cf4`). The packed and box groups are gone from
+  packaging (`0d2a790`).
+- **X/S weight factor** defaults to 0.92, not 0.90 (migration **0053**,
+  `40e55e2`).
+- **Spec & Pola's button** is hidden from the front door, commented out
+  in `boards.js` and not deleted. The page is still at `/#/spec`.
+
+### Side tasks
+
+`notebooks/delete_matrix_rows.py` takes the old IM, price, yarn and
+attribute rows out of the S27 and F27 MATRIX MASTER Excel files, after
+backing them up (`notebooks/README.md`).
+
+### Tests
+
+`frontend/test/sheet.test.mjs`, all passing. New sections:
+- the style lock, in the editor and on a Matrix card;
+- DEV DASHBOARD;
+- the IM Sheet's Import, run against real rows and against a file Excel
+  has rewritten.
+
+The lock and the import were also run against the dev stack, through the
+API and in a browser, using temporary accounts that were deleted
+afterwards.
+
+### Deploying
+
+Run `alembic upgrade head` on the VM, which brings it to **0055** (the
+style lock, plus whichever of 0052–0054 it does not have yet). Then
+rebuild the frontend, so nginx serves the new name, the favicon and the
+Import button.
+
+### Still open
+
+See `docs/next-update.md`. First come every similar-style match and a view
+grouped by base body. Then the Playground's unfinished hanging-swatch
+list, and the color board in about a month.
 
 ---
 

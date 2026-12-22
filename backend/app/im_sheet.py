@@ -66,6 +66,7 @@ SELECT se.code, se.name, se.season_number, se.cat_code, se.style_letter,
 # the description, A to Z.
 STYLES = """
 SELECT s.id, s.style_name, s.status, s.style_number,
+       s.locked_at IS NOT NULL AS locked,
        cc.code AS content, s.gauge, s.whs_code, s.cc_marker,
        col.name AS collection,
        s.whs_channel, s.sell_000, s.sell_sy, s.finishing_000, s.finishing_sy,

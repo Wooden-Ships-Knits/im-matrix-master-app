@@ -276,6 +276,8 @@ def link(style_id: int, payload: dict = Body(...),
     other = payload.get("style_id")
     if not other:
         raise HTTPException(status_code=400, detail="style_id is required")
+    # Either end locked is a refusal: a link changes which garment both are.
+    repo.refuse_if_locked(style_id, other)
     try:
         repo.link_styles(style_id, int(other))
     except LookupError as exc:
@@ -288,6 +290,7 @@ def link(style_id: int, payload: dict = Body(...),
 @router.post("/{style_id}/unlink")
 def unlink(style_id: int, who: dict = Depends(auth.require_panel_writer)):
     """Split this style out onto a product of its own."""
+    repo.refuse_if_locked(style_id)
     try:
         repo.unlink_style(style_id)
     except LookupError as exc:
@@ -346,6 +349,29 @@ def update_style(style_id: int, payload: dict = Body(...),
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return repo.load_style(style_id)
+
+
+@router.post("/{style_id}/lock")
+def lock(style_id: int, payload: dict = Body(...),
+         who: dict = Depends(auth.require_panel_writer)):
+    """`{locked: true|false}`: lock the style, or make it editable again.
+
+    The style editor's switch (22 Dec 2026). While locked, the database
+    refuses every change to the style and its deletion (migration 0055);
+    this route only sets the mark. The operator's and the superadmin's,
+    the same accounts that may delete a style: a lock is there to stop
+    exactly that, so whoever may take it off may do the deed anyway.
+
+    The editor asks "are you sure?" before unlocking. The name on the lock
+    comes from the token, never from the body.
+    """
+    locked = payload.get("locked")
+    if not isinstance(locked, bool):
+        raise HTTPException(status_code=400, detail="locked is true or false")
+    try:
+        return repo.set_style_lock(style_id, locked, who["username"])
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Style not found") from exc
 
 
 @router.put("/{style_id}/operations")

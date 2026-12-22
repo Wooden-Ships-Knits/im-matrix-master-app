@@ -19,7 +19,7 @@ const readWho = () => {
  * The preparation checklist, as a grid: styles down, steps across.
  *
  * A grid rather than a panel on the style editor because the steps are ticked
- * in bulk. Nine steps across forty styles is a lot of ticks in one sitting,
+ * in bulk. Five steps across forty styles is a lot of ticks in one sitting,
  * and through the editor each one costs a page load and a back button.
  *
  * The steps are independent and in no enforced order — the workbook keeps
@@ -109,10 +109,10 @@ export default function Checklist() {
     }));
     try {
       await api.setStep(row.id, code, next, who);
-      // A hand tick can change a computed one — IM decides C-IM — and only
-      // the server knows the rules, so take the row's steps back from it.
-      // Just that row: refetching the whole season per tick made working
-      // down a column cost N full-grid downloads.
+      // Take the row's steps back from the server, so the grid shows what
+      // was saved rather than what was clicked. Just that row: refetching
+      // the whole season per tick made working down a column cost N
+      // full-grid downloads.
       const fresh = await api.checklist({ style_id: row.id });
       const updated = fresh.find((r) => r.id === row.id);
       if (updated) {

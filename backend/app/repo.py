@@ -289,6 +289,66 @@ def _season_id(cur, code):
     return new_id
 
 
+# --------------------------------------------------------------------- lock
+class StyleLocked(Exception):
+    """A change asked of a locked style. main.py answers it with a 423."""
+
+
+def refuse_if_locked(*style_ids) -> None:
+    """Raise StyleLocked if any of these styles is locked.
+
+    For the few writes the database's own lock lets through on purpose
+    (migration 0055): which seasons a garment is linked to moves product_id,
+    which is free so that merging garments elsewhere is never blocked; and
+    a photo is stored before its path is written, so without asking first a
+    locked style would leave an orphan file behind its refusal.
+    """
+    ids = [int(i) for i in style_ids if i is not None]
+    if not ids:
+        return
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT style_name FROM styles"
+                        " WHERE id = ANY(%s) AND locked_at IS NOT NULL LIMIT 1",
+                        (ids,))
+            row = cur.fetchone()
+    if row:
+        raise StyleLocked(
+            f"{row[0]} is locked. Unlock it in the style editor to change it.")
+
+
+def set_style_lock(style_id: int, locked: bool, who: str | None) -> dict:
+    """Lock a style, or open it again. Answers with the lock as it now is.
+
+    Asked for on 22 Dec 2026: a switch in the style editor that stops the
+    style's information being edited or deleted. The stopping is done by the
+    database (migration 0055), so every screen and script is held by it;
+    this only sets and clears the mark. Taking the lock off is allowed by the
+    trigger because nothing but the lock changes in the same statement.
+
+    Locking a locked style keeps who locked it first and when.
+    """
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            if locked:
+                cur.execute("""
+                    UPDATE styles
+                       SET locked_at = coalesce(locked_at, now()),
+                           locked_by = CASE WHEN locked_at IS NULL
+                                            THEN %s ELSE locked_by END
+                     WHERE id = %s
+                 RETURNING locked_at, locked_by""", (who, style_id))
+            else:
+                cur.execute("""
+                    UPDATE styles SET locked_at = NULL, locked_by = NULL
+                     WHERE id = %s
+                 RETURNING locked_at, locked_by""", (style_id,))
+            row = cur.fetchone()
+            if not row:
+                raise LookupError(f"no style {style_id}")
+            return dict(row)
+
+
 # --------------------------------------------------------------------- read
 def style_exists(style_id: int) -> bool:
     """One indexed probe, for routes that only need to 404 cleanly."""
@@ -331,7 +391,11 @@ def load_style(style_id: int) -> dict | None:
                    # send an empty string for it on every save, which would
                    # clear the flag each time a style was edited for any
                    # other reason.
-                   "needs_photo": bool(s["needs_photo"])}
+                   "needs_photo": bool(s["needs_photo"]),
+                   # The lock (migration 0055). Read-only here for the same
+                   # reason as needs_photo: it is set by its own route
+                   # (POST /lock), never by a save.
+                   "locked_at": s["locked_at"], "locked_by": s["locked_by"]}
             for col in FLAT:
                 out[UNALIAS.get(col, col)] = s.get(col)
             # Worked out, not stored (HANG_TAGS).
@@ -1038,6 +1102,9 @@ _IMPORT_SKIP = {
     # The same on every style, or given to every new one: nothing to bring
     # (FIXED and BOX, at the top).
     "box_type_id", *FIXED, *BOX,
+    # A copy starts open. The lock is a decision about THIS season's style
+    # (migration 0055), and a copy that arrived locked could not be finished.
+    "locked_at", "locked_by",
 }
 
 
@@ -2763,23 +2830,10 @@ def matrix_rows(season=None, collection=None, q=None,
                   JOIN sizes sz ON sz.id = ss.size_id
                  WHERE ss.style_id = s.id AND sz.code = 'S/M') AS weight_sm,
                -- The preparation checklist, same rules as the Checklist page.
-               (coalesce((
-                   SELECT jsonb_object_agg(st.step,
-                              jsonb_build_object('by', st.done_by,
-                                                 'at', st.done_at))
-                     FROM style_steps st
-                    WHERE st.style_id = s.id
-                      AND NOT (st.step = ANY (%s))
-               ), '{}'::jsonb)
-                || CASE WHEN {IM_P}
-                        THEN jsonb_build_object('IM-P',
-                                 jsonb_build_object('auto', true))
-                        ELSE '{}'::jsonb END
-                || CASE WHEN {C_IM}
-                        THEN jsonb_build_object('C-IM',
-                                 jsonb_build_object('auto', true))
-                        ELSE '{}'::jsonb END
-               ) AS steps,
+               {STEPS_DONE} AS steps,
+               -- Locked in the style editor (migration 0055): the card
+               -- offers no rename, since the database would refuse it.
+               s.locked_at IS NOT NULL AS locked,
                -- A repeat runs a year later in the same half of the year:
                -- F26 -> F27, not F26 -> S27. That is season_number + 2.
                -- The code is computed rather than joined so it can be named
@@ -2894,12 +2948,12 @@ def matrix_rows(season=None, collection=None, q=None,
               FROM style_colorways cw
              WHERE cw.style_id = s.id AND {COLOUR_FILTER}) cwagg ON true
         WHERE s.status <> 'draft'
-    """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE) \
+    """.replace("{STEPS_DONE}", _STEPS_DONE) \
         .replace("{COLOUR_FILTER}",
                  _colour_filter(channel, with_unset, with_stopped))
     # Placeholders bind in the order they appear, and all five are in the
-    # SELECT: the checklist's AUTO_STEPS, then the four sales dates.
-    args: list = [AUTO_STEPS, start_date, start_date, end_date, end_date]
+    # SELECT: the checklist's STEP_CODES, then the four sales dates.
+    args: list = [STEP_CODES, start_date, start_date, end_date, end_date]
     # A parked style has no place in the running order, so it stays off the
     # sheet and out of the print. Only the Matrix screen asks for them, to
     # fill its tray.
@@ -3553,51 +3607,38 @@ def costing(style_id: int) -> list[dict]:
 # ---------------------------------------------------------------- checklist
 # The preparation steps the operators tick off per style (migration 0011).
 # The order is the order they read in the workbook, which is the order they
-# are worked through; it is not enforced anywhere.
-# Two of them are not ticked by anyone: they are true when the data they
-# describe is present, so the tick and the record cannot disagree. The other
-# seven are about things outside the database — a pattern, a spec, a knitted
-# swatch on a rail — and nothing here can know whether those exist.
+# are worked through; it is not enforced anywhere. Each is about something
+# outside the database — a pattern, a spec, a knitted swatch on a rail — so
+# all of them are ticked by hand.
+#
+# Five since 22 Dec 2026, when the page came back on the front door. The
+# rows the Matrix Masters dropped the day before went with them: IM,
+# IM price (IM-P), Yarn % (Y%), Colour entered in IM (C-IM) and Sent to PB.
+# IM-P and C-IM were worked out from the data, both hanging off the IM tick,
+# so no step is computed any more. Ticks already made against the five are
+# left in style_steps — nothing deletes them — but STEP_CODES keeps them
+# out of every read, and set_step refuses them.
 CHECKLIST_STEPS = [
-    {"code": "IM",   "label": "Entered in IM", "auto": False},
-    {"code": "IM-P", "label": "IM price", "auto": True,
-     "rule": "Ticked when IM is ticked and the retail price is entered —"
-             " and the wholesale line price too, if the style sells"
-             " through 000."},
-    {"code": "Y%",   "label": "Yarn %", "auto": False},
     {"code": "P",    "label": "Pola", "auto": False},
     {"code": "S",    "label": "Spec", "auto": False},
     {"code": "C-PB", "label": "PB has chosen the colour", "auto": False},
-    {"code": "C-IM", "label": "Colour entered in IM", "auto": True,
-     "rule": "Ticked when IM is ticked and the style has colourways."},
     {"code": "SW-S", "label": "Hanging swatch — spec", "auto": False},
     {"code": "SW-R", "label": "Hanging swatch — knit", "auto": False},
-    {"code": "SEND TO PB", "label": "Sent to PB", "auto": False},
 ]
 
-AUTO_STEPS = [s["code"] for s in CHECKLIST_STEPS if s["auto"]]
+STEP_CODES = [s["code"] for s in CHECKLIST_STEPS]
 
-# Both computed steps are about work done *in IM*, so neither can be true
-# before the style is in IM at all. IM is the one hand tick they hang off.
-_IN_IM = """
-    EXISTS (SELECT 1 FROM style_steps im
-             WHERE im.style_id = s.id AND im.step = 'IM')
-"""
-
-# sy_retail_price_usd is deliberately not read here: it is filled on 1 style
-# out of 1462, so requiring it would leave every SY style unticked for ever.
-# The retail figure the sheet actually carries is whls_retail_price_usd, on
-# both channels; whls_line_price_usd is the wholesale one and only matters to
-# a style that sells through 000.
-_IM_P_RULE = _IN_IM + """
-    AND s.whls_retail_price_usd IS NOT NULL
-    AND (NOT s.sell_000 OR s.whls_line_price_usd IS NOT NULL)
-    AND (s.sell_000 OR s.sell_sy)
-"""
-
-_C_IM_RULE = _IN_IM + """
-    AND EXISTS (SELECT 1 FROM style_colorways cw WHERE cw.style_id = s.id)
-"""
+# The done steps of style `s`, as {step: {by, at}}, only those still on the
+# list. Shared by the Checklist and the Matrix, so the two cannot disagree.
+# Binds one placeholder: STEP_CODES.
+_STEPS_DONE = """(coalesce((
+                   SELECT jsonb_object_agg(st.step,
+                              jsonb_build_object('by', st.done_by,
+                                                 'at', st.done_at))
+                     FROM style_steps st
+                    WHERE st.style_id = s.id
+                      AND st.step = ANY (%s)
+               ), '{}'::jsonb))"""
 
 
 def checklist_rows(season=None, collection=None, q=None,
@@ -3612,38 +3653,18 @@ def checklist_rows(season=None, collection=None, q=None,
                col.name AS collection,
                concat(se.cat_code, se.season_number, cc.code, s.gauge,
                       se.style_letter, s.style_number) AS style_code,
-               -- Hand ticks, then the computed ones merged on top. A hand
-               -- tick left on a step that later became automatic is dropped
-               -- rather than shown: the rule is the answer now, not what
-               -- somebody once clicked.
-               (coalesce((
-                   SELECT jsonb_object_agg(st.step,
-                              jsonb_build_object('by', st.done_by,
-                                                 'at', st.done_at))
-                     FROM style_steps st
-                    WHERE st.style_id = s.id
-                      AND NOT (st.step = ANY (%s))
-               ), '{}'::jsonb)
-                || CASE WHEN {IM_P}
-                        THEN jsonb_build_object('IM-P',
-                                 jsonb_build_object('auto', true))
-                        ELSE '{}'::jsonb END
-                || CASE WHEN {C_IM}
-                        THEN jsonb_build_object('C-IM',
-                                 jsonb_build_object('auto', true))
-                        ELSE '{}'::jsonb END
-               ) AS steps
+               {STEPS_DONE} AS steps
           FROM styles s
           JOIN seasons se           ON se.id = s.season_id
      LEFT JOIN collections col       ON col.id = s.collection_id
      LEFT JOIN content_codes cc      ON cc.id = s.content_code_id
          WHERE s.status <> 'draft'
-    """.replace("{IM_P}", _IM_P_RULE).replace("{C_IM}", _C_IM_RULE)
-    args: list = [AUTO_STEPS]        # the placeholder in the SELECT binds first
+    """.replace("{STEPS_DONE}", _STEPS_DONE)
+    args: list = [STEP_CODES]        # the placeholder in the SELECT binds first
     if style_id is not None:
-        # One row, for the tick round-trip: the IM-P / C-IM rules live in
-        # this query, so the server stays the authority on what a tick
-        # changed without the client re-downloading the whole season.
+        # One row, for the tick round-trip: the server stays the authority
+        # on what a tick saved without the client re-downloading the whole
+        # season.
         sql += " AND s.id = %s"; args.append(int(style_id))
     if season:
         sql += " AND se.code = %s"; args.append(season)
@@ -3669,10 +3690,10 @@ def set_step(style_id: int, step: str, done: bool, done_by=None) -> dict:
     step = (step or "").strip()
     if not step:
         raise ValueError("step is required")
-    if step in AUTO_STEPS:
-        # Accepting it would store a tick the grid then ignores, which reads
-        # as the save having failed.
-        raise ValueError(f"{step} is worked out from the data, not ticked")
+    if step not in STEP_CODES:
+        # Accepting it would store a tick no screen reads, which looks like
+        # the save having failed.
+        raise ValueError(f"{step} is not on the checklist")
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT 1 FROM styles WHERE id = %s", (style_id,))
@@ -3910,10 +3931,23 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
     fields = dict(fields)
     has_weight = "weight_sm" in fields
     weight = fields.pop("weight_sm", None)
+    # The style's name, typed on the card (22 Dec 2026). Taken out like the
+    # weight because it is not a plain column write: a rename is recorded,
+    # the way the style editor records one (save_style), so the old name
+    # stays findable — in the history people read, and among the product's
+    # identifiers, which is what an old sales line is matched on.
+    has_name = "name" in fields
+    new_name = None
+    if has_name:
+        new_name = re.sub(r"\s+", " ", str(fields.pop("name") or "")).strip().upper()
+        if not new_name:
+            raise ValueError("A style needs a name")
+        if len(new_name) > 120:
+            raise ValueError("That name is too long")
     unknown = set(fields) - _MATRIX_KEYS
     if unknown:
         raise ValueError(f"not a matrix field: {', '.join(sorted(unknown))}")
-    if not fields and not has_weight:
+    if not fields and not has_weight and not has_name:
         raise ValueError("nothing to update")
 
     sets, args = [], []
@@ -3990,6 +4024,17 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
                             (style_id,))
                 was = cur.fetchone()
                 was_no_xl = was["no_xl"] if was else None
+            if has_name:
+                # Read before the UPDATE overwrites it — afterwards the old
+                # spelling is gone and there is nothing to record.
+                cur.execute("SELECT style_name FROM styles WHERE id = %s FOR UPDATE",
+                            (style_id,))
+                was = cur.fetchone()
+                if not was:
+                    raise ValueError(f"no style {style_id}")
+                _record_rename(cur, style_id, "style", was["style_name"], new_name)
+                sets.insert(0, "style_name = %s")
+                args.insert(0, new_name)
             # The style first, so an unknown id fails here rather than on the
             # sizes' foreign key.
             cur.execute(
@@ -4000,6 +4045,10 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
             if not row:
                 raise ValueError(f"no style {style_id}")
             row = dict(row)
+            if has_name:
+                # As the sheet reads it: matrix_rows calls it `name`.
+                row["name"] = new_name
+                _ensure_product(cur, style_id)
             # NO X/L pressed on the card is the same box as the style
             # page's, so it does the same to the sizes.
             if "no_xl" in fields and row["no_xl"] != was_no_xl:

@@ -4,9 +4,9 @@ Everybody reads it; what it reads and why it is shaped the way it is are in
 app/im_sheet.py. The superadmin account types into it, a cell at a time
 (app/im_sheet_edit.py, 14 Dec 2026).
 """
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 
-from .. import auth, im_sheet, im_sheet_edit
+from .. import auth, im_sheet, im_sheet_edit, sheet_file
 
 router = APIRouter(prefix="/api/im-sheet", tags=["im-sheet"])
 
@@ -67,3 +67,36 @@ def set_cell(payload: dict = Body(...),
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"style": style}
+
+
+@router.post("/read-file")
+async def read_file(file: UploadFile = File(...),
+                    who: dict = Depends(auth.require_sheet_writer)):
+    """A spreadsheet sent back for Import, as rows of text.
+
+    Reading only: nothing is stored. The page works out what would change
+    from these rows and shows the list before anything is saved. Kept to
+    whoever may type into the sheet, since importing is typing in bulk.
+    """
+    data = await file.read(sheet_file.MAX_BYTES + 1)
+    try:
+        rows = sheet_file.read(file.filename or "", data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"name": file.filename, "rows": rows}
+
+
+@router.post("/{season}/cells")
+def set_cells(season: str, payload: dict = Body(...),
+              who: dict = Depends(auth.require_sheet_writer)):
+    """The cells an import changes, stored together or not at all.
+
+    The page sends the list the person has just read and said yes to
+    (im_sheet_edit.set_cells).
+    """
+    try:
+        return im_sheet_edit.set_cells(payload.get("cells"), season)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc

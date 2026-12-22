@@ -28,6 +28,7 @@ export default function SeasonTag() {
   // is actually pressed.
   const [codes, setCodes] = useState(null);
   const box = useRef(null);
+  const menu = useRef(null);
 
   useEffect(() => {
     if (!open || codes !== null) return undefined;
@@ -54,6 +55,15 @@ export default function SeasonTag() {
     };
   }, [open]);
 
+  // The list scrolls (22 Dec 2026): a season a half-year, so it only
+  // grows. The one showing is brought into the window when the list
+  // opens, or a season further down would open on a list without it.
+  useEffect(() => {
+    if (!open || !codes?.length) return;
+    menu.current?.querySelector('.band-season-pick.on')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [open, codes]);
+
   const pick = (code) => {
     writeSeason(code);
     setOpen(false);
@@ -78,7 +88,7 @@ export default function SeasonTag() {
       </button>
 
       {open && (
-        <ul className="band-season-menu" role="listbox"
+        <ul className="band-season-menu" role="listbox" ref={menu}
           aria-label="Season">
           {codes === null && <li className="band-season-none">Loading…</li>}
           {codes?.length === 0 && (

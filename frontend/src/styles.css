@@ -209,9 +209,13 @@ input, select, textarea { font-family: inherit; color: var(--text); }
    one on the band, and a list that opened leftwards would run under the
    wordmark. On the page's own ground, not the band's — it is a list to
    read, and white on dark at this size is a pill, not a menu. */
+/* About six and a half seasons tall, then it scrolls (22 Dec 2026). A
+   new season every half-year means the list only grows, and the half
+   row at the bottom is what says there is more below. */
 .band-season-menu {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 70;
-  min-width: 170px; max-height: 320px; overflow-y: auto;
+  min-width: 170px; max-height: 216px; overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 0; padding: 4px; list-style: none;
   background: #fff; border: 1px solid var(--border, #ddd);
   border-radius: var(--radius-sm);
@@ -1922,6 +1926,19 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 /* Done. Filled rather than ticked: at this size a tick is a smudge. */
 .sheet-step.done { background: #1b1b1b; border-color: #1b1b1b; color: #fff; }
 
+/* The chips as buttons, on the Matrix screen (22 Dec 2026): THE yellow
+   while a step is waiting, grey once it is done. Grey rather than the
+   black above, because done is the quiet state here — the yellow is what
+   the eye should find. Paper keeps the black. */
+.sheet-step.is-tick {
+  font-family: inherit; line-height: inherit; cursor: pointer;
+  border-radius: 0; margin: 0; min-width: 0;
+}
+.sheet-step.is-tick.is-wanted { background: #FFFF00; border-color: #E0C200; color: #1b1b1b; }
+.sheet-step.is-tick.done { background: #C8CCC9; border-color: #B4B9B5; color: #4a4f4c; }
+.sheet-step.is-tick:hover { filter: brightness(0.94); }
+.sheet-step.is-tick:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
 /* Ten rows, stacked, in the workbook's order. Blank rows are kept: they are
    what makes the block the same height on every card, which is what keeps
    the step chips above it level across the page. */
@@ -2496,6 +2513,19 @@ button.sheet-mark:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1p
 }
 .mx-sheet .sheet-photo.can-open:hover { outline: 2px solid #1b1b1b; outline-offset: -2px; }
 
+/* The name, for the operator: a click retypes it (22 Dec 2026). A text
+   cursor and a dotted underline on hover, so it reads as something to
+   write in rather than a link to follow. */
+.sheet-name.can-rename { cursor: text; }
+.sheet-name.can-rename:hover { text-decoration: underline dotted; text-underline-offset: 2px; }
+.sheet-name-input {
+  display: block; width: 100%; margin: 0; padding: 1px 3px;
+  font: inherit; text-transform: uppercase; color: inherit;
+  background: #fff; border: 1px solid var(--primary); border-radius: 3px;
+  resize: none; overflow: hidden;
+}
+.sheet-name-input:focus { outline: 2px solid rgba(var(--accent-rgb), 0.35); outline-offset: 0; }
+
 /* ---- Where the garment is going ----
    Two circles between the highlighter and the photo: the channels the next
    season's version of this style is set to sell through. Left is SY, right is
@@ -2824,6 +2854,21 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .sheet-note-open.has-note,
 .sheet-note-open:focus-visible { opacity: 1; }
 .sheet-note-open.has-note { border-color: #1b1b1b; color: #1b1b1b; }
+/* The lock in the photo's other corner (22 Dec 2026). Always shown, unlike
+   the note: whether a style is settled is read across the whole sheet.
+   Open is a quiet outline, locked is solid black. */
+.sheet-lock {
+  position: absolute; top: 2px; right: 2px; z-index: 3;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 3px; padding: 0; margin: 0;
+  border: 1px solid #ddd; background: rgba(255, 255, 255, 0.92); color: #9a9a9a;
+  cursor: pointer;
+}
+.sheet-lock:hover:not(:disabled) { color: #1b1b1b; border-color: #1b1b1b; }
+.sheet-lock.is-locked { background: #1b1b1b; border-color: #1b1b1b; color: #fff; }
+.sheet-lock.is-locked:hover:not(:disabled) { background: #3a3a3a; color: #fff; }
+.sheet-lock:disabled { cursor: default; }
+.sheet-lock:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .sheet-note-open:hover { color: #1b1b1b; border-color: #1b1b1b; }
 
 /* Beside the card, not inside it: at 160px wide there is no room to write in.
@@ -3017,6 +3062,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .mx-bar .band-row, .home-bar .band-row { gap: 8px 16px; align-items: center; }
 /* The name, not the brand moment: on this screen it is a way home. */
 .mx-bar .logo-mark, .home-bar .logo-mark { font-size: 1.3rem; }
+/* Every other bar since the rename (22 Dec 2026): "DEV DASHBOARD" is four
+   times the width "PDM" was, and at the full 2.2rem it pushed the editor's
+   lock switch and the last navigation link onto a second row. The login
+   page, which is not a bar, keeps the large name. */
+.band .logo-mark { font-size: 1.3rem; }
 .mx-bar .logo-expand { display: none; }
 /* The front door keeps the expansion: it is the one page that says what
    the app is to somebody who has not met it. */
@@ -6258,6 +6308,36 @@ button.rpb-note:hover, button.rpb-note:focus-visible { background: #FFF1B8; outl
 /* The BOM section draws its own tabs instead of a heading, so its chip
    stands on a line of its own above them. */
 .sec-locked-loose { margin: 0 0 10px; }
+/* The style's own lock (22 Dec 2026) reads darker than "not yours":
+   it is a decision somebody made, not a matter of which account you are. */
+.sec-locked.is-style-lock { background: var(--primary); color: #fff; }
+
+/* ---- The lock switch in the style editor's band ----
+   A real switch, not a button that changes its word: the knob says which
+   way it is from across the room. Off is "Editable", on is "Locked". */
+.lock-switch {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 12px 5px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: #fff; color: var(--muted);
+  font: inherit; font-size: 0.78rem; font-weight: 800;
+  letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+}
+.lock-switch:disabled { cursor: default; opacity: 0.75; }
+.lock-switch:not(.on):hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.lock-switch.on:hover:not(:disabled) { filter: brightness(1.25); }
+.lock-switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lock-switch-track {
+  position: relative; width: 28px; height: 16px; border-radius: 999px;
+  background: #C8CCC9; transition: background 0.15s;
+}
+.lock-switch-knob {
+  position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+  border-radius: 50%; background: #fff; transition: transform 0.15s;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.lock-switch.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.lock-switch.on .lock-switch-track { background: rgba(255, 255, 255, 0.35); }
+.lock-switch.on .lock-switch-knob { transform: translateX(12px); }
 /* Grey the controls rather than only stopping them: a box that takes focus
    and refuses what is typed is worse than one that plainly will not. */
 .sec-body:disabled .input,
@@ -7211,6 +7291,40 @@ select.ims-cell { padding: 0 5px; }
 }
 .pm-bar > span { margin-right: auto; font-weight: 600; font-size: 0.9rem; }
 
+/* ================= IM Sheet: Import's summary ================= */
+/* 22 Dec 2026. Wider than a confirm: it is a list of every cell an import
+   would change, and the list scrolls inside the dialog so the buttons stay
+   in view however long it is. */
+.dialog.ims-import {
+  max-width: 920px; max-height: calc(100vh - 48px);
+  display: flex; flex-direction: column;
+}
+.dialog.ims-import .ims-import-file { margin-bottom: 14px; }
+.ims-import-list {
+  flex: 1 1 auto; min-height: 80px; overflow: auto;
+  border: 1px solid var(--line, #e4e0d8); border-radius: 10px; margin-bottom: 14px;
+}
+.ims-import-list table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.ims-import-list th {
+  position: sticky; top: 0; background: #f6f4ef; text-align: left;
+  font-weight: 600; padding: 7px 10px; border-bottom: 1px solid var(--line, #e4e0d8);
+}
+.ims-import-list td { padding: 6px 10px; border-bottom: 1px solid #f0ede6; vertical-align: top; }
+.ims-import-list .ims-import-where { color: var(--muted); white-space: nowrap; }
+.ims-import-list .ims-import-now { color: var(--muted); text-decoration: line-through; }
+.ims-import-list .ims-import-new { font-weight: 600; }
+.ims-import-list em { font-style: normal; color: var(--muted); opacity: 0.7; }
+.ims-import-list > p { margin: 8px 10px; font-size: 0.86rem; }
+.dialog.ims-import .ims-import-note {
+  margin: 0 0 10px; font-size: 0.88rem; color: var(--muted);
+}
+.dialog.ims-import .ims-import-note svg { vertical-align: -2px; }
+.dialog.ims-import .ims-import-note.is-bad { color: #9b2c1f; }
+.dialog.ims-import .ims-import-note ul { margin: 4px 0 0; padding-left: 18px; }
+/* Beside Export, not pushed away from it: .export's own auto margin would
+   send each of the two to the far end of whatever line it lands on. */
+.btn-chip.export.ims-import-btn { margin-left: 0; }
+
 /* ================= Tablet View =================
    Asked for on 10 Dec 2026: "currently is good for windows… not optimized
    for tablet user", so the data entry account can work on a tablet — a
@@ -7395,12 +7509,12 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .view-switch-btn { min-height: 40px; padding: 0 12px; }
 :root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-undo-btn { width: 44px; height: 42px; }
 :root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-out { min-height: 44px; padding: 0 14px; }
-:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .logo-mark { font-size: 1.5rem; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .logo-mark { font-size: 0.95rem; }
 :root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .logo-expand { display: none; }
 :root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .logo { min-height: 44px; display: inline-flex; align-items: center; }
 :root[data-view="tablet"] .band-season-box { flex: 0 0 auto; }
 :root[data-view="tablet"] .band-season { white-space: nowrap; min-height: 44px; align-items: center; padding: 0 16px; }
-:root[data-view="tablet"] .band-season-menu { max-height: 60vh; min-width: 200px; }
+:root[data-view="tablet"] .band-season-menu { max-height: min(310px, 60vh); min-width: 200px; }
 :root[data-view="tablet"] .band-season-pick { min-height: 46px; padding: 10px 14px; font-size: 1.02rem; }
 :root[data-view="tablet"] .band-right .acct-item { min-height: 46px; padding: 10px 12px; font-size: 1rem; }
 :root[data-view="tablet"] .band-right .acct-form .input { min-height: 46px; font-size: 1rem; }
@@ -7831,7 +7945,15 @@ select.ims-cell { padding: 0 5px; }
    the switch in the corner the row is full, so the number has to be true. */
 :root[data-view="tablet"] .ed-band .band-row:first-child { padding-right: 356px; }
 :root[data-view="tablet"] .ed-band .band-right { top: 11px; right: 14px; }
-:root[data-view="tablet"] .ed-band .logo-mark { font-size: 1.5rem; }
+:root[data-view="tablet"] .ed-band .logo-mark { font-size: 0.95rem; }
+/* On a tablet the bar is ~1180px and carries the season, four links and
+   the view, undo and account controls on one row; the renamed mark set on
+   one line was the 130px that broke it onto two. "DEV" over "DASHBOARD"
+   takes the width of its longer word, and at 0.95rem (the rules above) the
+   Checklist and Browse bars are one row again, as they were with "PDM". */
+:root[data-view="tablet"] .band .logo-mark {
+  white-space: normal; width: min-content; line-height: 1.02;
+}
 :root[data-view="tablet"] .ed-band .logo-expand { display: none; }
 :root[data-view="tablet"] .ed-band .band-back { min-height: 44px; padding: 0 16px 0 12px; }
 /* The box gives, as the front door's search does: it is the one thing on
@@ -8152,3 +8274,4 @@ select.ims-cell { padding: 0 5px; }
   }
   .dock-save { min-width: 0; width: 100%; min-height: 56px; padding: 0; }
 }
+

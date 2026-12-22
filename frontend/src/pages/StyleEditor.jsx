@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, Lock, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, Sheet, SwatchBook, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, Lock, LockOpen, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, Sheet, SwatchBook, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
 import {
@@ -55,6 +55,9 @@ const SECTIONS_LOCKED = 'This part is filled in by the data entry and'
   + ' checking accounts. Yours can change everything else on the style.';
 const SECTION_NOT_YOURS = 'Yours fills in the Index Matrix, the BOM, the'
   + ' yarn and the operations. This part is here to read.';
+/* Behind every "Locked" chip while the style's switch is on (22 Dec 2026). */
+const STYLE_LOCKED = 'This style is locked, so nothing on it can be changed'
+  + ' or deleted. Turn the lock off at the top to edit it.';
 /* And the one on a section's button when there is a yellow box inside. */
 const WAITING = 'Something in this section is waiting for you';
 
@@ -332,7 +335,20 @@ export default function StyleEditor() {
   // Who is signed in, for what the sections may offer. Read once: signing
   // in or out remounts the whole app, so there is nothing to watch for.
   const session = readSession();
-  const mayEditSections = canEditSections(session);
+  /* The lock, asked for on 22 Dec 2026: "a switch to lock a style so
+     information about that style neither can be deleted or edited". The
+     database refuses every change to a locked style (migration 0055);
+     here every box simply goes read only, so nobody types into a form
+     that cannot be saved. {at, by} while locked, null while not. */
+  const [lock, setLock] = useState(null);
+  const locked = !!(id && lock);
+  // Taking it off is never one press: unlocking asks first.
+  const [askUnlock, setAskUnlock] = useState(false);
+  const [lockBusy, setLockBusy] = useState(false);
+  // Who may turn it on and off: the accounts that may delete the style,
+  // since that is the thing a lock is there to stop (styles.py, /lock).
+  const mayLock = canEditPanel(session);
+  const mayEditSections = canEditSections(session) && !locked;
   // The mirror, since 9 Dec 2026. The panel is what the garment IS and it
   // is the operator's; the sections are the figures about it and they are
   // the editor's and the checker's. Every refusal that matters happens at
@@ -344,11 +360,12 @@ export default function StyleEditor() {
   // (Database)", session.js STYLE_ADDERS) and a style is added by naming
   // it — so on /new its card is open to that account too. Once it is
   // saved there is an id, and the card is the operator's again.
-  const mayEditPanel = canEditPanel(session) || (!id && canAddStyle(session));
+  const mayEditPanel = (canEditPanel(session) || (!id && canAddStyle(session)))
+    && !locked;
   // The photograph is not part of that. Its upload is a route of its own
   // and still the panel's alone (uploads.py), so an adder who picked a
   // picture would save the style and then be refused the photo.
-  const mayEditPhoto = canEditPanel(session);
+  const mayEditPhoto = canEditPanel(session) && !locked;
   /* NONE of the SKU strip's three typed cells is the panel's, asked for
      on 9 Dec 2026. They sit on the style card but they are the book's own
      numbering rather than what the garment is:
@@ -364,7 +381,7 @@ export default function StyleEditor() {
 
      So the operator fills in the card and types none of the code on it. */
   const mayEditCode = mayEditSections;
-  const mayEditStyleNo = canConfirm(session);
+  const mayEditStyleNo = canConfirm(session) && !locked;
   const [meta, setMeta] = useState(null);
   const [form, setForm] = useState(emptyForm());
   const [section, setSection] = useState('bom');
@@ -373,12 +390,12 @@ export default function StyleEditor() {
      The server takes the same five out of that account's save
      (auth.EDITOR_READS), so this is the courtesy and that is the
      control. */
-  const mayEditThis = canEditSection(session, section);
+  const mayEditThis = canEditSection(session, section) && !locked;
   // The colour list on the BOM — a name, a new colour, a link to a past
   // one — is the operator's as well as the section accounts' (10 Dec
   // 2026). The yarn lines under each colour are not: BomSection shuts
   // those itself when it is told `yarnsShut`.
-  const mayNameColours = canNameColorways(session);
+  const mayNameColours = canNameColorways(session) && !locked;
   const bomOpen = section === 'bom' && mayNameColours;
   const [folded, setFolded] = useState(readFold);
   const fold = (shut) => { setFolded(shut); writeFold(shut); };
@@ -541,6 +558,32 @@ export default function StyleEditor() {
   const dirty = JSON.stringify(form) !== snapshot.current
     || !!pendingImage || Object.keys(pendingShots).length > 0;
 
+  function readLock(s) {
+    setLock(s?.locked_at ? { at: s.locked_at, by: s.locked_by } : null);
+  }
+
+  /* The switch. Locking is one press; unlocking comes here only once the
+     "are you sure?" has been answered (askUnlock). A form with unsaved
+     typing is not locked: what was typed could then never be saved. */
+  async function switchLock(on) {
+    if (on && dirty) {
+      showToast('Save or discard your changes first, then lock it', 'error');
+      return;
+    }
+    setLockBusy(true);
+    try {
+      const r = await api.setStyleLock(id, on);
+      readLock(r);
+      showToast(on ? `${form.name || 'Style'} locked`
+        : `${form.name || 'Style'} can be edited again`);
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      setLockBusy(false);
+      setAskUnlock(false);
+    }
+  }
+
   function hydrate(f, image = null) {
     // A step restores a field to what it said before. After a save that is
     // a value the server no longer holds, so putting it back would dirty
@@ -587,6 +630,7 @@ export default function StyleEditor() {
       .then((s) => {
         if (!live) return;
         hydrate(toForm(s), s.image_path);
+        readLock(s);
         setNeedsPhoto(!!s.needs_photo);
         readShotWanted(s);
         setLoading(false);
@@ -844,6 +888,7 @@ export default function StyleEditor() {
       // The save answers with the stored row, so a flag raised on the Matrix
       // while this was open shows up rather than staying as it was on load.
       setNeedsPhoto(!!saved.needs_photo);
+      readLock(saved);
       // And a colour added in this sitting now has a row, so it becomes
       // flaggable without a reload.
       readShotWanted(saved);
@@ -1264,10 +1309,10 @@ export default function StyleEditor() {
     marks, session,
     // Read by the BOM section alone: an account that names colours and
     // does not enter their yarn lines.
-    yarnsShut: !canEditSection(session, 'bom'),
+    yarnsShut: !canEditSection(session, 'bom') || locked,
     // Only a checker is handed the confirm, and only on a style that
     // exists. The server refuses anybody else regardless.
-    onConfirm: id && canConfirm(session) ? confirmField : null,
+    onConfirm: id && !locked && canConfirm(session) ? confirmField : null,
   };
   const Body = {
     bom: BomSection, yarn: YarnSection, operations: OperationsSection,
@@ -1340,7 +1385,8 @@ export default function StyleEditor() {
               the button that throws the work away should not be the
               neighbour of the one that keeps it. */}
           {!tablet && (
-            <button type="button" className="btn-ghost" disabled={saving || loading}
+            <button type="button" className="btn-ghost" disabled={saving || loading || locked}
+              title={locked ? STYLE_LOCKED : undefined}
               onClick={() => save(form.status === 'draft')}>
               {saving ? 'Saving…' : 'Save'}
             </button>
@@ -1350,6 +1396,27 @@ export default function StyleEditor() {
             Discard
           </button>
           {form.status === 'draft' && <span className="badge-draft">DRAFT</span>}
+          {/* The lock (22 Dec 2026). Shown to everybody, so anybody can
+              see a style is settled; pressed only by the accounts that may
+              delete it. On: one press. Off: asks first (askUnlock). */}
+          {id && !loading && (
+            <button type="button" role="switch" aria-checked={locked}
+              className={`lock-switch${locked ? ' on' : ''}`}
+              disabled={!mayLock || lockBusy}
+              title={locked
+                ? `Locked${lock?.by ? ` by ${lock.by}` : ''}`
+                  + (mayLock ? '. Press to make it editable again.' : '.')
+                : (mayLock ? 'Lock this style so nothing on it can be changed or deleted'
+                  : 'Editable. The operator account can lock it.')}
+              onClick={() => (locked ? setAskUnlock(true) : switchLock(true))}>
+              {locked ? <Lock size={14} aria-hidden="true" />
+                : <LockOpen size={14} aria-hidden="true" />}
+              <span className="lock-switch-track" aria-hidden="true">
+                <span className="lock-switch-knob" />
+              </span>
+              {locked ? 'Locked' : 'Editable'}
+            </button>
+          )}
 
           {/* Season and collection moved into the card, above Style:
               they are part of what the garment is, not controls that
@@ -1467,7 +1534,7 @@ export default function StyleEditor() {
                           once there is a code to say yes to. Everybody
                           else sees the state in the cell's own colour and
                           is told who gave it. */}
-                      {id && canConfirm(session) && contentFilled ? (
+                      {id && !locked && canConfirm(session) && contentFilled ? (
                         <button type="button"
                           className={`strip-confirm${contentConfirmed ? ' is-on' : ''}`}
                           title={contentConfirmed
@@ -1574,7 +1641,7 @@ export default function StyleEditor() {
                         <Combo value={form.content_code} onChange={setContentCode}
                           options={meta?.contentCodes || []}
                           disabled={!mayEditCode} title={CODE_LOCK.content} />
-                        {id && canConfirm(session) && contentFilled ? (
+                        {id && !locked && canConfirm(session) && contentFilled ? (
                             <button type="button"
                               className={`strip-confirm${contentConfirmed ? ' is-on' : ''}`}
                               title={contentConfirmed
@@ -1822,8 +1889,9 @@ export default function StyleEditor() {
                     where it sits. */}
                 <fieldset className="style-form" disabled={!mayEditPanel}>
                   {!mayEditPanel && (
-                    <div className="sec-locked sec-locked-loose" title={PANEL_LOCKED}>
-                      <Lock size={12} aria-hidden="true" /> Read only
+                    <div className={`sec-locked sec-locked-loose${locked ? ' is-style-lock' : ''}`}
+                      title={locked ? STYLE_LOCKED : PANEL_LOCKED}>
+                      <Lock size={12} aria-hidden="true" /> {locked ? 'Locked' : 'Read only'}
                     </div>
                   )}
                   {/* What the garment IS, before what it is called:
@@ -2159,7 +2227,7 @@ export default function StyleEditor() {
                       this is what "view only" has to shut for the data
                       entry account. Asked only of an account that fills
                       sections in: the operator's card is left as it was. */}
-                  <fieldset className="sec-body" disabled={mayEditSections && !mayEditThis}>
+                  <fieldset className="sec-body" disabled={locked || (mayEditSections && !mayEditThis)}>
                     <CostingInput form={form} update={update} meta={meta} chain={shownChain}
                       live={!!liveChain} dirty={dirty} onSection={setSection} />
                   </fieldset>
@@ -2179,9 +2247,10 @@ export default function StyleEditor() {
                 <h2 className="card-title">
                   {SECTIONS.find((s) => s.key === section).label}
                   {!mayEditThis && (
-                    <span className="sec-locked"
-                      title={mayEditSections ? SECTION_NOT_YOURS : SECTIONS_LOCKED}>
-                      <Lock size={12} aria-hidden="true" /> Read only
+                    <span className={`sec-locked${locked ? ' is-style-lock' : ''}`}
+                      title={locked ? STYLE_LOCKED
+                        : (mayEditSections ? SECTION_NOT_YOURS : SECTIONS_LOCKED)}>
+                      <Lock size={12} aria-hidden="true" /> {locked ? 'Locked' : 'Read only'}
                     </span>
                   )}
                 </h2>
@@ -2202,7 +2271,12 @@ export default function StyleEditor() {
                   (10 Dec 2026). BomSection shuts the yarn lines with a
                   fieldset of its own. */}
               <fieldset className="sec-body" disabled={!mayEditThis && !bomOpen}>
-                {section === 'bom' && !mayEditThis && (
+                {section === 'bom' && locked && (
+                  <div className="sec-locked sec-locked-loose is-style-lock" title={STYLE_LOCKED}>
+                    <Lock size={12} aria-hidden="true" /> Locked
+                  </div>
+                )}
+                {section === 'bom' && !mayEditThis && !locked && (
                   <div className="sec-locked sec-locked-loose"
                     title={bomOpen
                       ? 'The yarn lines are entered by the data entry and'
@@ -2249,7 +2323,7 @@ export default function StyleEditor() {
             ))}
           </div>
           <button type="button" className={`dock-save${dirty ? ' is-due' : ''}`}
-            disabled={saving}
+            disabled={saving || locked}
             onClick={() => save(form.status === 'draft')}>
             {saving ? 'Saving…' : 'Save'}
           </button>
@@ -2280,6 +2354,22 @@ export default function StyleEditor() {
         cancelLabel="Leave it"
         onConfirm={applyWhs}
         onCancel={() => setAskWhs(null)}
+      />
+
+      {/* Unlocking (22 Dec 2026): "when the switch turns it back to editable
+          there will be a pop up to ask if we are sure". */}
+      <ConfirmDialog
+        open={askUnlock}
+        title={`Make ${form.name || 'this style'} editable?`}
+        message={'It was locked'
+          + (lock?.by ? ` by ${lock.by}` : '')
+          + '. Once it is editable, anybody who can edit styles can change'
+          + ' or delete its information again.'}
+        confirmLabel="Yes, make it editable"
+        cancelLabel="Keep it locked"
+        busy={lockBusy}
+        onConfirm={() => switchLock(false)}
+        onCancel={() => setAskUnlock(false)}
       />
 
       <ConfirmDialog

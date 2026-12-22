@@ -94,8 +94,11 @@ export const DESIGN = [
     find: 'colour color swatches yarn palette board' },
   // The paper spec and the pola, drawn in the app: measurements graded
   // X/S-X/L, notes, revisions, and pola pieces built from scratch.
-  { page: '/spec', label: 'Spec & Pola',
-    find: 'spec specs pola pattern patterns measurement measurements ukuran grading size sizes gauge jarum baris panel pieces' },
+  // Hidden from the front door on 22 Dec 2026 ("let's hide the button to
+  // go to Spec & Pola by commenting it out. just dont delete it"). The page
+  // is still there at /spec; take the comment off to bring the button back.
+  // { page: '/spec', label: 'Spec & Pola',
+  //   find: 'spec specs pola pattern patterns measurement measurements ukuran grading size sizes gauge jarum baris panel pieces' },
 ];
 
 /**
@@ -109,6 +112,15 @@ export const DESIGN = [
 export const PLANNING = [
   { page: '/release-plan', label: 'Release Plan',
     find: 'release plan dates launch drop calendar blast schedule when' },
+  // The preparation checklist: pola, spec, PB's colour and the two
+  // hanging swatches, ticked per style. Back on the front door on 22 Dec
+  // 2026, beside the release plan, after a month reachable only by its
+  // address and the band. "pola" and "spec" are left out of its words on
+  // purpose: they find Spec & Pola, which is what somebody typing them
+  // wants. Nor is "swatch": the colour board owns it, and a hanging
+  // swatch is found by "hanging".
+  { page: '/checklist', label: 'Checklist',
+    find: 'checklist check list tick ticks done prepared preparation hanging pb progress' },
 ];
 
 /**

@@ -40,7 +40,7 @@ export default function Login({ onSignedIn }) {
         onSubmit={(e) => { e.preventDefault(); enter(() => api.login(username, password)); }}
       >
         <h1 className="login-logo">{APP_NAME}</h1>
-        <p className="login-expand">{APP_NAME_FULL}</p>
+        {APP_NAME_FULL && <p className="login-expand">{APP_NAME_FULL}</p>}
         <p className="card-sub">PT In Fashion — knitwear style master data</p>
 
         <label className="login-label" htmlFor="user">Username</label>

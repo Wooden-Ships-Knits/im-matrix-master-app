@@ -372,6 +372,34 @@ def editable(key: str) -> bool:
             or bool(YARN_CELL.match(key)) or bool(OP_CELL.match(key)))
 
 
+def _apply(cur, style: dict, key: str, value, size, colorway_id,
+           label: str) -> None:
+    """Store one cell of `style` on the caller's cursor. The one place a
+    typed cell and an imported one are both written, so the two keep the
+    same rules."""
+    style_id = style["id"]
+    yarn, op = YARN_CELL.match(key), OP_CELL.match(key)
+    if key in STYLE_CELLS or key in STYLE_SPECIAL:
+        _set_style(cur, style, key, value, label)
+    elif key in SIZE_CELLS:
+        _set_size(cur, style_id, size, key, value, label)
+    elif yarn:
+        _set_yarn(cur, _colourway(cur, style_id, colorway_id, label),
+                  int(yarn.group(1)), yarn.group(2), value, label)
+    elif op:
+        _set_operation(cur, style_id, op.group(1), value, label)
+    else:
+        _set_colour(cur, _colourway(cur, style_id, colorway_id, label),
+                    key, value, label)
+
+
+def _refuse(key: str, label: str) -> None:
+    if not editable(key):
+        raise ValueError(
+            f"{label} is not typed into the sheet — it is set automatically,"
+            " worked out by the costing, or belongs to the season")
+
+
 def set_cell(style_id: int, key: str, value, size: str | None = None,
              colorway_id=None, label: str | None = None) -> dict:
     """Store one cell of the sheet and answer with the style, read again.
@@ -386,10 +414,7 @@ def set_cell(style_id: int, key: str, value, size: str | None = None,
     """
     key = (key or "").strip()
     label = _text(label) or key
-    if not editable(key):
-        raise ValueError(
-            f"{label} is not typed into the sheet — it is set automatically,"
-            " worked out by the costing, or belongs to the season")
+    _refuse(key, label)
     try:
         with transaction() as conn, conn.cursor(row_factory=dict_row) as cur:
             # FOR UPDATE: two cells of one style saved at the same moment
@@ -400,21 +425,7 @@ def set_cell(style_id: int, key: str, value, size: str | None = None,
             style = cur.fetchone()
             if not style:
                 raise LookupError("No such style")
-
-            yarn, op = YARN_CELL.match(key), OP_CELL.match(key)
-            if key in STYLE_CELLS or key in STYLE_SPECIAL:
-                _set_style(cur, style, key, value, label)
-            elif key in SIZE_CELLS:
-                _set_size(cur, style_id, size, key, value, label)
-            elif yarn:
-                _set_yarn(cur, _colourway(cur, style_id, colorway_id, label),
-                          int(yarn.group(1)), yarn.group(2), value, label)
-            elif op:
-                _set_operation(cur, style_id, op.group(1), value, label)
-            else:
-                _set_colour(cur, _colourway(cur, style_id, colorway_id, label),
-                            key, value, label)
-
+            _apply(cur, style, key, value, size, colorway_id, label)
             # The style was changed, whichever of its tables the cell is in.
             cur.execute("UPDATE styles SET updated_at = now(),"
                         " version = version + 1 WHERE id = %s", (style_id,))
@@ -423,6 +434,75 @@ def set_cell(style_id: int, key: str, value, size: str | None = None,
         # A figure the column has no room for: 1,000,000 kg in a cell that
         # holds five figures before the point. A message, not a 500.
         raise ValueError(f"{label}: that figure is too large to be right") from exc
+
+
+# A yarn line is made by naming its yarn, so in one import the name goes in
+# before the share and the ends that sit on it.
+def _order(cell: dict) -> int:
+    m = YARN_CELL.match(cell.get("key") or "")
+    return 0 if (m and m.group(2) == "color") else 1
+
+
+MAX_CELLS = 20000
+
+
+def set_cells(cells: list, season: str) -> dict:
+    """Store many cells at once — the IM Sheet's Import, 22 Dec 2026: "when
+    the team import, we will show the summary a list of things that will be
+    updated."
+
+    The page has already shown that list and the person has said yes; this
+    stores exactly it. ALL OR NOTHING: one transaction, so a file with one
+    bad figure in it changes nothing, and the refusal names the style and
+    the column so it can be put right in the file. Every cell goes through
+    the same _apply a typed cell does. A locked style is refused by its
+    trigger (migration 0055) the same way.
+
+    Each style must be in `season`: the page imports into the season it is
+    showing, and an id from another season's file is a mistake, not a
+    reason to change that season.
+    """
+    if not isinstance(cells, list) or not cells:
+        raise ValueError("Nothing to update")
+    if len(cells) > MAX_CELLS:
+        raise ValueError(f"{len(cells):,} cells is more than one import takes"
+                         f" ({MAX_CELLS:,}) — split the file")
+    styles: dict = {}
+    try:
+        with transaction() as conn, conn.cursor(row_factory=dict_row) as cur:
+            for cell in sorted(cells, key=_order):
+                if not isinstance(cell, dict):
+                    raise ValueError("Each change has to say which cell")
+                key = (cell.get("key") or "").strip()
+                label = _text(cell.get("label")) or key
+                _refuse(key, label)
+                try:
+                    style_id = int(cell.get("style_id"))
+                except (TypeError, ValueError):
+                    raise ValueError(f"{label}: which style?") from None
+                style = styles.get(style_id)
+                if style is None:
+                    cur.execute("""
+                        SELECT s.id, s.season_id, s.style_name
+                          FROM styles s JOIN seasons se ON se.id = s.season_id
+                         WHERE s.id = %s AND se.code = %s FOR UPDATE OF s
+                    """, (style_id, season))
+                    style = cur.fetchone()
+                    if not style:
+                        raise LookupError(
+                            f"Style {style_id} is not one of {season}'s")
+                    styles[style_id] = style
+                try:
+                    _apply(cur, style, key, cell.get("value"), cell.get("size"),
+                           cell.get("colorway_id"), label)
+                except (ValueError, LookupError) as exc:
+                    raise type(exc)(f"{style['style_name']}: {exc}") from None
+            cur.execute("UPDATE styles SET updated_at = now(),"
+                        " version = version + 1 WHERE id = ANY(%s)",
+                        (list(styles),))
+    except errors.DataError as exc:
+        raise ValueError("One of the figures is too large to be right") from exc
+    return {"cells": len(cells), "styles": len(styles)}
 
 
 def set_header_color(code: str, key: str, color: str) -> dict:

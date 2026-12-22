@@ -115,6 +115,19 @@ export const api = {
   setImSheetCell: (cell) => request('/api/im-sheet/cell', {
     method: 'PATCH', body: JSON.stringify(cell),
   }),
+  // Import (22 Dec 2026). A spreadsheet sent back, read into rows of text
+  // and nothing stored: { name, rows }. The page works out the changes.
+  readImSheetFile: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request('/api/im-sheet/read-file', { method: 'POST', body: form });
+  },
+  // The changes the person said yes to, stored together or not at all.
+  // `cells` is a list of cellTarget()s; the answer is { cells, styles }.
+  setImSheetCells: (season, cells) => request(
+    `/api/im-sheet/${encodeURIComponent(season)}/cells`, {
+      method: 'POST', body: JSON.stringify({ cells }),
+    }),
 
   // Spec & pola sheets (migration 0040): one per style, or loose ones
   // started from scratch. A sheet is saved whole, naming the version it
@@ -184,6 +197,10 @@ export const api = {
   updateStyle: (id, data) =>
     request(`/api/styles/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteStyle: (id) => request(`/api/styles/${id}`, { method: 'DELETE' }),
+  // The style editor's lock switch (22 Dec 2026). While on, the database
+  // refuses every change to the style; answers {locked_at, locked_by}.
+  setStyleLock: (id, locked) => request(`/api/styles/${id}/lock`, {
+    method: 'POST', body: JSON.stringify({ locked }) }),
 
   // Matrix Master: what the garment is, and how the sheet is laid out.
   matrixFields: () => request('/api/matrix/fields'),

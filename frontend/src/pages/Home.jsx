@@ -31,6 +31,7 @@ import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook,
 // magnifier, being the one that really is a search.
 const INDEX_ICON = {
   'Release Plan': CalendarDays,
+  Checklist: ListChecks,
   Margins: Percent,
   'Spec & Pola': DraftingCompass,
   'Salesforce Sync': CloudUpload,
@@ -457,7 +458,7 @@ export default function Home() {
               the matrices, the colour board and Browse, and nothing else
               for now.
               Nothing is removed: the routes all still work, so /new,
-              /design, /colors, /checklist and /report open if you type the
+              /design, /colors and /report open if you type the
               address, and the top band of every other page still
               links to them.
 
@@ -465,9 +466,10 @@ export default function Home() {
               pointing at the separate colour app rather than at /colors.
 
               Each of these wants a section of its own when it comes back:
-              Add beside the matrices, Checklist and Report in a "Preparing"
-              section, Design wherever the team puts it. Browse came back on
-              30 Nov, under Indexes.
+              Add beside the matrices, Report wherever the team puts it,
+              Design likewise. Browse came back on 30 Nov, under Indexes,
+              and Checklist on 22 Dec, in Planning beside the release plan
+              (boards.js).
 
               Uncomment a card to put it back.
               --------------------------------------------------------------- */}
@@ -480,11 +482,6 @@ export default function Home() {
           {/* <Link to="/design" className="home-card">
             <span className="icon-frame"><Palette size={46} strokeWidth={1.6} /></span>
             <span className="label">Design</span>
-          </Link> */}
-
-          {/* <Link to="/checklist" className="home-card">
-            <span className="icon-frame"><ListChecks size={46} strokeWidth={1.6} /></span>
-            <span className="label">Checklist</span>
           </Link> */}
 
           {/* <Link to="/report" className="home-card">

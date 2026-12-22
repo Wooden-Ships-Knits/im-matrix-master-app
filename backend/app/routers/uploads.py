@@ -115,6 +115,7 @@ async def upload_image(style_id: int, image: UploadFile = File(...),
     """The garment's photograph. Panel work: it is on the style card."""
     if not repo.load_style(style_id):
         raise HTTPException(status_code=404, detail="Style not found")
+    repo.refuse_if_locked(style_id)
     path = await _store(style_id, image)
     repo.set_photo(style_id, path)
     return {"image_path": path}
@@ -148,6 +149,7 @@ async def upload_colorway_image(style_id: int, color: str,
         raise HTTPException(
             status_code=404,
             detail=f"{color!r} is not a colourway of this style")
+    repo.refuse_if_locked(style_id)
 
     path = await _store(style_id, image)
     repo.set_colorway_photo(style_id, wanted, path)

@@ -31,7 +31,7 @@ import { isTbd } from '../tbd.js';
 // Deleting a style is the style panel's job, and the panel is the
 // operator's since 9 Dec 2026. The Attributes grid is the second place a
 // style can be removed from, so it asks the same question.
-import { canEditMatrix, canEditPanel, readSession } from '../session.js';
+import { canEditMatrix, canEditPanel, canWrite, readSession } from '../session.js';
 // The two pens that take a colour off SY — kept in step with
 // SY_STOPPED_PENS in backend/app/repo.py, which is what drops them
 // from the sheet in the first place.
@@ -195,7 +195,7 @@ function SheetGrid({ children }) {
  * Which blocks the cards carry on the Layout tab.
  *
  * The printed sheet has had these two switches since it was built: the
- * checklist chips (IM, IM-P, Y%, P, S …) and the ten attribute rows
+ * checklist chips (P, S, C-PB, SW-S, SW-R) and the ten attribute rows
  * under them are what makes a card tall, and a sheet read for the
  * arrangement does not need either. The screen is read the same way and
  * had no such switch, so the Layout tab drew every chip and every empty
@@ -1034,6 +1034,71 @@ export default function Matrix() {
   const patchRow = (id, fn) => setRows(
     (prev) => prev.map((r) => (r.id === id ? fn(r) : r)));
 
+  /**
+   * Tick or untick one checklist step from a card's chip (22 Dec 2026).
+   *
+   * The same write as the Checklist page, signed with the account's name
+   * rather than a typed one — on this screen everybody is signed in. Shown
+   * at once and put back if the server refuses. A second press on the
+   * same chip while the first is in flight is dropped, as the Checklist
+   * page does, so a double click cannot tick and untick in a race.
+   */
+  const stepBusy = useRef(new Set());
+  const tickStep = async (row, code, on, track = true) => {
+    const key = `${row.id}:${code}`;
+    if (stepBusy.current.has(key)) return;
+    const was = row.steps?.[code] || null;
+    if (Boolean(was) === on) return;
+    const who = readSession()?.username || null;
+    const put = (mark) => patchRow(row.id, (r) => {
+      const st = { ...(r.steps || {}) };
+      if (mark) st[code] = mark; else delete st[code];
+      return { ...r, steps: st };
+    });
+    stepBusy.current.add(key);
+    put(on ? { by: who, at: new Date().toISOString() } : null);
+    try {
+      const saved = await api.setStep(row.id, code, on, who);
+      if (on && saved?.done_at) put({ by: saved.done_by, at: saved.done_at });
+      if (track) {
+        const named = steps.find((st) => st.code === code)?.label || code;
+        const at = { id: row.id, name: row.name };
+        record(`${row.name} · ${named}`,
+          () => tickStep({ ...at, steps: on ? { [code]: true } : {} }, code, !on, false),
+          null, null,
+          () => tickStep({ ...at, steps: on ? {} : { [code]: true } }, code, on, false));
+      }
+    } catch (err) {
+      put(was);
+      toast?.(err.message || 'Could not save that tick', 'error');
+    } finally {
+      stepBusy.current.delete(key);
+    }
+  };
+
+  /**
+   * The style lock from a card's corner (22 Dec 2026), the same switch as
+   * the style editor's. Locking is one press; unlocking asks first
+   * (unlockAsk), as the editor does. Not on the undo stack: ⌘Z taking a
+   * lock off would be the one unlock that never asked.
+   */
+  const [unlockAsk, setUnlockAsk] = useState(null);
+  const lockBusy = useRef(new Set());
+  const lockStyle = async (row, on, asked = false) => {
+    if (!on && !asked) { setUnlockAsk(row); return; }
+    if (lockBusy.current.has(row.id)) return;
+    lockBusy.current.add(row.id);
+    try {
+      const r = await api.setStyleLock(row.id, on);
+      patchRow(row.id, (x) => ({ ...x, locked: !!r.locked_at }));
+      toast?.(on ? `${row.name} locked` : `${row.name} can be edited again`, 'success');
+    } catch (err) {
+      toast?.(err.message || 'Could not change the lock', 'error');
+    } finally {
+      lockBusy.current.delete(row.id);
+    }
+  };
+
   // Renaming moves a colourway's key: the pen and the background are filed
   // under the name, so they have to move with it or they are left behind
   // pointing at a colourway that no longer exists.
@@ -1224,7 +1289,8 @@ export default function Matrix() {
    */
   const live = useRef({});
   live.current = {
-    save, markColour, highlightColour, arrangeColours, renameColour,
+    save, markColour, highlightColour, arrangeColours, renameColour, tickStep,
+    lockStyle,
     addColour, deleteColour, addPhoto, move, deleteStyle, navigate,
     dragging, over,
     // Which list a dragged card belongs to is the SHEET's question, not the
@@ -1244,6 +1310,11 @@ export default function Matrix() {
     const h = live;
     proxyRef.current = {
       onEdit: (...a) => h.current.save(...a),
+      onStep: (s, code, on) => h.current.tickStep(s, code, on),
+      onLock: (s, on) => h.current.lockStyle(s, on),
+      // The operator's (MATRIX_WRITERS), like everything else here: the
+      // read-only set below turns it off for anybody else.
+      onRename: (s, name) => h.current.save(s, 'name', name),
       onChannel: (s, v) => h.current.save(s, 'whs_channel', v),
       onMarkColour: (...a) => h.current.markColour(...a),
       onHighlightColour: (...a) => h.current.highlightColour(...a),
@@ -1279,6 +1350,13 @@ export default function Matrix() {
     readOnlyRef.current.onOpen = proxyRef.current.onOpen;
   }
   const proxies = mayArrange ? proxyRef.current : readOnlyRef.current;
+  // Ticking is not arranging: the checklist is everybody's who can write
+  // (auth.WRITERS — the API's own rule for a tick), so an editor who may
+  // not move a card may still say the spec is done.
+  const onStep = canWrite(readSession()) ? proxyRef.current.onStep : null;
+  // The lock is the accounts that may delete a style (styles.py, /lock),
+  // whatever the Editing switch says: a lock is not arranging the sheet.
+  const onLock = canEditPanel(readSession()) ? proxyRef.current.onLock : null;
 
   // The top of the undo stack, or null. Read once rather than per block:
   // only the collection the last move happened in offers the button.
@@ -1476,7 +1554,7 @@ export default function Matrix() {
           <div className="mx-bar-shows">
             <CheckBox label="Checklist" checked={blocks.checklist}
               onChange={showBlock('checklist')}
-              title="The prepared-steps chips: IM, IM-P, Y%, P, S …" />
+              title="The prepared-steps chips: P, S, C-PB, SW-S, SW-R" />
             {/* "Attributes", the word the sheet uses for those rows —
                 the same word as the tab above, which is the tab that
                 shows nothing but them. The prop stays `details`: it is
@@ -1852,6 +1930,12 @@ export default function Matrix() {
                   detailKeys={detailKeys}
                   onMarkPeek={showPeek}
                   onEdit={proxies.onEdit}
+                  onStep={onStep}
+                  showLock
+                  onLock={onLock}
+                  // A style locked in the style editor keeps its name:
+                  // the database would refuse the rename (migration 0055).
+                  onRename={r.locked ? null : proxies.onRename}
                   onChannel={proxies.onChannel}
                   // The colourway controls are the Editing switch. A
                   // card draws each of them because it was handed the
@@ -2487,6 +2571,18 @@ export default function Matrix() {
           cancelLabel="Keep it"
           onConfirm={() => { const r = binAsk; setBinAsk(null); deleteStyle(r); }}
           onCancel={() => setBinAsk(null)}
+        />
+
+        {/* Unlocking from a card's corner asks, as the style editor does. */}
+        <ConfirmDialog
+          open={!!unlockAsk}
+          title={unlockAsk ? `Make ${unlockAsk.name} editable?` : ''}
+          message={'Once it is editable, anybody who can edit styles can change'
+            + ' or delete its information again.'}
+          confirmLabel="Yes, make it editable"
+          cancelLabel="Keep it locked"
+          onConfirm={() => { const r = unlockAsk; setUnlockAsk(null); lockStyle(r, false, true); }}
+          onCancel={() => setUnlockAsk(null)}
         />
 
         {/* Rendered once for the page, not once per block: it is a modal, and

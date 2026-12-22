@@ -2964,8 +2964,10 @@ is(/className="sy-add"/.test(pfMx), true, 'the button is its own control');
 // from a sheet, and a card is found by its name: somebody reading down a
 // block for "BEACH V COTTON" had to go back up to the picture to open it.
 // Both targets, one gesture, on all three kinds of card.
-is(/sheet-name\$\{nameMark[\s\S]{0,140}onDoubleClick=\{open\}/.test(pfCard),
-   true, "the Matrix card's name opens the style on a double-click");
+// Since 22 Dec 2026 only where it cannot be renamed: for the operator a
+// click on the name retypes it, and the photo is the way in.
+is(/sheet-name\$\{nameMark[\s\S]{0,400}onDoubleClick=\{renaming \|\| onRename\s*\? \(e\) => e\.stopPropagation\(\) : open\}/.test(pfCard),
+   true, "the Matrix card's name opens the style on a double-click, unless it renames");
 is(/pmx-name\$\{open[\s\S]{0,100}onDoubleClick=\{open\}/.test(pfPrice), true,
    "the Pricing Matrix card's name does too");
 // Wider window than the two above: this one's title grew when SY-AV
@@ -3676,10 +3678,12 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 
 // Four rows since 9 Dec 2026. Spec & Pola left Misc. for Design — it was
 // never a list you work through — and Release Plan left it for Planning,
-// a row about when things happen rather than what they are.
+// a row about when things happen rather than what they are. Spec & Pola's
+// button is commented out since 22 Dec 2026 ("hide the button ... just dont
+// delete it"), so it is not offered; its page still is (App.jsx, /spec).
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
               'Sales Historical', 'Playground',
-              'Color Board', 'Spec & Pola', 'Release Plan',
+              'Color Board', 'Release Plan', 'Checklist',
               'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet', 'Parameter'],
    'an empty box shows every board, in its own order');
 is(hits('salesforce'), ['Salesforce Sync'], 'and its name finds it alone');
@@ -3692,8 +3696,12 @@ is(hits('shop'), ['SY-AV', 'Salesforce Sync'],
 // these. Last in the row, because it is the one that is not a sheet.
 is(hits('scratch'), ['Playground'], 'and "scratch" finds the playground');
 is(hits('arrange'), ['Playground'], 'as does the word it is opened to do');
-is(hits('pola'), ['Spec & Pola'], 'and "pola" finds the spec sheets');
-is(hits('grading'), ['Spec & Pola'], 'as does the word the sizes come from');
+is(hits('pola'), [], 'and "pola" finds nothing while the spec sheets are hidden');
+is(hits('grading'), [], 'nor does the word the sizes come from');
+is(/\n\s*\/\/ \{ page: '\/spec', label: 'Spec & Pola',/.test(fs.readFileSync('frontend/src/boards.js', 'utf8')), true,
+   'Spec & Pola is commented out, not deleted');
+is(/path="\/spec"/.test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
+   'and its page is still there to come back to');
 is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
 is(hits('landed'), ['Margins'], 'as does the word the costing is built to');
 is(hits('photos'), ['SY-AV', '000-AV', 'Shoot'],
@@ -7195,12 +7203,12 @@ const edLock = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 // operator, who names its colours, and shuts its own yarn lines.
 is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen\}>/.test(edLock),
    true, 'a whole section at a time, so no box is left typeable by accident');
-is(/const mayEditSections = canEditSections\(session\);/.test(edLock), true,
+is(/const mayEditSections = canEditSections\(session\) && !locked;/.test(edLock), true,
    'and the question asked is whether this account fills the sections in');
 is(/api\.fieldMarks\(id\)/.test(edLock), true, 'the marks arrive with the style');
 is(/api\.fieldMarks\(saved\.id\)/.test(edLock), true,
    'and again after a save, when an edit may have un-confirmed something');
-is(/onConfirm: id && canConfirm\(session\) \? confirmField : null/.test(edLock),
+is(/onConfirm: id && !locked && canConfirm\(session\) \? confirmField : null/.test(edLock),
    true, 'the confirm button is handed only to a checker, and only once saved');
 const cssMarks = fs.readFileSync('frontend/src/styles.css', 'utf8');
 // The colours themselves, not just the class names: a rule renamed out of
@@ -9159,7 +9167,7 @@ is(ppRepo.indexOf('    is_new = style_id is None')
    'and the question is asked before it is used');
 
 // -- the screen --
-is(/const mayEditPanel = canEditPanel\(session\) \|\| \(!id && canAddStyle\(session\)\);/.test(ppEd), true,
+is(/const mayEditPanel = \(canEditPanel\(session\) \|\| \(!id && canAddStyle\(session\)\)\)\n\s*&& !locked;/.test(ppEd), true,
    'the editor asks the question once');
 // A <fieldset disabled> shuts every control inside it, including ones
 // added later — which a prop threaded through a dozen fields would not.
@@ -9174,7 +9182,7 @@ is(/\.style-form \{\n\s*border: 0; margin: 0; padding: 0; min-width: 0;\n\s*disp
 is(ppEd.indexOf('<fieldset className="style-form"')
    > ppEd.indexOf('Show in Matrix'), true,
    'the fold, Show in Matrix and the name history stay outside it');
-is(/\{!mayEditPanel && \(\n\s*<div className="sec-locked sec-locked-loose" title=\{PANEL_LOCKED\}>/
+is(/\{!mayEditPanel && \(\n\s*<div className=\{`sec-locked sec-locked-loose\$\{locked \? ' is-style-lock' : ''\}`\}\n\s*title=\{locked \? STYLE_LOCKED : PANEL_LOCKED\}>/
   .test(ppEd), true, 'with a chip saying so, like the sections have');
 // One sentence, four places.
 is(/const PANEL_LOCKED = 'The style itself is the operator account/.test(ppEd), true,
@@ -9204,7 +9212,7 @@ is(/\{mayEditCode \? \(\n\s*<span className=\{`strip-cell strip-mark is-\$\{gaug
    true, 'and so is the gauge');
 is(/const mayEditCode = mayEditSections;/.test(ppEd), true,
    'which is the same question the sections ask');
-is(/const mayEditStyleNo = canConfirm\(session\);/.test(ppEd), true,
+is(/const mayEditStyleNo = canConfirm\(session\) && !locked;/.test(ppEd), true,
    'and the style number asks the confirming one');
 
 // -- the photo and the bin --
@@ -9289,7 +9297,7 @@ is(/\.strip-mark\.is-(wanted|confirmed)\s*[,{]/.test(cssSrcEarly), false,
 // pin the other can be opened behind.
 // 10 Dec 2026: and only for a code that is there. The cell could not be
 // filled in until this day, so the yes was being offered on nothing.
-is((ccEd.match(/\{id && canConfirm\(session\) && contentFilled \? \(\n\s*<button type="button"/g) || []).length,
+is((ccEd.match(/\{id && !locked && canConfirm\(session\) && contentFilled \? \(\n\s*<button type="button"/g) || []).length,
    2, 'only a checker is handed the yes, in both drawings of the strip,'
    + ' and only for a code that is there');
 is((ccEd.match(/<span className="strip-confirm is-done"/g) || []).length, 2,
@@ -9758,7 +9766,7 @@ is(tvFold.indexOf('=== null') < tvFold.indexOf("=== '1'"), true,
 // The band: one line, one Save.
 is(/<header className="band ed-band">/.test(tvEd), true,
    'the editor band has a name the view can find it by');
-is(/\{!tablet && \(\n\s*<button type="button" className="btn-ghost" disabled=\{saving \|\| loading\}\n\s*onClick=\{\(\) => save\(form\.status === 'draft'\)\}>/
+is(/\{!tablet && \(\n\s*<button type="button" className="btn-ghost" disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => save\(form\.status === 'draft'\)\}>/
   .test(tvEd), true, 'the band’s Save is not drawn in Tablet View');
 is((tvEd.match(/onClick=\{\(\) => save\(form\.status === 'draft'\)\}/g) || []).length, 2,
    'there are two Saves in the file');
@@ -9782,7 +9790,7 @@ is(tvKeys.length, 9, 'of nine');
 const tvDockJsx = cut(tvEd, '<nav className="dock"', '</nav>');
 is(/role="tab"\n\s*aria-selected=\{section === key\}\n\s*className=\{`dock-tab\$\{section === key \? ' on' : ''\}[^`]*`\}\n\s*title=\{[^\n]*\}\n\s*onClick=\{\(\) => openSection\(key\)\}>/
   .test(tvDockJsx), true, 'a tab in the dock opens its section, and the one open is marked');
-is(/<button type="button" className=\{`dock-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving\}/
+is(/<button type="button" className=\{`dock-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving \|\| locked\}/
   .test(tvDockJsx), true, 'Save is last in the dock, and filled in only while there is something to save');
 is(tvDockJsx.indexOf('dock-tabs') < tvDockJsx.indexOf('dock-save'), true, 'after the tabs');
 is(/const openSection = \(key\) => \{\n\s*setSection\(key\);\n\s*sectionCard\.current\?\.scrollIntoView\(\{ block: 'start' \}\);/
@@ -9876,13 +9884,13 @@ is(efSess.canEditSection(efWho('editor'), 'no-such-section'), false,
    'and a section nobody has heard of is shut, not open');
 
 // The screen.
-is(/const mayEditThis = canEditSection\(session, section\);/.test(efEd), true,
+is(/const mayEditThis = canEditSection\(session, section\) && !locked;/.test(efEd), true,
    'the editor asks about the section that is open, not about sections');
 is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen\}>/.test(efEd), true,
    'and shuts that one whole — but for the BOM, for whoever names its colours');
 is(/<fieldset className="sec-body" disabled=\{!mayEditSections\}>/.test(efEd), false,
    'the old question, which opened all nine to the data entry account, is gone');
-is(/\{!mayEditThis && \(\n\s*<span className="sec-locked"\n\s*title=\{mayEditSections \? SECTION_NOT_YOURS : SECTIONS_LOCKED\}>/
+is(/\{!mayEditThis && \(\n\s*<span className=\{`sec-locked\$\{locked \? ' is-style-lock' : ''\}`\}\n\s*title=\{locked \? STYLE_LOCKED\n\s*: \(mayEditSections \? SECTION_NOT_YOURS : SECTIONS_LOCKED\)\}>/
   .test(efEd), true, 'the Read only chip is on it, with the sentence that fits who is reading');
 const efNotYours = (efEd.match(/const SECTION_NOT_YOURS = ([\s\S]*?);\n/) || ['', ''])[1];
 for (const word of ['Index Matrix', 'BOM', 'yarn', 'operations']) {
@@ -9890,9 +9898,9 @@ for (const word of ['Index Matrix', 'BOM', 'yarn', 'operations']) {
 }
 // The Costing section's typing is in a card BESIDE the section, outside
 // the fieldset. Shutting the section and leaving the card is no shut at all.
-is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{mayEditSections && !mayEditThis\}>\n\s*<CostingInput /
+is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{locked \|\| \(mayEditSections && !mayEditThis\)\}>\n\s*<CostingInput /
   .test(efEd), true, 'the costing card is shut with it');
-is(/disabled=\{mayEditSections && !mayEditThis\}/.test(efEd), true,
+is(/disabled=\{locked \|\| \(mayEditSections && !mayEditThis\)\}/.test(efEd), true,
    'for an account that fills sections in — the operator’s card is as it was');
 
 // The server. The screen is the courtesy; this is the control.
@@ -10674,15 +10682,15 @@ is(/const payload = \{ \.\.\.form, status: asDraft \? 'draft' : 'active' \};/.te
    'and a save sends the form whole, so `was` goes with it');
 is(/const next = toForm\(saved\);/.test(obEd), true,
    'after a save the form is read back, so `was` is the new stored name');
-is(/const mayNameColours = canNameColorways\(session\);\n\s*const bomOpen = section === 'bom' && mayNameColours;/
+is(/const mayNameColours = canNameColorways\(session\) && !locked;\n\s*const bomOpen = section === 'bom' && mayNameColours;/
   .test(obEd), true, 'the BOM is open to whoever may name a colour — and only the BOM');
 is(obCount(obEd, '<fieldset className="sec-body" disabled={!mayEditThis && !bomOpen}>'), 1,
    'the one fieldset every section is drawn in stays open for it');
-is(/\{section === 'bom' && !mayEditThis && \(\n\s*<div className="sec-locked sec-locked-loose"/
+is(/\{section === 'bom' && !mayEditThis && !locked && \(\n\s*<div className="sec-locked sec-locked-loose"/
   .test(obEd), true, 'the chip is still drawn for an account that does not fill the BOM in');
 is(/\{bomOpen \? ' Yarn lines read only' : ' Read only'\}/.test(obEd), true,
    'and says what is shut: the yarn lines for the operator, all of it for a guest');
-is(/yarnsShut: !canEditSection\(session, 'bom'\),/
+is(/yarnsShut: !canEditSection\(session, 'bom'\) \|\| locked,/
   .test(cut(obEd, 'const sectionProps = {', 'const Body = {')), true,
    'the section is told the yarn is shut by the same question the fieldset used to ask');
 
@@ -10924,7 +10932,8 @@ is(/ALTER TABLE|VIEW/.test(atUp), false,
 is(/op\.execute\("DROP TABLE style_operation_actuals"\)/.test(atMig), true, 'it can be taken back');
 is(fs.readdirSync(atMigDir).filter((f) => f.endsWith('.py')
   && /style_operation_actuals|actual_minutes/.test(fs.readFileSync(`${atMigDir}/${f}`, 'utf8'))),
-   ['0051_operation_actuals.py'], 'no view in any migration reads it');
+   // 0055 names the table only to hang the style lock's trigger on it.
+   ['0051_operation_actuals.py', '0055_style_lock.py'], 'no view in any migration reads it');
 is(/style_operation_actuals|actual_minutes/.test(fs.readFileSync('backend/app/costing.py', 'utf8')), false,
    'and neither does the costing');
 is(/sa\.minutes AS actual_minutes\n\s*FROM operations o\n\s*LEFT JOIN style_operations so\n\s*ON so\.style_id = %s AND so\.operation_id = o\.id\n\s*LEFT JOIN style_operation_actuals sa\n\s*ON sa\.style_id = %s AND sa\.operation_id = o\.id\n\s*ORDER BY o\.sort_order, o\.code\n\s*""", \(style_id, style_id\)\)/
@@ -11040,7 +11049,7 @@ is(/onClick=\{\(\) => onConfirm\(o\.code,\n\s*state === 'confirmed' \? null : va
    'filed under operations with the operation’s code, at the figure as it reads; pressed again it comes off');
 is(/export default function OperationsSection\(\{\n\s*form, update, marks = null, session = null, onConfirm = null,\n\}\)/.test(atSec), true,
    'the section takes the marks, the account and the confirm the editor hands every section');
-is(/marks, session,/.test(atEd) && /onConfirm: id && canConfirm\(session\) \? confirmField : null,/.test(atEd), true,
+is(/marks, session,/.test(atEd) && /onConfirm: id && !locked && canConfirm\(session\) \? confirmField : null,/.test(atEd), true,
    'which the editor does, the confirm to a checker on a saved style only');
 is(/'not used'|"not used"|>not used</.test(atSec), false, 'and still no box says “not used”');
 
@@ -11341,10 +11350,13 @@ is(/\b(INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b/.test(imsPy), false, 'the modul
 // account, and a heading's colour since 18 Dec 2026, by anybody but a
 // guest. Both are another module's work (im_sheet_edit.py; see "typing
 // into the IM Sheet" and "a heading's colour", further down). The reading
-// module itself still stores nothing.
+// module itself still stores nothing. Since 22 Dec 2026 an import is
+// read (read-file, which stores nothing) and then stored as many cells at
+// once.
 is(imsRoute.match(/@router\.(post|put|patch|delete)\([^)]*\)/g) || [],
-   ['@router.put("/{season}/header-color")', '@router.patch("/cell")'],
-   'and its route writes two things, a heading colour and a cell');
+   ['@router.put("/{season}/header-color")', '@router.patch("/cell")',
+    '@router.post("/read-file")', '@router.post("/{season}/cells")'],
+   'and its route writes a heading colour, a cell, and an import\'s cells');
 
 // -- the way in --
 is(/prefix="\/api\/im-sheet"/.test(imsRoute) && /@router\.get\("\/\{season\}"\)/.test(imsRoute), true,
@@ -11460,9 +11472,9 @@ is(/\.home-bar \.band-add:disabled \{[^}]*cursor: not-allowed;/.test(asCss), tru
    'and the greyed one looks like it cannot be pressed');
 
 // -- the page it opens --
-is(/const mayEditPanel = canEditPanel\(session\) \|\| \(!id && canAddStyle\(session\)\);/.test(asEd), true,
+is(/const mayEditPanel = \(canEditPanel\(session\) \|\| \(!id && canAddStyle\(session\)\)\)\n\s*&& !locked;/.test(asEd), true,
    'on a style that does not exist yet the card is open to an adder as well');
-is(/const mayEditPhoto = canEditPanel\(session\);/.test(asEd), true,
+is(/const mayEditPhoto = canEditPanel\(session\) && !locked;/.test(asEd), true,
    'but not the photograph, whose upload is still the panel’s alone');
 
 // ---- new, or from a past season ----
@@ -12277,6 +12289,317 @@ for (const c of hcList.slice(1)) {
 }
 is(/th:is\(\.ims-tint-yellow, \.ims-tint-grey, \.ims-tint-pink\) \.colf-btn:not\(\.on\):not\(\.sorted\) \{/.test(asCss), true,
    'the funnel turns dark on the pale ones, unless it is filtering');
+
+// ---- the checklist, back on the front door ----
+// Asked for on 22 Dec 2026: a card beside Release Plan, and only the five
+// steps the Matrix Masters still carry — POLA, SPEC, PB HAVE CHOSEN THE
+// COLOR, HANGING SWATCH SPEC and HANGING SWATCH KNIT.
+console.log('\n-- the checklist card and its five steps --');
+const ckBoards = fs.readFileSync('frontend/src/boards.js', 'utf8');
+const ckHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
+const ckRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const ckPlan = cut(ckBoards, 'export const PLANNING = [', 'export const boardHit');
+is(/label: 'Release Plan'[\s\S]*page: '\/checklist', label: 'Checklist'/.test(ckPlan), true,
+   'Checklist sits in Planning, right after Release Plan');
+is(/'\/checklist'/.test(cut(ckBoards, 'export const INDEXES = [', 'export const COLOR_BOARD')),
+   false, 'and in no other row');
+is(PLANNING_BOARDS.map((b) => b.label), ['Release Plan', 'Checklist'],
+   'the Planning row is the plan and the checklist');
+is(/Checklist: ListChecks,/.test(ckHome), true, 'it wears the checklist icon');
+is(/<Link to="\/checklist" className="home-card">/.test(ckHome), false,
+   'and the old commented-out card is gone, not left to be uncommented twice');
+is(hits('checklist'), ['Checklist'], '"checklist" finds it');
+is(hits('hanging'), ['Checklist'], 'and so does a step on it');
+
+const ckSteps = cut(ckRepo, 'CHECKLIST_STEPS = [', 'STEP_CODES = ');
+is([...ckSteps.matchAll(/"code": "([^"]+)"/g)].map((m) => m[1]),
+   ['P', 'S', 'C-PB', 'SW-S', 'SW-R'], 'five steps, in the workbook order');
+is(/"auto": True/.test(ckSteps), false, 'all of them ticked by hand');
+is(/AUTO_STEPS|_IM_P_RULE|_C_IM_RULE|\{IM_P\}|\{C_IM\}/.test(ckRepo), false,
+   'the computed IM-P and C-IM are gone with the IM tick they hung off');
+is((ckRepo.match(/\.replace\("\{STEPS_DONE\}", _STEPS_DONE\)/g) || []).length, 2,
+   'the Checklist and the Matrix read ticks through one fragment');
+is(/AND st\.step = ANY \(%s\)/.test(ckRepo), true,
+   'which reads only the steps still on the list');
+is(/if step not in STEP_CODES:/.test(cut(ckRepo.slice(ckRepo.indexOf('def set_step(')), 'def set_step(', '\n# ---')), true,
+   'and a tick for a step that went is refused');
+is(/DELETE FROM style_steps WHERE step/.test(ckRepo), false,
+   'while the ticks already made are kept, not deleted');
+
+
+// ---- the season list scrolls ----
+// Asked for on 22 Dec 2026: a season every half-year means the list only
+// grows, so it stops at about six and scrolls, in both views.
+console.log('\n-- the season list scrolls --');
+const slCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+const slTag = fs.readFileSync('frontend/src/components/SeasonTag.jsx', 'utf8');
+const slMenu = cut(slCss, '.band-season-menu {', '.band-season-pick {');
+is(/max-height: 216px; overflow-y: auto;/.test(slMenu), true,
+   'the list stops at about six and a half seasons and scrolls');
+is(/:root\[data-view="tablet"\] \.band-season-menu \{ max-height: min\(310px, 60vh\);/
+   .test(slCss), true, 'and so does the tablet one, with its taller rows');
+is(/ref=\{menu\}/.test(slTag)
+   && /querySelector\('\.band-season-pick\.on'\)\s*\?\.scrollIntoView\(\{ block: 'nearest' \}\)/
+   .test(slTag), true, 'opening it brings the season showing into view');
+
+
+// ---- the checklist chips on a Matrix card, pressed ----
+// Asked for on 22 Dec 2026: yellow while a step is waiting, grey once it
+// is done, and a press ticks or unticks it.
+console.log('\n-- the chips on a card tick --');
+const tkCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+const tkMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const tkCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+is(/className=\{`sheet-step is-tick\$\{mark \? ' done' : ' is-wanted'\}`\}/.test(tkCard), true,
+   'a chip is a button, wanted until it is done');
+is(/onClick=\{\(e\) => \{ e\.stopPropagation\(\); onStep\(s, st\.code, !mark\); \}\}/.test(tkCard),
+   true, 'and pressing it asks for the other state, without opening the card');
+is(/if \(!onStep\) \{\s*return \(\s*<span key=\{st\.code\}/.test(tkCard), true,
+   'with no onStep it is the plain chip — paper and the report are untouched');
+is(/\.sheet-step\.is-tick\.is-wanted \{ background: #FFFF00;/.test(tkCss), true,
+   'waiting is THE yellow');
+is(/\.sheet-step\.is-tick\.done \{ background: #C8CCC9;/.test(tkCss), true,
+   'and done is grey');
+is(/\.sheet-step\.done \{ background: #1b1b1b;/.test(tkCss), true,
+   'while the printed chip keeps its black');
+is(/const onStep = canWrite\(readSession\(\)\) \? proxyRef\.current\.onStep : null;/.test(tkMx),
+   true, 'anybody who may write may tick — the API\u2019s rule, not the arranging one');
+is(/onStep=\{onStep\}/.test(tkMx), true, 'and the Matrix card is handed it');
+is(/await api\.setStep\(row\.id, code, on, who\)/.test(tkMx)
+   && /put\(was\);/.test(tkMx), true,
+   'the tick is the Checklist page\u2019s write, and a refusal puts it back');
+is(/if \(stepBusy\.current\.has\(key\)\) return;/.test(tkMx), true,
+   'and a second press while the first is out is dropped');
+
+
+// ---- the operator renames a style on its card ----
+// Asked for on 22 Dec 2026: a click on the name in the Matrix Master
+// retypes it, and it is the operator's to do.
+console.log('\n-- renaming on the card --');
+const rnCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+const rnMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+const rnRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const rnRoute = fs.readFileSync('backend/app/routers/matrix.py', 'utf8');
+is(/onClick=\{onRename && !renaming\s*\? \(e\) => \{ e\.stopPropagation\(\); setRenaming\(true\); \} : undefined\}/
+   .test(rnCard), true, 'a click on the name opens the box, only when it may');
+is(/<textarea ref=\{nameRef\} className="sheet-name-input"/.test(rnCard), true,
+   'which is a box in the name\u2019s own place');
+is(/if \(e\.key === 'Enter'\) \{ e\.preventDefault\(\); e\.currentTarget\.blur\(\); \}/.test(rnCard)
+   && /e\.currentTarget\.value = s\.name;/.test(rnCard), true,
+   'Enter keeps it, Escape puts the old name back');
+is(/if \(!next \|\| next === s\.name\) return;/.test(rnCard), true,
+   'an emptied or unchanged name saves nothing');
+is(/\{\.\.\.\(drag && !renaming \? drag\.handlers : \{\}\)\}/.test(rnCard), true,
+   'and the card cannot be picked up while the name is being typed');
+is(/onRename: \(s, name\) => h\.current\.save\(s, 'name', name\),/.test(rnMx)
+   && /onRename=\{r\.locked \? null : proxies\.onRename\}/.test(rnMx), true,
+   'the Matrix hands it the save, through the operator\u2019s set of proxies');
+is(/def update\(style_id: int, payload: dict = Body\(\.\.\.\),\s*who: dict = Depends\(auth\.require_matrix_writer\)\)/
+   .test(rnRoute), true, 'which the server keeps to the operator too');
+const rnUpd = cut(rnRepo, 'def update_matrix_fields(', 'def set_matrix_order(');
+is(/raise ValueError\("A style needs a name"\)/.test(rnUpd), true,
+   'the server refuses an empty name');
+is(/\.strip\(\)\.upper\(\)/.test(rnUpd), true, 'and stores it in capitals, as every name is');
+is(/_record_rename\(cur, style_id, "style", was\["style_name"\], new_name\)/.test(rnUpd)
+   && /_ensure_product\(cur, style_id\)/.test(rnUpd), true,
+   'and records the rename the way the style editor does');
+is(/row\["name"\] = new_name/.test(rnUpd), true,
+   'answering with the name under the key the sheet reads');
+
+
+// -- the style lock (22 Dec 2026) --
+// "a switch to lock a style editor so information about that style neither
+// can be deleted or edited. and when the switch turns it back to editable
+// there will be a pop up to ask if we are sure".
+console.log('\n-- the style lock --');
+{
+  const lkMig = fs.readFileSync('backend/migrations/versions/0055_style_lock.py', 'utf8');
+  is(/revision = "0055_style_lock"\ndown_revision = "0054_im_sheet_header_colors"/.test(lkMig), true,
+     'the migration follows the last one');
+  is(/BEFORE UPDATE OR DELETE ON styles/.test(lkMig), true,
+     'the database refuses a change to a locked style, and its deletion');
+  for (const t of ['style_colorways', 'style_sizes', 'style_measurements', 'style_trims',
+                   'style_operations', 'style_operation_actuals', 'field_marks', 'colorway_links']) {
+    is(new RegExp(`"${t}": \\(`).test(lkMig), true, `and to anything on ${t}`);
+  }
+  is(/BEFORE INSERT OR UPDATE OR DELETE ON colorway_yarns/.test(lkMig), true,
+     'and to the yarn lines, which hang off a colourway');
+  is(/'matrix_order', 'matrix_parked',\s*'syav_order', 'av000_order'/.test(lkMig), true,
+     'where the card sits on a sheet stays free');
+  is(/style_steps/.test(cut(lkMig, 'STYLE_CHILDREN = {', '}')), false,
+     'and so do the checklist ticks');
+  const lkMain = fs.readFileSync('backend/app/main.py', 'utf8');
+  is(/if getattr\(exc, "sqlstate", None\) == "SL423":/.test(lkMain)
+     && /status_code=423/.test(lkMain), true, 'the refusal reaches the screen as a 423 with its sentence');
+  const lkRoutes = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+  is(/@router\.post\("\/\{style_id\}\/lock"\)\ndef lock\(style_id: int, payload: dict = Body\(\.\.\.\),\n\s*who: dict = Depends\(auth\.require_panel_writer\)\)/
+     .test(lkRoutes), true, 'locking is the accounts that may delete a style');
+  is(/repo\.set_style_lock\(style_id, locked, who\["username"\]\)/.test(lkRoutes), true,
+     'and the name on it comes from the token');
+  const lkRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+  is(/"locked_at", "locked_by",\n\}/.test(lkRepo), true, 'a copy into another season starts open');
+  is(/"locked_at": s\["locked_at"\], "locked_by": s\["locked_by"\]/.test(lkRepo), true,
+     'the style arrives with its lock');
+  is(/s\.locked_at IS NOT NULL AS locked,/.test(lkRepo), true, 'and so does each Matrix card');
+  const lkEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+  is(/role="switch" aria-checked=\{locked\}/.test(lkEd), true, 'the editor draws a switch');
+  is(/onClick=\{\(\) => \(locked \? setAskUnlock\(true\) : switchLock\(true\)\)\}/.test(lkEd), true,
+     'locking is one press, unlocking asks first');
+  const lkAsk = cut(lkEd.slice(lkEd.indexOf("open={askUnlock}")), "open={askUnlock}", "/>");
+  is(/title=\{`Make \$\{form\.name \|\| 'this style'\} editable\?`\}/.test(lkAsk)
+     && /onConfirm=\{\(\) => switchLock\(false\)\}/.test(lkAsk), true,
+     'the pop-up asks whether to make this style editable');
+  is(/if \(on && dirty\) \{/.test(lkEd), true, 'unsaved typing is not locked in');
+  is(/\{id && mayEditPanel && \(/.test(lkEd) && /const mayEditPanel = \([^;]*\)\)\)\n\s*&& !locked;/.test(lkEd), true,
+     'a locked style offers no Delete');
+  is(/repo\.refuse_if_locked\(style_id, other\)/.test(lkRoutes)
+     && /"""Split this style out onto a product of its own\."""\n\s*repo\.refuse_if_locked\(style_id\)/.test(lkRoutes), true,
+     'linking seasons, which moves the free product_id, is refused by the route');
+  const lkUp = fs.readFileSync('backend/app/routers/uploads.py', 'utf8');
+  is((lkUp.match(/repo\.refuse_if_locked\(style_id\)\n\n?\s*path = await _store/g) || []).length, 2,
+     'and a photo is refused before it is stored, so no orphan file is left');
+  is(/\.lock-switch:not\(\.on\):hover:not\(:disabled\)/.test(fs.readFileSync('frontend/src/styles.css', 'utf8')), true,
+     'hovering the switch once it is on does not paint its word the colour of its background');
+  const lkApi = fs.readFileSync('frontend/src/api.js', 'utf8');
+  is(/setStyleLock: \(id, locked\) => request\(`\/api\/styles\/\$\{id\}\/lock`/.test(lkApi), true,
+     'the switch calls the lock route');
+}
+
+// -- the lock on a Matrix card (22 Dec 2026): "SHOW the lock switch in
+// matrix as well at the top right corner on the image" --
+console.log('\n-- the lock on a Matrix card --');
+{
+  const lcCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+  const lcMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  const lcCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
+  is(/\{showLock && \(onLock \|\| s\.locked\) && \(\n\s*<button type="button" role="switch" aria-checked=\{!!s\.locked\}/.test(lcCard), true,
+     'the card draws a switch on its photo, where the sheet asks for one');
+  is(lcCard.indexOf('className={`sheet-lock') > lcCard.indexOf('className={`sheet-photo')
+     && lcCard.indexOf('className={`sheet-lock') < lcCard.indexOf('className="sheet-photo-add"'), true,
+     'inside the photo frame');
+  is(/\.sheet-lock \{\n\s*position: absolute; top: 2px; right: 2px;/.test(lcCss), true,
+     'in its top-right corner, opposite the note');
+  is(/disabled=\{!onLock\}/.test(lcCard), true, 'and only a switch for whoever is handed onLock');
+  is(/showLock\n\s*onLock=\{onLock\}/.test(lcMx), true, 'the Matrix shows it');
+  is(/<SheetCard[^>]*showLock/.test(fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8')), false,
+     'paper does not');
+  is(/const onLock = canEditPanel\(readSession\(\)\) \? proxyRef\.current\.onLock : null;/.test(lcMx), true,
+     'the accounts that may lock in the editor may lock here');
+  is(/if \(!on && !asked\) \{ setUnlockAsk\(row\); return; \}/.test(lcMx), true,
+     'unlocking from a card asks first, as the editor does');
+  is(/open=\{!!unlockAsk\}/.test(lcMx) && /lockStyle\(r, false, true\)/.test(lcMx), true,
+     'and only the pop-up’s yes takes it off');
+}
+
+// -- the rename to DEV DASHBOARD, with PT In Fashion's icon (22 Dec 2026) --
+console.log('\n-- DEV DASHBOARD --');
+{
+  const rbMark = fs.readFileSync('frontend/src/components/Wordmark.jsx', 'utf8');
+  is(/export const APP_NAME = 'DEV DASHBOARD';/.test(rbMark), true, 'the app is called DEV DASHBOARD');
+  is(/\{APP_NAME_FULL && <span className="logo-expand">/.test(rbMark), true,
+     'and has no abbreviation left to expand');
+  const rbHtml = fs.readFileSync('frontend/index.html', 'utf8');
+  is(/<title>DEV DASHBOARD — PT In Fashion<\/title>/.test(rbHtml), true, 'the tab says so');
+  is(/<link rel="icon" href="\/favicon\.ico"/.test(rbHtml)
+     && fs.existsSync('frontend/public/favicon.ico'), true, 'with PT In Fashion’s icon');
+  is(/<link rel="apple-touch-icon" href="\/apple-touch-icon\.png" \/>/.test(rbHtml)
+     && fs.existsSync('frontend/public/apple-touch-icon.png'), true, 'and its home-screen icon');
+  is(/title="Dev Dashboard"/.test(fs.readFileSync('backend/app/main.py', 'utf8')), true, 'the API is renamed too');
+}
+
+// -- the IM Sheet's Import --
+// 22 Dec 2026: "let's add button to import. but when the team import, we
+// will show the summary a list of things that will be updated."
+console.log('\n-- the IM Sheet\u2019s Import --');
+{
+  const size = (z, o, pcs) => ({ size: z, sort_order: o, pcs_per_box: pcs, whls: 61, retail: 140,
+    estimated: [], missing: [] });
+  const style = (id, name, cw, more = {}) => ({
+    id, style_name: name, style_number: 800 + id, ops: {}, ship_via: 'SEA',
+    whls_line_price_usd: 61, whls_retail_price_usd: 140,
+    sizes: [size('X/S', 1, 26), size('S/M', 2, 24)],
+    colorways: [{ id: cw, ws_tag_color: 'RED', whs_channel: '000', yarns: [] },
+                { id: cw + 1, ws_tag_color: 'BLUE', whs_channel: '000', yarns: [] }],
+    ...more });
+  const data = { season: imsData.season, operations: [], max_slot: 0,
+    styles: [style(10, 'IMPORT ME', 501), style(11, 'SHUT', 601, { locked: true })] };
+  const rows = ims.expandRows(data.styles);
+  const cols = [...ims.FROZEN, ...ims.buildColumns(data)];
+  const at = (k) => cols.find((c) => c.key === k);
+  const keys = ['ship', 'pcs', 'retail', 'cw_whs', 'total'];
+  const shown = keys.filter((k) => at(k));
+  const head = ['DESCRIPTION', 'WS TAG COLOR', ...shown.map((k) => at(k).label), ims.ROW_ID];
+  const lineOf = (r) => [at('description').cell(r), at('colour').cell(r),
+    ...shown.map((k) => at(k).cell(r)), ims.rowIdOf(r)];
+  const file = () => [head, ...rows.map(lineOf)];
+  const col = (k) => head.indexOf(at(k).label);
+  const plan = (t) => ims.planImport(t, cols, rows);
+
+  is(plan(file()).changes.length, 0, 'the export sent straight back changes nothing');
+  is(plan(file()).read, rows.length, 'and every row of it is read');
+
+  // What Excel does to a file it opens and saves.
+  const excel = file();
+  excel.slice(1).forEach((r) => { r[col('retail')] = '140'; });
+  is(plan(excel).changes.length, 0, 'nor does one Excel has rewritten: $140.00 back as 140');
+
+  const one = file();
+  one[1][col('retail')] = '$150.00';
+  const p1 = plan(one);
+  is(p1.changes.length, 1, 'a price changed on one row is one change');
+  is(p1.changes[0]?.cell, { style_id: 10, key: 'retail', label: at('retail').label, value: '150' },
+     'sent as the figure, for the style');
+
+  const many = file();
+  many.slice(1).forEach((r) => { if (r[0].startsWith('IMPORT ME')) r[col('retail')] = '150'; });
+  is(plan(many).changes.length, 1, 'the same price on every row of the style is still one change');
+
+  const size1 = file();
+  size1[1][col('pcs')] = '30';
+  const ps = plan(size1).changes;
+  is(ps.length === 1 && ps[0].cell.size === 'X/S' && ps[0].cell.value === '30', true,
+     'pieces in a box are changed for the size the row is');
+
+  const clash = file();
+  clash[1][col('pcs')] = '30';
+  clash[2][col('pcs')] = '31';      // the other colour of the same size
+  const pc = plan(clash);
+  is(pc.changes.length, 0, 'one cell given two values is not imported');
+  is(pc.problems.length, 1, 'and is said, so the file can be put right');
+
+  const bad = file();
+  bad[1][col('pcs')] = 'lots';
+  is(plan(bad).problems[0]?.text.includes('takes a number'), true, 'a word in a number column is refused before it is sent');
+
+  const shut = file();
+  shut.slice(1).forEach((r) => { if (r[0].startsWith('SHUT')) r[col('ship')] = 'AIR'; });
+  const pl = plan(shut);
+  is([pl.changes.length, pl.locked.length], [0, 1], 'a locked style is left alone, and listed');
+
+  const named = file().map((r) => r.slice(0, -1));   // no ROW ID column
+  named[1][col('ship')] = 'AIR';
+  is(plan(named).changes[0]?.cell.style_id, 10, 'a file with no ROW ID finds its rows by description and colour');
+
+  const stray = file();
+  stray.push(['SOMETHING ELSE - X/S', 'GREEN', ...shown.map(() => ''), '999:X/S:1']);
+  is(plan(stray).unmatched.length, 1, 'a row that is not in the season is skipped, and counted');
+
+  if (at('total')) {
+    const worked = file();
+    worked[1][col('total')] = '1';
+    is(plan(worked).fixed, [at('total').label], 'a worked-out column changed in the file is named, not imported');
+  }
+
+  is(ims.planImport([['NOTHING', 'HERE']], cols, rows).error ? true : false, true,
+     'a file that is not the sheet is turned away');
+  is(/ROW_ID\]/.test(imsPage) && /rowIdOf\(r\)/.test(imsPage), true, 'the export writes the ROW ID last');
+  is(/<ImportReview/.test(imsPage) && /api\.setImSheetCells/.test(imsPage), true,
+     'Import shows the summary, and stores only from it');
+  is(/\{mayEdit && \(\s*<>\s*<input ref=\{pickFile\}/.test(imsPage), true, 'only the accounts that may type into the sheet may import');
+  const edPy = fs.readFileSync('backend/app/im_sheet_edit.py', 'utf8');
+  is(/def set_cells\(/.test(edPy) && (edPy.match(/_apply\(cur, style, key/g) || []).length, 2,
+     'a typed cell and an imported one are stored by the same code');
+}
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

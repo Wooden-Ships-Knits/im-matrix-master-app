@@ -725,3 +725,201 @@ export const windowOf = (count, rowH, scrollTop, viewH, over = 12) => {
   const last = Math.min(count, Math.ceil((top + viewH) / rowH) + over);
   return { first, last, above: first * rowH, below: (count - last) * rowH };
 };
+
+/* ---- importing a file back ------------------------------------------- */
+// Asked for on 22 Dec 2026: "let's add button to import. but when the team
+// import, we will show the summary a list of things that will be updated."
+//
+// The file is the sheet's own Export, edited in Excel and sent back. Each
+// row is found by its ROW ID (the last column the export writes), or, in a
+// file without one, by DESCRIPTION and WS TAG COLOR. Each heading is found
+// by its label. Then every cell that can be typed into is compared with
+// what the sheet holds now. Only a cell that says something different is
+// a change, and the page lists all of them before anything is stored.
+
+/** The heading of the column the export adds so a row can be found again. */
+export const ROW_ID = 'ROW ID';
+/** "2064:X/S:5531": the style, the size and the colour the row is. */
+export const rowIdOf = (r) => `${r.style.id}:${r.size?.size ?? ''}:${r.cw?.id ?? ''}`;
+
+const trimmed = (v) => (v === null || v === undefined ? '' : String(v).trim());
+const loose = (v) => trimmed(v).toUpperCase().replace(/\s+/g, ' ');
+
+/**
+ * A figure read the way the server reads one (im_sheet_edit._figure): a
+ * currency sign or a percent sign around it is let through. The sheet's
+ * own thousands grouping (67,268) is read too, because the export writes
+ * it; any other comma is NaN rather than a guess. Blank is null.
+ */
+export const figureOf = (value) => {
+  let t = trimmed(value);
+  if (t === '') return null;
+  t = t.replace(/^(\$|rp\.?|idr)\s*/i, '').replace(/\s*%$/, '').trim();
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t)) return NaN;
+  return Number(t);
+};
+const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+const YES = ['x', '1', 'true', 'yes', 'y'];
+
+/**
+ * Whether what the file says in this cell is what the sheet holds now.
+ *
+ * Generous, because Excel rewrites what it opens: "$63.00" comes back as
+ * 63, "97.93%" as 0.9793, "67,268" as 67268. The same as the printed text,
+ * the same figure as the stored value, or the same figure as the printed
+ * one (as a fraction, for a percentage) all count as unchanged.
+ */
+export const sameAsNow = (column, row, value) => {
+  const printed = trimmed(column.cell(row));
+  const said = trimmed(value);
+  if (said === printed) return true;
+  const e = column.edit;
+  if (e.kind === 'flag') return YES.includes(said.toLowerCase()) === (draftOf(column, row) === 'X');
+  if (e.kind === 'num' || e.kind === 'int') {
+    const n = figureOf(said);
+    const raw = draftOf(column, row);
+    const was = raw === '' ? null : Number(raw);
+    if (n === null || was === null) return n === was;
+    if (Number.isNaN(n)) return false;
+    if (near(n, was)) return true;
+    const shown = figureOf(printed);
+    if (shown === null || Number.isNaN(shown)) return false;
+    return near(n, shown) || (printed.endsWith('%') && near(n * 100, shown));
+  }
+  if (e.kind === 'choice') return loose(said) === loose(draftOf(column, row));
+  return said === trimmed(draftOf(column, row));
+};
+
+/** The same test for a column nothing is typed into: the printed text, or
+ *  the printed figure however Excel rewrote it. */
+export const sameAsShown = (column, row, value) => {
+  const printed = trimmed(column.cell(row));
+  const said = trimmed(value);
+  if (said === printed) return true;
+  const n = figureOf(said);
+  const shown = figureOf(printed);
+  if (n === null || shown === null || Number.isNaN(n) || Number.isNaN(shown)) return false;
+  return near(n, shown) || (printed.endsWith('%') && near(n * 100, shown));
+};
+
+/** Which cell a change lands in, so the same cell from two rows is one change. */
+const targetOf = (column, row) => ({
+  style: `s${row.style.id}|${column.key}`,
+  size: `z${row.style.id}|${row.size?.size}|${column.key}`,
+  colour: `c${row.cw?.id}|${column.key}`,
+}[column.edit.on]);
+
+/** What to send for a value read from the file, or an error sentence. */
+const valueFor = (column, said) => {
+  const e = column.edit;
+  if (e.kind === 'flag') return { value: YES.includes(said.toLowerCase()) };
+  if (e.kind === 'num' || e.kind === 'int') {
+    const n = figureOf(said);
+    if (n === null) return { value: '' };
+    if (Number.isNaN(n)) return { error: `${column.label} takes a number — "${said}" is not one` };
+    if (e.kind === 'int' && !Number.isInteger(n)) return { error: `${column.label} takes a whole number` };
+    return { value: String(n) };
+  }
+  if (e.kind === 'choice') {
+    const up = loose(said);
+    if (up && e.choices && !e.choices.includes(up)) {
+      return { error: `${column.label}: "${said}" is not one of ${e.choices.join(', ')}` };
+    }
+    return { value: up };
+  }
+  return { value: said };
+};
+
+/**
+ * Everything an import would do, worked out before any of it is done.
+ *
+ * `table` is the file as rows of text, headings first. `columns` is every
+ * column of the sheet, the frozen two included, and `rows` is every row of
+ * the season (not only those on screen). Answers
+ *
+ *   changes     one per cell that would change: the row, the column, what it
+ *               says now and what the file says, and the cell to send
+ *   locked      the same for styles that are locked, which are left alone
+ *   problems    a value the cell cannot take, or one cell given two values
+ *   unmatched   rows of the file that are not a row of this season
+ *   fixed       headings the file changes that are not typed here
+ *   read        how many rows of the file were read
+ */
+export const planImport = (table, columns, rows) => {
+  const out = { changes: [], locked: [], problems: [], unmatched: [], fixed: [], read: 0 };
+  const at = (table || []).slice(0, 10).findIndex((r) => (r || []).some((c) => loose(c) === 'DESCRIPTION'));
+  if (at < 0) {
+    out.error = 'This file has no DESCRIPTION heading. Import the file the IM Sheet exports.';
+    return out;
+  }
+  const heads = table[at].map(loose);
+  const byLabel = new Map();
+  columns.forEach((c) => { if (!byLabel.has(loose(c.label))) byLabel.set(loose(c.label), c); });
+  const idAt = heads.indexOf(ROW_ID);
+  const descAt = heads.indexOf('DESCRIPTION');
+  const colourAt = heads.indexOf('WS TAG COLOR');
+  const used = [];
+  heads.forEach((h, i) => {
+    const c = byLabel.get(h);
+    if (!c || c.key === 'description' || c.key === 'colour') return;
+    used.push({ i, column: c });
+  });
+
+  const byId = new Map(rows.map((r) => [rowIdOf(r), r]));
+  const byName = new Map();
+  rows.forEach((r) => {
+    const k = `${loose(FROZEN[0].cell(r))}|${loose(FROZEN[1].cell(r))}`;
+    byName.set(k, byName.has(k) ? null : r);   // null: two rows answer to it
+  });
+
+  const seen = new Map();          // target -> the change already made for it
+  const fixedSeen = new Set();
+  table.slice(at + 1).forEach((cells, n) => {
+    if (!(cells || []).some((c) => trimmed(c) !== '')) return;
+    out.read += 1;
+    const line = at + n + 2;        // the row number Excel shows
+    let row = idAt >= 0 ? byId.get(trimmed(cells[idAt])) : undefined;
+    if (!row && descAt >= 0) {
+      row = byName.get(`${loose(cells[descAt])}|${colourAt >= 0 ? loose(cells[colourAt]) : ''}`) || undefined;
+    }
+    if (!row) {
+      out.unmatched.push({ line, name: trimmed(cells[descAt]), colour: colourAt >= 0 ? trimmed(cells[colourAt]) : '' });
+      return;
+    }
+    used.forEach(({ i, column }) => {
+      const said = i < cells.length ? cells[i] : undefined;
+      if (said === undefined) return;               // a short row says nothing
+      if (column.edit ? sameAsNow(column, row, said) : sameAsShown(column, row, said)) return;
+      if (!column.edit || !canEditCell(column, row)) {
+        if (!fixedSeen.has(column.key)) { fixedSeen.add(column.key); out.fixed.push(column.label); }
+        return;
+      }
+      const v = valueFor(column, trimmed(said));
+      if (v.error) { out.problems.push({ line, name: row.style.style_name, text: v.error }); return; }
+      const target = targetOf(column, row);
+      const change = {
+        line, target, row, column,
+        now: trimmed(column.cell(row)), next: trimmed(said),
+        cell: cellTarget(column, row, v.value),
+      };
+      const before = seen.get(target);
+      if (before) {
+        if (trimmed(before.cell.value) !== trimmed(change.cell.value) && !before.clash) {
+          before.clash = true;
+          out.problems.push({
+            line, name: row.style.style_name,
+            text: `${column.label} is given two values for the same ${column.edit.on}: "${before.next}" on row ${before.line} and "${change.next}" on row ${line}`,
+          });
+        }
+        return;
+      }
+      seen.set(target, change);
+      (row.style.locked ? out.locked : out.changes).push(change);
+    });
+  });
+  // A cell given two values is neither: which one was meant is the
+  // person's to say, in the file.
+  out.changes = out.changes.filter((c) => !c.clash);
+  return out;
+};

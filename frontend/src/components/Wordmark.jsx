@@ -6,19 +6,19 @@ import { Link } from 'react-router-dom';
  * It was written out in seven files, so renaming it meant finding all seven —
  * which is how the title in index.html ends up disagreeing with the header.
  *
- * "PDM" carries the header and the full phrase sits beside it, because
- * "PDM (Product Data Management)" set at the logo's 2.1rem does not fit in a
- * band that also holds the navigation. The expansion is there for whoever has
- * not met the abbreviation yet, and steps aside on a narrow screen.
+ * Renamed on 22 Dec 2026 from "PDM" (Product Data Management) to "DEV
+ * DASHBOARD". The new name says what it is in full, so there is no longer an
+ * abbreviation to expand beside it: APP_NAME_FULL is empty, and the places
+ * that drew the expansion draw nothing while it is.
  */
-export const APP_NAME = 'PDM';
-export const APP_NAME_FULL = 'Product Data Management';
+export const APP_NAME = 'DEV DASHBOARD';
+export const APP_NAME_FULL = '';
 
 export default function Wordmark({ to = '/', centred = false }) {
   const inner = (
     <>
       <span className="logo-mark">{APP_NAME}</span>
-      <span className="logo-expand">{APP_NAME_FULL}</span>
+      {APP_NAME_FULL && <span className="logo-expand">{APP_NAME_FULL}</span>}
     </>
   );
   const className = `logo${centred ? ' logo-center' : ''}`;
