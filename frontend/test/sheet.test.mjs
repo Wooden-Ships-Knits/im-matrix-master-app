@@ -12601,5 +12601,66 @@ console.log('\n-- the IM Sheet\u2019s Import --');
      'a typed cell and an imported one are stored by the same code');
 }
 
+// -- the IM Sheet's Export as .xlsx --
+// 22 Dec 2026: "make the export can be selected to be in .xlsx format".
+console.log('\n-- Export as .xlsx --');
+{
+  const xl = await import('../src/xlsx.js');
+  const zlib = await import('node:zlib');
+  is(xl.cellOf('63'), { n: 63, fmt: null }, 'a plain figure is a number');
+  is(xl.cellOf('$63.00'), { n: 63, fmt: '$#,##0.00' }, 'money is a number shown as money');
+  is(xl.cellOf('−$4.2500'), { n: -4.25, fmt: '$#,##0.0000' }, 'with the sheet\u2019s own minus, and its places');
+  is(xl.cellOf('97.93%'), { n: 0.9793, fmt: '0.00%' }, 'a percentage is the fraction Excel keeps');
+  is(xl.cellOf('67,268'), { n: 67268, fmt: '#,##0' }, 'grouped thousands are a number');
+  is(xl.cellOf('000'), { s: '000' }, 'a code keeps its zeros');
+  is(xl.cellOf('X/S'), { s: 'X/S' }, 'a size is not a date');
+  is(xl.cellOf('2064:X/S:5531'), { s: '2064:X/S:5531' }, 'nor is a ROW ID anything but text');
+  is(xl.cellOf('1234567890123456'), { s: '1234567890123456' }, 'too long to hold exactly stays text');
+  is(xl.cellOf(''), null, 'an empty cell is left out');
+  is([xl.colName(0), xl.colName(25), xl.colName(26), xl.colName(701)], ['A', 'Z', 'AA', 'ZZ'], 'columns are lettered as Excel letters them');
+
+  // Unzip what it writes, with nothing but the zip's own directory.
+  const bytes = await xl.zip(xl.xlsxFiles(['DESCRIPTION', 'RETAIL', 'NOTE & <x>', 'ROW ID'],
+    [['TEST - X/S', '$140.00', 'a & b', '2064:X/S:']], { sheet: 'S28', freeze: 2, widths: [40, 16, 20, 18] }));
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = {};
+  let at = 0;
+  while (view.getUint32(at, true) === 0x04034b50) {
+    const method = view.getUint16(at + 8, true);
+    const size = view.getUint32(at + 18, true);
+    const nameLen = view.getUint16(at + 26, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 30, at + 30 + nameLen));
+    const data = bytes.subarray(at + 30 + nameLen, at + 30 + nameLen + size);
+    const raw = method === 8 ? zlib.inflateRawSync(data) : Buffer.from(data);
+    is(xl.crc32(raw), view.getUint32(at + 14, true), `${name}: its checksum is right`);
+    out[name] = raw.toString('utf8');
+    at += 30 + nameLen + size;
+  }
+  is(Object.keys(out).sort(), ['[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels',
+    'xl/styles.xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml'], 'the workbook has the files Excel opens');
+  const sheet = out['xl/worksheets/sheet1.xml'];
+  is(/<c r="B2" s="2"><v>140<\/v><\/c>/.test(sheet), true, 'the price is a number in a money format');
+  is(/NOTE &amp; &lt;x&gt;/.test(sheet) && /a &amp; b/.test(sheet), true, 'text is escaped');
+  is(/xSplit="2" ySplit="1" topLeftCell="C2"/.test(sheet), true, 'the heading and the two frozen columns stay put');
+  is(/<autoFilter ref="A1:D2"\/>/.test(sheet), true, 'and the headings have filters');
+  is(/<sheet name="S28"/.test(out['xl/workbook.xml']), true, 'the sheet is named for the season');
+
+  // Fitted to what is in each column, the heading wrapping instead.
+  const fit = xl.fitColumns(['DESCRIPTION', 'OPERATION MINUTES (COSTED)', 'EMPTY ONE'],
+    [['ALEX STRIPED CREW COTTON - X/S', '88', ''], ['SHORT - S/M', '120.5', '']]);
+  is(fit.widths, [32, 11, 7], 'each column is as wide as its longest value or heading word');
+  is(fit.lines, 3, 'and a long heading wraps onto lines of its own');
+  is(xl.fitColumns(['A'], [['x'.repeat(300)]]).widths, [50], 'a long note is capped, not a mile wide');
+  const fitted = xl.xlsxFiles(['DESCRIPTION', 'OPERATION MINUTES (COSTED)'], [['ALEX - X/S', '88']]);
+  is(/<row r="1" ht="\d+" customHeight="1">/.test(fitted['xl/worksheets/sheet1.xml'])
+     && /wrapText="1"/.test(fitted['xl/styles.xml']), true, 'the heading row is tall enough, and wraps');
+  is(/\bwidths: \[/.test(imsPage.slice(imsPage.indexOf('const exportAs'), imsPage.indexOf('const exportAs') + 1600)), false,
+     'the IM Sheet lets the workbook fit itself');
+
+  is(/exportAs\('xlsx'\)/.test(imsPage) && /exportAs\('csv'\)/.test(imsPage), true, 'Export offers Excel and CSV');
+  is(/rowIdOf\(r\)/.test(imsPage) && /const heads = \[\.\.\.cols\.map\(\(c\) => c\.label\), ROW_ID\]/.test(imsPage), true,
+     'both carry the ROW ID, so either can be imported');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

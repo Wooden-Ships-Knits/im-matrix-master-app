@@ -43,7 +43,9 @@ export const csvOf = (headers, rows) => [headers, ...rows]
  * trip for a file that is already here.
  */
 export const download = (name, text) => {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  // A Blob is handed over as it is: the IM Sheet's .xlsx (xlsx.js) is one.
+  const blob = text instanceof Blob ? text : new Blob([text], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

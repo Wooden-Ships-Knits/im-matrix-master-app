@@ -2,7 +2,7 @@ import {
   memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, Lock, Pencil, Upload, X } from 'lucide-react';
+import { ChevronDown, Download, Lock, Pencil, Upload, X } from 'lucide-react';
 import { api } from '../api.js';
 import { canEditSheet, canWrite, readSession } from '../session.js';
 import { useView } from '../view.js';
@@ -15,6 +15,7 @@ import AddStyleButton from '../sections/AddStyleButton.jsx';
 import ColumnPicker from '../components/ColumnPicker.jsx';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import { csvOf, download } from '../csv.js';
+import { xlsxOf } from '../xlsx.js';
 import {
   FROZEN, IM_GROUPS, ROW_ID, bareColumns, buildColumns, canEditCell, cellTarget, draftOf,
   expandRows, filterRows, markRows, mergeStyle, nextEditable, optionsFor, planImport, reachOf,
@@ -326,6 +327,22 @@ function Sheet({ season, focusId }) {
   const pickFile = useRef(null);
   const [review, setReview] = useState(null);       // { name, plan }
   const [importing, setImporting] = useState(false);
+  // Export's menu: Excel or CSV (22 Dec 2026, "make the export can be
+  // selected to be in .xlsx format"). Shut by a click anywhere else or Esc.
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const exportMenu = useRef(null);
+  useEffect(() => {
+    if (!exportOpen) return undefined;
+    const away = (e) => { if (!exportMenu.current?.contains(e.target)) setExportOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setExportOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [exportOpen]);
   // Heading colours: column key -> colour, green left out. Anybody signed
   // in but a guest may click one round (the server checks the same).
   const mayTint = useMemo(() => canWrite(readSession()), []);
@@ -625,7 +642,8 @@ function Sheet({ season, focusId }) {
   const heldNames = held.map((k) => every.find((c) => c.key === k)?.label || k);
   const sortName = sort && (every.find((c) => c.key === sort.key)?.label || sort.key);
 
-  const exportCsv = () => {
+  const exportAs = async (kind) => {
+    setExportOpen(false);
     const cols = [...FROZEN, ...drawn];
     const when = new Date().toISOString().slice(0, 10);
     // What is on screen: these columns, the rows the search and the
@@ -633,9 +651,22 @@ function Sheet({ season, focusId }) {
     // show — the same promise Browse's sheet makes (csv.js).
     // ROW ID last: which style, size and colour the row is, so Import can
     // find the row again whatever was done to the name or the order.
-    download(`im-sheet-${season.toLowerCase()}-${when}.csv`,
-      csvOf([...cols.map((c) => c.label), ROW_ID],
-        rows.map((r) => [...cols.map((c) => c.cell(r)), rowIdOf(r)])));
+    const heads = [...cols.map((c) => c.label), ROW_ID];
+    const body = rows.map((r) => [...cols.map((c) => c.cell(r)), rowIdOf(r)]);
+    const name = `im-sheet-${season.toLowerCase()}-${when}`;
+    if (kind === 'csv') { download(`${name}.csv`, csvOf(heads, body)); return; }
+    // The workbook: figures as numbers, the heading and the two frozen
+    // columns held still (xlsx.js). A season is a few seconds to build.
+    setExporting(true);
+    try {
+      // No widths: each column is fitted to what is in it (xlsx.js).
+      const blob = await xlsxOf(heads, body, { sheet: season, freeze: FROZEN.length });
+      download(`${name}.xlsx`, blob);
+    } catch (e) {
+      showToast(e.message || 'The workbook could not be made', 'error');
+    } finally {
+      setExporting(false);
+    }
   };
 
   // Import (22 Dec 2026): the export, edited and sent back. Read first,
@@ -732,11 +763,25 @@ function Sheet({ season, focusId }) {
           {rows.length !== all.length && ` of ${all.length.toLocaleString('en-US')}`}
         </p>
 
-        <button type="button" className="btn-chip export" onClick={exportCsv}
-          disabled={rows.length === 0}
-          title="The sheet as it stands — these columns, these rows">
-          <Download size={14} /> Export
-        </button>
+        <div className="ims-export" ref={exportMenu}>
+          <button type="button" className="btn-chip export"
+            onClick={() => setExportOpen((o) => !o)}
+            disabled={rows.length === 0 || exporting}
+            aria-haspopup="menu" aria-expanded={exportOpen}
+            title="The sheet as it stands — these columns, these rows — as Excel or CSV">
+            <Download size={14} /> {exporting ? 'Exporting…' : 'Export'} <ChevronDown size={13} aria-hidden="true" />
+          </button>
+          {exportOpen && (
+            <div className="ims-export-menu" role="menu">
+              <button type="button" role="menuitem" onClick={() => exportAs('xlsx')}>
+                Excel <span>.xlsx</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => exportAs('csv')}>
+                CSV <span>.csv</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         {mayEdit && (
           <>
