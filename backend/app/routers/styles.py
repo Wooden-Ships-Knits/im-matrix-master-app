@@ -6,7 +6,7 @@ from datetime import date
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
-from .. import auth, repo
+from .. import auth, repo, similar
 
 router = APIRouter(prefix="/api/styles", tags=["styles"])
 
@@ -162,6 +162,25 @@ def get_style(style_id: int):
 def related(style_id: int):
     """The same garment in other seasons."""
     return repo.related_styles(style_id)
+
+
+@router.get("/{style_id}/similar-packing")
+def similar_packing(style_id: int):
+    """Styles built like this one, with their pieces per box (similar.py)."""
+    out = similar.packing_matches(style_id)
+    if out is None:
+        raise HTTPException(status_code=404, detail="Style not found")
+    return out
+
+
+@router.get("/{style_id}/similar")
+def similar_styles(style_id: int):
+    """Every earlier style this one is like, on base body, construction,
+    icons, zippers and buttons, best first (app/similar.py)."""
+    out = similar.similar_styles(style_id)
+    if out is None:
+        raise HTTPException(status_code=404, detail="Style not found")
+    return out
 
 
 @router.get("/{style_id}/colorway-history")

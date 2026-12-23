@@ -7342,6 +7342,121 @@ select.ims-cell { padding: 0 5px; }
 .ims-export-menu button span { color: var(--muted); font-weight: 500; font-size: 0.85rem; }
 .ims-export-menu button:hover, .ims-export-menu button:focus-visible { background: #f2efe8; }
 
+/* ---- Similar styles from earlier seasons (sections/SimilarStyles.jsx) ----
+   Under the Index Matrix in the style editor: every earlier style this one
+   is like, with what it shares and what it sold at. */
+.sim-panel { margin-top: 30px; }
+.sim-about { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; }
+.sim-about b { color: var(--text); font-weight: 600; }
+.sim-note {
+  margin: 6px 0; padding: 8px 12px; border-radius: var(--radius-sm);
+  background: #FFF6D9; color: #6B5414; font-size: 0.88rem;
+}
+.sim-filter {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  margin: 12px 0 10px; font-size: 0.88rem;
+}
+.sim-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sim-row {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto;
+  align-items: center; gap: 14px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--card);
+}
+.sim-row.is-current { border-color: var(--success); background: #F3F7F2; }
+.sim-photo {
+  width: 64px; height: 64px; border-radius: 8px; overflow: hidden;
+  background: var(--inset); display: flex; align-items: center; justify-content: center;
+  font-size: 0.68rem; color: var(--muted); text-align: center;
+}
+.sim-photo img { width: 100%; height: 100%; object-fit: cover; }
+.sim-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.sim-name a { font-weight: 700; color: var(--text); text-decoration: none; }
+.sim-name a:hover { text-decoration: underline; }
+.sim-season { color: var(--muted); font-size: 0.85rem; }
+.sim-tag {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;
+  padding: 2px 8px; border-radius: 999px; background: var(--band); color: var(--primary);
+}
+.sim-tag.is-current { background: var(--success); color: #fff; }
+.sim-spec { color: var(--muted); font-size: 0.86rem; margin-top: 2px; }
+.sim-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.sim-chip {
+  font-size: 0.76rem; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+  background: #E3EEE7; color: var(--green-deep); border: 1px solid transparent;
+}
+.sim-chip.is-base_body { background: var(--green-deep); color: #fff; }
+.sim-chip.is-differs { background: #FBEDEB; color: var(--danger); }
+.sim-chip.is-toggle {
+  background: #fff; color: var(--text); border-color: var(--border);
+  font-size: 0.84rem; padding: 5px 12px; cursor: pointer;
+}
+.sim-chip.is-toggle:hover { border-color: var(--border-strong); }
+.sim-chip.is-toggle.on { background: var(--green-deep); color: #fff; border-color: var(--green-deep); }
+.sim-prices { display: grid; gap: 2px; text-align: right; font-size: 0.86rem; white-space: nowrap; }
+.sim-price { font-variant-numeric: tabular-nums; font-weight: 600; }
+.sim-price span { color: var(--muted); font-weight: 500; margin-right: 4px; }
+.sim-price.is-empty { color: var(--muted); font-weight: 400; }
+.sim-use { min-height: 34px; padding: 5px 14px; }
+.sim-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.sim-undo { min-height: 30px; padding: 3px 12px; font-size: 0.85rem; color: var(--muted); }
+.sim-undo:hover { color: var(--text); }
+.sim-more { margin-top: 10px; }
+.pack-boxes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 260px; }
+.pack-box {
+  display: grid; min-width: 46px; text-align: center; padding: 3px 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card);
+  font-variant-numeric: tabular-nums;
+}
+.pack-box.is-other { opacity: 0.45; }
+.pack-size { font-size: 0.7rem; color: var(--muted); }
+.pack-n { font-weight: 700; }
+.pack-lacks { flex-basis: 100%; text-align: right; font-size: 0.78rem; color: var(--danger); }
+@media (max-width: 760px) {
+  .sim-row { grid-template-columns: 52px minmax(0, 1fr); }
+  .sim-photo { width: 52px; height: 52px; }
+  .sim-prices { grid-column: 2; text-align: left; display: flex; gap: 12px; }
+  .sim-use { grid-column: 2; justify-self: start; }
+}
+
+/* ---- Base Bodies (pages/BaseBodies.jsx) ----
+   Every style grouped by the body it is cut on, across the seasons. */
+.bb-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  margin-bottom: 16px; position: sticky; top: 8px; z-index: 5;
+}
+.bb-search { flex: 1 1 300px; }
+.bb-search .input { width: 100%; }
+.bb-bar select.input.bb-select { width: auto; flex: 0 0 auto; }
+.bb-total { margin-left: auto; font-size: 0.9rem; }
+.bb-group { margin-bottom: 14px; }
+.bb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.bb-title { font-family: var(--display); font-size: 1.3rem; font-weight: 600; margin: 0; }
+.bb-count { font-weight: 700; color: var(--green-deep); }
+.bb-seasons { color: var(--muted); font-size: 0.88rem; }
+.bb-range { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.bb-also { margin: 4px 0 0; color: var(--muted); font-size: 0.84rem; }
+.bb-styles {
+  list-style: none; margin: 14px 0 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;
+}
+.bb-link {
+  display: grid; gap: 3px; color: var(--text); text-decoration: none;
+  padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--card); height: 100%;
+}
+.bb-link:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
+.bb-photo {
+  aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--inset);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 0.76rem; margin-bottom: 4px;
+}
+.bb-photo img { width: 100%; height: 100%; object-fit: cover; }
+.bb-name { font-weight: 700; font-size: 0.86rem; line-height: 1.25; }
+.bb-meta { color: var(--muted); font-size: 0.78rem; line-height: 1.3; }
+.bb-price { font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bb-more { margin-top: 12px; }
+
 /* ================= Tablet View =================
    Asked for on 10 Dec 2026: "currently is good for windows… not optimized
    for tablet user", so the data entry account can work on a tablet — a
@@ -8293,3 +8408,6 @@ select.ims-cell { padding: 0 5px; }
 }
 
 :root[data-view="tablet"] .ims-export-menu button { min-height: 44px; }
+:root[data-view="tablet"] .sim-chip.is-toggle,
+:root[data-view="tablet"] .sim-use,
+:root[data-view="tablet"] .sim-undo { min-height: 44px; }

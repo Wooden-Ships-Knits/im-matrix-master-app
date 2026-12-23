@@ -1270,6 +1270,8 @@ const PAGE_ROUTE = {
   'ImSheet.jsx': '/im-sheet',
   // Parameter (14 Dec): the constants a season is costed with.
   'Parameter.jsx': '/parameters',
+  // Base Bodies (23 Dec): every style grouped by the body it is cut on.
+  'BaseBodies.jsx': '/base-bodies',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1298,6 +1300,7 @@ const BARE_BAND = {
   // And again: its band names the sheet, and the wordmark goes back.
   'ImSheet.jsx': [],
   'Parameter.jsx': [],
+  'BaseBodies.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -2787,7 +2790,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 16, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 17, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3683,7 +3686,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
               'Sales Historical', 'Playground',
-              'Color Board', 'Release Plan', 'Checklist',
+              'Color Board', 'Base Bodies', 'Diagram', 'Time Test', 'Release Plan', 'Checklist',
               'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet', 'Parameter'],
    'an empty box shows every board, in its own order');
 is(hits('salesforce'), ['Salesforce Sync'], 'and its name finds it alone');
@@ -8885,10 +8888,11 @@ is(/'Spec & Pola': DraftingCompass,/.test(rwHome), true,
    'Spec & Pola keeps its compass');
 is(/'Release Plan': CalendarDays,/.test(rwHome), true,
    'and Release Plan its calendar');
-// Three: Spec & Pola in the design row, the planning row and Misc. One
-// map, reached from each, so moving a card between rows cannot cost it
-// its picture.
-is((rwHome.match(/<IndexIcon label=\{label\} \/>/g) || []).length, 3,
+// Four: the design row (twice since 23 Dec 2026, once for its own boards
+// and once for Time Test, which leaves PDM), the planning row and Misc.
+// One map, reached from each, so moving a card between rows cannot cost
+// it its picture.
+is((rwHome.match(/<IndexIcon label=\{label\} \/>/g) || []).length, 4,
    'drawn by the one icon map from every row that uses it');
 
 
@@ -10516,7 +10520,7 @@ is(vsCorner.indexOf('<ViewSwitch compact />') > 0, true, 'and inside the one ele
 // Every screen, by way of the corner.
 const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.jsx'));
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
-is(vsInner.length, 15, 'fifteen screens behind the door');
+is(vsInner.length, 16, 'sixteen screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -12502,6 +12506,10 @@ console.log('\n-- DEV DASHBOARD --');
   is(/<title>DEV DASHBOARD — PT In Fashion<\/title>/.test(rbHtml), true, 'the tab says so');
   is(/<link rel="icon" href="\/favicon\.ico"/.test(rbHtml)
      && fs.existsSync('frontend/public/favicon.ico'), true, 'with PT In Fashion’s icon');
+  is(/<link rel="icon" href="\/icon\.svg" type="image\/svg\+xml" \/>/.test(rbHtml)
+     && fs.existsSync('frontend/public/icon.svg')
+     && rbHtml.indexOf('/icon.svg') < rbHtml.indexOf('/favicon.ico'), true,
+     'the SVG mark the HR app shows comes first, as the one a browser picks');
   is(/<link rel="apple-touch-icon" href="\/apple-touch-icon\.png" \/>/.test(rbHtml)
      && fs.existsSync('frontend/public/apple-touch-icon.png'), true, 'and its home-screen icon');
   is(/title="Dev Dashboard"/.test(fs.readFileSync('backend/app/main.py', 'utf8')), true, 'the API is renamed too');
@@ -12660,6 +12668,142 @@ console.log('\n-- Export as .xlsx --');
   is(/exportAs\('xlsx'\)/.test(imsPage) && /exportAs\('csv'\)/.test(imsPage), true, 'Export offers Excel and CSV');
   is(/rowIdOf\(r\)/.test(imsPage) && /const heads = \[\.\.\.cols\.map\(\(c\) => c\.label\), ROW_ID\]/.test(imsPage), true,
      'both carry the ROW ID, so either can be imported');
+}
+
+// ---- Similar styles and base bodies (23 Dec 2026) ----
+// "Show every match, not only one", on base body, construction, icons,
+// zippers and buttons; and a view of every style grouped by base body.
+console.log('\n-- Similar styles and base bodies --');
+{
+  const bbSrc = fs.readFileSync('frontend/src/basebodies.js', 'utf8');
+  const { filterBodies, sortBodies, priceRange } = await import(
+    'data:text/javascript,' + encodeURIComponent(bbSrc));
+  const st = (id, season, whls) => ({ id, season, whls_line_price_usd: whls });
+  const groups = [
+    { key: 'ava chunky crew raglan', body: 'Ava Raglan Chunky Crew', spellings: ['Ava Raglan Chunky Crew'],
+      count: 2, styles: [st(1, 'S27', 65), st(2, 'F26', 70)] },
+    { key: 'stc', body: 'STC', spellings: ['STC', 'STC Cotton'], count: 3,
+      styles: [st(3, 'S27', 62), st(4, 'S26', null), st(5, 'S26', 68)] },
+    { key: 'dalton raglan top', body: 'Dalton Raglan Top', spellings: ['Dalton Raglan Top'],
+      count: 1, styles: [st(6, 'F26', 71)] },
+  ];
+  is(filterBodies(groups, { q: 'raglan' }).map((g) => g.body),
+     ['Ava Raglan Chunky Crew', 'Dalton Raglan Top'], 'a word finds every body that has it — all the raglans');
+  is(filterBodies(groups, { q: 'ava raglan' }).map((g) => g.body),
+     ['Ava Raglan Chunky Crew'], 'and two words narrow');
+  is(filterBodies(groups, { q: 'cotton' }).map((g) => g.body), ['STC'],
+     'a spelling it is written under finds it too');
+  const s26 = filterBodies(groups, { season: 'S26' });
+  is(s26.map((g) => [g.body, g.count]), [['STC', 2]],
+     'a season keeps its own styles, and drops a body with none');
+  is(groups[1].count, 3, 'without changing what it was handed');
+  is(sortBodies(groups).map((g) => g.body), ['STC', 'Ava Raglan Chunky Crew', 'Dalton Raglan Top'],
+     'most styles first');
+  is(sortBodies(groups, 'name').map((g) => g.body), ['Ava Raglan Chunky Crew', 'Dalton Raglan Top', 'STC'],
+     'or A to Z');
+  is(priceRange(groups[1].styles), [62, 68], 'the price range skips a style with no price');
+  is(priceRange([st(9, 'S27', null)]), null, 'and is nothing when none has one');
+
+  const simSrc = fs.readFileSync('frontend/src/sections/SimilarStyles.jsx', 'utf8');
+  is(/api\.similarStyles\(styleId\)/.test(simSrc), true, 'the panel asks the server for the matches');
+  is(/\[styleId, stamp\]/.test(simSrc), true, 'and asks again when what is saved changes');
+  is(/\{onUse && \(/.test(simSrc), true, 'Use is only drawn when it is handed one');
+  const edSrc = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+  const afterBody = edSrc.slice(edSrc.indexOf('<Body {...sectionProps} />'));
+  is(afterBody.indexOf('</fieldset>') < afterBody.indexOf('<SimilarStyles'), true,
+     'the matches sit outside the fieldset, so a read-only account can still look');
+  is(/onUse=\{mayEditThis\s*\? \(label\) => update\(\{ similar_style_past: label \}\) : null\}/.test(edSrc), true,
+     'and Use fills Similar style from past season only for an account that may edit');
+  is(/section === 'measurements' && id && \(/.test(edSrc), true,
+     'under the Index Matrix, on a style that has been saved');
+
+  const routeSrc = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+  is(/@router\.get\("\/\{style_id\}\/similar"\)/.test(routeSrc), true, 'the matches have a route');
+  const mainSrc = fs.readFileSync('backend/app/main.py', 'utf8');
+  is(/app\.include_router\(base_bodies\.router\)/.test(mainSrc), true, 'and so do the base bodies');
+  const bbRoute = fs.readFileSync('backend/app/routers/base_bodies.py', 'utf8');
+  is(/@router\.(post|put|delete)/.test(bbRoute), false, 'which are read only');
+  const simPy = fs.readFileSync('backend/app/similar.py', 'utf8');
+  is(/other\["season_number"\] >= mine/.test(simPy), true, 'matches come from earlier seasons only');
+  is(/^\s*(INSERT|UPDATE|DELETE)\b/m.test(simPy), false, 'and nothing is written to find them');
+  const appSrc = fs.readFileSync('frontend/src/App.jsx', 'utf8');
+  is(/<Route path="\/base-bodies" element=\{<BaseBodies \/>\} \/>/.test(appSrc), true,
+     'the Base Bodies page has a route');
+  is(hits('raglan'), ['Base Bodies'], 'and the front door finds it by "raglan"');
+  // 23 Dec 2026: a card for the time testing app, on the Design row.
+  is(/export const TIME_TEST = 'https:\/\/timetest\.pt-infashion\.com\/dash\/pick-time'/
+     .test(boardsSrc), true, 'the time test app has one address, written once');
+  is(/\{ label: 'Time Test', href: TIME_TEST,/.test(boardsSrc), true,
+     'and it is a Design board that leaves PDM');
+  is(hits('time test'), ['Time Test'], 'and "time test" finds it');
+  // 23 Dec 2026: the design sheets back on the front door, as Diagram.
+  is(/\{ page: '\/design', label: 'Diagram',/.test(boardsSrc), true,
+     'the design sheets are a Design board called Diagram');
+  is(hits('diagram'), ['Diagram'], 'and "diagram" finds it');
+  is(hits('c1'), ['Diagram'], 'and so does the slot you drag');
+  is(/Diagram: Shapes/.test(fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8')), true,
+     'with its own icon');
+  is(/'Time Test': Timer/.test(fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8')), true,
+     'with a timer for its icon');
+}
+
+// ---- Pieces per box from similar styles (23 Dec 2026) ----
+// Under the Packaging section: styles built like this one (base body,
+// construction, bottom rib) with their pieces per box, and Use copies them.
+console.log('\n-- Pieces per box from similar styles --');
+{
+  const pkSrc = fs.readFileSync('frontend/src/packing.js', 'utf8');
+  const { applyPacking, missingSizes, packingInUse, boxFor } = await import(
+    'data:text/javascript,' + encodeURIComponent(pkSrc));
+  const mine = [{ size: 'X/S', pcs_per_box: null, finished_wt_kg: 0.3 },
+                { size: 'S/M', pcs_per_box: 20 }, { size: 'X/L', pcs_per_box: '' }];
+  const theirs = [{ size: 'X/S', pcs_per_box: 24 }, { size: 'S/M', pcs_per_box: 22 },
+                  { size: 'M/L', pcs_per_box: 20 }];
+  is(applyPacking(mine, theirs),
+     [{ size: 'X/S', pcs_per_box: 24, finished_wt_kg: 0.3 }, { size: 'S/M', pcs_per_box: 22 },
+      { size: 'X/L', pcs_per_box: '' }],
+     'Use fills the sizes the two share, keeps the rest of each size, and leaves a size it has no figure for');
+  is(applyPacking(mine, theirs).length, 3, 'and never adds a size this style does not come in');
+  is(missingSizes(mine, theirs), ['X/L'], 'the sizes it has no figure for are named');
+  is(boxFor(theirs, 'x/s'), 24, 'sizes are compared without case');
+  is(packingInUse(mine, theirs), false, 'not in use before Use');
+  is(packingInUse(applyPacking(mine, theirs), theirs), true, 'and in use after it');
+  is(packingInUse([], theirs), false, 'a style with no sizes uses nothing');
+  const { packingSnapshot, restorePacking } = await import(
+    'data:text/javascript,' + encodeURIComponent(pkSrc));
+  const before = packingSnapshot(mine);
+  const used = applyPacking(mine, theirs);
+  is(restorePacking(used, before), mine.map((x) => ({ ...x, pcs_per_box: x.pcs_per_box ?? null })),
+     'Undo puts back what the boxes held, an empty box included');
+  is(restorePacking([...used, { size: 'XXL', pcs_per_box: 9 }], before).at(-1),
+     { size: 'XXL', pcs_per_box: 9 }, 'and leaves a size added since alone');
+
+  const spSrc = fs.readFileSync('frontend/src/sections/SimilarPacking.jsx', 'utf8');
+  const seSrc = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+  is(/api\.similarPacking\(styleId\)/.test(spSrc), true, 'the panel asks the server for the matches');
+  is(/similarPacking: \(id\) => request\(`\/api\/styles\/\$\{id\}\/similar-packing`\)/
+     .test(fs.readFileSync('frontend/src/api.js', 'utf8')), true, 'through one route');
+  is(/\{section === 'packaging' && id && \(\n\s*<SimilarPacking/.test(seSrc), true,
+     'shown under the Packaging section');
+  const afterFieldset = seSrc.slice(seSrc.indexOf('<Body {...sectionProps} />'));
+  is(afterFieldset.indexOf('</fieldset>') < afterFieldset.indexOf('<SimilarPacking'), true,
+     'outside the fieldset, so a read-only account can still look');
+  is(/onUse=\{mayEditThis\n\s*\? \(pcs\) => update\(\{ sizes: applyPacking\(form\.sizes, pcs\) \}\) : null\}/
+     .test(seSrc), true, 'and Use only for an account that may edit, putting the figures in the form');
+  is(/onUndo=\{mayEditThis\n\s*\? \(before\) => update\(\{ sizes: restorePacking\(form\.sizes, before\) \}\) : null\}/
+     .test(seSrc), true, 'Undo, for the same accounts, puts the snapshot back');
+  is(/last\?\.id === m\.id && inUse/.test(spSrc), true,
+     'Undo shows beside the match just used, while the boxes still hold it');
+  const ssSrc = fs.readFileSync('frontend/src/sections/SimilarStyles.jsx', 'utf8');
+  is(/setLast\(\{ id: m\.id, before: current \?\? '' \}\)/.test(ssSrc)
+     && /onClick=\{\(\) => \{ onUse\(last\.before\); setLast\(null\); \}\}/.test(ssSrc), true,
+     'and under the Index Matrix, Undo puts back what the similar-style box said');
+  const spRoute = fs.readFileSync('backend/app/routers/styles.py', 'utf8');
+  is(/@router\.get\("\/\{style_id\}\/similar-packing"\)/.test(spRoute), true, 'the route is a read');
+  const simPy = fs.readFileSync('backend/app/similar.py', 'utf8');
+  is(/PACK_WEIGHT = \{"base_body": 4, "construction": 2, "ribbing": 1\}/.test(simPy), true,
+     'matched on base body, construction and bottom rib');
+  is(/if not boxes:\n\s*continue/.test(simPy), true, 'only styles with their boxes filled in');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

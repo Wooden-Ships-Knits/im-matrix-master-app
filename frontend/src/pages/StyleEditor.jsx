@@ -30,10 +30,13 @@ import PackagingSection from '../sections/PackagingSection.jsx';
 import SalesforceSyncSection from '../sections/SalesforceSyncSection.jsx';
 import ShippingSection from '../sections/ShippingSection.jsx';
 import MeasurementsSection from '../sections/MeasurementsSection.jsx';
+import SimilarStyles from '../sections/SimilarStyles.jsx';
+import SimilarPacking from '../sections/SimilarPacking.jsx';
 import OperationsSection from '../sections/OperationsSection.jsx';
 import PastSeasons from '../sections/PastSeasons.jsx';
 import { BOX } from '../fixed.js';
 import { isTbd } from '../tbd.js';
+import { applyPacking, restorePacking } from '../packing.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
 import StyleJump from '../sections/StyleJump.jsx';
 import Wordmark from '../components/Wordmark.jsx';
@@ -2292,6 +2295,34 @@ export default function StyleEditor() {
                   <Body {...sectionProps} />
                 </div>
               </fieldset>
+              {/* Every earlier style this one is like (SimilarStyles.jsx).
+                  Outside the fieldset, so an account that may only read
+                  can still look through the matches and open them; Use,
+                  which writes the box, is only handed to one that may
+                  edit. Matched on what is saved, so it waits for an id. */}
+              {section === 'measurements' && id && (
+                <SimilarStyles styleId={id}
+                  stamp={[saved.name, saved.based_body, saved.matrix_construction].join('|')}
+                  changed={['name', 'based_body', 'matrix_construction']
+                    .some((k) => String(form[k] ?? '') !== String(saved[k] ?? ''))}
+                  current={form.similar_style_past}
+                  onUse={mayEditThis
+                    ? (label) => update({ similar_style_past: label }) : null} />
+              )}
+              {/* The same, for the box: styles built like this one with
+                  their pieces per box (SimilarPacking.jsx). Use copies them
+                  into this style's sizes; nothing is saved until Save. */}
+              {section === 'packaging' && id && (
+                <SimilarPacking styleId={id}
+                  stamp={[saved.based_body, saved.matrix_construction, saved.bottom_rib].join('|')}
+                  changed={['based_body', 'matrix_construction', 'bottom_rib']
+                    .some((k) => String(form[k] ?? '') !== String(saved[k] ?? ''))}
+                  sizes={form.sizes}
+                  onUse={mayEditThis
+                    ? (pcs) => update({ sizes: applyPacking(form.sizes, pcs) }) : null}
+                  onUndo={mayEditThis
+                    ? (before) => update({ sizes: restorePacking(form.sizes, before) }) : null} />
+              )}
             </section>
           </div>
         )}

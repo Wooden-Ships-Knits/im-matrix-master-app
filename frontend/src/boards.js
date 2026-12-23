@@ -77,6 +77,13 @@ export const INDEXES = [
 export const COLOR_BOARD = 'https://color-board.pt-infashion.com';
 
 /**
+ * The time testing app, also on its own subdomain: how long a garment takes
+ * to make, picked per operation. A card on the Design row since 23 Dec 2026
+ * ("add a widget portal name Time Test in Design Section").
+ */
+export const TIME_TEST = 'https://timetest.pt-infashion.com/dash/pick-time';
+
+/**
  * How the garment is drawn before it is made: the yarn it is knitted
  * from, and the spec and pola it is cut to.
  *
@@ -99,6 +106,21 @@ export const DESIGN = [
   // is still there at /spec; take the comment off to bring the button back.
   // { page: '/spec', label: 'Spec & Pola',
   //   find: 'spec specs pola pattern patterns measurement measurements ukuran grading size sizes gauge jarum baris panel pieces' },
+  // Every style grouped by the body it is cut on, across the seasons —
+  // "for example all the raglans together". From the 20 Dec 2026 meeting,
+  // built on 23 Dec. Here because a base body is what the garment IS.
+  { page: '/base-bodies', label: 'Base Bodies',
+    find: 'base body bodies based block blocks raglan silhouette shape similar group grouped same' },
+  // The design sheets (/design): which yarn sits in each knit slot, per
+  // colourway, with the C1, C2 ... markers dragged onto the garment's
+  // photo. Hidden from the front door since 26 Nov 2026; back on 23 Dec
+  // as Diagram ("unhide design page where we drag C1 and C2 ... call it
+  // Diagram"). The page itself was never gone.
+  { page: '/design', label: 'Diagram',
+    find: 'diagram diagrams design sheet sheets slot slots c1 c2 c3 ply marker markers arrow arrows drag yoke' },
+  // Leaves PDM, like the colour board: the time testing app.
+  { label: 'Time Test', href: TIME_TEST,
+    find: 'time test testing timetest minutes stopwatch timer operation operations pick' },
 ];
 
 /**

@@ -6,8 +6,12 @@
     <meta name="theme-color" content="#F7F5F0" />
     <title>DEV DASHBOARD — PT In Fashion</title>
     <!-- PT In Fashion's own mark (22 Dec 2026), the same files the HR app
-         uses: the symbol at 16 and 32 px, and the 192 px one for a phone's
-         or tablet's home screen. Served from public/ at the site root. -->
+         uses, served from public/ at the site root. The SVG (added 23 Dec
+         2026) is the one a browser picks and the one the HR app's tab
+         shows: the swoosh and the A, on a clear background. The .ico stays
+         for a browser that cannot draw an SVG icon, and the 192 px PNG is
+         for a phone's or tablet's home screen. -->
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- styles.css has asked for Inter since day one; nothing ever loaded it,

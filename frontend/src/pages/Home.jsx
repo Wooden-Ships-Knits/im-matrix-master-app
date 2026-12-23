@@ -18,7 +18,7 @@ import ViewSwitch from '../components/ViewSwitch.jsx';
 import AddStyleButton from '../sections/AddStyleButton.jsx';
 import NewSeason from '../sections/NewSeason.jsx';
 import { useToast } from '../components/ui.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes } from 'lucide-react';
 
 // One picture each. They shared the magnifier on the reasoning that they
 // are all look-ups, which is true and useless: four identical icons in a
@@ -37,6 +37,12 @@ const INDEX_ICON = {
   'Salesforce Sync': CloudUpload,
   'IM Sheet': Sheet,
   Parameter: SlidersHorizontal,
+  // A body is the garment's shape before anything is put on it.
+  'Base Bodies': Shirt,
+  // The time testing app, off site like the colour board.
+  'Time Test': Timer,
+  // The design sheets: slots marked out on the garment.
+  Diagram: Shapes,
 };
 const IndexIcon = ({ label }) => {
   const Icon = INDEX_ICON[label] || TextSearch;
@@ -392,12 +398,18 @@ export default function Home() {
                 href ? (
                   <a key={label} href={href} {...dragFor('design', label)}>
                     <span className="icon-frame">
-                      <SwatchBook size={46} strokeWidth={1.6} />
+                      {label === 'Color Board'
+                        ? <SwatchBook size={46} strokeWidth={1.6} />
+                        : <IndexIcon label={label} />}
                     </span>
                     {/* The card says Yarn and the board is called Color
                         Board. The label is what the order is keyed on and
-                        what the search matches, so it stays as it is. */}
-                    <span className="label">Yarn</span>
+                        what the search matches, so it stays as it is.
+                        Every other board that leaves PDM (Time Test) says
+                        its own name. */}
+                    {label === 'Color Board'
+                      ? <span className="label">Yarn</span>
+                      : <span className="label">{label}</span>}
                   </a>
                 ) : (
                   <Link key={label} {...dragFor('design', label)} to={page}>
@@ -479,6 +491,8 @@ export default function Home() {
             <span className="label">Add</span>
           </Link> */}
 
+          {/* Design came back on 23 Dec 2026 as Diagram, in the Design row
+              (boards.js). This card is kept as it was. */}
           {/* <Link to="/design" className="home-card">
             <span className="icon-frame"><Palette size={46} strokeWidth={1.6} /></span>
             <span className="label">Design</span>

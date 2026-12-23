@@ -145,6 +145,19 @@ export const api = {
 
   // The same garment in other seasons, and the links that say so.
   related: (id) => request(`/api/styles/${id}/related`),
+  // Every earlier style this one is like: base body, construction, icons,
+  // zippers and buttons (backend/app/similar.py).
+  similarStyles: (id) => request(`/api/styles/${id}/similar`),
+  // Styles built like this one, with their pieces per box (SimilarPacking).
+  similarPacking: (id) => request(`/api/styles/${id}/similar-packing`),
+  // Every base body with the styles built on it, for the Base Bodies page.
+  baseBodies: ({ q = '', season = '' } = {}) => {
+    const qs = new URLSearchParams();
+    if (q) qs.set('q', q);
+    if (season) qs.set('season', season);
+    const tail = qs.toString();
+    return request(`/api/base-bodies${tail ? `?${tail}` : ''}`);
+  },
   linkStyle: (id, styleId) =>
     request(`/api/styles/${id}/link`, {
       method: 'POST', body: JSON.stringify({ style_id: styleId }),
