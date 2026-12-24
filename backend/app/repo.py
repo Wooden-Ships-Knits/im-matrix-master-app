@@ -79,6 +79,52 @@ ALIAS = {
 }
 UNALIAS = {v: k for k, v in ALIAS.items()}
 
+# Is a style still called by the temporary name ProtoTap gave it (migration
+# 0056)? One rule for every screen that draws such a name yellow. A style
+# renamed anywhere, on the Matrix or in the style editor, has been given
+# another name and is not temporary any more. Reads `s`, the styles row.
+NAME_TEMPORARY = """EXISTS (
+    SELECT 1 FROM style_prototypes sp
+     WHERE sp.style_id = s.id AND NOT sp.name_final
+       AND upper(btrim(sp.temporary_name)) = upper(btrim(s.style_name)))"""
+
+# The rest of what ProtoTap brings in as temporary (20 Dec 2026: "names,
+# base body, Lebar, Tinggi, similar style … they're in temporary status").
+# style_prototypes.detail keeps what the prototype said. A value on the
+# style that still says the same is temporary; one that was changed, or any
+# of them once the prototype is Final, is not.
+PROTO_TEMPORARY = ("based_body", "similar_style_past", "lebar_cm", "tinggi_cm")
+_PROTO_POMS = {"lebar_cm": "Lebar / Width", "tinggi_cm": "Tinggi / Length"}
+BODY_TEMPORARY = """EXISTS (
+    SELECT 1 FROM style_prototypes sp
+     WHERE sp.style_id = s.id AND sp.final_at IS NULL
+       AND sp.detail->'temporary'->>'based_body' = s.based_body)"""
+
+
+def temporary_values(cur, style: dict) -> dict:
+    """{field: value} of a loaded style that is still the prototype's own.
+
+    Lebar and Tinggi are named by their point of measure, at S/M, which is
+    how the Index Matrix knows its boxes.
+    """
+    cur.execute("SELECT detail->'temporary' AS said FROM style_prototypes"
+                " WHERE style_id = %s AND final_at IS NULL", (style["id"],))
+    row = cur.fetchone()
+    said, out = (row and row["said"]) or {}, {}
+    for key in PROTO_TEMPORARY:
+        if key not in said:
+            continue
+        pom = _PROTO_POMS.get(key)
+        if pom is None:
+            if style.get(key) == said[key]:
+                out[key] = said[key]
+            continue
+        cm = next((m["value_cm"] for m in style["measurements"]
+                   if m["pom"] == pom and m["size"] == "S/M"), None)
+        if cm is not None and float(cm) == float(said[key]):
+            out[pom] = said[key]
+    return out
+
 # Which hang tag goes on the garment. Asked for on 14 Dec 2026:
 #
 #   "Hang tag For SPRING: #1 PALM OR #2 BEACH + XSMALL WHITE TAG
@@ -362,9 +408,10 @@ def load_style(style_id: int) -> dict | None:
     with pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
-                """
+                f"""
                 SELECT s.*, se.code AS season, c.name AS collection,
-                       cc.code AS content_code, mt.name AS material
+                       cc.code AS content_code, mt.name AS material,
+                       {NAME_TEMPORARY} AS name_temporary
                 FROM styles s
                 LEFT JOIN seasons se ON se.id = s.season_id
                 LEFT JOIN collections c ON c.id = s.collection_id
@@ -395,7 +442,9 @@ def load_style(style_id: int) -> dict | None:
                    # The lock (migration 0055). Read-only here for the same
                    # reason as needs_photo: it is set by its own route
                    # (POST /lock), never by a save.
-                   "locked_at": s["locked_at"], "locked_by": s["locked_by"]}
+                   "locked_at": s["locked_at"], "locked_by": s["locked_by"],
+                   # Still under its ProtoTap name (NAME_TEMPORARY).
+                   "name_temporary": s["name_temporary"]}
             for col in FLAT:
                 out[UNALIAS.get(col, col)] = s.get(col)
             # Worked out, not stored (HANG_TAGS).
@@ -510,6 +559,7 @@ def load_style(style_id: int) -> dict | None:
                 WHERE m.style_id = %s ORDER BY m.point, z.sort_order
                 """, (style_id,))
             out["measurements"] = [dict(r) for r in cur.fetchall()]
+            out["temporary"] = temporary_values(cur, out)
             return out
 
 
@@ -2128,9 +2178,11 @@ def write_style(cur, payload: dict, style_id: int | None = None,
         was_no_xl = stored["no_xl"] if stored else None
         had_xl = "X/L" in _stored_sizes(cur, style_id)
     if style_id:
-        sets = ", ".join(f"{k} = %s" for k in values)
+        # Each with its own comma: a save of a list alone (the colours, the
+        # sizes) has no column of the style to write, and must still run.
+        sets = "".join(f"{k} = %s, " for k in values)
         cur.execute(
-            f"UPDATE styles SET {sets}, updated_at = now(), version = version + 1 "
+            f"UPDATE styles SET {sets}updated_at = now(), version = version + 1 "
             "WHERE id = %s RETURNING id",
             [*values.values(), style_id],
         )
@@ -2834,6 +2886,9 @@ def matrix_rows(season=None, collection=None, q=None,
                -- Locked in the style editor (migration 0055): the card
                -- offers no rename, since the database would refuse it.
                s.locked_at IS NOT NULL AS locked,
+               -- A prototype's temporary name, drawn yellow on the card.
+               {NAME_TEMPORARY} AS name_temporary,
+               {BODY_TEMPORARY} AS body_temporary,
                -- A repeat runs a year later in the same half of the year:
                -- F26 -> F27, not F26 -> S27. That is season_number + 2.
                -- The code is computed rather than joined so it can be named
@@ -2949,6 +3004,8 @@ def matrix_rows(season=None, collection=None, q=None,
              WHERE cw.style_id = s.id AND {COLOUR_FILTER}) cwagg ON true
         WHERE s.status <> 'draft'
     """.replace("{STEPS_DONE}", _STEPS_DONE) \
+        .replace("{NAME_TEMPORARY}", NAME_TEMPORARY) \
+        .replace("{BODY_TEMPORARY}", BODY_TEMPORARY) \
         .replace("{COLOUR_FILTER}",
                  _colour_filter(channel, with_unset, with_stopped))
     # Placeholders bind in the order they appear, and all five are in the

@@ -2188,8 +2188,8 @@ export default function Matrix() {
                     // the name — see yarn.js. Worked out once for the
                     // style and not once per colour: every colour of a
                     // style is the same yarn in the same weight.
-                    const yarnWord = yarnBadge(r.name, r.yarn_type);
-                    const plyWord = plyBadge(r.name);
+                    const yarnWord = yarnBadge(r.name, r.yarn_type, r.name_temporary);
+                    const plyWord = plyBadge(r.name, r.name_temporary, r.ply);
                     return (
                     // How many grid tracks this style takes. The grid
                     // needs it as a number it can span, because a row's

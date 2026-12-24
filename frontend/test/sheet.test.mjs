@@ -1272,6 +1272,8 @@ const PAGE_ROUTE = {
   'Parameter.jsx': '/parameters',
   // Base Bodies (23 Dec): every style grouped by the body it is cut on.
   'BaseBodies.jsx': '/base-bodies',
+  // ProtoTap (24 Dec): the prototypes, and the form one is entered on.
+  'ProtoTap.jsx': '/prototap',
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1301,6 +1303,7 @@ const BARE_BAND = {
   'ImSheet.jsx': [],
   'Parameter.jsx': [],
   'BaseBodies.jsx': [],
+  'ProtoTap.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -2790,7 +2793,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 17, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 18, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3686,7 +3689,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
               'Sales Historical', 'Playground',
-              'Color Board', 'Base Bodies', 'Diagram', 'Time Test', 'Release Plan', 'Checklist',
+              'Color Board', 'Base Bodies', 'Diagram', 'Time Test', 'ProtoTap', 'Release Plan', 'Checklist',
               'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet', 'Parameter'],
    'an empty box shows every board, in its own order');
 is(hits('salesforce'), ['Salesforce Sync'], 'and its name finds it alone');
@@ -4772,9 +4775,9 @@ is(YARN_KINDS.map((k) => YARN_LABEL[k]), ['COTTON', 'MERCER', 'GRASSY', 'POODLE'
 // ---- and on the page ----
 const yarnMx = lnMx;
 const yarnFlat = lnFlat;
-is(/const yarnWord = yarnBadge\(r\.name, r\.yarn_type\);/.test(yarnMx), true,
+is(/const yarnWord = yarnBadge\(r\.name, r\.yarn_type, r\.name_temporary\);/.test(yarnMx), true,
    'the sheet reads the badge off the name and the yarn column');
-is(/const plyWord = plyBadge\(r\.name\);/.test(yarnMx), true, 'and the weight too');
+is(/const plyWord = plyBadge\(r\.name, r\.name_temporary, r\.ply\);/.test(yarnMx), true, 'and the weight too');
 // Once per style, not once per colour. Every colour of a style is the
 // same yarn in the same weight, and a style with nine colours would
 // otherwise answer the same question nine times.
@@ -5808,9 +5811,9 @@ is(/\.band-season \{[^}]*margin-left: auto/.test(css), false,
 const bgCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
 is(/import \{ plyBadge, yarnBadge \} from '\.\.\/yarn\.js';/.test(bgCard), true,
    'the card reads the words out of yarn.js, not its own copy of the rule');
-is(/const yarnWord = yarnBadge\(s\.name, s\.yarn_type\);/.test(bgCard), true,
+is(/const yarnWord = yarnBadge\(s\.name, s\.yarn_type, s\.name_temporary\);/.test(bgCard), true,
    'the yarn word comes from the name AND the yarn column');
-is(/const plyWord = plyBadge\(s\.name\);/.test(bgCard), true,
+is(/const plyWord = plyBadge\(s\.name, s\.name_temporary, s\.ply\);/.test(bgCard), true,
    'the weight comes from the name');
 is(/\{\(yarnWord \|\| plyWord\) && \(\n\s*<span className="sy-badges">/.test(bgCard),
    true, 'nothing is drawn when the style has neither');
@@ -8968,7 +8971,7 @@ is(/wanted=\{ask\(form\.ply,/.test(yMeas), true, 'ply asks');
 is(/wanted=\{ask\(form\.yarn_type,/.test(yMeas), true, 'and the yarn');
 // The nine attributes are a loop, so the reason rides in the list beside
 // the key — a loop with one reason for nine fields says nothing.
-is(/\{ATTRIBUTES\.map\(\(\[key, label, why\]\) => \(\n\s*<Field key=\{key\} label=\{label\} wanted=\{ask\(form\[key\], why\)\}>/
+is(/\{ATTRIBUTES\.map\(\(\[key, label, why\]\) => \(\n\s*<Field key=\{key\} label=\{label\} wanted=\{ask\(form\[key\], why\)\}\n/
   .test(yMeas), true, 'and each of the nine attributes asks in its own words');
 const yAttrs = cut(yMeas, 'const ATTRIBUTES = [', '/**');
 is((yAttrs.match(/^  \['/gm) || []).length, 9, 'there are nine of them');
@@ -10520,7 +10523,7 @@ is(vsCorner.indexOf('<ViewSwitch compact />') > 0, true, 'and inside the one ele
 // Every screen, by way of the corner.
 const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.jsx'));
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
-is(vsInner.length, 16, 'sixteen screens behind the door');
+is(vsInner.length, 17, 'seventeen screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -12804,6 +12807,117 @@ console.log('\n-- Pieces per box from similar styles --');
   is(/PACK_WEIGHT = \{"base_body": 4, "construction": 2, "ribbing": 1\}/.test(simPy), true,
      'matched on base body, construction and bottom rib');
   is(/if not boxes:\n\s*continue/.test(simPy), true, 'only styles with their boxes filled in');
+}
+
+// ---- ProtoTap (24 Dec 2026) ----
+// A new sweater, entered while it is still being developed. The fields are
+// the ones Paola's reviews of 18 and 19 Dec 2026 left standing; the server
+// writes them onto an ordinary style (backend/app/prototap.py).
+console.log('\n-- ProtoTap --');
+{
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  const pt = await import(
+    'data:text/javascript,' + encodeURIComponent(read('frontend/src/prototap.js')));
+  const M = ['1.5GG', '2GG', '3BP', '3B', '6B', '3GP', '3GG', '5GG', '7GG'];
+
+  is([...pt.missing(pt.blankForm())], ['season', 'temporary_name', 'collection'],
+     'a season, a temporary name and a collection');
+  is([...pt.missing({ ...pt.blankForm('F27'), temporary_name: 'X', collection: 'KNITS' })], [],
+     'and nothing else is needed');
+  is([...pt.missing({ ...pt.blankForm('F27'), temporary_name: '   ', collection: 'KNITS' })],
+     ['temporary_name'], 'spaces are not a name');
+
+  is(pt.tapMachine(['7GG'], '3B', M), ['3B', '7GG'], 'a gauge is in one order, however it was tapped');
+  is(pt.tapMachine(['3B', '7GG'], '3B', M), ['7GG'], 'and a second tap takes a machine off');
+
+  const saved = pt.toForm({
+    season: 'F27', temporary_name: 'BOXY TEE', final_name: '', collection: 'KNITS',
+    test_color: 'IVORY', gauge: ['3B'], panel_g: null, finished_g: 300,
+    yarns: [{ yarn: 'COTTON A', ply: 2, before_g: 500, after_g: null }],
+    knit: { penel_depan: 30 }, operations: { LINK: 20 } });
+  is(saved.panel_g, '', 'an empty figure is an empty box');
+  is(pt.changes(saved, saved), {}, 'a form nobody touched sends nothing');
+  is(pt.changes({ ...saved, operations: { LINK: '20', STEAM: '3' } }, saved), { operations: { STEAM: 3 } },
+     'a save carries the step that changed and not the one retyped the same');
+  is(pt.changes({ ...saved, knit: { penel_depan: '' } }, saved), { knit: { penel_depan: null } },
+     'an emptied box is sent as empty');
+  is(pt.changes({ ...saved, finished_g: '0' }, saved), { finished_g: 0 }, 'and 0 is an answer');
+  is(pt.changes({ ...saved, yarns: [...saved.yarns, pt.blankYarn()] }, saved), {},
+     'a yarn line nobody filled in is not a change');
+  is(pt.changes({ ...saved, final_name: 'knit tee' }, saved), { final_name: 'KNIT TEE' },
+     'names are upper case');
+
+  const line = (y) => [...pt.problems({ ...saved, yarns: [{ ...pt.blankYarn(), ...y }] })];
+  is(line({ yarn: 'A', before_g: 100, after_g: 200 }), ['yarn.0.after_g'],
+     'a yarn cannot weigh more after than before');
+  is(line({ ply: 2 }), ['yarn.0.yarn'], 'nor have a ply and no name');
+  is([...pt.problems({ ...saved, operations: { LINK: '-1' } })], ['operations.LINK'],
+     'nor a step take less than no time');
+  is(pt.usedGrams({ before_g: 500, after_g: 200 }), 300, 'used is before less after');
+  is(pt.usedGrams({ before_g: 500, after_g: '' }), null, 'and nothing until both are weighed');
+
+  // 20 Dec 2026: base body, Lebar and Tinggi come in from the prototype too,
+  // and Paola wants the sleeve category.
+  is(pt.changes({ ...saved, based_body: 'Ava Raglan Crew', lebar_cm: '51', tinggi_cm: '' }, saved),
+     { based_body: 'Ava Raglan Crew', lebar_cm: 51 }, 'a base body keeps its case, and Lebar is a figure');
+  is(pt.changes({ ...saved, based_body: '' }, { ...saved, based_body: 'X' }), { based_body: '' },
+     'and one that is emptied is sent as empty');
+
+  // The tag on the photograph comes from the ply that was entered, not from
+  // a name made up for the time being.
+  is(plyBadge('CABLE SWEATER', true, 3), '3 PLY', 'a prototype is tagged with its ply');
+  is(plyBadge('CABLE SWEATER', true, null), null, 'and with nothing while nobody has said');
+  is(plyBadge('CABLE CHUNKY', true, 1), 'CHUNKY', 'unless the name says it');
+  is([yarnBadge('CABLE SWEATER', '', true), yarnBadge('CABLE POODLE SWEATER', '', true)], [null, 'POODLE'],
+     'nor is it GRASSY for want of another word');
+
+  const py = read('backend/app/prototap.py') + read('backend/app/repo.py');
+  is(['Lebar / Width', 'Tinggi / Length'].every((p) => py.split(`"${p}"`).length === 3
+       && read('frontend/src/wants.js').includes(`'${p}'`)), true,
+     'Lebar and Tinggi are the Index Matrix’s own two points of measure');
+  is(/PROTO_TEMPORARY = \("based_body", "similar_style_past", "lebar_cm", "tinggi_cm"\)/.test(py), true,
+     'the four that come in as temporary, beside the name');
+  is(/className=\{held\(key, form\[key\]\)\}/.test(read('frontend/src/sections/MeasurementsSection.jsx')), true,
+     'which the Index Matrix keeps yellow until they are replaced');
+
+  const page = read('frontend/src/pages/ProtoTap.jsx');
+  is(/\(minutes\)|opts\.(steps|panels)/.test(page), false, 'no minutes are asked: a prototype is not a time test');
+  is([/panel_g/.test(page), /finished_g/.test(page)], [false, true], 'one weight is asked, the finished one: nothing reads Panel + BS');
+  is(/similar_style|Similar style/.test(page), false, 'the similar style is not asked: it is reviewed at the end');
+  is(['Base body', 'Sleeve category', 'Lebar', 'Tinggi']
+       .filter((w) => !page.includes(w)), [], 'and all of them are on the form');
+  is(/MACHINES|'3GG'|PANEL TANGAN/.test(page + read('frontend/src/prototap.js')), false,
+     'the machines, panels and steps are the server’s, not a second list');
+  is(/<fieldset className="pt-form" disabled=\{!open \|\| busy\}>/.test(page), true,
+     'shut for an account that may not add, and while it is final or locked');
+  is(/allowNew=\{collections\.length === 0\}/.test(page), true,
+     'a collection is picked, unless the season has none yet');
+  is(/>[^<>{}]*prototypes?\b[^<>{}]*<|'New prototype'/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')), false,
+     'the screen says ProtoTap, Paola’s name for it, and never prototype');
+  is(/optional/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')), false, 'no box is called optional');
+  const asked = page.replace(/\/\*[\s\S]*?\*\//g, '');
+  is(/label="(Size|Style code|Tension|REP|Quantity)/i.test(asked), false,
+     'and what Paola took off is not asked');
+
+  is(/onClick=\{\(\) => navigate\('\/prototap\/new'\)\}/.test(read('frontend/src/sections/NewOrImport.jsx')), true,
+     'it is a door beside New style');
+  const app = read('frontend/src/App.jsx');
+  is(['/prototap', '/prototap/new', '/prototap/:id'].every((r) => app.includes(`<Route path="${r}"`)), true,
+     'with its three addresses');
+  is(hits('prototype'), ['ProtoTap'], 'and "prototype" finds its card');
+
+  const route = read('backend/app/routers/prototap.py');
+  is((route.match(/@router\.(post|put)/g) || []).length,
+     (route.match(/Depends\(auth\.require_style_adder\)/g) || []).length,
+     'every write asks whether the account may add a style');
+  is(/if who\["role"\] not in STYLE_ADDERS:/.test(
+       cut(read('backend/app/auth.py'), 'def require_style_adder(', 'def require_sheet_writer(')), true,
+     'which is the checker and the superadmin');
+  is(/EXECUTE FUNCTION style_child_lock_guard\('style_id'\)/.test(
+       read('backend/migrations/versions/0056_prototap.py')), true, 'a locked style’s prototype is locked too');
+  is(/s\.name_temporary && !nameMark[\s\S]{0,200}?<span className="is-temporary-name">\{s\.name\}/.test(read('frontend/src/sections/SheetCard.jsx'))
+     && /r\.style\.name_temporary \?/.test(read('frontend/src/pages/ImSheet.jsx')), true,
+     'a temporary name is yellow on the Matrix and in the IM Sheet');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

@@ -64,9 +64,11 @@ SELECT se.code, se.name, se.season_number, se.cat_code, se.style_letter,
 
 # What the garment is. One row per style, in the workbook's order — which is
 # the description, A to Z.
-STYLES = """
+STYLES = f"""
 SELECT s.id, s.style_name, s.status, s.style_number,
        s.locked_at IS NOT NULL AS locked,
+       {repo.NAME_TEMPORARY} AS name_temporary,
+       {repo.BODY_TEMPORARY} AS body_temporary,
        cc.code AS content, s.gauge, s.whs_code, s.cc_marker,
        col.name AS collection,
        s.whs_channel, s.sell_000, s.sell_sy, s.finishing_000, s.finishing_sy,

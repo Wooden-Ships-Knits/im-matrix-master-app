@@ -158,6 +158,18 @@ export const api = {
     const tail = qs.toString();
     return request(`/api/base-bodies${tail ? `?${tail}` : ''}`);
   },
+  // ProtoTap: a style entered while it is still a prototype. A save sends
+  // what was changed (prototap.js, `changes`).
+  prototypes: (season = '') =>
+    request(`/api/prototap${season ? `?season=${encodeURIComponent(season)}` : ''}`),
+  prototapOptions: () => request('/api/prototap/options'),
+  prototype: (id) => request(`/api/prototap/${id}`),
+  createProto: (body) =>
+    request('/api/prototap', { method: 'POST', body: JSON.stringify(body) }),
+  saveProto: (id, body) =>
+    request(`/api/prototap/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  finalProto: (id, final) =>
+    request(`/api/prototap/${id}/final`, { method: 'POST', body: JSON.stringify({ final }) }),
   linkStyle: (id, styleId) =>
     request(`/api/styles/${id}/link`, {
       method: 'POST', body: JSON.stringify({ style_id: styleId }),

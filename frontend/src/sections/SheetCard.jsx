@@ -706,8 +706,8 @@ function SheetCard({
   const attrs = details
     ? attributesOf(s).filter((a) => !wantAttrs || wantAttrs.has(a.key))
     : [];
-  const yarnWord = yarnBadge(s.name, s.yarn_type);
-  const plyWord = plyBadge(s.name);
+  const yarnWord = yarnBadge(s.name, s.yarn_type, s.name_temporary);
+  const plyWord = plyBadge(s.name, s.name_temporary, s.ply);
   const [noteShown, setNoteShown] = useState(false);
   // Which side the panel opens on. It sits to the RIGHT of the card,
   // which is off the glass for the last column of a full-width grid —
@@ -1262,7 +1262,10 @@ function SheetCard({
               }
             }}
             onBlur={(e) => commitName(e.currentTarget.value)} />
-        ) : s.name}
+        ) : s.name_temporary && !nameMark
+          // A prototype's temporary name is yellow until it has a final one
+          // (ProtoTap). A pen colour put on by hand wins over it.
+          ? <span className="is-temporary-name">{s.name}</span> : s.name}
       </div>
 
       {view === 'sales' ? (
@@ -1670,7 +1673,9 @@ function SheetCard({
               className={[a.value ? '' : 'empty', a.swatchClass]
                 .filter(Boolean).join(' ') || undefined}
               title={`${a.label} — typed in the style editor, Index Matrix`}>
-              {a.value}
+              {/* Yellow while it is still what ProtoTap brought in. */}
+              {a.key === 'based_body' && s.body_temporary
+                ? <span className="is-temporary-name">{a.value}</span> : a.value}
             </dd>
           ))}
         </dl>
