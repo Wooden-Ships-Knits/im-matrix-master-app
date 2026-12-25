@@ -115,6 +115,25 @@ const SHEET_ART = {
     </>
   ),
 
+  // Sales Rep: a row of frames over the thin black rule, with the rest of
+  // each card faded below it. The sheet is what sits above the line.
+  rep: (
+    <>
+      {[0, 1, 2].map((col) => (
+        <g key={col}>
+          <rect x={13 + col * 54} y={14} width={46} height={40} rx={5}
+            fill="currentColor" opacity={0.3} />
+          <rect x={13 + col * 54} y={70} width={46} height={8} rx={2.5}
+            fill="currentColor" opacity={0.08} />
+          <rect x={13 + col * 54} y={84} width={34} height={8} rx={2.5}
+            fill="currentColor" opacity={0.08} />
+        </g>
+      ))}
+      <rect x={11} y={61} width={158} height={2.5} rx={1.25}
+        fill="currentColor" opacity={0.85} />
+    </>
+  ),
+
   // The playground: loose cards at loose angles. Nothing lines up, which
   // is the whole of what it is — the one board on this row that is not a
   // sheet and has no order to be right or wrong about.

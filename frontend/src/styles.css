@@ -2869,6 +2869,27 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .sheet-lock.is-locked:hover:not(:disabled) { background: #3a3a3a; color: #fff; }
 .sheet-lock:disabled { cursor: default; }
 .sheet-lock:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* Split / Join (23 Dec 2026), at the photo's foot on the left: clear of the
+   yarn and ply badges in the middle and the Add photo button on hover. */
+.sheet-split {
+  position: absolute; bottom: 3px; left: 3px; z-index: 3;
+  height: 18px; padding: 0 6px; margin: 0; border-radius: 3px;
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  border: 1px solid #ddd; background: rgba(255, 255, 255, 0.92); color: #555;
+  cursor: pointer;
+}
+.sheet-split:hover { color: #1b1b1b; border-color: #1b1b1b; }
+.sheet-split.is-split { background: #1b1b1b; border-color: #1b1b1b; color: #fff; }
+.sheet-split.is-split:hover { background: #3a3a3a; }
+.sheet-split:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* The B half of a split card with no photo of its reps' colour yet. */
+.sheet-photo-missing {
+  position: absolute; left: 6px; right: 6px; top: 62%;
+  text-align: center; font-size: 0.62rem; font-weight: 600; line-height: 1.2;
+  color: #8a8a8a; pointer-events: none;
+}
+@media print { .sheet-photo-missing { color: #999 !important; } }
+@media print { .sheet-split { display: none !important; } }
 .sheet-note-open:hover { color: #1b1b1b; border-color: #1b1b1b; }
 
 /* Beside the card, not inside it: at 160px wide there is no room to write in.
@@ -3817,9 +3838,11 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    the steps and the weight below them stop lining up across the row.
 
    Each band contributes the same number of slots whichever state it is in:
-   the sample band shows its one colour OR its add bar, never both. So making
+   a band shows its colours and then its add bar, until it is full. So making
    a row and an add bar the same height is enough to keep the row aligned;
-   what is left is genuine, a card with more colours than its neighbour.
+   what is left is genuine, a card with more colours than its neighbour. The
+   sample band holds up to two since 23 Dec 2026, and Matrix.jsx pads it to
+   the tallest in the row, so the black rule still lines up.
 
    Screen only. The printed sheet has no add bars at all, so its rows are
    already uniform, and its density is set to fit A4. */
@@ -8492,3 +8515,4 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .sim-chip.is-toggle,
 :root[data-view="tablet"] .sim-use,
 :root[data-view="tablet"] .sim-undo { min-height: 44px; }
+:root[data-view="tablet"] .sheet-split { height: 32px; padding: 0 10px; font-size: 0.72rem; }

@@ -21,8 +21,14 @@ export const MATRICES = [
     find: 'price prices cost money retail wholesale sale faf fah' },
   { art: '000av', sheet: '000av', label: '000-AV',
     find: 'availability wholesale whs colours colors photos' },
-  { art: 'shoot', sheet: 'shoot', label: 'Shoot',
-    find: 'photo photos photograph photography camera missing' },
+  // Hidden on 23 Dec 2026 ("let's hide shoot matrix for now"); the sheet
+  // still opens at /matrix?sheet=shoot. Take the comment off to bring it back.
+  // { art: 'shoot', sheet: 'shoot', label: 'Shoot',
+  //   find: 'photo photos photograph photography camera missing' },
+  // The colours above the thin black rule on the Matrix card: what the
+  // sales reps carry. In Shoot's place since 23 Dec 2026.
+  { art: 'rep', sheet: 'rep', label: 'Sales Rep',
+    find: 'rep reps representative representatives sample samples carry black line' },
   // Not a sheet of the Matrix page but a matrix all the same: it asks for
   // a period as well as a season, which is a form rather than a tab, so it
   // keeps the screen it already had.

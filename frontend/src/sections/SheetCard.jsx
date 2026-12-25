@@ -307,9 +307,40 @@ export const showsZone = (style, zone) => (
 export const standsInFor = (style) => (
   style?.whs_channel === 'SY ONLY' ? 'extra' : 'main');
 
-// The sample band holds one colour: the one the garment is shown in. A
-// second would not be a sample of anything.
-export const ZONE_LIMIT = { sample: 1 };
+// The sample band holds the reps' colours, above the black rule: up to two
+// since 23 Dec 2026 ("the Reps color ... actually can be added up to 2
+// colorways"). It was one, the colour the garment is shown in. With one in
+// it the band shows the colour AND its add bar; with two, the add bar goes.
+export const ZONE_LIMIT = { sample: 2 };
+
+/**
+ * A card split in two, one per reps' colour (23 Dec 2026, migration 0056).
+ *
+ * A style whose two reps' colours each want a card of their own is drawn
+ * twice side by side: "20-A" with the first reps' colour and everything
+ * below the black rule, "20-B" with the second reps' colour alone. It is
+ * one style: the split is how the sheet draws it. Saved (matrix_split) so
+ * everybody sees the same sheet and it prints the same way.
+ *
+ * Only while the style HAS two reps' colours. With one, the flag waits and
+ * the style is one card.
+ */
+export const isSplit = (style) => (
+  Boolean(style?.matrix_split) && byZone(style).sample.length === 2);
+
+/** What one half of a split card draws: its reps' colour, and on A the rest. */
+export const splitBands = (bands, part) => (part === 'B'
+  ? { sample: bands.sample.slice(1, 2), main: [], extra: [] }
+  : { ...bands, sample: bands.sample.slice(0, 1) });
+
+/** The cards a list of styles is drawn as, in order: two for a split style. */
+export const cardsOf = (items) => (items || []).flatMap((style) => (isSplit(style)
+  ? [{ style, part: 'A' }, { style, part: 'B' }]
+  : [{ style, part: null }]));
+
+/** A card's number: "20", or "20-A" and "20-B" for the halves of a split. */
+export const partNumber = (number, part) => (
+  part && number != null ? `${number}-${part}` : number);
 
 // How many rows a style's main band needs. The page asks every card in a
 // block and passes the largest back down as `minMainRows`, so the red rule
@@ -675,7 +706,23 @@ function SheetCard({
   // the workbook numbers its columns the same way, and it is how a garment
   // gets referred to in the room: "number seven".
   index = null,
+  // One half of a split card, 'A' or 'B', or null for a whole one (see
+  // isSplit). B draws only the second reps' colour, on that colour's own
+  // photo when it has one.
+  part = null,
+  // Present where the sheet is being arranged: the Split / Join button on
+  // the photo, onSplit(style, on). Offered on a style with two reps' colours.
+  onSplit = null,
+  // Present alongside onPhoto: a photo for one colour, onColourPhoto(style,
+  // colour, file). The B half's photo is its reps' colour's.
+  onColourPhoto = null,
 }) {
+  // A half card does not rearrange colours between the bands: the bands
+  // it is handed are a slice, and a rebuilt list from a slice would drop
+  // the colours on the other half. Join the card to move them.
+  if (part) onArrange = null;
+  // Only the A half adds colours: B has no bands below the rule.
+  if (part === 'B') onAddColour = null;
   // The note is written in a panel beside the card rather than in the card:
   // at 160px there is no room for a usable text area, and the note is often
   // longer than anything else on the card.
@@ -746,7 +793,6 @@ function SheetCard({
   // garment. It shares the frame with the double-click above, which is why
   // the click waits a moment before acting (usePhotoPeek).
   const peek = usePhotoPeek();
-  const shot = s.image_path ? { src: s.image_path, label: s.name } : null;
 
   // Whether this garment ran in the previous season at all — the circles say
   // where it came FROM, not where it is going. Two hollow circles would read
@@ -770,7 +816,21 @@ function SheetCard({
 
   // Bands as the card draws them: on a one-channel style the hidden band's
   // colours are already folded into the one that is left.
-  const bands = byZone(s);
+  // The whole of them, and what this card draws: the same thing unless the
+  // card is half of a split one. Whether a band is full is asked of the
+  // whole, so the A half offers no third reps' colour.
+  const allBands = byZone(s);
+  const bands = part ? splitBands(allBands, part) : allBands;
+
+  // The B half of a split card shows its reps' colour's own photo, and
+  // only that. Falling back to the style's photo put the FIRST colour on
+  // the second colour's card (BLACK on the SNOW MARL card, 23 Dec 2026),
+  // so with no photo of its own the frame is empty and says so, and Add
+  // photo there gives that colour one.
+  const partColour = part === 'B' ? bands.sample[0] : null;
+  const photo = partColour ? (s.colorway_photos?.[partColour] || null) : s.image_path;
+  const photoLabel = partColour ? `${s.name} in ${partColour}` : s.name;
+  const shot = photo ? { src: photo, label: photoLabel } : null;
 
   /**
    * Drop the colour being dragged into `zone`.
@@ -791,7 +851,7 @@ function SheetCard({
     // A full band refuses the drop. Dropping the colour already in it back
     // onto itself is not a second one, so it is allowed through to the
     // no-op check below.
-    if (zoneIsFull(bands, zone) && !bands[zone].includes(moving)) return;
+    if (zoneIsFull(allBands, zone) && !bands[zone].includes(moving)) return;
     // And a band this style does not sell through refuses it too — dragging
     // is the other way in, and a button that says no while a drag says yes
     // would be worse than either.
@@ -852,10 +912,15 @@ function SheetCard({
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
 
+  // Where a dropped or picked photo goes: the style's, or on the B half
+  // the reps' colour's own.
+  const putPhoto = partColour
+    ? (onColourPhoto ? (st, file) => onColourPhoto(st, partColour, file) : null)
+    : onPhoto;
   const takeFile = async (file) => {
-    if (!file || !onPhoto || busy) return;
+    if (!file || !putPhoto || busy) return;
     setBusy(true);
-    try { await onPhoto(s, file); } finally { setBusy(false); }
+    try { await putPhoto(s, file); } finally { setBusy(false); }
   };
 
   return (
@@ -1059,19 +1124,19 @@ function SheetCard({
           .filter(Boolean).join(' · ') || undefined}
         // Dropping a file anywhere on the frame is the quickest way through a
         // collection: no dialog, no editor, one drag per style.
-        onDragOver={onPhoto ? (e) => {
+        onDragOver={putPhoto ? (e) => {
           if (!e.dataTransfer.types.includes('Files')) return;   // not a card
           e.preventDefault();
           e.stopPropagation();
         } : undefined}
-        onDrop={onPhoto ? (e) => {
+        onDrop={putPhoto ? (e) => {
           if (!e.dataTransfer.files?.length) return;
           e.preventDefault();
           e.stopPropagation();
           takeFile(e.dataTransfer.files[0]);
         } : undefined}>
-        {s.image_path
-          ? <img src={s.image_path} alt={s.name} loading="lazy" decoding="async" />
+        {photo
+          ? <img src={photo} alt={photoLabel} loading="lazy" decoding="async" />
           : <Shirt size={38} strokeWidth={1.3} />}
 
         {(yarnWord || plyWord) && (
@@ -1083,6 +1148,9 @@ function SheetCard({
               </span>
             )}
           </span>
+        )}
+        {partColour && !photo && (
+          <span className="sheet-photo-missing">No {partColour} photo yet</span>
         )}
 
         {onEdit && (
@@ -1115,7 +1183,22 @@ function SheetCard({
           </button>
         )}
 
-        {onPhoto && (
+        {/* Split / Join, at the photo's foot on the left (asked for on 23
+            Dec 2026). Offered on a style with two reps' colours; on a split
+            card both halves carry Join. */}
+        {onSplit && (part || allBands.sample.length === 2) && (
+          <button type="button"
+            className={`sheet-split${part ? ' is-split' : ''}`}
+            title={part
+              ? `Join ${s.name} back into one card`
+              : `Split ${s.name} into two cards, one for each reps' colour`}
+            onClick={(e) => { e.stopPropagation(); onSplit(s, !part); }}
+            onDoubleClick={(e) => e.stopPropagation()}>
+            {part ? 'Join' : 'Split'}
+          </button>
+        )}
+
+        {putPhoto && (
           <>
             {/* `hidden` as well as the class — see PriceCard. Without the
                 attribute this renders as a native "No file chosen" across
@@ -1136,15 +1219,15 @@ function SheetCard({
               type="button"
               className="sheet-photo-add"
               disabled={busy}
-              title={s.image_path ? `Replace the photo for ${s.name}`
-                                  : `Add a photo for ${s.name}`}
+              title={photo ? `Replace the photo for ${photoLabel}`
+                           : `Add a photo for ${photoLabel}`}
               onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
               // The frame opens the style on double-click; two quick clicks on
               // this button must not do that as well.
               onDoubleClick={(e) => e.stopPropagation()}
             >
               <ImagePlus size={15} />
-              {busy ? 'Uploading…' : s.image_path ? 'Replace' : 'Add photo'}
+              {busy ? 'Uploading…' : photo ? 'Replace' : 'Add photo'}
             </button>
           </>
         )}
@@ -1416,7 +1499,7 @@ function SheetCard({
                   if (!dragColour) return;
                   // A full band does not light up — it would be offering a
                   // drop it is about to refuse.
-                  if (zoneIsFull(bands, zone) && !bands[zone].includes(dragColour)) return;
+                  if (zoneIsFull(allBands, zone) && !bands[zone].includes(dragColour)) return;
                   if (!allowsZone(s, zone)) return;   // nothing to light up
                   e.preventDefault();
                   e.stopPropagation();
@@ -1581,7 +1664,7 @@ function SheetCard({
                 {/* One add bar under every band, each adding into the band
                     it sits under — including the sample band, above the black
                     rule. */}
-                {onAddColour && !zoneIsFull(bands, zone) && (
+                {onAddColour && !zoneIsFull(allBands, zone) && (
                 <li className={`sheet-colour-add ${zone}`}>
                   {adding === zone ? (
               <input

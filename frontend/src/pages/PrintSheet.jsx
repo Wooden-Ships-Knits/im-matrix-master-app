@@ -6,7 +6,7 @@ import BandRight from '../components/BandRight.jsx';
 // The card itself is shared with the Matrix screen, so what the team
 // arranges there is what comes out of the printer.
 import SheetCard, {
-  ATTRIBUTES, qty, sum, attributesOf, numberCards, repeatVerdict,
+  ATTRIBUTES, qty, sum, attributesOf, cardsOf, numberCards, partNumber, repeatVerdict,
 } from '../sections/SheetCard.jsx';
 import { CheckBox, CheckBoxMenu } from '../components/ui.jsx';
 import { SEASON_WORD } from '../season.js';
@@ -410,7 +410,13 @@ export default function PrintSheet() {
   const pages = useMemo(() => {
     const out = [];
     for (const g of groups) {
-      const sheets = cutPages(g.items, perPage, (item) => Boolean(wide[item.id]));
+      // Cut in CARDS: a style split in two on the Matrix (23 Dec 2026) is
+      // two cards here too, and takes two places on the page. The sales
+      // sheet is read per style, so it keeps one card each.
+      const cards = view === 'sales'
+        ? g.items.map((style) => ({ style, part: null }))
+        : cardsOf(g.items);
+      const sheets = cutPages(cards, perPage, (card) => Boolean(wide[card.style.id]));
       // Numbered over the whole collection before it is cut into pages: the
       // web-store-only styles carry their own S sequence, so a card's number
       // cannot be worked out from its position on the page.
@@ -420,7 +426,7 @@ export default function PrintSheet() {
       }));
     }
     return out;
-  }, [groups, wide, perPage]);
+  }, [groups, wide, perPage, view]);
 
   // Drop `fromId` where `toId` currently sits, within one collection.
   const moveCard = (collection, fromId, toId) => {
@@ -670,11 +676,12 @@ export default function PrintSheet() {
               '--chip-pt': `${scale.chip.toFixed(2)}pt`,
             } : undefined}
           >
-            {p.items.map((s) => (
+            {p.items.map(({ style: s, part }) => (
               <SheetCard
-                key={s.id}
+                key={part ? `${s.id}-${part}` : s.id}
                 style={s}
-                index={p.numbers[s.id]}
+                part={part}
+                index={partNumber(p.numbers[s.id], part)}
                 view={view}
                 steps={blocks.checklist ? steps : []}
                 details={blocks.details}

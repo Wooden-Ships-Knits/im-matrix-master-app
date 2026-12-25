@@ -56,6 +56,16 @@ rows, so nothing has to "flow" from one to another.
 - **Protect row labels:** covered by the style lock. Every field of a locked
   style, its name included, is refused by the database until it is unlocked.
 - **Name lock:** covered by the style lock (see above).
+- **Split a Matrix card (23 Dec 2026):** a style with two reps' colours has
+  a Split button at the foot of its photo. It becomes two cards, 20-A (the
+  first reps' colour and everything below the line) and 20-B (the second
+  reps' colour, on its own photo if it has one). Saved for everyone and
+  printed; Join puts it back. Needs migration 0056 on the VM.
+- **Sales Rep sheet (23 Dec 2026):** a Matrix sheet of the colours above
+  the thin black line (the reps' colours, up to 2 per style), in Shoot's
+  place. Shoot is hidden for now; it still opens at /matrix?sheet=shoot.
+- **Diagram card (23 Dec 2026):** the design sheets (/design, where C1 and
+  C2 are dragged onto the garment) are back on the Design row.
 - **Time Test card:** on the home page's Design row since 23 Dec 2026; it
   opens timetest.pt-infashion.com/dash/pick-time.
 - **Not ours or not needed (18 Dec meeting):** the website sleeve tag
