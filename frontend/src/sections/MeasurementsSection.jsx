@@ -46,7 +46,14 @@ const ATTRIBUTES = [
  * reads as one description of the garment rather than sending the operator
  * between screens to finish a sentence.
  */
-export default function MeasurementsSection({ form, update, meta }) {
+export default function MeasurementsSection({ form, update, meta, temporary = {} }) {
+  // Yellow as well, but filled: ProtoTap brought it in as a temporary value
+  // and nobody has replaced it. It goes white when it is changed, or when
+  // the prototype is Final.
+  const held = (key, value) => (
+    temporary[key] != null && value != null && value !== ''
+      && (temporary[key] === value || Number(temporary[key]) === Number(value))
+      ? 'is-temporary' : '');
   // The sizes the garment is made in, which the X/L box answers — X/S to
   // X/L, or X/S to M/L. It used to read form.sizes, the weights table, and
   // every style in the database has exactly one row there (S/M, from the
@@ -117,6 +124,7 @@ export default function MeasurementsSection({ form, update, meta }) {
                       on this screen. */}
                   <NumberInput value={r.values[s] ?? ''} min="0" step="0.01"
                     decimals={2} aria-label={`${r.pom}, ${s}`}
+                    className={s === 'S/M' ? held(r.pom, r.values[s]) : ''}
                     wanted={ask(r.values[s],
                       `${r.pom} at ${s} \u2014 the Index Matrix measures every`
                       + ' size, and the sheet prints them')}
@@ -165,7 +173,8 @@ export default function MeasurementsSection({ form, update, meta }) {
         </Field>
 
         {ATTRIBUTES.map(([key, label, why]) => (
-          <Field key={key} label={label} wanted={ask(form[key], why)}>
+          <Field key={key} label={label} wanted={ask(form[key], why)}
+            className={held(key, form[key])}>
             <Combo value={form[key]} onChange={field(key)}
               options={opts[key] || []} />
           </Field>

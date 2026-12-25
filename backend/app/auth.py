@@ -342,6 +342,21 @@ def require_style_maker(
     return who
 
 
+def require_style_adder(
+        authorization: str | None = Header(default=None)) -> dict:
+    """For ProtoTap: the accounts that add a style from the front door.
+
+    Narrower than require_style_maker. A prototype is a name AND its yarn,
+    gauge, minutes and weights, and the operator account fills none of
+    those in (SECTION_FIELDS), so it could save only half of the form.
+    """
+    who = _who(authorization)
+    if who["role"] not in STYLE_ADDERS:
+        raise HTTPException(
+            403, "Only the checker and superadmin accounts fill in ProtoTap.")
+    return who
+
+
 def require_sheet_writer(
         authorization: str | None = Header(default=None)) -> dict:
     """For typing into the IM Sheet. Reading it is everybody's."""

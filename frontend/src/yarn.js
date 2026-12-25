@@ -71,16 +71,28 @@ export const YARN_LABEL = {
 // photograph saying what nearly every photograph already says — and the
 // two that are not cotton would stop standing out, which is the whole
 // job of the badge.
-export const yarnBadge = (name, type = '') => {
+//
+// `proto` is a style still under its ProtoTap name (name_temporary). Such a
+// name was made up for the time being and leaves the yarn out, so it is not
+// GRASSY for want of another word: the badge waits until something says so.
+export const yarnBadge = (name, type = '', proto = false) => {
   const kind = yarnOf(name, type);
+  if (proto && kind === 'grassy' && !String(name || '').toUpperCase().includes('GRASSY')) return null;
   return kind === 'cotton' ? null : YARN_LABEL[kind];
 };
 
 // CHUNKY or 1 PLY, and nothing at all on a mercer: mercer is a yarn
 // that comes one way, so the weight would be a word that never varies.
-export const plyBadge = (name) => {
+//
+// A prototype's name does not say its weight, but its ply was entered with
+// it, and is what the tag is for: "they indicated the ply … I do need this
+// visual tag to let me know, wow, I have a lot of chunky sweaters" (20 Dec
+// 2026). Said as the ply itself; how many ply make CHUNKY is Paola's to say.
+export const plyBadge = (name, proto = false, ply = null) => {
   if (yarnOf(name) === 'mercer') return null;
-  return String(name || '').toUpperCase().includes('CHUNKY') ? 'CHUNKY' : '1 PLY';
+  if (String(name || '').toUpperCase().includes('CHUNKY')) return 'CHUNKY';
+  if (proto) return ply ? `${Number(ply)} PLY` : null;
+  return '1 PLY';
 };
 
 // Nothing ticked is everything shown — the same as the search box being

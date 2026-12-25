@@ -18,7 +18,7 @@ import ViewSwitch from '../components/ViewSwitch.jsx';
 import AddStyleButton from '../sections/AddStyleButton.jsx';
 import NewSeason from '../sections/NewSeason.jsx';
 import { useToast } from '../components/ui.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes, FlaskConical } from 'lucide-react';
 
 // One picture each. They shared the magnifier on the reasoning that they
 // are all look-ups, which is true and useless: four identical icons in a
@@ -43,6 +43,8 @@ const INDEX_ICON = {
   'Time Test': Timer,
   // The design sheets: slots marked out on the garment.
   Diagram: Shapes,
+  // A style still being tried out.
+  ProtoTap: FlaskConical,
 };
 const IndexIcon = ({ label }) => {
   const Icon = INDEX_ICON[label] || TextSearch;
