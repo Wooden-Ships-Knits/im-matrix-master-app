@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CirclePlus, Play, Pencil, Trash2, Download, ClipboardList, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
+import { inEnglish } from '../i18n/index.js';
 import { ConfirmDialog, useToast } from '../components/ui.jsx';
 import { useSeason, writeSeason, readSeason, applySeasonTheme } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
@@ -324,7 +325,8 @@ export default function Browse({ readOnly = false }) {
    * is. This one answers "give me what I am looking at", which is what a
    * filtered sheet is for.
    */
-  const exportSheet = () => {
+  // In English whatever the screen says: the file goes to people and Excel.
+  const exportSheet = () => inEnglish(() => {
     const cols = [{ key: 'style', label: 'Style' },
       ...drawnCols.map((c) => ({ key: c.key, label: c.label }))];
     const text = csvOf(
@@ -332,7 +334,7 @@ export default function Browse({ readOnly = false }) {
       sheetRows.map((r) => cols.map((c) => sheetText(r, c.key))));
     const when = new Date().toISOString().slice(0, 10);
     download(`im-${(applied.season || 'all').toLowerCase()}-sheet-${when}.csv`, text);
-  };
+  });
 
   const bareCols = useMemo(() => {
     const out = new Set(SHEET_COLS.map((c) => c.key));

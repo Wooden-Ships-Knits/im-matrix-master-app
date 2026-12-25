@@ -37,11 +37,13 @@ FLAT = [
     # The box is read here and not written: a new style is given the
     # standard one and nothing changes it after (BOX, below).
     "box_length_cm", "box_depth_cm", "box_height_cm",
-    "pcs_per_box", "ship_via", "hs_code",
+    "pcs_per_box",
     # hang_tag is NOT here since 14 Dec 2026: it is worked out from the
     # season (hang_tag_for, below), so a save does not write it and a load
-    # does not read the column.
-    "duty_category", "special_instructions", "notes", "photo_url",
+    # does not read the column. Nor, since 25 Dec 2026, how it ships and
+    # the special instructions (FIXED), nor the duty category and the HS
+    # code, which follow the content code (duty_for, below).
+    "notes", "photo_url",
     # what the garment is, collected on the Matrix screen (migration 0008)
     "matrix_construction",
     "based_body", "print_placement", "bottom_type", "bottom_rib",
@@ -188,6 +190,11 @@ def hang_tag_for(season: str | None) -> str | None:
 # the value for all of the attributes as in the screenshot by default and
 # uneditable ... the only is editable for Pacakgin is the PIECES PER BOX
 # section". The same 15 styles had those filled in, with these values.
+#
+# Ship via and the special customer order instructions joined on 25 Dec
+# 2026: "if the value is always the same then it is not needed to be the
+# field for data entry". Both are the same on all 27,045 filled rows of the
+# six IM workbooks, S25 to F27.
 FIXED = {
     "construction": "MACHINE KNIT",
     "tension": "LIHAT POLA",
@@ -196,7 +203,83 @@ FIXED = {
     "packing_method": "LGHT VAC PACK",
     "packing_in_box": "FLAT",
     "box_labeling": "BARCODED SHIPPING LABEL",
+    "ship_via": "SEA OR AIR OK",
+    "special_instructions": "AS USUAL. NOTHING SPECIAL",
 }
+
+# What customs charges the garment as. Asked for on 25 Dec 2026, with the
+# Shipping section on screen: "all of these field ... can be automated".
+#
+# The duty category follows the content code, by its first letter: cotton
+# and acrylic (C, CP, CE, CPE, CC, A) are 345, grassy and poodle (Y, YE, YP,
+# YPE, P, PB, PC) are 446. Of the 27,000 rows of the six IM workbooks, three
+# say otherwise, all in F25. A style with no content code yet is read off
+# its yarn, which gives the stored answer on 1,472 of the 1,474 styles that
+# have one. A yarn that is in neither list has no answer, and gets none: a
+# guess here would be a wrong duty in every landed cost.
+#
+# duty_category is STORED, because the costing views read the column, and
+# is written by follow_duty() alone (and the IM loader). A style whose
+# content and yarn have not changed keeps the one it has, so the rule
+# arriving re-costed nothing. The HS code is not stored: it is read off the
+# duty category, one for one, on every row of every workbook.
+#
+# Mirrored in frontend/src/customs.js, for the style page, which shows the
+# answer before the style is saved; the test suite fails if the two drift.
+DUTY_BY_CONTENT = {"C": "345", "A": "345", "Y": "446", "P": "446"}
+DUTY_BY_YARN = {
+    "COTTON ACRYLIC": "345",
+    "SMALL COTTON": "345",
+    "NEW GRASSY (95A 5W)": "446",
+    "YP ( POODLE)": "446",
+}
+HS_CODES = {"345": "6110.20.2020", "446": "6110.30.1520"}
+
+
+def duty_for(content: str | None, yarn: str | None) -> str | None:
+    """The duty category of a content code, or of a yarn when there is no
+    code the rule knows. None when neither says."""
+    return (DUTY_BY_CONTENT.get((content or "").strip().upper()[:1])
+            or DUTY_BY_YARN.get((yarn or "").strip().upper()))
+
+
+def hs_code_for(duty: str | None) -> str | None:
+    """The tariff code that goes with a duty category."""
+    return HS_CODES.get((duty or "").strip())
+
+
+def duty_basis(cur, style_id: int) -> tuple:
+    """What a style's duty category is read off, as it is stored now."""
+    cur.execute("""
+        SELECT upper(btrim(cc.code)) AS content, upper(btrim(m.name)) AS yarn
+          FROM styles s
+          LEFT JOIN content_codes cc ON cc.id = s.content_code_id
+          LEFT JOIN materials m      ON m.id = s.material_id
+         WHERE s.id = %s
+    """, (style_id,))
+    row = cur.fetchone()
+    return (row["content"], row["yarn"]) if row else (None, None)
+
+
+def follow_duty(cur, style_id: int, was: tuple | None = None) -> None:
+    """Write the duty category the content code and the yarn give.
+
+    `was` is duty_basis() from before the change. Unchanged, a category
+    that is already there stays: see the note above the tables. Changed,
+    the new answer is written even when it is "nobody knows", because the
+    old one belonged to another yarn. With no `was` the style is new, and
+    one that came with a category keeps it if the rule has no answer.
+    """
+    now = duty_basis(cur, style_id)
+    duty = duty_for(*now)
+    if was is not None and now != was:
+        cur.execute("UPDATE styles SET duty_category = %s WHERE id = %s"
+                    " AND duty_category IS DISTINCT FROM %s",
+                    (duty, style_id, duty))
+    elif duty:
+        cur.execute("UPDATE styles SET duty_category = %s WHERE id = %s"
+                    " AND (%s OR COALESCE(duty_category, '') = '')",
+                    (duty, style_id, was is None))
 
 # The box, in cm, that every NEW style is given — part of the same request:
 # "so whenever a style is added this value is added". Nobody types it.
@@ -463,6 +546,9 @@ def load_style(style_id: int) -> dict | None:
             # Worked out, not stored (HANG_TAGS).
             out["hang_tag"] = hang_tag_for(s["season"])
             out.update(FIXED)
+            # Kept by follow_duty; the HS code is read off it.
+            out["duty_category"] = s["duty_category"]
+            out["hs_code"] = hs_code_for(s["duty_category"])
 
             cur.execute(
                 """
@@ -629,6 +715,14 @@ def list_styles(season=None, q=None, color=None, size=None, collection=None,
             return [dict(r) for r in cur.fetchall()]
 
 
+def _settled(row: dict) -> dict:
+    """A Database row with the answers nobody types put in: how it is packed
+    and shipped (FIXED), and the HS code its duty category gives."""
+    return {**row, "packing_method": FIXED["packing_method"],
+            "ship_via": FIXED["ship_via"],
+            "hs_code": hs_code_for(row["duty_category"])}
+
+
 def export_rows(season=None, q=None, color=None, size=None,
                 collection=None) -> list[dict]:
     """One row per style x size x colourway, the way the IM itself reads.
@@ -676,8 +770,7 @@ def export_rows(season=None, q=None, color=None, size=None,
     with pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(sql, args)
-            return [{**r, "packing_method": FIXED["packing_method"]}
-                    for r in cur.fetchall()]
+            return [_settled(r) for r in cur.fetchall()]
 
 
 def sheet_rows(season=None, q=None, color=None, size=None,
@@ -787,8 +880,7 @@ def sheet_rows(season=None, q=None, color=None, size=None,
     with pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(sql, args)
-            return [{**r, "packing_method": FIXED["packing_method"]}
-                    for r in cur.fetchall()]
+            return [_settled(r) for r in cur.fetchall()]
 
 def related_styles(style_id: int) -> list[dict]:
     """The same garment in other seasons, newest first.
@@ -1222,8 +1314,7 @@ _IMPORT_PART_COLUMNS = {
         "embroidery_price_idr",
     },
     "shipping": {
-        "ship_via", "hang_tag", "special_instructions", "hs_code",
-        "duty_category", "declared_value_usd",
+        "hang_tag", "hs_code", "duty_category", "declared_value_usd",
     },
     "costing": {
         "admin_pct", "finishing_home_price_idr", "xs_weight_factor",
@@ -1568,6 +1659,7 @@ def _import_into(cur, source_id: int, season: str, collection, name, want) -> di
         [Jsonb(values[c]) if isinstance(values[c], (dict, list))
          else values[c] for c in names])
     new_id = cur.fetchone()["id"]
+    follow_duty(cur, new_id)
 
     # The colourways, and the map from the old row to the new one —
     # the bill of materials and the per-colour operations both hang
@@ -2130,16 +2222,15 @@ def write_style(cur, payload: dict, style_id: int | None = None,
         else:
             values[col] = _clean(raw)
     # The content code decides the duty category, and with it every
-    # duty and landed figure (schema.md §2.3).
+    # duty and landed figure (schema.md §2.3): follow_duty, below, once the
+    # row is written.
     #
     # A code `content_codes` has not seen is LEARNED, not dropped — asked
     # for on 10 Dec 2026. Until then an unknown code was written as NULL,
     # and the table has no rows, so the Content cell could not be typed in
     # at all and no style in the book had a whole SKU. Kept in upper case:
     # it is how the book writes them, and it is the spelling the seed's
-    # ON CONFLICT (code) will meet when the real list is loaded. A learned
-    # code has no duty category until then, so the style's duty figures
-    # stay as blank as they were with no code at all.
+    # ON CONFLICT (code) will meet when the real list is loaded.
     #
     # The costing preview runs this and rolls back, so a code half typed
     # is not learned — only one that was saved.
@@ -2186,6 +2277,8 @@ def write_style(cur, payload: dict, style_id: int | None = None,
     # The X/L box and the sizes as they stand before this save, for the
     # sizes' turn below.
     was_no_xl, had_xl = None, False
+    # And what its duty category was read off, for the same reason.
+    was_basis = duty_basis(cur, style_id) if style_id else None
     if style_id:
         cur.execute("SELECT no_xl FROM styles WHERE id = %s", (style_id,))
         stored = cur.fetchone()
@@ -2210,6 +2303,8 @@ def write_style(cur, payload: dict, style_id: int | None = None,
             list(values.values()),
         )
         style_id = cur.fetchone()["id"]
+
+    follow_duty(cur, style_id, was_basis)
 
     # Every style needs a product, from the moment it exists.
     #
@@ -3622,7 +3717,7 @@ _OPTION_COLS = (
     # Not construction, tension or the packing: the same on every style
     # (FIXED).
     # Not hang_tag: it follows the season and is not typed (HANG_TAGS).
-    "ship_via", "hs_code", "duty_category",
+    # Nor the duty category and HS code, which follow the content code.
     # knit details: gauge_detail is the form's "gauge",
     # gauge is the style-code digit (ALIAS above)
     "gauge_detail", "gauge", "total_ends",

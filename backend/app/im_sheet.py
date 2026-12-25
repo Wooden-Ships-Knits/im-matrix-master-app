@@ -76,11 +76,10 @@ SELECT s.id, s.style_name, s.status, s.style_number,
        s.composition_care, s.logo_label, s.details,
        s.total_ends, s.gauge_detail, s.color_sequence,
        s.knit_minutes_prod, s.knit_minutes_dev, s.knit_minutes_breakdown,
-       s.ship_via, s.special_instructions,
        s.based_body,
        s.finishing_home_price_idr, s.finishing_home_minutes,
        s.embroidery_price_idr, s.embroidery_minutes,
-       s.hs_code, s.duty_category,
+       s.duty_category,
        s.whls_line_price_usd, s.whls_retail_price_usd, s.sy_retail_price_usd,
        s.final_sale_price_usd, s.final_sample_price_usd,
        s.similar_repeat_price_note,
@@ -210,9 +209,11 @@ def _read(cur, season: str, style_id: int | None = None) -> tuple[list, int]:
         s["colorways"] = []
         # The hang tag follows the season and is not stored (repo.HANG_TAGS).
         s["hang_tag"] = repo.hang_tag_for(season)
-        # Construction, tension and the packing are the same on every style
+        # Tension, the packing, how it ships: the same on every style
         # (repo.FIXED).
         s.update(repo.FIXED)
+        # The HS code goes with the duty category (repo.HS_CODES).
+        s["hs_code"] = repo.hs_code_for(s["duty_category"])
 
     cur.execute(narrow(SIZES), args)
     for r in cur.fetchall():

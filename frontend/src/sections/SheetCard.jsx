@@ -2,6 +2,7 @@ import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
 import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen, FlaskConical } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 import { commaDecimal, roundFixed } from '../format.js';
+import { serverText } from '../i18n/index.js';
 import { effectiveChannel } from '../channel.js';
 import { plyBadge, yarnBadge } from '../yarn.js';
 
@@ -1740,7 +1741,7 @@ function SheetCard({
                 return (
                   <span key={st.code}
                     className={`sheet-step${mark ? ' done' : ''}`}
-                    title={st.label}>
+                    title={serverText(st.label)}>
                     {st.code}
                   </span>
                 );
@@ -1749,10 +1750,10 @@ function SheetCard({
                 <button key={st.code} type="button"
                   className={`sheet-step is-tick${mark ? ' done' : ' is-wanted'}`}
                   aria-pressed={Boolean(mark)}
-                  aria-label={`${st.label} — ${s.name}`}
+                  aria-label={`${serverText(st.label)} — ${s.name}`}
                   title={mark
-                    ? `${st.label} — done${mark.by ? ` by ${mark.by}` : ''}. Press to undo it.`
-                    : `${st.label} — not done yet. Press when it is.`}
+                    ? `${serverText(st.label)} — done${mark.by ? ` by ${mark.by}` : ''}. Press to undo it.`
+                    : `${serverText(st.label)} — not done yet. Press when it is.`}
                   onClick={(e) => { e.stopPropagation(); onStep(s, st.code, !mark); }}
                   onDoubleClick={(e) => e.stopPropagation()}>
                   {st.code}

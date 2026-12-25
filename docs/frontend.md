@@ -140,7 +140,38 @@ shows "not connected" instead of failing to boot (`backend.md` §9).
 
 ---
 
-## 7. Open questions
+## 7. English and Bahasa Indonesia
+
+Since 25 Dec 2026. EN / ID sits in the corner of every bar
+(`components/LangSwitch.jsx`) and is kept in the browser. Switching does not
+reload the page, so work that is not saved stays.
+
+**Write screens in English, as before.** Nobody wraps a string. The build finds
+the text a person reads (`frontend/i18n/plugin.mjs`) and looks it up in
+`frontend/src/i18n/id.js`. A text that is not in there shows in English.
+
+After changing or adding text, inside the dev container's `/app`:
+
+| Command | What it does |
+|---|---|
+| `npm run i18n` | lists every text with no translation yet |
+| `npm run test:i18n` | the checks, including translations no screen uses |
+
+- `{0}`, `{1}` are values. A translation may move or drop one.
+- A name that is **saved or compared** must stay out of `id.js`: a report's
+  kind, `No collection`, `Lebar / Width`. Put it in `KEEP`.
+- Anything saved or exported goes through `inEnglish()`: report titles, the
+  CSV's headings.
+- A name that comes from the server (a parameter, a checklist step, an IM
+  Sheet band) goes in `SERVER` and is drawn with `serverText()`.
+- Left in English on purpose: screen names, IM and Matrix headings, the
+  printed sales key, and Spec & Pola.
+- One capitalised word alone in a list is not picked up unless it is in
+  `SHOWN_WORDS` in the plugin.
+
+---
+
+## 8. Open questions
 
 - Is Indonesian-language UI wanted, or is English fine? Worth asking before the
   strings are written rather than after.

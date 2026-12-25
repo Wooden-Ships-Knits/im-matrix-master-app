@@ -70,13 +70,13 @@ STYLE_CELLS = {
     # Not the hang tag: it follows the season (repo.HANG_TAGS, 14 Dec 2026
     # — "make this automatic and uneditable"). Nor how it is bagged and
     # packed, nor the box: only the pieces in it are typed (repo.FIXED and
-    # repo.BOX, the same day).
-    "ship": ("ship_via", TEXT),
-    "special": ("special_instructions", TEXT),
+    # repo.BOX, the same day). Nor how it ships, nor the special
+    # instructions, since 25 Dec 2026 (repo.FIXED).
     "based_body": ("based_body", TEXT),
     # -- what it costs, and to land --
     "admin_pct": ("admin_pct", NUM),
-    "tariff": ("hs_code", TEXT),
+    # Not the duty category or the tariff category: they follow the content
+    # code, or the yarn (repo.duty_for, 25 Dec 2026).
     "declared": ("declared_value_usd", NUM),
     # -- what it sells for --
     "whls": ("whls_line_price_usd", NUM),
@@ -89,7 +89,7 @@ STYLE_CELLS = {
 
 # The style's cells that are not a plain column: a link to another table, or
 # a value with a rule attached. Each has a function of its own below.
-STYLE_SPECIAL = ("content", "sells", "material", "duty_cat")
+STYLE_SPECIAL = ("content", "sells", "material")
 
 # sheet column -> (column of `style_sizes`, kind)
 SIZE_CELLS = {
@@ -210,25 +210,15 @@ def _set_style(cur, style: dict, key: str, value, label: str) -> None:
     elif key == "material":
         # By name, at this season's own price (repo._material_id).
         sets["material_id"] = repo._material_id(cur, _text(value), style["season_id"])
-    elif key == "duty_cat":
-        # Every duty and landed figure hangs off this code, through the
-        # season's duty_categories. One the season does not have would
-        # blank all of them without a word, so it is refused instead.
-        code = _text(value)
-        if code:
-            cur.execute("SELECT code FROM duty_categories WHERE season_id = %s"
-                        " ORDER BY code", (style["season_id"],))
-            known = [r["code"] for r in cur.fetchall()]
-            if known and code not in known:
-                raise ValueError(
-                    f"{code!r} is not a duty category of this season"
-                    f" — expected one of {', '.join(known)}")
-        sets["duty_category"] = code
     else:                                               # pragma: no cover
         raise ValueError(f"{label} is not typed on the style")
+    # The duty category follows these two, here as on the style page.
+    basis = repo.duty_basis(cur, style_id) if key in ("content", "material") else None
     assignments = ", ".join(f"{column} = %s" for column in sets)
     cur.execute(f"UPDATE styles SET {assignments} WHERE id = %s",
                 [*sets.values(), style_id])
+    if basis:
+        repo.follow_duty(cur, style_id, basis)
 
 
 # ----------------------------------------------------------------- the size

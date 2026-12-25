@@ -7,6 +7,7 @@ import DevBanner from './components/DevBanner.jsx';
 import UndoKeys from './components/UndoKeys.jsx';
 import { useSeason, applySeasonTheme } from './season.js';
 import { useView, applyView } from './view.js';
+import { useLang } from './i18n/index.js';
 
 /**
  * Each page is its own chunk, fetched on first visit and then held for ever
@@ -116,6 +117,9 @@ export default function App() {
   // by the time it can be read.
   const view = useView();
   useLayoutEffect(() => { applyView(view); }, [view]);
+  // English or Bahasa Indonesia. Read here so a switch redraws every screen
+  // where it stands, without a reload that would lose unsaved work.
+  useLang();
 
   // The token can die while the tab is open — it is good for twelve hours and
   // nobody closes a tab. api.js clears it and fires this; without it the page

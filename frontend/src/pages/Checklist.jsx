@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CirclePlus, ClipboardList, TextSearch, Check, Palette, SwatchBook } from 'lucide-react';
 import { Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
+import { serverText } from '../i18n/index.js';
 import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useSeason } from '../season.js';
@@ -232,7 +233,7 @@ export default function Checklist() {
                     {steps.map((s) => (
                       <th key={s.code}
                         className={`chk-step${s.auto ? ' is-auto' : ''}`}
-                        title={s.auto ? `${s.label} — ${s.rule}` : s.label}>
+                        title={s.auto ? `${serverText(s.label)} — ${s.rule}` : serverText(s.label)}>
                         {s.code}
                         {s.auto && <span className="chk-auto-mark" aria-hidden="true">auto</span>}
                       </th>
@@ -251,8 +252,8 @@ export default function Checklist() {
                         const on = done(r, s.code);
                         const mark = r.steps?.[s.code];
                         const title = s.auto
-                          ? `${s.label} — ${s.rule}`
-                          : (on && mark?.by ? `${s.label} — ${mark.by}` : s.label);
+                          ? `${serverText(s.label)} — ${s.rule}`
+                          : (on && mark?.by ? `${serverText(s.label)} — ${mark.by}` : serverText(s.label));
                         return (
                           <td key={s.code} className="chk-cell">
                             <button
@@ -260,7 +261,7 @@ export default function Checklist() {
                               className={`chk-box${on ? ' on' : ''}${s.auto ? ' is-auto' : ''}`}
                               aria-pressed={on}
                               aria-disabled={s.auto || undefined}
-                              aria-label={`${s.label} — ${r.name}`}
+                              aria-label={`${serverText(s.label)} — ${r.name}`}
                               title={title}
                               onClick={() => toggle(r, s.code, s.auto)}
                             >

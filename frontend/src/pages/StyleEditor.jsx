@@ -35,6 +35,7 @@ import SimilarPacking from '../sections/SimilarPacking.jsx';
 import OperationsSection from '../sections/OperationsSection.jsx';
 import PastSeasons from '../sections/PastSeasons.jsx';
 import { BOX } from '../fixed.js';
+import { dutyBasis } from '../customs.js';
 import { isTbd } from '../tbd.js';
 import { applyPacking, restorePacking } from '../packing.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
@@ -246,8 +247,10 @@ const emptyForm = (season = '') => ({
   price_000: '', sample_price: '',
   // The box a new style is given; an older one loads with its own.
   ...BOX, pcs_per_box: '',
-  ship_via: 'SEA OR AIR OK', hs_code: '', duty_category: '', hang_tag: '',
-  special_instructions: 'AS USUAL. NOTHING SPECIAL', notes: '',
+  // As it was loaded, and what it was read off then. Neither is typed or
+  // stored from here: customs.js works out what to show from the two.
+  duty_category: '', duty_basis: '',
+  notes: '',
 });
 
 /** Map a style returned by the API into editable form state. */
@@ -259,6 +262,7 @@ function toForm(s) {
   // The standard box is for a style not made yet. One that was saved with
   // none has none: its freight is costed on an estimate, not on ours.
   for (const k of Object.keys(BOX)) f[k] = s[k] ?? '';
+  f.duty_basis = dutyBasis(f);
   f.status = s.status || 'active';
   f.sell_sy = !!s.sell_sy;
   f.sell_000 = !!s.sell_000;
@@ -2070,7 +2074,7 @@ export default function StyleEditor() {
                       the column, the API and every other screen still say
                       `collection`. */}
                   <div className="editor-where">
-                    <Field label="Collection-000">
+                    <Field label="Collection-000" hint="Must be filled for salesforce purposes">
                       <Combo value={form.collection} onChange={field('collection')}
                         options={whsCollections}
                         tagOf={() => WHS_TAG}

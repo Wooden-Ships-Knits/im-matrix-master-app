@@ -4,6 +4,7 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Download, Lock, Pencil, Upload, X } from 'lucide-react';
 import { api } from '../api.js';
+import { serverText } from '../i18n/index.js';
 import { canEditSheet, canWrite, readSession } from '../session.js';
 import { useView } from '../view.js';
 import { useToast } from '../components/ui.jsx';
@@ -603,7 +604,7 @@ function Sheet({ season, focusId }) {
           </th>
           {bands.map((b, i) => (
             <th key={`${b.group}-${i}`} colSpan={b.span} className={`ims-band ims-g-${b.group}`}>
-              <span className="ims-band-title">{b.title}</span>
+              <span className="ims-band-title">{serverText(b.title)}</span>
             </th>
           ))}
         </tr>

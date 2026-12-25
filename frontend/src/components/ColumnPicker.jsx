@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Columns3, Search, X } from 'lucide-react';
+import { serverText } from '../i18n/index.js';
 
 /**
  * Which columns the sheet draws.
@@ -173,7 +174,7 @@ export default function ColumnPicker({
               return (
                 <div className="colp-group" key={g}>
                   <div className="colp-group-head">
-                    <span className="colp-group-title">{title}</span>
+                    <span className="colp-group-title">{serverText(title)}</span>
                     <button type="button" className="colf-link"
                       onClick={() => toggleGroup(g)}>
                       {mine.every((c) => draws(c.key)) ? 'None' : 'All'}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, CirclePlus, Download, Printer, Send, Check, Undo2, Trash2, Ruler, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
+import { inEnglish } from '../i18n/index.js';
 import BandRight from '../components/BandRight.jsx';
 import {
   Field, TextInput, DateRange, ConfirmDialog, useToast,
@@ -253,7 +254,9 @@ export default function Report() {
     const scope = sales.collection.trim();
     try {
       await api.createReport({
-        title: `Sales history — ${scope || `${season}, all collections`}`,
+        // Saved with the report and printed, so it is the same words for
+        // whoever opens it next.
+        title: inEnglish(() => `Sales history — ${scope || `${season}, all collections`}`),
         kind: KIND,
         season,
         prepared_by: preparedBy,

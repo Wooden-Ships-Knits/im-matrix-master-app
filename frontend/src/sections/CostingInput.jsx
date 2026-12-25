@@ -1,5 +1,6 @@
 import { Combo, NumberInput } from '../components/ui.jsx';
 import { offPcs, offRatio, regradePcs, regradeSizes } from '../grading.js';
+import { dutyOf } from '../customs.js';
 import { usd, idr, num, pct, band, BAND_LABEL, marginAt, basisText } from '../costing.js';
 
 /**
@@ -147,6 +148,7 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
   const admin = est('admin_pct');
   const takehome = est('finishing_home_price_idr');
   const duty = est('duty_category');
+  const dutyCode = dutyOf(form);
   const soldFah = rows.some((r) => r.variant === 'FAH');
 
   // ---- what it comes to, at M/L, on the finishing each channel sells
@@ -270,12 +272,11 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
         </Line>
       )}
 
-      <Line label="Duty" hint="category, from the yarn" note={blank(form.duty_category) ? <EstNote e={duty} /> : null}>
-        <div className="ci-ops"><b>{form.duty_category || (duty ? num(duty.value, 0) : '—')}</b></div>
-        {blank(form.duty_category) && (
-          <Use value={duty?.value} what="duty category" onUse={() => update({ duty_category: String(Number(duty.value)) })} />
-        )}
-        <button type="button" className="ci-link" onClick={() => onSection('shipping')}>Change</button>
+      {/* Read, not typed: it follows the content code or the yarn
+          (customs.js), so using the material above settles it too. */}
+      <Line label="Duty" hint="category, from the content or the yarn"
+        note={dutyCode ? null : <EstNote e={duty} />}>
+        <div className="ci-ops"><b>{dutyCode || (duty ? num(duty.value, 0) : '—')}</b></div>
       </Line>
 
       <div className="ci-result">

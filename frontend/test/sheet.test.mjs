@@ -2269,7 +2269,7 @@ is(/<Field label="Collection-SY"\n/.test(csEd), true,
 // Side by side, 000 on the left and SY on the right: the same question
 // asked of two channels. Read down the column, with the season between
 // them, they looked like two unrelated fields. Paired 7 Dec 2026.
-is(/<Field label="Collection-000">/.test(csEd), true,
+is(/<Field label="Collection-000"/.test(csEd), true,
    'and calls the line sheet\u2019s one Collection-000');
 is(/<Field label="Collection">/.test(csEd), false,
    'with the bare name gone, so the pair reads as a pair');
@@ -7121,8 +7121,9 @@ const sectionFields = (cut(authPy, 'SECTION_FIELDS = frozenset({', '})')
 // 47 since 14 Dec 2026: the hang tag left. It follows the season and no
 // save writes it, so it is no longer a key anybody owns. 45 the same day:
 // construction, tension, the packing and the box left too, being set
-// automatically.
-is(sectionFields.length, 37, "the eight sections own 37 keys between them");
+// automatically. 33 since 25 Dec 2026: ship via, the special instructions,
+// the duty category and the HS code are set automatically as well.
+is(sectionFields.length, 33, "the eight sections own 33 keys between them");
 is(sectionFields.includes('content_code'), true,
    'the content part of the code among them');
 is(sectionFields.includes('gauge_code'), true, 'and the gauge part');
@@ -7828,9 +7829,9 @@ is(/\.band \.band-right \{ position: absolute; top: 10px; right: 20px; margin-le
   .test(cssSrcEarly), true, 'and the corner is in it, at every width');
 // Turned round on 10 Dec 2026: 230 became 334 when the view switch joined
 // the corner ("put the Swtich Windows View / Tablet View on every page").
-is(/\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(cssSrcEarly),
+is(/\.band \.band-row:first-child \{ padding-right: 408px; \}/.test(cssSrcEarly),
    true, 'with the top row kept clear, so nothing runs under it — wider now'
-   + ' that the corner holds four things');
+   + ' that the corner holds five things');
 // The bars that are not the band — the print toolbar, Margins, Spec — hold
 // it the way a flex row does.
 is(/\.band-right \{\n\s*position: relative; display: flex; align-items: center; gap: 16px;\n\s*margin-left: auto; order: 99;/
@@ -9018,15 +9019,14 @@ for (const key of ['print_placement', 'based_body', 'bottom_type', 'bottom_rib',
 }
 
 // -- shipping --
-is(/wanted=\{ask\(form\.ship_via,/.test(yShip), true, 'how it travels asks');
-is(/wanted=\{ask\(form\.hs_code,/.test(yShip), true, 'the tariff code asks');
-is(/wanted=\{ask\(form\.duty_category,/.test(yShip), true, 'the duty category asks');
+// Asked four things until 25 Dec 2026. They are set automatically now (see
+// "duty category and HS code follow the content", at the end), so the whole
+// section asks for nothing.
+is(/wanted=/.test(yShip), false, 'shipping asks for nothing: only the note is typed there');
 // The hang tag asked until 14 Dec 2026. It follows the season now and is
 // never empty, so there is nothing to ask for (see "the hang tag follows
 // the season", at the end).
 is(/ask\(form\.hang_tag/.test(yShip), false, 'the hang tag does not ask: it is not typed');
-is(/wanted=\{ask\(form\.special_instructions,/.test(yShip), true,
-   'and the instructions, where "AS USUAL" is an answer');
 // NOT the note. An empty note means nobody had anything to say, which is
 // not a gap — and a note is the one field with no reader waiting on it.
 is(/wanted=\{ask\(form\.notes,/.test(yShip), false,
@@ -9067,7 +9067,7 @@ is(/wanted=\{ask\(cw\.sub_reason, 'This colour was substituted, and'/.test(yBom)
 // global, and nothing else on the page reads it. Every section that uses
 // `ask` is named here, which is what makes the loop worth having.
 for (const [file, src] of [['Index Matrix', yMeas], ['Packaging', yPack],
-                           ['Shipping', yShip], ['BOM', yBom],
+                           ['BOM', yBom],
                            ['Pricing', yPrice]]) {
   is(/import \{ ask, /.test(src), true, `${file} reads the one ask`);
   is(/const ask = \(/.test(src), false, 'and does not keep a copy of it');
@@ -9949,8 +9949,9 @@ const efReads = (cut(efAuth.slice(efAuth.indexOf('EDITOR_READS = frozenset({')),
 const efOwned = (cut(efAuth, 'SECTION_FIELDS = frozenset({', '})')
   .match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
 // Eleven since 14 Dec 2026, when the hang tag, the packing and the box
-// stopped being typed at all.
-is(efReads.length, 11, 'eleven keys are taken out of a data entry save');
+// stopped being typed at all. Seven since 25 Dec 2026: the rest of
+// Shipping but the note went the same way.
+is(efReads.length, 7, 'seven keys are taken out of a data entry save');
 is(new Set(efReads).size, efReads.length, 'each listed once');
 is(efReads.filter((k) => !efOwned.includes(k)), [],
    'every one of them a key the sections own — the panel is not this list’s business');
@@ -10087,8 +10088,8 @@ const efBare = { ...efFull(), bagging_method: '', ship_via: '', wholesale_price:
   retail_price: '', sample_price: '', sizes: efFull().sizes.map((x) => ({ ...x, pcs_per_box: '' })) };
 is(efYellow(efBare, 'editor'), [],
    'packaging, shipping and pricing all empty: no yellow button for the data entry account');
-is(efYellow(efBare, 'checker', efAllMarks(efBare)), ['packaging', 'shipping', 'pricing'],
-   'and three for the checking account, which can still type in them');
+is(efYellow(efBare, 'checker', efAllMarks(efBare)), ['packaging', 'pricing'],
+   'and two for the checking account: shipping has nothing left to type but a note');
 for (const role of ['guest', null]) {
   is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], details: '' }, role), [],
      `${role || 'nobody signed in'} is never asked: none of the nine is theirs`);
@@ -10116,7 +10117,7 @@ is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), fal
 // MarkedField added to a section trips the count here, and the fix is to
 // teach wants.js the new box, not to change the number.
 const efAsks = {
-  MeasurementsSection: 7, BomSection: 2, PackagingSection: 1, ShippingSection: 4,
+  MeasurementsSection: 7, BomSection: 2, PackagingSection: 1, ShippingSection: 0,
   PricingSection: 3, YarnSection: 0, OperationsSection: 0, CostingSection: 0,
   CostingInput: 0, SalesforceSyncSection: 0, Blueprint: 0,
 };
@@ -10136,7 +10137,7 @@ is(efAttr.length, 9, 'the Index Matrix lists nine attributes');
 is([...efAsked('MeasurementsSection'), ...efAttr].sort(), [...efWants.ASKED.measurements].sort(),
    'the Index Matrix’s plain keys are the ones wants.js reads');
 is([efAsked('PackagingSection'), efWants.ASKED.packaging], [[], undefined], 'Packaging has none');
-is(efAsked('ShippingSection').sort(), [...efWants.ASKED.shipping].sort(), 'and Shipping’s');
+is([efAsked('ShippingSection'), efWants.ASKED.shipping], [[], undefined], 'and nor has Shipping');
 is(efAsked('PricingSection').sort(), ['retail_price', 'sample_price', 'wholesale_price'],
    'Pricing asks for three prices');
 is(efWants.ASKED.pricing, ['sample_price'], 'one of them always');
@@ -10605,18 +10606,22 @@ is(/@media print \{ \.view-switch \{ display: none !important; \} \}/.test(vsCss
 // side, 2px between them, 2px of padding and 1px of border all round.
 const vsPill = 2 * (17 + 2 * 10) + 2 + 2 * 2 + 2 * 1;
 is(vsPill, 82, 'the compact switch is 82px across');
-is(/\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(vsCss), true,
-   'the first row keeps 334px clear');
+is(/\.band \.band-row:first-child \{ padding-right: 408px; \}/.test(vsCss), true,
+   'the first row keeps 408px clear');
+// EN / ID joined it on 25 Dec 2026: two 28px halves, and 10 to its neighbour.
+const vsLang = 2 * 28 + 2 + 2 * 2 + 2 * 1;
 // Undo and redo are 42px each inside a 1px border; the longest of the four
 // names — OPERATOR — draws a 132px chip. Measured in a browser, not guessed.
 const vsUndo = 2 * 42 + 2;
-is(vsPill + 10 + vsUndo + 16 + 132 + 8, 334,
-   'which is the switch, undo and redo, the longest name, the gaps between, and 8px clear');
-is(/\.home-bar \.band-row:first-child \{ padding-right: 242px; \}/.test(vsCss), true,
-   'the door’s row keeps 242, its corner having no switch in it');
-is(vsUndo + 16 + 132 + 8, 242, 'the same sum without the switch');
-is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 242px; }')
-   > vsCss.indexOf('.band .band-row:first-child { padding-right: 334px; }'), true,
+is(vsLang + 10 + vsPill + 10 + vsUndo + 16 + 132 + 8, 408,
+   'which is the language, the view, undo and redo, the longest name, the gaps between, and 8px clear');
+is(/\.home-bar \.band-row:first-child \{ padding-right: 316px; \}/.test(vsCss), true,
+   'the door’s row keeps 316, its corner having no view switch in it');
+is(vsLang + 10 + vsUndo + 16 + 132 + 8, 316, 'the same sum without the view');
+is(/@media \(max-width: 1560px\) \{[\s\S]{0,700}\.band \.acct-name \{ display: none; \}\s*\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(vsCss),
+   true, 'on a narrower screen the name makes the room, and the row is as wide as it was');
+is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 316px; }')
+   > vsCss.indexOf('.band .band-row:first-child { padding-right: 408px; }'), true,
    'written after the general rule, which is what lets it win at equal weight');
 is(/padding-right: 230px/.test(vsCss), false,
    'and the 230 that was 4px short of that name is gone from both');
@@ -11729,7 +11734,7 @@ is(tePlain.filter((c) => teKind[c.key] && teKind[c.key] !== c.edit.kind).map((c)
 // Nothing that is worked out, and nothing that is the season's.
 is(['landed', 'gross', 'whls_margin', 'total', 'pricing_wt', 'wt_low', 'vol_box', 'knit_min',
     'op_min', 'material_price', 'cat', 'season_no', 'letter', 'vendor', 'collection',
-    'finishing', 'size', 'cost_note'].filter((k) => imsAt(k).edit), [],
+    'finishing', 'size', 'cost_note', 'duty_cat', 'tariff'].filter((k) => imsAt(k).edit), [],
    'a figure the costing works out has no box, and neither has what is the season’s');
 is(ims.FROZEN.filter((c) => c.edit).length, 0,
    'the name and the colour are changed on the style’s own page, where their history follows them');
@@ -11742,8 +11747,8 @@ is(ims.SELL_CHANNELS, /^WHS_CHANNELS = \[([^\]]*)\]$/m.exec(repoPy)[1].match(/"[
 const teAlex = { ...imsAlex, colorways: imsAlex.colorways.map((c, i) => ({ ...c, id: 70 + i })) };
 const teRows = ims.expandRows([teAlex, imsNoSize, imsBareStyle]);
 const teRow = teRows[1];                 // X/S, the second colour
-is(ims.cellTarget(imsAt('ship'), teRow, 'SEA'),
-   { style_id: 1, key: 'ship', label: 'SHIP VIA', value: 'SEA' },
+is(ims.cellTarget(imsAt('based_body'), teRow, 'SEA'),
+   { style_id: 1, key: 'based_body', label: 'BASED BODY', value: 'SEA' },
    'a style’s cell is sent with the style and nothing narrower');
 is(ims.cellTarget(imsAt('pre_wt'), teRow, '0.22'),
    { style_id: 1, key: 'pre_wt', label: 'PRE COMPONENT WT (PC WT)', value: '0.22', size: 'X/S' },
@@ -11753,7 +11758,7 @@ is(ims.cellTarget(imsAt('restrict'), teRow, 'NO X'),
    'a colour’s with the colour it is on');
 is([ims.cellTarget(imsAt('reps'), teRow, 'X').value, ims.cellTarget(imsAt('reps'), teRow, '').value],
    [true, false], 'and a tick as a yes or a no');
-is([ims.reachOf(imsAt('ship')), ims.reachOf(imsAt('pre_wt')), ims.reachOf(imsAt('restrict')), ims.reachOf(imsAt('landed'))],
+is([ims.reachOf(imsAt('based_body')), ims.reachOf(imsAt('pre_wt')), ims.reachOf(imsAt('restrict')), ims.reachOf(imsAt('landed'))],
    ['every row of this style', 'every colour of this size', 'every size of this colour', ''],
    'the cell says how many rows it will change before anybody types');
 // The box is the style's though it is printed on a size's row.
@@ -11766,7 +11771,7 @@ is(imsSay('box_l', teBoxed), imsSay('box_l', { style: imsBareStyle, size: { box_
    'the box of a style with no size yet shows on its row');
 
 // -- which rows --
-is(ims.canEditCell(imsAt('ship'), teRow) && ims.canEditCell(imsAt('pre_wt'), teRow)
+is(ims.canEditCell(imsAt('based_body'), teRow) && ims.canEditCell(imsAt('pre_wt'), teRow)
    && ims.canEditCell(imsAt('restrict'), teRow), true, 'a whole row takes all three kinds');
 const teNoSize = teRows.find((r) => r.style.id === 2);
 const teBare = teRows.find((r) => r.style.id === 3);
@@ -11774,7 +11779,7 @@ is([ims.canEditCell(imsAt('pre_wt'), teNoSize), /no sizes yet/.test(ims.whyLocke
    [false, true], 'a style with no size has no size cell to type into, and the page says why');
 is([ims.canEditCell(imsAt('restrict'), teBare), /no colours yet/.test(ims.whyLocked(imsAt('restrict'), teBare))],
    [false, true], 'nor a style with no colour a colour cell');
-is(ims.canEditCell(imsAt('ship'), teBare), true, 'its own cells are open all the same');
+is(ims.canEditCell(imsAt('based_body'), teBare), true, 'its own cells are open all the same');
 is(/worked out by the\s+costing/.test(ims.whyLocked(imsAt('landed'), teRow).replace(/\s+/g, ' ')), true,
    'and a worked-out cell says that it is, rather than only not opening');
 
@@ -11786,7 +11791,7 @@ is(ims.draftOf(imsAt('pre_wt'), teRow), '0.216', 'written the short way, so open
 is(ims.draftOf(imsAt('c1_pct'), teRow), '97.9339', 'a yarn’s share to all its places, not the two the cell shows');
 is([ims.draftOf(imsAt('reps'), { ...teRow, cw: { ...teRow.cw, reps_color: true } }), ims.draftOf(imsAt('reps'), teRow)],
    ['X', ''], 'a tick as the X the cell prints');
-is(ims.draftOf(imsAt('ship'), teRow), '', 'and nothing for a cell nobody has filled in');
+is(ims.draftOf(imsAt('based_body'), teRow), '', 'and nothing for a cell nobody has filled in');
 is(/if \(said === first\) \{ settled\.current = true; onClose\(row, column, move\); return; \}/.test(imsPage), true,
    'a box closed saying what it opened with saves nothing');
 
@@ -11809,13 +11814,13 @@ is(/settled\.current = false;\n\s*setBusy\(false\); setBad\(why\);\n\s*onRefused
 is(ims.suggestionsFor(imsAt('c2_color'), [teAlex]),
    ['YCA BREAKER WHITE - 658', 'YCA KHAKI - 749', 'YCA MYKONOS - 916'],
    'a yarn is offered from every slot of every colour, so a name in use is picked, not retyped');
-is(ims.suggestionsFor(imsAt('special'), [{ ...teAlex, special_instructions: 'POCKET' }, imsBareStyle]), ['POCKET'],
+is(ims.suggestionsFor(imsAt('based_body'), [{ ...teAlex, based_body: 'POCKET' }, imsBareStyle]), ['POCKET'],
    'a text column offers what the season already says in it');
 is(ims.suggestionsFor(imsAt('pre_wt'), [teAlex]), [], 'a figure offers nothing');
 
 // -- after a save --
 const teData = { ...imsData, styles: [teAlex, imsNoSize, imsBareStyle] };
-const teNew = { ...teAlex, ship_via: 'SEA' };
+const teNew = { ...teAlex, based_body: 'SEA' };
 const teMerged = ims.mergeStyle(teData, teNew);
 is([teMerged.styles[0] === teNew, teMerged.styles[1] === imsNoSize, teMerged.styles[2] === imsBareStyle,
     teMerged.season === teData.season, teMerged.operations === teData.operations],
@@ -11920,7 +11925,7 @@ is(imsSay('hang_tag', { style: { hang_tag: ht.hangTagFor('S27') }, size: null, c
 is(/<input className="input" readOnly tabIndex=\{-1\}\n\s*value=\{hangTagFor\(form\.season\)\}/.test(htShip)
    && !/field\('hang_tag'\)/.test(htShip), true,
    'and on the style page it is a box that is read, with nothing behind it to change');
-is(efWants.ASKED.shipping.includes('hang_tag'), false,
+is(Object.values(efWants.ASKED).flat().includes('hang_tag'), false,
    'so it never turns the Shipping button yellow: there is nothing to enter');
 
 // ---- from the style to its rows on the IM Sheet ----
@@ -11993,6 +11998,61 @@ is(/row\["no_xl"\] != was_no_xl:\n\s*_assign_sizes\(cur, style_id\)/.test(
 is(/if style\["no_xl"\]:\n\s*cur\.execute\("DELETE FROM style_sizes[\s\S]{0,140}?z\.code = 'X\/L'"/.test(azRepo), true,
    'unticked takes X/L off, and only X/L');
 
+// ---- duty category and HS code follow the content ----
+// Asked for on 25 Dec 2026, with the Shipping section on screen: "all of
+// these field ... can be automated ... if the value is always the same then
+// it is not needed to be the field for data entry". Ship via and the special
+// instructions are the same on every style (FIXED, below); these two follow
+// the content code, or the yarn where there is no code yet.
+console.log('\n-- duty category and HS code follow the content --');
+const cuJs = await import('../src/customs.js');
+const cuRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const cuPy = (name) => {
+  const body = new RegExp(`^${name} = \\{([\\s\\S]*?)\\}$`, 'm').exec(cuRepo)[1];
+  return Object.fromEntries([...body.matchAll(/"([^"]+)": "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+};
+is([cuPy('DUTY_BY_CONTENT'), cuPy('DUTY_BY_YARN'), cuPy('HS_CODES')],
+   [cuJs.DUTY_BY_CONTENT, cuJs.DUTY_BY_YARN, cuJs.HS_CODES], 'the server and the style page hold the same rule');
+// The eleven codes the book lists, with the category it gives each.
+const cuBook = [.../^CONTENT = \[([\s\S]*?)\)\]/m.exec(fs.readFileSync('backend/scripts/seed_s27.py', 'utf8'))[1]
+  .matchAll(/\("(\w+)", "[^"]+", "\w+", "(\d+)"/g)].map((m) => [m[1], m[2]]);
+is(cuBook.length, 11, 'the book has eleven content codes');
+is(cuBook.filter(([code, duty]) => cuJs.dutyFor(code, '') !== duty), [], 'and the rule gives each the category the book does');
+is([cuJs.dutyFor('', 'cotton acrylic '), cuJs.dutyFor(null, 'NEW GRASSY (95A 5W)')], ['345', '446'],
+   'with no code, the yarn says');
+is(cuJs.dutyFor('Y', 'COTTON ACRYLIC'), '446', 'and with both, the code does');
+is([cuJs.dutyFor('', ''), cuJs.dutyFor('', 'GRASSY'), cuJs.dutyFor('X', undefined)], ['', '', ''],
+   'a yarn or a code nobody has a rule for gets no guess');
+is([cuJs.hsCodeFor('345'), cuJs.hsCodeFor(446), cuJs.hsCodeFor('')], ['6110.20.2020', '6110.30.1520', ''],
+   'and the HS code goes with the category');
+// A style keeps the category it has until its content or its yarn changes.
+const cuOld = { content_code: '', material: 'NEW GRASSY (95A 5W)', duty_category: '345' };
+cuOld.duty_basis = cuJs.dutyBasis(cuOld);
+is([cuJs.dutyOf(cuOld), cuJs.dutyOf({ ...cuOld, content_code: 'Y' }), cuJs.dutyOf({ ...cuOld, material: '' })],
+   ['345', '446', ''], 'a stored category stands until what it was read off changes');
+is(/f\.duty_basis = dutyBasis\(f\);/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
+   'which the page remembers from the load');
+const cuSave = cut(cuRepo, 'def write_style(', '# Everything that goes when a style does.');
+is(cuSave.indexOf('was_basis = duty_basis(cur, style_id)') < cuSave.indexOf('UPDATE styles SET {sets}')
+   && cuSave.indexOf('follow_duty(cur, style_id, was_basis)') > cuSave.indexOf('INSERT INTO styles'), true,
+   'the server reads what it was before the write, and follows it after');
+is(/follow_duty\(cur, new_id\)/.test(cut(cuRepo, 'def _import_into(', 'def _append_to_matrix_order(')), true,
+   'an imported style follows the rule too');
+is(/if key in \("content", "material"\) else None[\s\S]{0,260}?repo\.follow_duty\(cur, style_id, basis\)/
+  .test(fs.readFileSync('backend/app/im_sheet_edit.py', 'utf8')), true, 'and so does a content or a yarn typed into the IM Sheet');
+for (const key of ['ship_via', 'special_instructions', 'duty_category', 'hs_code']) {
+  const quoted = new RegExp(`"${key}"`);
+  const bare = (s) => s.replace(/^\s*#.*$/gm, '');
+  is([/^FLAT = \[([\s\S]*?)^\]/m, /^_OPTION_COLS = \(([\s\S]*?)^\)/m].some((re) => quoted.test(bare(re.exec(cuRepo)[1])))
+     || quoted.test(bare(fs.readFileSync('backend/app/auth.py', 'utf8'))), false, `no save can write ${key}`);
+}
+const cuShip = fs.readFileSync('frontend/src/sections/ShippingSection.jsx', 'utf8');
+is([(cuShip.match(/readOnly/g) || []).length, (cuShip.match(/onChange=/g) || []).length], [5, 1],
+   'five boxes on Shipping are only read, and the note is typed');
+is(/update\(\{ notes: e\.target\.value \}\)/.test(cuShip), true, 'by the person who has something to say');
+is(/duty_category:|onSection\('shipping'\)/.test(fs.readFileSync('frontend/src/sections/CostingInput.jsx', 'utf8')), false,
+   'and the costing card reads the category without a button to change it');
+
 // ---- construction, tension and the packing are fixed ----
 // Asked for on 14 Dec 2026: "make the Value for Construction MACHINE KNIT is
 // automatic and uneditable. Also with Tension make it Always LIHAT POLA for
@@ -12008,7 +12068,8 @@ const fxBare = (s) => s.replace(/^\s*#.*$/gm, '');
 is(fxJs.FIXED, { construction: 'MACHINE KNIT', tension: 'LIHAT POLA',
   bagging_method: 'MIX BULK PACKING', polybag_sticker: 'PCS PER BAG STICKER ONLY',
   packing_method: 'LGHT VAC PACK', packing_in_box: 'FLAT',
-  box_labeling: 'BARCODED SHIPPING LABEL' }, 'the answers, as they were asked for');
+  box_labeling: 'BARCODED SHIPPING LABEL', ship_via: 'SEA OR AIR OK',
+  special_instructions: 'AS USUAL. NOTHING SPECIAL' }, 'the answers, as they were asked for');
 is(Object.fromEntries([.../^FIXED = \{([\s\S]*?)^\}/m.exec(fxRepo)[1]
   .matchAll(/"(\w+)": "([^"]+)",/g)].map((m) => [m[1], m[2]])), fxJs.FIXED,
    'the server and the pages hold the same ones');
@@ -12044,7 +12105,8 @@ is(/field\('matrix_construction'\)/.test(efSrc('MeasurementsSection')), true,
 const fxPack = efSrc('PackagingSection');
 const fxFlat = fxBare(/^FLAT = \[([\s\S]*?)^\]/m.exec(fxRepo)[1]);
 for (const [key, cell] of [['bagging_method', 'bagging'], ['polybag_sticker', 'polybag'],
-  ['packing_method', 'packing'], ['packing_in_box', 'in_box'], ['box_labeling', 'box_label']]) {
+  ['packing_method', 'packing'], ['packing_in_box', 'in_box'], ['box_labeling', 'box_label'],
+  ['ship_via', 'ship'], ['special_instructions', 'special']]) {
   is([fxFlat.includes(`"${key}"`), fxBare(fxAuth).includes(`"${key}"`), fxEdit.includes(`"${key}"`),
       imsAt(cell).edit], [false, false, false, null], `nothing can write ${key}`);
   is(imsSay(cell, { style: { ...fxJs.FIXED }, size: null, cw: null }), fxJs.FIXED[key],
@@ -12056,8 +12118,8 @@ for (const [key, cell] of [['bagging_method', 'bagging'], ['polybag_sticker', 'p
 is(/FIXED|SetBox|readOnly/.test(fxPack), false, 'nor any box there that is only read');
 is((fxPack.match(/onChange=/g) || []).length === 1 && /onChange=\{setPcs\(x\.size\)\}/.test(fxPack), true,
    'the pieces per box are the only thing on it that can be typed');
-is((fxRepo.match(/\{\*\*r, "packing_method": FIXED\["packing_method"\]\}/g) || []).length, 2,
-   'the Database list and its export print the same packing method');
+is((fxRepo.match(/return \[_settled\(r\) for r in cur\.fetchall\(\)\]/g) || []).length, 2,
+   'the Database list and its export print the same automatic answers');
 
 // The box: given to a new style, and never changed on one that has its own.
 is(fxJs.BOX, { box_length_cm: 48, box_depth_cm: 41, box_height_cm: 39 }, 'the standard box');
@@ -12559,7 +12621,7 @@ console.log('\n-- the IM Sheet\u2019s Import --');
   const size = (z, o, pcs) => ({ size: z, sort_order: o, pcs_per_box: pcs, whls: 61, retail: 140,
     estimated: [], missing: [] });
   const style = (id, name, cw, more = {}) => ({
-    id, style_name: name, style_number: 800 + id, ops: {}, ship_via: 'SEA',
+    id, style_name: name, style_number: 800 + id, ops: {}, based_body: 'SEA',
     whls_line_price_usd: 61, whls_retail_price_usd: 140,
     sizes: [size('X/S', 1, 26), size('S/M', 2, 24)],
     colorways: [{ id: cw, ws_tag_color: 'RED', whs_channel: '000', yarns: [] },
@@ -12570,7 +12632,7 @@ console.log('\n-- the IM Sheet\u2019s Import --');
   const rows = ims.expandRows(data.styles);
   const cols = [...ims.FROZEN, ...ims.buildColumns(data)];
   const at = (k) => cols.find((c) => c.key === k);
-  const keys = ['ship', 'pcs', 'retail', 'cw_whs', 'total'];
+  const keys = ['based_body', 'pcs', 'retail', 'cw_whs', 'total'];
   const shown = keys.filter((k) => at(k));
   const head = ['DESCRIPTION', 'WS TAG COLOR', ...shown.map((k) => at(k).label), ims.ROW_ID];
   const lineOf = (r) => [at('description').cell(r), at('colour').cell(r),
@@ -12616,12 +12678,12 @@ console.log('\n-- the IM Sheet\u2019s Import --');
   is(plan(bad).problems[0]?.text.includes('takes a number'), true, 'a word in a number column is refused before it is sent');
 
   const shut = file();
-  shut.slice(1).forEach((r) => { if (r[0].startsWith('SHUT')) r[col('ship')] = 'AIR'; });
+  shut.slice(1).forEach((r) => { if (r[0].startsWith('SHUT')) r[col('based_body')] = 'AIR'; });
   const pl = plan(shut);
   is([pl.changes.length, pl.locked.length], [0, 1], 'a locked style is left alone, and listed');
 
   const named = file().map((r) => r.slice(0, -1));   // no ROW ID column
-  named[1][col('ship')] = 'AIR';
+  named[1][col('based_body')] = 'AIR';
   is(plan(named).changes[0]?.cell.style_id, 10, 'a file with no ROW ID finds its rows by description and colour');
 
   const stray = file();

@@ -37,7 +37,9 @@ export const PARTS = [
   { id: 'hem', label: 'Hem rib', hint: 'The bottom band' },
 ];
 
-export const PART_LABEL = Object.fromEntries(PARTS.map((p) => [p.id, p.label]));
+// Asked of PARTS each time, not copied: the label follows the language.
+export const PART_LABEL = Object.defineProperties({}, Object.fromEntries(
+  PARTS.map((p) => [p.id, { get: () => p.label, enumerable: true }])));
 
 // The clickable shapes, exactly as the winning flat drew them. Both sleeves
 // are one part and both cuffs are one part: a garment has a sleeve yarn, not

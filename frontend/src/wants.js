@@ -54,8 +54,8 @@ export const ASKED = {
     'length_category', 'ply', 'yarn_type'],
   // Packaging asks only for the pieces per box (MORE, below): the rest of
   // it is set automatically (fixed.js).
-  // Not hang_tag: it follows the season (hangtag.js) and is never empty.
-  shipping: ['ship_via', 'hs_code', 'duty_category', 'special_instructions'],
+  // Shipping asks for nothing: all of it but the note is set automatically
+  // (hangtag.js, fixed.js, customs.js), and an empty note is not a gap.
   pricing: ['sample_price'],
 };
 

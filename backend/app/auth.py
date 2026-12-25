@@ -404,10 +404,9 @@ SECTION_FIELDS = frozenset({
     "operations",
     # Packaging: nothing. How it is packed and the box are not typed (repo.FIXED
     # and repo.BOX, 14 Dec 2026), and pieces per box ride inside `sizes`.
-    # Shipping. Not hang_tag: it follows the season and no save writes it
-    # (repo.HANG_TAGS, 14 Dec 2026).
-    "duty_category", "hs_code", "notes", "ship_via",
-    "special_instructions",
+    # Shipping: the note alone. The rest is set automatically and no save
+    # writes it (repo.HANG_TAGS, repo.FIXED and repo.duty_for).
+    "notes",
     # Costing
     "admin_pct", "finishing_home_price_idr", "xs_weight_factor", "sizes",
     # Pricing
@@ -491,10 +490,9 @@ EDITOR_SECTIONS = ("measurements", "bom", "yarn", "operations")
 EDITOR_READS = frozenset({
     # Packaging: nothing. How it is packed and the box are not typed (repo.FIXED
     # and repo.BOX, 14 Dec 2026), and pieces per box ride inside `sizes`.
-    # Shipping. Not hang_tag: it follows the season and no save writes it
-    # (repo.HANG_TAGS, 14 Dec 2026).
-    "duty_category", "hs_code", "notes", "ship_via",
-    "special_instructions",
+    # Shipping: the note alone. The rest is set automatically and no save
+    # writes it (repo.HANG_TAGS, repo.FIXED and repo.duty_for).
+    "notes",
     # Costing
     "admin_pct", "finishing_home_price_idr",
     # Pricing

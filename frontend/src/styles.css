@@ -6668,8 +6668,25 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
    Margins and Spec. Found by the check that presses the switch on every
    screen. So the front door's number is true now as well: its corner has
    no switch (that bar draws its own, in the row), which is 234, and 8. */
-.band .band-row:first-child { padding-right: 334px; }
-.home-bar .band-row:first-child { padding-right: 242px; }
+/* 74 more on every one of these since 25 Dec 2026, when EN / ID joined the
+   corner: that switch is 64 and stands 10 from its neighbour. */
+.band .band-row:first-child { padding-right: 408px; }
+.home-bar .band-row:first-child { padding-right: 316px; }
+/* EN / ID in the corner: two letters need less than a picture does, so 28px
+   a half. The pill itself is the view switch's, further down. */
+.view-switch.lang-switch.is-compact .view-switch-btn { width: 28px; padding: 0; justify-content: center; font-size: 0.74rem; letter-spacing: 0.02em; }
+/* The door's bar carries the view switch in words, which with EN / ID beside
+   them fit only a wide screen; the pictures stay. And the name steps aside
+   for its picture, which is wider than the 74 EN / ID took, so every bar
+   keeps the lines it had. The name is the first thing in the menu, and on
+   the button. */
+@media (max-width: 1560px) {
+  .home-bar .view-switch .view-switch-word { display: none; }
+  .home-bar .view-switch .view-switch-btn { padding: 0 12px; }
+  .band .acct-name { display: none; }
+  .band .band-row:first-child { padding-right: 334px; }
+  .home-bar .band-row:first-child { padding-right: 242px; }
+}
 /* What pays for it is the wordmark's long form. The rule at the top of
    this sheet already says the abbreviation has to survive on its own once
    the band needs its width for the navigation, and draws that line at
@@ -7639,6 +7656,7 @@ select.ims-cell { padding: 0 5px; }
    Every pixel here is one the bar's first row gives up. */
 .view-switch.is-compact { margin-right: -6px; }
 @media print { .view-switch { display: none !important; } }
+:root[data-view="tablet"] .band .view-switch.lang-switch.is-compact .view-switch-btn { width: 36px; min-height: 38px; padding: 0; }
 
 /* ---- Touch, everywhere the view is on ----
    `manipulation` drops the wait a browser keeps in case a tap turns out
@@ -7678,7 +7696,10 @@ select.ims-cell { padding: 0 5px; }
    upright that band is one line with 8px to spare, and the 8 is this. */
 :root[data-view="tablet"] .ed-band .view-switch.is-compact .view-switch-btn { padding: 0 12px; }
 :root[data-view="tablet"] .home-bar .band-right { top: 8px; right: 14px; }
-/* The corner at finger size with the longest name is 248, and 8 clear. */
+/* 256: the corner at finger size, 8 clear. It held the longest name; since
+   25 Dec 2026 it holds EN / ID instead, and the name is in its menu. */
+:root[data-view="tablet"] .home-bar .acct-name,
+:root[data-view="tablet"] .ed-band .acct-name { display: none; }
 :root[data-view="tablet"] .home-bar .band-row:first-child { padding-right: 256px; }
 /* The corner — undo, redo, and who is signed in — on the two bars this
    view redraws. Named, not `.band`: the Matrix's bar is 52px tall and
@@ -8193,7 +8214,8 @@ select.ims-cell { padding: 0 5px; }
    undo and redo (98), 16, and the longest of the four names (134) — and
    8px clear of it. It was 226 before the switch, which was 22 short of
    that name and got away with it because nothing reached that far. With
-   the switch in the corner the row is full, so the number has to be true. */
+   the switch in the corner the row is full, so the number has to be true.
+   Still 356 with EN / ID in it: the name gave up its room for that. */
 :root[data-view="tablet"] .ed-band .band-row:first-child { padding-right: 356px; }
 :root[data-view="tablet"] .ed-band .band-right { top: 11px; right: 14px; }
 :root[data-view="tablet"] .ed-band .logo-mark { font-size: 0.95rem; }

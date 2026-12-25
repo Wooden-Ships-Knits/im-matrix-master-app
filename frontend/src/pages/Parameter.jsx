@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
+import { serverText } from '../i18n/index.js';
 import { canEditParameters, readSession } from '../session.js';
 import { useSeason, seasonName } from '../season.js';
 import { idr } from '../costing.js';
@@ -182,12 +183,12 @@ export default function Parameter() {
 
             {data.groups.map((g) => (
               <section className="card card-pad pm-group" key={g.key}>
-                <h3 className="group-label">{g.title}</h3>
+                <h3 className="group-label">{serverText(g.title)}</h3>
                 <div className="form-grid">
                   {g.fields.map((f) => (
-                    <Field key={f.key} label={`${f.label} (${f.unit})`} hint={f.hint || undefined}>
+                    <Field key={f.key} label={`${serverText(f.label)} (${serverText(f.unit)})`} hint={serverText(f.hint) || undefined}>
                       <NumberInput value={says(f)} readOnly={!mayEdit} tabIndex={mayEdit ? undefined : -1}
-                        aria-label={`${f.label}, ${f.unit}`} data-k={f.key}
+                        aria-label={`${serverText(f.label)}, ${serverText(f.unit)}`} data-k={f.key}
                         className={[changed.includes(f) && 'pm-changed', mayEdit && says(f) === '' && 'is-wanted'].filter(Boolean).join(' ')}
                         onChange={(v) => type(f, v)} />
                     </Field>
@@ -207,8 +208,8 @@ export default function Parameter() {
         )}
       </main>
       <ConfirmDialog open={asking} title={`Change ${season ? seasonName(season) : ''}?`}
-        message={`${changed.map((f) => `${f.label}: ${shown(f, values[f.key]) || 'empty'} → ${
-          says(f) || 'empty'}${f.pct ? ' %' : ''}`).join('; ')}. This changes the cost of ${
+        message={`${changed.map((f) => `${serverText(f.label)}: ${shown(f, values[f.key]) || serverText('empty')} → ${
+          says(f) || serverText('empty')}${f.pct ? ' %' : ''}`).join('; ')}. This changes the cost of ${
           data?.styles === 1 ? '1 style' : `${commas(data?.styles || 0)} styles`}.`}
         confirmLabel={saving ? 'Saving…' : 'Yes, save'} busy={saving}
         onConfirm={save}

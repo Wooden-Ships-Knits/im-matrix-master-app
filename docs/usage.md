@@ -804,10 +804,27 @@ screen has made it matter**. Hover it and it says which:
 
 **And every section asks the same way.** Open the Index Matrix and all
 eight measurement boxes are yellow, because not one style in the book has
-been measured. Shipping, Packaging and Pricing read almost entirely yellow
+been measured. Packaging and Pricing read almost entirely yellow
 for the same reason — those columns came across from the workbook empty.
 That is the backlog drawn rather than described: fill a box and its yellow
 goes as you type.
+
+**Shipping has only the note to type.** The rest is filled in by the app,
+since 25 Dec 2026, and cannot be changed there or on the IM Sheet:
+
+- *Ship via* and *Special customer order instructions* are the same on
+  every style.
+- *Hang tag* follows the season, Spring or Fall.
+- *Duty category* follows the first letter of the content code: C or A is
+  345, Y or P is 446. A style with no content code yet uses its yarn:
+  Cotton Acrylic and Small Cotton are 345, New Grassy and Poodle are 446.
+- *HS code* follows the duty category: 345 is 6110.20.2020, 446 is
+  6110.30.1520.
+
+With no content code and no yarn, or a yarn the app has no rule for, the
+duty category and the HS code stay empty and the box says what is missing.
+A style keeps the duty category it already has until its content code or
+its yarn is changed.
 
 **A section with a yellow box in it has a yellow button.** So you can see
 which of the nine still want something without opening each one. In
@@ -1240,10 +1257,9 @@ Things that are empty rather than broken, as of 10 December 2026:
   (Costing) are saved in the same rows as the size weights, which that
   account does type. The server takes every other figure of the five
   read-only sections out of its save; those two it cannot tell apart yet.
-- **A content code typed for the first time brings no duty category.**
-  The app keeps the code and offers it to the next style, but it does not
-  know yet which duty category goes with it. That comes when the book's
-  list of codes is loaded, and a code already typed is filled in then.
+- **A new yarn may have no duty category.** The app knows four yarns
+  (see Shipping, above). For any other, enter the content code, or report
+  the yarn so its rule can be added.
 - **A content code typed wrongly and saved stays on the list.** Nothing
   on the screen takes a code off. Report it and it is removed by hand.
 - **Tablet View has not been on the tablet yet.** It was checked in a

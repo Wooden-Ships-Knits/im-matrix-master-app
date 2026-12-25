@@ -324,8 +324,8 @@ export const buildColumns = (data) => {
 
     // -- how it is packed --
     // Worked out from the season, not typed (backend/app/repo.py,
-    // HANG_TAGS) — so it has no `edit`. Nor has how it is bagged and
-    // packed, which is the same on every style (FIXED), nor the box, which
+    // HANG_TAGS) — so it has no `edit`. Nor has how it is bagged, packed
+    // and shipped, which is the same on every style (FIXED), nor the box, which
     // a style is given when it is made (BOX). Only PCS / BOX is typed.
     col('hang_tag', 'HANG TAG INSTRUCTIONS', 'pack', 'style', S((s) => text(s.hang_tag)),
       { w: W.long }),
@@ -333,11 +333,10 @@ export const buildColumns = (data) => {
     col('polybag', 'POLY BAG STICKER', 'pack', 'style', S((s) => text(s.polybag_sticker)),
       { w: W.long }),
     col('packing', 'PACKING METHOD', 'pack', 'style', S((s) => text(s.packing_method))),
-    col('ship', 'SHIP VIA', 'pack', 'style', S((s) => text(s.ship_via)),
-      { edit: eS('ship_via') }),
+    col('ship', 'SHIP VIA', 'pack', 'style', S((s) => text(s.ship_via))),
     col('in_box', 'PACKING METHOD IN BOX', 'pack', 'style', S((s) => text(s.packing_in_box))),
     col('special', 'SPECIAL CUSTOMER ORDER INSTRUCTIONS', 'pack', 'style',
-      S((s) => text(s.special_instructions)), { w: W.long, edit: eS('special_instructions') }),
+      S((s) => text(s.special_instructions)), { w: W.long }),
     col('box_label', 'BOX LABELING', 'pack', 'style', S((s) => text(s.box_labeling)),
       { w: W.long }),
     // The box is the STYLE's: the costing reads one box for the garment and
@@ -393,11 +392,13 @@ export const buildColumns = (data) => {
     col('cost_note', 'COSTED FROM', 'cost', 'size', Z((z) => costingNote(z)), { w: W.long }),
 
     // -- what it costs to land --
+    // The duty category follows the content code, or the yarn, and the
+    // tariff category follows it (repo.duty_for): neither is typed.
     col('duty_cat', 'DUTY CATEG', 'duty', 'size',
       (r) => text(r.size?.duty_category || r.style.duty_category),
-      { w: W.short, edit: ed('style', 'text', (r) => r.size?.duty_category || r.style.duty_category) }),
+      { w: W.short }),
     col('tariff', 'TARIFF CATEGORY', 'duty', 'style', S((s) => text(s.hs_code)),
-      { w: 130, edit: eS('hs_code') }),
+      { w: 130 }),
     col('declared', 'DECLARED VALUE', 'duty', 'size',
       (r) => fUsd(boxOf(r, 'declared_usd', 'declared_value_usd')),
       { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'declared_usd', 'declared_value_usd')) }),

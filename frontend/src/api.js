@@ -1,4 +1,5 @@
 import { readSession, writeSession, SESSION_EXPIRED } from './session.js';
+import { serverText } from './i18n/index.js';
 
 async function request(url, options = {}) {
   // Every call carries the session if there is one. The server decides what
@@ -29,7 +30,7 @@ async function request(url, options = {}) {
     try { msg = (await res.json()).error || msg; } catch { /* keep default */ }
     // The status rides along for the callers that answer one differently:
     // the spec editor treats 409 as "someone else saved", not as a failure.
-    const err = new Error(msg);
+    const err = new Error(serverText(msg));
     err.status = res.status;
     throw err;
   }

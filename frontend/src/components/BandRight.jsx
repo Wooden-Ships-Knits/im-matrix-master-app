@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Redo2, Undo2 } from 'lucide-react';
 import Account from './Account.jsx';
+import LangSwitch from './LangSwitch.jsx';
 import ViewSwitch from './ViewSwitch.jsx';
 import { useToast } from './ui.jsx';
 import { redoLast, snapshot, subscribe, undoLast } from '../undo.js';
@@ -42,6 +43,7 @@ export default function BandRight({ viewSwitch = true }) {
 
   return (
     <div className="band-right">
+      <LangSwitch />
       {viewSwitch && <ViewSwitch compact />}
       <div className="band-undo" role="group" aria-label="Undo and redo">
         <button type="button" className="band-undo-btn"

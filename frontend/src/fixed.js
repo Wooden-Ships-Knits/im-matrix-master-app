@@ -12,7 +12,8 @@
  * The five packing answers joined them the same day: "for packaging, Make
  * the value for all of the attributes as in the screenshot by default and
  * uneditable ... the only is editable for Pacakgin is the PIECES PER BOX
- * section".
+ * section". Ship via and the special customer order instructions joined on
+ * 25 Dec 2026.
  *
  * A mirror of that FIXED, and of BOX beside it, which are the ones the IM
  * Sheet and a loaded style are read from. frontend/test/sheet.test.mjs
@@ -29,6 +30,8 @@ export const FIXED = {
   packing_method: 'LGHT VAC PACK',
   packing_in_box: 'FLAT',
   box_labeling: 'BARCODED SHIPPING LABEL',
+  ship_via: 'SEA OR AIR OK',
+  special_instructions: 'AS USUAL. NOTHING SPECIAL',
 };
 
 /**
