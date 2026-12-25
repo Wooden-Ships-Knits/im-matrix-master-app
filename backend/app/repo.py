@@ -1082,6 +1082,7 @@ _IMPORT_SKIP = {
     # Where it sits on the sheet, and how it has been marked up. A copy is
     # placed by the slot that created it and has been marked up by nobody.
     "matrix_order", "matrix_parked", "matrix_highlight", "matrix_band",
+    "matrix_split",
     # Where it sits on the two availability sheets, when it has been placed
     # there at all. Null is the usual state and means "follow matrix_order",
     # which is exactly what a fresh copy should do.
@@ -2809,6 +2810,8 @@ def matrix_rows(season=None, collection=None, q=None,
                s.bottom_type, s.bottom_rib, s.distressed,
                s.sleeve_category, s.sleeve_length, s.length_category,
                s.similar_style_past, s.yarn_type, s.matrix_parked,
+               -- Drawn as two cards, one per reps' colour (0056).
+               s.matrix_split,
                -- Where the card sits on SY-AV and on 000-AV, or null for
                -- "follow the Matrix Master". The sheets sort on these
                -- themselves rather than asking the server for a third
@@ -3869,6 +3872,7 @@ _MATRIX_MONEY = {
 
 _MATRIX_KEYS = ({f["key"] for f in MATRIX_FIELDS}
                 | {"matrix_highlight", "matrix_band", "needs_photo", "notes"}
+                | {"matrix_split"}
                 | {"whs_channel", "colorway_tag"}
                 | _MATRIX_MONEY | {"finishing_location", "style_number"}
                 | {"finishing_000", "finishing_sy", "no_xl"})
@@ -3958,7 +3962,7 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
             # and the same scheme written two ways reads as two schemes — so
             # the case is settled here rather than left to whoever types it.
             text = text.upper()
-        if key in ("needs_photo", "no_xl"):
+        if key in ("needs_photo", "no_xl", "matrix_split"):
             # It arrives over JSON as a string, and "false" is a true one, so
             # the words are read rather than left to Python's truthiness.
             sets.append(f"{key} = %s")

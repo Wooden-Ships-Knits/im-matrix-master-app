@@ -38,8 +38,8 @@ import { canEditMatrix, canEditPanel, canWrite, readSession } from '../session.j
 import { stoppedForSy } from '../systop.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
-import SheetCard, { ATTRIBUTES, COLORWAY_ZONES, MARK_KEYS, nameOn, numberCards,
-  rowMainRows, zoneOf } from '../sections/SheetCard.jsx';
+import SheetCard, { ATTRIBUTES, COLORWAY_ZONES, MARK_KEYS, byZone, cardsOf, nameOn,
+  numberCards, partNumber, rowMainRows, zoneOf } from '../sections/SheetCard.jsx';
 import AddStyle from '../sections/AddStyle.jsx';
 import ImportStyle from '../sections/ImportStyle.jsx';
 import PriceCard from '../sections/PriceCard.jsx';
@@ -138,13 +138,20 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming,
 
 // The sheets this page can show. 'master' is the default and is left out of
 // the URL; the others name themselves in it, so a sheet can be linked to.
-const SHEETS = ['master', 'pricing', 'syav', '000av', 'shoot'];
+// Shoot's tab is hidden since 23 Dec 2026 ("let's hide shoot matrix for
+// now"), but the sheet still opens from its address. Sales Rep took its
+// place in the tabs the same day.
+const SHEETS = ['master', 'pricing', 'syav', '000av', 'shoot', 'rep'];
 
 // Three sheets of one colour per frame. Two of them ask which channel the
 // colour sells on; the third asks nothing — a garment is photographed in a
 // colour whoever it is going to be sold to — and is about which of them
 // still has no photograph. Same body for all three.
-const AV_OF = { syav: 'sy', '000av': '000', shoot: 'all' };
+//
+// Sales Rep (23 Dec 2026) is a fourth of the same body: the colours above
+// the thin black rule on the Matrix card, the ones the reps carry. It asks
+// no channel either, and reads the bands the card draws (byZone).
+const AV_OF = { syav: 'sy', '000av': '000', shoot: 'all', rep: 'rep' };
 const AV_LABEL = { sy: 'SY', '000': '000' };
 
 /**
@@ -313,6 +320,10 @@ export default function Matrix() {
   // 'sy', '000', 'all' for the shoot sheet, or null on the other two.
   const av = AV_OF[sheet] || null;
   const shoot = av === 'all';
+  const rep = av === 'rep';
+  // The two sheets that ask about a channel, SY-AV and 000-AV. Shoot and
+  // Sales Rep carry every channel's colours.
+  const channelSheet = av === 'sy' || av === '000';
   // The row field this sheet arranges by, or null where the sheet has no
   // order of its own (Master, Pricing, Shoot). Having it as a key rather
   // than a flag is what lets one sort and one mover serve both AV sheets.
@@ -446,7 +457,7 @@ export default function Matrix() {
       season,
       collection,
       include_parked: true,
-      ...(AV_OF[sheet] && AV_OF[sheet] !== 'all'
+      ...(AV_OF[sheet] === 'sy' || AV_OF[sheet] === '000'
         ? { channel: AV_OF[sheet],
             ...(syUnset ? { with_unset: true } : {}),
             ...(syStopped ? { with_stopped: true } : {}) }
@@ -650,7 +661,8 @@ export default function Matrix() {
       // Recorded once the server has it. A write that failed has already
       // been put back on screen, so there is nothing to take back.
       if (track) {
-        const named = columns.find((c) => c.key === key)?.label || key;
+        const named = columns.find((c) => c.key === key)?.label
+          || { matrix_split: 'Split' }[key] || key;
         record(`${row.name} · ${named}`,
           () => save({ id: row.id, name: row.name, [key]: value }, key, before, false),
           null, null,
@@ -1291,7 +1303,7 @@ export default function Matrix() {
   live.current = {
     save, markColour, highlightColour, arrangeColours, renameColour, tickStep,
     lockStyle,
-    addColour, deleteColour, addPhoto, move, deleteStyle, navigate,
+    addColour, deleteColour, addPhoto, addColorwayPhoto, move, deleteStyle, navigate,
     dragging, over,
     // Which list a dragged card belongs to is the SHEET's question, not the
     // card's: the same card moves within the Matrix Master on one sheet and
@@ -1323,6 +1335,10 @@ export default function Matrix() {
       onAddColour: (...a) => h.current.addColour(...a),
       onDeleteColour: (...a) => h.current.deleteColour(...a),
       onPhoto: (...a) => h.current.addPhoto(...a),
+      // The B half of a split card's photo is its reps' colour's own.
+      onColourPhoto: (...a) => h.current.addColorwayPhoto(...a),
+      // Split a style with two reps' colours into two cards, or join it.
+      onSplit: (s, on) => h.current.save(s, 'matrix_split', on),
       onOpen: (s) => h.current.navigate(`/edit/${s.id}`),
       onDelete: (...a) => h.current.deleteStyle(...a),
     };
@@ -1510,9 +1526,15 @@ export default function Matrix() {
             <button type="button" role="tab" aria-selected={sheet === '000av'}
               className={`card-title tab${sheet === '000av' ? ' on' : ''}`}
               onClick={() => setSheet('000av')}>000-AV Matrix</button>
+            {/* Hidden on 23 Dec 2026 ("let's hide shoot matrix for now").
+                The sheet still opens at ?sheet=shoot; take the comment off
+                to bring the tab back.
             <button type="button" role="tab" aria-selected={sheet === 'shoot'}
               className={`card-title tab${sheet === 'shoot' ? ' on' : ''}`}
-              onClick={() => setSheet('shoot')}>Shoot</button>
+              onClick={() => setSheet('shoot')}>Shoot</button> */}
+            <button type="button" role="tab" aria-selected={sheet === 'rep'}
+              className={`card-title tab${sheet === 'rep' ? ' on' : ''}`}
+              onClick={() => setSheet('rep')}>Sales Rep</button>
             {/* The sixth matrix, and the only one that is somewhere else:
                 it asks for a period as well as a season, which is a form
                 rather than a sheet. A link, not a tab — it goes to its own
@@ -1598,7 +1620,7 @@ export default function Matrix() {
               questions: Shoot is a list of work and opens on what is
               left of it; the AV sheets are a list of what sells and
               the tick lets the unanswered colours in beside it. */}
-          {season && av && rows?.length > 0 && (
+          {season && av && !rep && rows?.length > 0 && (
           <div className="mx-bar-shows">
             {shoot ? (
               <CheckBox label="Only the ones still to shoot"
@@ -1916,13 +1938,22 @@ export default function Matrix() {
             </div>
             <SheetGrid>
               {(columns) => {
-                const bandRows = rowMainRows(g.items, columns);
+                // A split style is two cards (cardsOf), so the rows the
+                // red rule is levelled across are counted in cards. The B
+                // half has no main band of its own: it is padded to its
+                // row like any other card.
+                const cards = cardsOf(g.items);
+                const bandRows = rowMainRows(
+                  cards.map(({ style, part }) => (part === 'B' ? {} : style)), columns);
                 return (<>
-              {g.items.map((r, i) => (
+              {cards.map(({ style: r, part }, i) => (
                 <SheetCard
-                  key={r.id}
+                  key={part ? `${r.id}-${part}` : r.id}
                   style={r}
-                  index={g.numbers[r.id]}
+                  part={part}
+                  index={partNumber(g.numbers[r.id], part)}
+                  onSplit={proxies.onSplit}
+                  onColourPhoto={proxies.onColourPhoto}
                   view="matrix"
                   steps={blocks.checklist ? steps : []}
                   details={blocks.details}
@@ -2094,12 +2125,16 @@ export default function Matrix() {
               // this is the row's colours as they come. The only cut
               // left is the shoot sheet's, which is about photos.
               colours: (r.colorways || []).filter((c) => (
+                // On Sales Rep, the colours above the thin black rule: the
+                // band the card draws them in, so a colour of an SY-only
+                // style (whose card draws no sample band) is not here.
+                (!rep || byZone(r).sample.includes(c))
                 // On the shoot sheet, the ones with no photograph — which
                 // is the same rule the frame below draws by, so what is
                 // listed is exactly what comes up empty.
-                !shoot || !shootLeft
+                && (!shoot || !shootLeft
                 || !colorwayPhoto(r.colorway_photos?.[c],
-                  c === (r.colorways || [])[0], r.image_path)))
+                  c === (r.colorways || [])[0], r.image_path))))
                 // Alphabetical down the column: ALMOND BUTTER above BLACK.
                 //
                 // Stored order is the CARD's — the sample colour first,
@@ -2127,7 +2162,8 @@ export default function Matrix() {
                 <span className="result-count">
                   {total} colour{total === 1 ? '' : 's'}
                   {shoot ? (shootLeft ? ' to shoot' : ' in all')
-                    : ` on ${AV_LABEL[av]}`}
+                    : rep ? ' with the reps'
+                      : ` on ${AV_LABEL[av]}`}
                   {' · '}{cols.length} of {g.items.length} styles
                   {placed && ' · arranged'}
                 </span>
@@ -2157,12 +2193,15 @@ export default function Matrix() {
                 <p className="card-sub">
                   {shoot
                     ? `Every colour in ${g.name} has been shot.`
-                    : `No colour in ${g.name} is recorded as selling on `
-                      + `${AV_LABEL[av]}.`}
-                  {!shoot && !syUnset
+                    : rep
+                      ? `No colour in ${g.name} is above the black line yet.`
+                        + ' Drag one there on the Matrix Master card.'
+                      : `No colour in ${g.name} is recorded as selling on `
+                        + `${AV_LABEL[av]}.`}
+                  {channelSheet && !syUnset
                     && ' Tick the box above to show the colours whose'
                     + ' channel nobody has filled in yet.'}
-                  {!shoot && av === 'sy' && !syStopped
+                  {channelSheet && av === 'sy' && !syStopped
                     && ' Held and discontinued colours are hidden too.'}
                 </p>
               ) : (
@@ -2214,7 +2253,7 @@ export default function Matrix() {
                         draggable={drag ? true : undefined}
                         onDragStart={drag?.handlers.onDragStart}
                         onDragEnd={drag?.handlers.onDragEnd}>
-                        {shoot ? g.numbers[r.id] : at + 1}
+                        {shoot || rep ? g.numbers[r.id] : at + 1}
                         {/* An affordance, not a target: the whole number
                             strip is the handle, and the grip only says so. */}
                         {drag && (
@@ -2381,7 +2420,7 @@ export default function Matrix() {
                                     {/* Said so, or merely not ruled out. The
                                         sheet never passes the second off as the
                                         first. */}
-                                                    {!shoot && !said && (
+                                                    {channelSheet && !said && (
                                       <span className="sy-unsaid">channel not set</span>
                                     )}
                                   </figcaption>
@@ -2420,7 +2459,8 @@ export default function Matrix() {
         {av && season && groups.length === 0 && (
           <section className="card card-pad">
             <p className="card-sub">
-              {shoot ? 'Nothing to shoot' : `Nothing on ${AV_LABEL[av]}`}
+              {shoot ? 'Nothing to shoot'
+                : rep ? 'Nothing with the reps' : `Nothing on ${AV_LABEL[av]}`}
               {' here yet — no styles in '}{season}
               {collection ? ` · ${collection}` : ''}.
             </p>

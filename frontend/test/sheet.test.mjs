@@ -484,8 +484,11 @@ is(['sheet-colour-name', 'sheet-colour-add button', 'sheet-colour-pad']
 // band is never empty while editing — it has its add bar.
 is(/sheet-colours\.band-[a-z]+:empty/.test(css), false,
    'nothing reserves height for a band that cannot be empty');
-is(/export const ZONE_LIMIT = \{ sample: 1 \}/.test(card), true,
-   'the sample band holds one colour, which is what makes it free');
+// Two since 23 Dec 2026: the reps can carry two colourways. A band with
+// one in it now shows its add bar as well, and the page pads the sample
+// band to the tallest in the row (below), so the black rule still lines up.
+is(/export const ZONE_LIMIT = \{ sample: 2 \}/.test(card), true,
+   'the sample band holds up to two colours, the reps\' colourways');
 
 
 // ---- TAG: the colourway naming scheme ----
@@ -768,7 +771,7 @@ is(/ADD COLUMN finishing_000 text[\s\S]*ADD COLUMN finishing_sy\s+text[\s\S]*ADD
 // value is a message, not a 500.
 is(/if key in \("finishing_000", "finishing_sy"\):[\s\S]{0,400}?FINISHING_SIDES/.test(pxSave),
    true, 'a FAF / FAH value is validated on the way in');
-is(/if key in \("needs_photo", "no_xl"\):/.test(pxSave), true,
+is(/if key in \("needs_photo", "no_xl", "matrix_split"\):/.test(pxSave), true,
    'and NO X/L is read as words, so "false" is not true');
 
 // FAF is finishing AT FACTORY and FAH is finishing AT HOME — the words the
@@ -1372,7 +1375,9 @@ for (const f of ['frontend/src/sections/SheetCard.jsx',
                  'frontend/src/sections/PriceCard.jsx',
                  'frontend/src/pages/Design.jsx']) {
   const src = fs.readFileSync(f, 'utf8');
-  const imgs = src.match(/<img [^>]*src=\{s\.image_path\}[^>]*>/gs) || [];
+  // SheetCard's is `photo` since 23 Dec 2026: the B half of a split card
+  // shows its reps' colour's own photo.
+  const imgs = src.match(/<img [^>]*src=\{(?:s\.image_path|photo)\}[^>]*>/gs) || [];
   is(imgs.length > 0 && imgs.every((i) => /loading="lazy"/.test(i)), true,
      `${f.split('/').pop()} lazy-loads its photos`);
 }
@@ -2117,7 +2122,7 @@ console.log('\n-- SY-AV and 000-AV number themselves --');
 const avNum = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 is(/\{cols\.map\(\(\{ row: r, colours \}, at\) => \{/.test(avNum), true,
    'the columns are counted as they are drawn');
-is(/\{shoot \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
+is(/\{shoot \|\| rep \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
    'and numbered 1, 2, 3 — not by what the Master called them');
 // `cols` is what SURVIVED the channel filter, so counting it is the
 // whole point: counting g.items would reproduce the holes.
@@ -2133,8 +2138,10 @@ is(/at \+ 1/.test(avNum) && !/S\$\{at/.test(avNum), true,
    'and the AV sheets do not');
 // Shoot is a list of work carried back to the Master card, so it keeps
 // the Master's numbering.
-is(/shoot \? g\.numbers\[r\.id\]/.test(avNum), true,
-   'Shoot still points back at the Master');
+// Sales Rep (23 Dec 2026) too: the reps' colours are found on the Master
+// card by its number.
+is(/shoot \|\| rep \? g\.numbers\[r\.id\]/.test(avNum), true,
+   'Shoot and Sales Rep still point back at the Master');
 
 // ---- the name it is sold under on the store ----
 // The store writes for a shopper and the line sheet for a buyer, so
@@ -3199,8 +3206,16 @@ is(avColorways({ colorways: ['A'], whs_channel: '000 ONLY' }, 'sy'), [],
    'and is not on SY-AV');
 
 const syMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
-is(/const SHEETS = \['master', 'pricing', 'syav', '000av', 'shoot'\]/.test(syMx),
-   true, 'the page offers five sheets');
+is(/const SHEETS = \['master', 'pricing', 'syav', '000av', 'shoot', 'rep'\]/.test(syMx),
+   true, 'the page offers six sheets, Shoot among them though its tab is hidden');
+is(/\{\/\* Hidden on 23 Dec 2026[\s\S]{0,600}?onClick=\{\(\) => setSheet\('shoot'\)\}>Shoot<\/button> \*\/\}/
+   .test(syMx), true, 'the Shoot tab is commented out, not deleted');
+is(/onClick=\{\(\) => setSheet\('rep'\)\}>Sales Rep<\/button>/.test(syMx), true,
+   'and Sales Rep has a tab');
+is(/\(!rep \|\| byZone\(r\)\.sample\.includes\(c\)\)/.test(syMx), true,
+   'Sales Rep shows the colours above the black rule, as the card draws them');
+is(/AV_OF\[sheet\] === 'sy' \|\| AV_OF\[sheet\] === '000'\n\s*\? \{ channel: AV_OF\[sheet\],/
+   .test(syMx), true, 'and asks the server for every channel, like Shoot');
 is(/sheet === 'master' \? '' : sheet/.test(syMx), true,
    'master stays out of the URL, so the other three can be linked to');
 // One body for the two availability sheets. Written twice, they drift:
@@ -3257,8 +3272,8 @@ is(/onClick=\{\(\) => setSheet\('pricing'\)\}>Pricing Matrix<\/button>/.test(syM
 // were a full-width white card below it holding a single tick box —
 // 70px of page to say one thing, which is what the search cost before
 // it moved up on 1 Dec.
-is(/\{season && av && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-shows">/
-   .test(syMx), true, 'the availability switch is in the bar');
+is(/\{season && av && !rep && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-shows">/
+   .test(syMx), true, 'the availability switch is in the bar, and not on Sales Rep');
 is(/className="card card-pad sy-head"/.test(syMx), false,
    'and the card it had to itself is gone');
 is(/\.sy-head/.test(cssSrcEarly), false, 'with nothing left styling it');
@@ -3600,11 +3615,15 @@ is(/const hrefFor = \(\{ sheet, page \}\) => \(\n\s*page \|\| \(`\/matrix\?seaso
 // "Matrix" with the sheets hidden behind it — the name of the cabinet
 // instead of what is in it was the objection to the old dashboard.
 const boardsSrc = fs.readFileSync('frontend/src/boards.js', 'utf8');
-const HOME_SHEETS = [...boardsSrc.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
+// Read with the commented-out boards taken out: Shoot is hidden, not gone.
+const boardsLive = boardsSrc.replace(/^\s*\/\/.*$/gm, '');
+const HOME_SHEETS = [...boardsLive.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
   .map((m) => [m[1], m[2]]);
 is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['pricing', 'Pricing'],
-                 ['000av', '000-AV'], ['shoot', 'Shoot']],
-   'the front door lists every sheet the Matrix has');
+                 ['000av', '000-AV'], ['rep', 'Sales Rep']],
+   'the front door lists every sheet the Matrix shows, Sales Rep in Shoot\'s place');
+is(/\n\s*\/\/ \{ art: 'shoot', sheet: 'shoot', label: 'Shoot',/.test(boardsSrc), true,
+   'Shoot is commented out, not deleted');
 // Which only works while those ids are the ones the Matrix answers to.
 is(HOME_SHEETS.map(([id]) => id || 'master')
    .filter((id) => !new RegExp(`'${id}'`).test(syMx.match(/const SHEETS = \[[^\]]+\]/)[0])),
@@ -3684,7 +3703,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // a row about when things happen rather than what they are. Spec & Pola's
 // button is commented out since 22 Dec 2026 ("hide the button ... just dont
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
-is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Shoot',
+is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Sales Rep',
               'Sales Historical', 'Playground',
               'Color Board', 'Base Bodies', 'Diagram', 'Time Test', 'Release Plan', 'Checklist',
               'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet', 'Parameter'],
@@ -3707,13 +3726,15 @@ is(/path="\/spec"/.test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
    'and its page is still there to come back to');
 is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
 is(hits('landed'), ['Margins'], 'as does the word the costing is built to');
-is(hits('photos'), ['SY-AV', '000-AV', 'Shoot'],
+is(hits('photos'), ['SY-AV', '000-AV'],
    'a word nobody can see on a card still finds it');
 is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
 // Both, and rightly: "sales" is inside "salesforce", and somebody typing
 // it could mean either the figures or the shop.
-is(hits('sales'), ['Sales Historical', 'Salesforce Sync'],
+// And Sales Rep since 23 Dec 2026, whose name starts with it.
+is(hits('sales'), ['Sales Rep', 'Sales Historical', 'Salesforce Sync'],
    'and "sales" the sales matrix — and the Salesforce list, which contains it');
+is(hits('reps'), ['Sales Rep'], 'and "reps" finds the reps\' sheet');
 is(hits('historical'), ['Sales Historical'],
    'while the word that is only one of them finds only that one');
 is(hits('000'), ['000-AV'], 'a number is a word like any other');
@@ -3802,10 +3823,10 @@ is(/band-link/.test(liveBand), false,
 const labelsOf = (list) => list.map((b) => b.label);
 is(labelsOf(orderBoards(BOARDS, null)), labelsOf(BOARDS),
    'no saved order leaves the boards as boards.js lists them');
-is(labelsOf(orderBoards(BOARDS, ['Shoot', 'Master'])).slice(0, 2),
-   ['Shoot', 'Master'], 'a saved order is applied');
+is(labelsOf(orderBoards(BOARDS, ['Sales Rep', 'Master'])).slice(0, 2),
+   ['Sales Rep', 'Master'], 'a saved order is applied');
 // A board added to the app after somebody saved an order is not in it.
-is(labelsOf(orderBoards(BOARDS, ['Shoot'])).slice(0, 2), ['Shoot', 'Master'],
+is(labelsOf(orderBoards(BOARDS, ['Sales Rep'])).slice(0, 2), ['Sales Rep', 'Master'],
    'and a board the order has never heard of follows, in its own order');
 // On a list of its own, not on BOARDS: the calls above would have
 // reordered that one already, and a sort that is checked against what
@@ -3864,7 +3885,7 @@ is(/<span className="thumb-frame"><SheetThumb sheet=\{art\} \/><\/span>/
    .test(seasonHome), true, 'each card shows a miniature of its sheet');
 // Every card names its drawing, and every drawing named exists. A card
 // whose art is missing is a card with nothing on it.
-const HOME_ART = [...boardsSrc.matchAll(/\{ art: '([a-z0-9]+)'/g)].map((m) => m[1]);
+const HOME_ART = [...boardsLive.matchAll(/\{ art: '([a-z0-9]+)'/g)].map((m) => m[1]);
 is(HOME_ART.length, 7, 'all seven cards name a drawing');
 // Anchored to the start of a line: a bare `name:` also matches the prose
 // in a comment above the art, which let a renamed drawing pass.
@@ -6156,15 +6177,16 @@ is(/\{ key: 'measurements', label: 'Index Matrix', icon: Ruler \},\n\s*\{ key: '
 
 is(/\{ key: 'master', label: 'Matrix Master' \},\n\s*\{ key: 'pricing', label: 'Pricing Matrix' \},/
    .test(smEd), true, 'the button offers the Matrix’s own five sheets');
-is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: '000-AV Matrix', av: '000' \},\n\s*\{ key: 'shoot', label: 'Shoot' \},\n\];/
-   .test(smEd), true, 'and only the two availability sheets name a channel');
+is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: '000-AV Matrix', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Sales Rep', rep: true \},\n\];/
+   .test(smEd), true, 'and only the two availability sheets name a channel; Shoot is hidden, Sales Rep offered');
 // The Matrix decides what ?sheet= will take; an option it would refuse
 // would open the sheet the Matrix falls back to, silently.
 const takes = cut(smMx, "const SHEETS = [", "];");
-for (const key of ['master', 'pricing', 'syav', '000av', 'shoot']) {
+for (const key of ['master', 'pricing', 'syav', '000av', 'shoot', 'rep']) {
   is(takes.includes(`'${key}'`), true, `and the Matrix accepts sheet=${key}`);
 }
 is((cut(smEd, 'const MATRIX_SHEETS = [', '// Yarn colours are named')
+  .replace(/^\s*\/\/.*$/gm, '')
   .match(/\{ key: '[^']+', label: /g) || []).length, 5,
    'five, with nothing the Matrix has never heard of');
 
@@ -6227,30 +6249,31 @@ const sheetsFor = (saved) => avOffer(
 
 const avBoth = { sell_sy: true, sell_000: true };
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'BOTH' }] }),
-   ['master', 'pricing', 'syav', '000av', 'shoot'],
+   ['master', 'pricing', 'syav', '000av'],
    'a colour sold both ways is offered every sheet');
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: '000 ONLY' }] }),
-   ['master', 'pricing', '000av', 'shoot'],
+   ['master', 'pricing', '000av'],
    'and a 000-only colour is not offered SY-AV');
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'SY ONLY' }] }),
-   ['master', 'pricing', 'syav', 'shoot'],
+   ['master', 'pricing', 'syav'],
    'nor an SY-only one 000-AV');
 // Style 295 in the live data: 000 ONLY, one colour, nothing written on it.
 is(sheetsFor({ sell_sy: false, sell_000: true, colorways: [{ whs_channel: '' }] }),
-   ['master', 'pricing', '000av', 'shoot'],
+   ['master', 'pricing', '000av'],
    'a colour with nothing on it follows a one-channel style');
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: '' }] }),
-   ['master', 'pricing', 'shoot'],
+   ['master', 'pricing'],
    'but under a style sold both ways it says nothing, so neither sheet is');
 // One colour on the channel is enough: the sheet carries that one row.
 is(sheetsFor({ ...avBoth,
                colorways: [{ whs_channel: '000 ONLY' }, { whs_channel: 'SY ONLY' }] }),
-   ['master', 'pricing', 'syav', '000av', 'shoot'],
+   ['master', 'pricing', 'syav', '000av'],
    'one colour each way opens both sheets');
-is(sheetsFor({ ...avBoth, colorways: [] }), ['master', 'pricing', 'shoot'],
+is(sheetsFor({ ...avBoth, colorways: [] }), ['master', 'pricing'],
    'a style with no colours at all has no availability row to go to');
 
-// The three that carry every style must never drop out, whatever the
+// The two that carry every style must never drop out (Shoot was the
+// third, until its tab was hidden on 23 Dec 2026), whatever the
 // channel: Matrix Master is where the delete button sends you back to.
 for (const saved of [
   { ...avBoth, colorways: [] },
@@ -6258,10 +6281,20 @@ for (const saved of [
   { sell_sy: false, sell_000: false, colorways: [{ whs_channel: '' }] },
 ]) {
   const keys = sheetsFor(saved);
-  for (const key of ['master', 'pricing', 'shoot']) {
+  for (const key of ['master', 'pricing']) {
     is(keys.includes(key), true, `${key} is offered whatever the channel`);
   }
 }
+
+// Sales Rep (23 Dec 2026) only when a colour is above the black rule, and
+// not for a style sold only on SY, whose card draws no sample band.
+is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'BOTH', zone: 'sample' },
+                                      { whs_channel: 'BOTH', zone: 'main' }] }),
+   ['master', 'pricing', 'syav', '000av', 'rep'],
+   'a style with a reps\' colour is offered Sales Rep');
+is(sheetsFor({ sell_sy: true, sell_000: false, whs_channel: 'SY ONLY',
+               colorways: [{ whs_channel: 'SY ONLY', zone: 'sample' }] }).includes('rep'),
+   false, 'but not when it sells only on SY');
 
 // Asked of what is saved, like the addresses beside it: the Matrix reads
 // the database, so a channel ticked and not saved would hand over a sheet
@@ -12804,6 +12837,58 @@ console.log('\n-- Pieces per box from similar styles --');
   is(/PACK_WEIGHT = \{"base_body": 4, "construction": 2, "ribbing": 1\}/.test(simPy), true,
      'matched on base body, construction and bottom rib');
   is(/if not boxes:\n\s*continue/.test(simPy), true, 'only styles with their boxes filled in');
+}
+
+// ---- A Matrix card split in two, one per reps' colour (23 Dec 2026) ----
+console.log('\n-- a card split in two --');
+{
+  const scSrc = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+  // The pure helpers, run: byZone and the bands it reads, then the split.
+  // The band helpers are one run of pure code in the card's file.
+  const from = scSrc.indexOf('export const COLORWAY_ZONES');
+  const to = scSrc.indexOf('/**\n * The pens applied by hand');
+  let helpers = null;
+  try {
+    helpers = await import('data:text/javascript,' + encodeURIComponent(scSrc.slice(from, to)));
+  } catch (e) { console.log('   (helpers not importable: ' + e.message + ')'); }
+  is(helpers !== null, true, 'the band helpers load on their own');
+  if (helpers) {
+    const { isSplit, cardsOf, splitBands, partNumber, byZone } = helpers;
+    const two = { id: 1, matrix_split: true, colorways: ['NIGHT NAVY', 'RED CHILE', 'FAWN', 'GLASGOW'],
+      colorway_zones: { 'NIGHT NAVY': 'sample', 'RED CHILE': 'sample', FAWN: 'main', GLASGOW: 'main' } };
+    const one = { ...two, colorway_zones: { ...two.colorway_zones, 'RED CHILE': 'main' } };
+    is(isSplit(two), true, 'a style with two reps\' colours and the flag is split');
+    is(isSplit(one), false, 'with one reps\' colour it is one card, whatever the flag says');
+    is(isSplit({ ...two, matrix_split: false }), false, 'and without the flag it is one card');
+    is(cardsOf([two, { id: 2, colorways: [] }]).map((c) => [c.style.id, c.part]),
+       [[1, 'A'], [1, 'B'], [2, null]], 'a split style is two cards, A then B, in its place');
+    is(splitBands(byZone(two), 'A'), { sample: ['NIGHT NAVY'], main: ['FAWN', 'GLASGOW'], extra: [] },
+       'A keeps the first reps\' colour and everything below the black rule');
+    is(splitBands(byZone(two), 'B'), { sample: ['RED CHILE'], main: [], extra: [] },
+       'B has the second reps\' colour alone');
+    is([partNumber('20', 'A'), partNumber('20', 'B'), partNumber('20', null)], ['20-A', '20-B', '20'],
+       'numbered 20-A and 20-B');
+  }
+  is(/if \(part\) onArrange = null;/.test(scSrc), true,
+     'a half card cannot rebuild the colour list from its slice');
+  is(/const photo = partColour \? \(s\.colorway_photos\?\.\[partColour\] \|\| null\) : s\.image_path;/.test(scSrc), true,
+     'B shows its reps\' colour\'s own photo, never the first colour\'s');
+  is(/No \{partColour\} photo yet/.test(scSrc), true, 'and says so when there is none');
+  is(/\{onSplit && \(part \|\| allBands\.sample\.length === 2\) && \(/.test(scSrc), true,
+     'Split is offered on a style with two reps\' colours, Join on both halves');
+  const mxSrc = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  is(/onSplit: \(s, on\) => h\.current\.save\(s, 'matrix_split', on\),/.test(mxSrc), true,
+     'the Matrix saves it like any other card field, with undo');
+  is(/const cards = cardsOf\(g\.items\);/.test(mxSrc) && /index=\{partNumber\(g\.numbers\[r\.id\], part\)\}/.test(mxSrc),
+     true, 'and draws the two cards with their numbers');
+  const psSrc = fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8');
+  is(/: cardsOf\(g\.items\);/.test(psSrc) && /part=\{part\}/.test(psSrc), true, 'and the printed sheet too');
+  const mig = fs.readFileSync('backend/migrations/versions/0056_matrix_split.py', 'utf8');
+  is(/ADD COLUMN matrix_split boolean NOT NULL DEFAULT false/.test(mig)
+     && /FREE_0055 \+ \["matrix_split"\]/.test(mig), true,
+     'stored on the style, and free under the lock like the card order');
+  is(/"matrix_split",/.test(fs.readFileSync('backend/app/repo.py', 'utf8')), true,
+     'and not copied when a style is imported into another season');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

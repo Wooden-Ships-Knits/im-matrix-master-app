@@ -112,7 +112,11 @@ const MATRIX_SHEETS = [
   // style, so they have no channel and are always offered.
   { key: 'syav', label: 'SY-AV Matrix', av: 'sy' },
   { key: '000av', label: '000-AV Matrix', av: '000' },
-  { key: 'shoot', label: 'Shoot' },
+  // Hidden with its tab on 23 Dec 2026.
+  // { key: 'shoot', label: 'Shoot' },
+  // Offered when the style has a colour above the black rule: the sheet
+  // carries only those, so it would open on nothing of this style.
+  { key: 'rep', label: 'Sales Rep', rep: true },
 ];
 
 // Yarn colours are named, never given a value: "YCA BREAKER WHITE - 658" says
@@ -1043,7 +1047,11 @@ export default function StyleEditor() {
     const channel = effectiveChannel(cw.whs_channel, styleChannel);
     return which === 'sy' ? sellsOnSy(channel) : sellsOn000(channel);
   });
-  const sheetsOffered = MATRIX_SHEETS.filter((m) => !m.av || sellsOnAv(m.av));
+  // Above the black rule, as the card draws it: a style sold only on SY
+  // has no sample band on its card.
+  const withReps = saved.whs_channel !== 'SY ONLY'
+    && (saved.colorways || []).some((cw) => cw.zone === 'sample');
+  const sheetsOffered = MATRIX_SHEETS.filter((m) => (!m.av || sellsOnAv(m.av)) && (!m.rep || withReps));
 
   // mousedown, not click: a press that starts outside has already decided
   // to leave, and waiting for the release puts the menu over whatever was
