@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Plus, Timer, X } from 'lucide-react';
+import { TIME_TEST } from '../boards.js';
 import { api } from '../api.js';
 import { readSeason, seasonName, useSeason, writeSeason } from '../season.js';
 import { canAddStyle, readSession } from '../session.js';
@@ -268,6 +269,12 @@ function ProtoTapForm({ id }) {
         {id && (
           <button type="button" className="btn-ghost" onClick={() => go(`/edit/${id}`)}>Open style</button>
         )}
+        {/* The minutes are timed in the Time Test app (25 Dec 2026). A new
+            tab, so nothing typed here is left behind; no data passes. */}
+        <a className="btn-ghost pt-timetest" href={TIME_TEST} target="_blank" rel="noopener noreferrer">
+          <Timer size={16} aria-hidden="true" /> Time Test
+          <ExternalLink size={13} aria-hidden="true" />
+        </a>
       </section>
 
       <fieldset className="pt-form" disabled={!open || busy}>

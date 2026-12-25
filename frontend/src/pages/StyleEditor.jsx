@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, Lock, LockOpen, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, Sheet, SwatchBook, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, FlaskConical, Lock, LockOpen, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, Sheet, SwatchBook, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
 import {
@@ -354,6 +354,8 @@ export default function StyleEditor() {
   // The same for what else it brought in as temporary: the base body, the
   // similar style, Lebar and Tinggi (repo.temporary_values).
   const [temporary, setTemporary] = useState({});
+  // Began in ProtoTap: {final}, or null. Offers a way back to its form.
+  const [proto, setProto] = useState(null);
   const locked = !!(id && lock);
   // Taking it off is never one press: unlocking asks first.
   const [askUnlock, setAskUnlock] = useState(false);
@@ -647,6 +649,7 @@ export default function StyleEditor() {
         setNeedsPhoto(!!s.needs_photo);
         setTempName(s.name_temporary ? s.name : '');
         setTemporary(s.temporary || {});
+        setProto(s.prototap || null);
         readShotWanted(s);
         setLoading(false);
         api.costing(id).then((c) => { if (live) setCosting(c); })
@@ -905,6 +908,7 @@ export default function StyleEditor() {
       setNeedsPhoto(!!saved.needs_photo);
       setTempName(saved.name_temporary ? saved.name : '');
       setTemporary(saved.temporary || {});
+      setProto(saved.prototap || null);
       readLock(saved);
       // And a colour added in this sitting now has a row, so it becomes
       // flaggable without a reload.
@@ -1099,6 +1103,13 @@ export default function StyleEditor() {
     : null;
   const goToImSheet = () => {
     if (dirty) leaveTo(imSheetHref); else navigate(imSheetHref);
+  };
+
+  // And back to the ProtoTap form it began on (25 Dec 2026), for a style
+  // that began there. The same prompt for unsaved work.
+  const protoHref = id && proto ? `/prototap/${id}` : null;
+  const goToProto = () => {
+    if (dirty) leaveTo(protoHref); else navigate(protoHref);
   };
 
   // The style code is assembled, not typed: K58C3W709 is category, season
@@ -1438,6 +1449,14 @@ export default function StyleEditor() {
                 <span className="lock-switch-knob" />
               </span>
               {locked ? 'Locked' : 'Editable'}
+            </button>
+          )}
+          {/* Beside the lock: the way back to the ProtoTap form, shown
+              only on a style that began in ProtoTap. */}
+          {protoHref && !loading && (
+            <button type="button" className="btn-ghost proto-link" onClick={goToProto}
+              title={proto.final ? 'Its ProtoTap, marked Final' : 'Open its ProtoTap'}>
+              <FlaskConical size={15} aria-hidden="true" /> ProtoTap
             </button>
           )}
 

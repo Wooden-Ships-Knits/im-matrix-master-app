@@ -12951,6 +12951,8 @@ console.log('\n-- ProtoTap --');
   is(/s\.name_temporary && !nameMark[\s\S]{0,200}?<span className="is-temporary-name">\{s\.name\}/.test(read('frontend/src/sections/SheetCard.jsx'))
      && /r\.style\.name_temporary \?/.test(read('frontend/src/pages/ImSheet.jsx')), true,
      'a temporary name is yellow on the Matrix and in the IM Sheet');
+}
+
 // ---- A Matrix card split in two, one per reps' colour (23 Dec 2026) ----
 console.log('\n-- a card split in two --');
 {
@@ -13001,6 +13003,38 @@ console.log('\n-- a card split in two --');
      'stored on the style, and free under the lock like the card order');
   is(/"matrix_split",/.test(fs.readFileSync('backend/app/repo.py', 'utf8')), true,
      'and not copied when a style is imported into another season');
+}
+
+// ---- ProtoTap wired in (25 Dec 2026) ----
+console.log('\n-- ProtoTap wired in --');
+{
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  const repoPy = read('backend/app/repo.py');
+  is(/\{PROTOTAP_OF\} AS prototap/.test(repoPy) && /"prototap": s\["prototap"\]/.test(repoPy), true,
+     'a loaded style says whether it began in ProtoTap');
+  is(/\{PROTOTAP_OPEN\} AS prototap_open/.test(repoPy) && /\.replace\("\{PROTOTAP_OPEN\}", PROTOTAP_OPEN\)/.test(repoPy)
+     && /PROTOTAP_OPEN = [^\n]*\n[^\n]*\n\s*WHERE sp\.style_id = s\.id AND sp\.final_at IS NULL\)/.test(repoPy), true,
+     'and a Matrix card whether it is a ProtoTap not yet Final');
+  const ed = read('frontend/src/pages/StyleEditor.jsx');
+  is(/const protoHref = id && proto \? `\/prototap\/\$\{id\}` : null;/.test(ed)
+     && /if \(dirty\) leaveTo\(protoHref\); else navigate\(protoHref\);/.test(ed), true,
+     'the style editor goes back to its ProtoTap, asking first about unsaved work');
+  is(ed.indexOf("{locked ? 'Locked' : 'Editable'}") < ed.indexOf('className="btn-ghost proto-link"'), true,
+     'with a button beside the lock');
+  const card = read('frontend/src/sections/SheetCard.jsx');
+  is(/\{onProto && s\.prototap_open && \(/.test(card), true,
+     'the Matrix card wears a flask while it is a ProtoTap not yet Final');
+  const mx = read('frontend/src/pages/Matrix.jsx');
+  is(/onProto: \(s\) => h\.current\.navigate\(`\/prototap\/\$\{s\.id\}`\)/.test(mx)
+     && /readOnlyRef\.current\.onProto = proxyRef\.current\.onProto;/.test(mx)
+     && /onProto=\{proxies\.onProto\}/.test(mx), true,
+     'which opens its form, for every account: opening is reading');
+  is(/@media print \{ \.sheet-proto \{ display: none !important; \} \}/.test(read('frontend/src/styles.css')), true,
+     'and is not printed');
+  const page = read('frontend/src/pages/ProtoTap.jsx');
+  is(/<a className="btn-ghost pt-timetest" href=\{TIME_TEST\} target="_blank" rel="noopener noreferrer">/.test(page),
+     true, 'the ProtoTap form opens Time Test in a new tab');
+  is(/const season = useSeason\(\);/.test(page), true, 'and its list opens on the season on top');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

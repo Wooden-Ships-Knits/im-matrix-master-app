@@ -100,6 +100,15 @@ BODY_TEMPORARY = """EXISTS (
      WHERE sp.style_id = s.id AND sp.final_at IS NULL
        AND sp.detail->'temporary'->>'based_body' = s.based_body)"""
 
+# Did the style begin in ProtoTap? On a loaded style, {"final": bool} or
+# NULL; on a Matrix card, true while it is a ProtoTap not yet Final. Both
+# read `s`, the styles row.
+PROTOTAP_OF = """(SELECT jsonb_build_object('final', sp.final_at IS NOT NULL)
+    FROM style_prototypes sp WHERE sp.style_id = s.id)"""
+PROTOTAP_OPEN = """EXISTS (
+    SELECT 1 FROM style_prototypes sp
+     WHERE sp.style_id = s.id AND sp.final_at IS NULL)"""
+
 
 def temporary_values(cur, style: dict) -> dict:
     """{field: value} of a loaded style that is still the prototype's own.
@@ -411,7 +420,8 @@ def load_style(style_id: int) -> dict | None:
                 f"""
                 SELECT s.*, se.code AS season, c.name AS collection,
                        cc.code AS content_code, mt.name AS material,
-                       {NAME_TEMPORARY} AS name_temporary
+                       {NAME_TEMPORARY} AS name_temporary,
+                       {PROTOTAP_OF} AS prototap
                 FROM styles s
                 LEFT JOIN seasons se ON se.id = s.season_id
                 LEFT JOIN collections c ON c.id = s.collection_id
@@ -444,7 +454,10 @@ def load_style(style_id: int) -> dict | None:
                    # (POST /lock), never by a save.
                    "locked_at": s["locked_at"], "locked_by": s["locked_by"],
                    # Still under its ProtoTap name (NAME_TEMPORARY).
-                   "name_temporary": s["name_temporary"]}
+                   "name_temporary": s["name_temporary"],
+                   # Began in ProtoTap: {"final": bool}, or None. The style
+                   # editor offers a way back to its form from this.
+                   "prototap": s["prototap"]}
             for col in FLAT:
                 out[UNALIAS.get(col, col)] = s.get(col)
             # Worked out, not stored (HANG_TAGS).
@@ -2892,6 +2905,9 @@ def matrix_rows(season=None, collection=None, q=None,
                -- A prototype's temporary name, drawn yellow on the card.
                {NAME_TEMPORARY} AS name_temporary,
                {BODY_TEMPORARY} AS body_temporary,
+               -- Still a ProtoTap, not yet Final: the card wears a flask
+               -- that opens its form.
+               {PROTOTAP_OPEN} AS prototap_open,
                -- A repeat runs a year later in the same half of the year:
                -- F26 -> F27, not F26 -> S27. That is season_number + 2.
                -- The code is computed rather than joined so it can be named
@@ -3009,6 +3025,7 @@ def matrix_rows(season=None, collection=None, q=None,
     """.replace("{STEPS_DONE}", _STEPS_DONE) \
         .replace("{NAME_TEMPORARY}", NAME_TEMPORARY) \
         .replace("{BODY_TEMPORARY}", BODY_TEMPORARY) \
+        .replace("{PROTOTAP_OPEN}", PROTOTAP_OPEN) \
         .replace("{COLOUR_FILTER}",
                  _colour_filter(channel, with_unset, with_stopped))
     # Placeholders bind in the order they appear, and all five are in the

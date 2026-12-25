@@ -1340,6 +1340,8 @@ export default function Matrix() {
       // Split a style with two reps' colours into two cards, or join it.
       onSplit: (s, on) => h.current.save(s, 'matrix_split', on),
       onOpen: (s) => h.current.navigate(`/edit/${s.id}`),
+      // The flask on a card still in ProtoTap opens its form (25 Dec 2026).
+      onProto: (s) => h.current.navigate(`/prototap/${s.id}`),
       onDelete: (...a) => h.current.deleteStyle(...a),
     };
   }
@@ -1364,6 +1366,8 @@ export default function Matrix() {
     readOnlyRef.current = Object.fromEntries(
       Object.keys(proxyRef.current).map((k) => [k, null]));
     readOnlyRef.current.onOpen = proxyRef.current.onOpen;
+    // Opening a ProtoTap form is reading too.
+    readOnlyRef.current.onProto = proxyRef.current.onProto;
   }
   const proxies = mayArrange ? proxyRef.current : readOnlyRef.current;
   // Ticking is not arranging: the checklist is everybody's who can write
@@ -1954,6 +1958,7 @@ export default function Matrix() {
                   index={partNumber(g.numbers[r.id], part)}
                   onSplit={proxies.onSplit}
                   onColourPhoto={proxies.onColourPhoto}
+                  onProto={proxies.onProto}
                   view="matrix"
                   steps={blocks.checklist ? steps : []}
                   details={blocks.details}

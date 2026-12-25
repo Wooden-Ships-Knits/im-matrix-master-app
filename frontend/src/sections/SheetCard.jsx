@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
-import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen } from 'lucide-react';
+import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen, FlaskConical } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 import { commaDecimal, roundFixed } from '../format.js';
 import { effectiveChannel } from '../channel.js';
@@ -713,6 +713,9 @@ function SheetCard({
   // Present where the sheet is being arranged: the Split / Join button on
   // the photo, onSplit(style, on). Offered on a style with two reps' colours.
   onSplit = null,
+  // Opens the ProtoTap form of a style still in ProtoTap (not yet Final):
+  // a flask beside the lock. The Matrix passes it; paper does not.
+  onProto = null,
   // Present alongside onPhoto: a photo for one colour, onColourPhoto(style,
   // colour, file). The B half's photo is its reps' colour's.
   onColourPhoto = null,
@@ -1180,6 +1183,16 @@ function SheetCard({
             onDoubleClick={(e) => e.stopPropagation()}>
             {s.locked ? <Lock size={11} strokeWidth={2.4} />
               : <LockOpen size={11} strokeWidth={2.2} />}
+          </button>
+        )}
+
+        {onProto && s.prototap_open && (
+          <button type="button" className="sheet-proto"
+            aria-label={`Open the ProtoTap of ${s.name}`}
+            title={`${s.name} is still in ProtoTap. Open its form.`}
+            onClick={(e) => { e.stopPropagation(); onProto(s); }}
+            onDoubleClick={(e) => e.stopPropagation()}>
+            <FlaskConical size={11} strokeWidth={2.2} />
           </button>
         )}
 
