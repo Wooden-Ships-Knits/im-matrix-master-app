@@ -2256,9 +2256,9 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 
 /* The two doors behind "Add a new style to IM (Database)". Big enough to
    be the whole question: this dialog asks one thing. */
-.add-dialog { max-width: 560px; }
+.add-dialog { max-width: 780px; }
 .add-dialog h3 { margin-bottom: 4px; }
-.add-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.add-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
 .add-choice {
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
   text-align: left; cursor: pointer; font: inherit; color: inherit;
@@ -2272,7 +2272,7 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   border-color: var(--green-deep); box-shadow: 0 0 0 3px rgba(32, 82, 62, 0.12); outline: none;
 }
 .add-choice:disabled { opacity: 0.5; cursor: not-allowed; }
-@media (max-width: 520px) { .add-choices { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .add-choices { grid-template-columns: 1fr; } }
 .import-chosen .dialog-actions { margin-top: auto; }
 
 /* Import styles from a past season, as many as are ticked (15 Dec 2026).
@@ -7479,6 +7479,87 @@ select.ims-cell { padding: 0 5px; }
 .bb-meta { color: var(--muted); font-size: 0.78rem; line-height: 1.3; }
 .bb-price { font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .bb-more { margin-top: 12px; }
+
+/* ================= ProtoTap =================
+   24 Dec 2026. Filled in on the tablet, beside the machine, so the boxes
+   are finger-sized in both views. */
+
+/* A prototype's temporary name, wherever it is written: the list, the
+   Matrix card, the IM Sheet. The app's yellow for "still wanted", on the
+   words alone. */
+.is-temporary-name {
+  background: #FFFF00; color: #1b1b1b; padding: 0 4px; border-radius: 2px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.input.is-temporary, .field.is-temporary .input { background: #FFFF00; border-color: #E0C200; color: #1b1b1b; }
+.input.is-temporary-name { padding: 9px 13px; border-radius: var(--radius-sm); border-color: #E0C200; }
+@media print {
+  .is-temporary-name { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+.pt-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 14px; }
+.pt-bar select.input.pt-season { width: auto; min-width: 170px; }
+.pt-new { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.pt-back { display: inline-flex; align-items: center; gap: 6px; }
+.pt-title { font-family: var(--display); font-size: 1.3rem; font-weight: 600; margin: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+
+.pt-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.pt-list li + li { border-top: 1px solid var(--border); }
+.pt-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px;
+  min-height: 56px; padding: 10px 20px; color: var(--text); text-decoration: none;
+}
+.pt-row:hover, .pt-row:focus-visible { background: var(--inset); }
+.pt-row-name { font-weight: 700; flex: 1 1 260px; overflow-wrap: anywhere; }
+.pt-row-meta { color: var(--muted); font-size: 0.9rem; }
+.pt-final-tag {
+  background: var(--green-deep); color: #fff; border-radius: 999px;
+  padding: 3px 12px; font-size: 0.8rem; font-weight: 700;
+}
+
+.pt-form { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.pt-form .card-title { display: table; margin: 0 0 14px; }
+.pt-form .input { min-height: 48px; }
+.pt-form .input:disabled { background: var(--inset); color: var(--text); opacity: 1; }
+.pt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 18px; }
+
+.pt-machines { display: flex; flex-wrap: wrap; gap: 10px; }
+.pt-machine {
+  min-width: 84px; min-height: 52px; padding: 0 16px; cursor: pointer;
+  background: #fff; color: var(--text); font: inherit; font-weight: 700;
+  border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm);
+}
+.pt-machine.on { background: var(--green-deep); border-color: var(--green-deep); color: #fff; }
+.pt-machine:focus-visible { outline: none; box-shadow: var(--focus); }
+.pt-machine:disabled { cursor: default; }
+.pt-machine:disabled:not(.on) { opacity: 0.45; }
+
+.pt-yarn {
+  display: grid; align-items: end; gap: 10px 12px; margin-bottom: 14px;
+  grid-template-columns: minmax(200px, 1fr) 84px 116px 116px 76px 44px;
+}
+.pt-used { display: flex; flex-direction: column; gap: 6px; }
+.pt-used span { font-weight: 600; font-size: 0.82rem; color: #55564F; }
+.pt-used b { line-height: 48px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pt-remove { width: 44px; height: 48px; }
+@media (max-width: 860px) {
+  .pt-yarn { grid-template-columns: 84px 1fr 1fr 76px 44px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .pt-yarn > .field:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .pt-yarn { grid-template-columns: 1fr 1fr; }
+}
+
+
+/* Missing, or not something that can be stored: red, and Input stays off. */
+.pt-form .is-refused .input, .pt-form .input.is-refused { border-color: var(--danger); background: var(--danger-soft); }
+.pt-form .field.is-refused > label { color: var(--danger); }
+
+.pt-foot {
+  position: sticky; bottom: 12px; z-index: 30; margin-top: 14px; padding: 12px 20px;
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 22px;
+  box-shadow: var(--shadow-lift);
+}
 
 /* ================= Tablet View =================
    Asked for on 10 Dec 2026: "currently is good for windows… not optimized

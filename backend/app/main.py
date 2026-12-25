@@ -22,7 +22,7 @@ from .repo import StyleLocked
 from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import (base_bodies, checklist, colors, costing, im_sheet, matrix, meta, parameters, release_plan, reports, sales, spec,
+from .routers import (base_bodies, checklist, colors, costing, im_sheet, matrix, meta, parameters, prototap, release_plan, reports, sales, spec,
                       styles, uploads)
 from .settings import settings
 
@@ -107,6 +107,7 @@ app.include_router(spec.router)
 app.include_router(im_sheet.router)
 app.include_router(parameters.router)
 app.include_router(base_bodies.router)
+app.include_router(prototap.router)
 
 
 # Two ways in, and only two. Signing in cannot need a token, or there would

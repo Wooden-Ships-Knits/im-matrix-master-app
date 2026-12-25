@@ -257,7 +257,9 @@ const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
     <tr data-r={r.key}
       className={`${m.newStyle ? 'is-style ' : ''}${m.newSize ? 'is-size ' : ''}${m.shade ? 'is-shade ' : ''}${found ? 'is-found' : ''}`.trim() || undefined}>
       <td className="ims-frozen ims-desc" style={{ left: 0 }} data-k={FROZEN[0].key}>
-        <Link to={`/edit/${r.style.id}`} title={`${name} — open this style`}>{name}</Link>
+        <Link to={`/edit/${r.style.id}`} title={`${name} — open this style`}>
+          {r.style.name_temporary ? <span className="is-temporary-name">{name}</span> : name}
+        </Link>
         {m.newStyle && r.style.status === 'draft'
           && <span className="badge-draft">DRAFT</span>}
       </td>
@@ -284,7 +286,8 @@ const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
             title={can
               ? `${long ? `${long} — ` : ''}Double-click to type${c.edit.says ? ` ${c.edit.says}` : ''} · changes ${reachOf(c)}`
               : long || undefined}>
-            {said}
+            {c.key === 'based_body' && r.style.body_temporary
+              ? <span className="is-temporary-name">{said}</span> : said}
           </td>
         );
       })}

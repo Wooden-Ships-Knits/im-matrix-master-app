@@ -348,6 +348,12 @@ export default function StyleEditor() {
      here every box simply goes read only, so nobody types into a form
      that cannot be saved. {at, by} while locked, null while not. */
   const [lock, setLock] = useState(null);
+  // The name ProtoTap gave the style, while it has no final one. Not part
+  // of the form: a name typed over it is simply the style's name.
+  const [tempName, setTempName] = useState('');
+  // The same for what else it brought in as temporary: the base body, the
+  // similar style, Lebar and Tinggi (repo.temporary_values).
+  const [temporary, setTemporary] = useState({});
   const locked = !!(id && lock);
   // Taking it off is never one press: unlocking asks first.
   const [askUnlock, setAskUnlock] = useState(false);
@@ -639,6 +645,8 @@ export default function StyleEditor() {
         hydrate(toForm(s), s.image_path);
         readLock(s);
         setNeedsPhoto(!!s.needs_photo);
+        setTempName(s.name_temporary ? s.name : '');
+        setTemporary(s.temporary || {});
         readShotWanted(s);
         setLoading(false);
         api.costing(id).then((c) => { if (live) setCosting(c); })
@@ -895,6 +903,8 @@ export default function StyleEditor() {
       // The save answers with the stored row, so a flag raised on the Matrix
       // while this was open shows up rather than staying as it was on load.
       setNeedsPhoto(!!saved.needs_photo);
+      setTempName(saved.name_temporary ? saved.name : '');
+      setTemporary(saved.temporary || {});
       readLock(saved);
       // And a colour added in this sitting now has a row, so it becomes
       // flaggable without a reload.
@@ -1318,6 +1328,8 @@ export default function StyleEditor() {
   const sectionProps = {
     form, update, meta, costing, chain: shownChain, cwPast, cwLink,
     marks, session,
+    // Read by the Index Matrix: what is still ProtoTap's own.
+    temporary,
     // Read by the BOM section alone: an account that names colours and
     // does not enter their yarn lines.
     yarnsShut: !canEditSection(session, 'bom') || locked,
@@ -1993,7 +2005,11 @@ export default function StyleEditor() {
                         Nothing matches on the SY name. style_name stays the
                         key for sales, for linking a garment across seasons
                         and for the SKU. */}
-                    <input ref={nameRef} className="input" value={form.name}
+                    {/* Yellow while it is still the temporary name ProtoTap gave
+                        it, and until another one is typed. */}
+                    <input ref={nameRef} value={form.name}
+                      className={`input${tempName && form.name === tempName
+                        ? ' is-temporary-name' : ''}`}
                       placeholder="e.g. MAUI CHUNKY CREW COTTON"
                       onChange={(e) => update({ name: e.target.value.toUpperCase() })} />
                     <CheckBox small className="field-switch"

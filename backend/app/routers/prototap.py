@@ -1,0 +1,66 @@
+"""ProtoTap: a new sweater, entered while it is being developed (app/prototap.py)."""
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+
+from .. import auth, prototap
+
+router = APIRouter(prefix="/api/prototap", tags=["prototap"])
+
+
+def _answer(work):
+    try:
+        return work()
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except prototap.PrototypeFinal as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("")
+def list_prototypes(season: str | None = Query(None)):
+    return prototap.listing(season)
+
+
+@router.get("/options")
+def options():
+    """Declared before /{style_id}, so "options" is not read as an id."""
+    return prototap.options()
+
+
+@router.get("/past-styles")
+def past_styles(season: str = Query(...)):
+    """What a prototype of `season` can be similar to."""
+    return prototap.past_styles(season)
+
+
+@router.get("/{style_id}")
+def get_prototype(style_id: int):
+    return _answer(lambda: prototap.load(style_id))
+
+
+@router.post("", status_code=201)
+def create_prototype(payload: dict = Body(...),
+                     who: dict = Depends(auth.require_style_adder)):
+    return _answer(lambda: prototap.load(prototap.save(payload, who["username"])))
+
+
+@router.put("/{style_id}")
+def update_prototype(style_id: int, payload: dict = Body(...),
+                     who: dict = Depends(auth.require_style_adder)):
+    """What was changed, and nothing else: a key left out stays as it is."""
+    return _answer(lambda: prototap.load(
+        prototap.save(payload, who["username"], style_id)))
+
+
+@router.post("/{style_id}/final")
+def set_final(style_id: int, payload: dict = Body(...),
+              who: dict = Depends(auth.require_style_adder)):
+    final = payload.get("final")
+    if not isinstance(final, bool):
+        raise HTTPException(status_code=400, detail="final is true or false")
+
+    def work():
+        prototap.set_final(style_id, final, who["username"])
+        return prototap.load(style_id)
+    return _answer(work)

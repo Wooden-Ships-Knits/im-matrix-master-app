@@ -127,6 +127,10 @@ export const DESIGN = [
   // Leaves PDM, like the colour board: the time testing app.
   { label: 'Time Test', href: TIME_TEST,
     find: 'time test testing timetest minutes stopwatch timer operation operations pick' },
+  // A new sweater, entered while it is still being developed, under a
+  // temporary name. From the 20 Dec 2026 meeting, built on 24 Dec.
+  { page: '/prototap', label: 'ProtoTap',
+    find: 'prototap prototype prototypes dev development temporary' },
 ];
 
 /**
