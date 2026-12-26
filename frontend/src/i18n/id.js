@@ -195,8 +195,8 @@ export default {
   'Colourways': 'Colorway',
   'Every colour, with its tag and warehouse': 'Semua warna, dengan tag dan warehouse-nya',
   'The yarns of each colourway, and the trims': 'Benang setiap colorway, dan trim-nya',
-  'Measurements, gauge, construction, ply, sleeve and length':
-    'Ukuran, gauge, konstruksi, ply, lengan dan panjang',
+  'Gauge, construction, ply, sleeve and length, and the dimensions':
+    'Gauge, konstruksi, ply, lengan dan panjang, serta dimensi',
   'Yarn': 'Benang',
   'Composition and care, total ends, colour sequence':
     'Komposisi dan perawatan, total ends, urutan warna',
@@ -1007,8 +1007,8 @@ export default {
     'Data style ini milik akun operator — nama, season, warehouse, foto dan kode. Akun Anda mengisi bagian-bagiannya.',
   'This part is filled in by the data entry and checking accounts. Yours can change everything else on the style.':
     'Bagian ini diisi oleh akun data entry dan checker. Akun Anda bisa mengubah yang lainnya di style ini.',
-  'Yours fills in the Index Matrix, the BOM, the yarn and the operations. This part is here to read.':
-    'Akun Anda mengisi Index Matrix, BOM, benang dan operasi. Bagian ini hanya untuk dibaca.',
+  'Yours fills in the Index Matrix, the BOM, the yarn, the operations, and the dimensions and weight under Packaging. This part is here to read.':
+    'Akun Anda mengisi Index Matrix, BOM, benang, operasi, serta dimensi dan berat di Kemasan. Bagian ini hanya untuk dibaca.',
   'This style is locked, so nothing on it can be changed or deleted. Turn the lock off at the top to edit it.':
     'Style ini terkunci, jadi isinya tidak bisa diubah atau dihapus. Matikan kuncinya di atas untuk mengedit.',
   'Something in this section is waiting for you': 'Ada yang perlu diisi di bagian ini',
@@ -1499,9 +1499,8 @@ export default {
   'Sleeve length': 'Panjang lengan',
   'Length category': 'Kategori panjang',
   'Point of measure': 'Titik ukur',
-  '{0} at {1} — the Index Matrix measures every size, and the sheet prints them':
-    '{0} di {1} — Index Matrix mengukur setiap size, dan sheet mencetaknya',
-  'What this style is': 'Jenis style ini',
+  '{0} at {1} — every size is measured, and the Matrix sheet prints them':
+    '{0} di {1} — setiap size diukur, dan sheet Matrix mencetaknya',
   'GG (machine)': 'GG (mesin)',
   'Shown on the Yarn screen too': 'Tampil juga di layar Benang',
   'The machine the garment is knitted on — the Matrix sheet prints it and the Yarn screen reads it':
@@ -1604,6 +1603,9 @@ export default {
     'Target yang kosong memakai standar season, tampil abu-abu. 0 berarti operasi itu tidak dipakai di style ini. Biaya upah di layar Pricing mengikuti Target.',
 
   // sections/PackagingSection.jsx
+  'Dimensions and weight': 'Dimensi dan berat',
+  'The pieces per box are entered by the checking account. You can type the dimensions and the weight above.':
+    'Pcs per box diisi oleh akun checker. Anda bisa mengisi dimensi dan berat di atas.',
   'Pieces per box': 'Pcs per box',
   'Tick the sizes this style comes in to enter pieces per box.':
     'Centang size style ini untuk mengisi pcs per box.',
@@ -1987,8 +1989,8 @@ export default {
   'For pricing': 'Untuk pricing',
   'from Matrix': 'dari Matrix',
   'X/S factor': 'Faktor X/S',
-  'S/M is entered on the Matrix screen. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at whichever factor this style uses.{0}{1}':
-    'S/M diisi di layar Matrix. M/L dan X/L mengikutinya dengan ×1.1 dan ×1.21, dan X/S dengan faktor yang dipakai style ini.{0}{1}',
+  'S/M is entered under Packaging. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at whichever factor this style uses.{0}{1}':
+    'S/M diisi di Kemasan. M/L dan X/L mengikutinya dengan ×1.1 dan ×1.21, dan X/S dengan faktor yang dipakai style ini.{0}{1}',
   'Tolerances are ×{0} and ×{1}, distribution adds {2} kg, and the pricing weight is that ×{3} — from {4}\'s rates.':
     'Toleransi ×{0} dan ×{1}, distribusi menambah {2} kg, dan berat pricing adalah itu ×{3} — dari tarif {4}.',
   '{0} has no rates seeded, so the tolerance and distribution columns are blank.':
@@ -2478,6 +2480,7 @@ export const KEEP = [
   'SY ONLY',
   '000 ONLY',
   'error',
+  'PT In Fashion',
   'DEV DASHBOARD',
   'MACHINE KNIT',
   'LIHAT POLA',

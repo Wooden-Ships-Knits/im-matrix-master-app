@@ -480,7 +480,8 @@ EDITOR_SECTIONS = ("measurements", "bom", "yarn", "operations")
 # editor's own sections write them:
 #
 #   xs_weight_factor  the x0.9 / x0.92 switch on the Yarn section
-#   sizes             the S/M weight is typed on the Index Matrix and the
+#   sizes             the S/M weight is typed on Packaging, in the half of
+#                     it the editor may type (25 Dec 2026), and the
 #                     other sizes are graded from it on Yarn
 #
 # Known gap, and the same kind as the BOM's above: pieces per box

@@ -106,6 +106,10 @@ export const PARAMETER_WRITERS = ['superadmin'];
 // four that say what the garment is made of and how long it takes, and
 // reads the other five. The checking account is not narrowed: it was not
 // asked for, and somebody still has to be able to type a price.
+//
+// One part of Packaging is that account's too: the dimensions and the S/M
+// weight, which moved there from the Index Matrix on 25 Dec 2026
+// (StyleEditor, sizesOpen).
 export const EDITOR_SECTIONS = ['measurements', 'bom', 'yarn', 'operations'];
 
 /** May change anything outside the editor's sections. */

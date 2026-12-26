@@ -14,9 +14,17 @@ import { Link } from 'react-router-dom';
 export const APP_NAME = 'DEV DASHBOARD';
 export const APP_NAME_FULL = '';
 
+/**
+ * PT In Fashion's mark beside the name, on every header (25 Dec 2026: "the
+ * logo of PT In Fashion also appear around here not only the favicon"). The
+ * same file the browser tab shows, with its empty margin cropped off by the
+ * viewBox after the #. Its letter is near black, so it stands on
+ * a white tile of its own (.logo-tile) and not straight on the dark band.
+ */
 export default function Wordmark({ to = '/', centred = false }) {
   const inner = (
     <>
+      <img className="logo-tile" src="/icon.svg#svgView(viewBox(58,52,408,408))" alt="PT In Fashion" />
       <span className="logo-mark">{APP_NAME}</span>
       {APP_NAME_FULL && <span className="logo-expand">{APP_NAME_FULL}</span>}
     </>

@@ -137,7 +137,7 @@ export function TextInput({ value, onChange, ...rest }) {
 
 /**
  * `wanted` here is the Field's, on a box that has no Field around it — the
- * Index Matrix measures a garment in a table, and a <td> is not a field.
+ * Packaging measures a garment in a table, and a <td> is not a field.
  * Same class, same colour, same meaning: this one is empty and somebody is
  * waiting for it.
  */

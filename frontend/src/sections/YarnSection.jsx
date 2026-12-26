@@ -45,7 +45,7 @@ export default function YarnSection({
 
   const ordered = orderSizes(form.sizes, meta?.sizes);
 
-  // The S/M weight is entered on the Matrix screen; changing the factor here
+  // The S/M weight is entered under Packaging; changing the factor here
   // re-grades off whatever it holds.
   const regrade = (smValue, factor) =>
     update({
@@ -133,7 +133,7 @@ export default function YarnSection({
             })}
           </div>
           <p className="calc-note">
-            S/M is entered on the Matrix screen. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at
+            S/M is entered under Packaging. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at
             whichever factor this style uses.
             {rates ? (
               <> Tolerances are ×{rates.wt_tolerance_low} and ×{rates.wt_tolerance_high},

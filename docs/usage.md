@@ -100,8 +100,9 @@ confirms a gauge.
 | SKU — Content · Gauge | — | ✓ | ✓ | ✓ | — |
 | SKU — Style # | — | — | ✓ | ✓ | — |
 | Index Matrix · BOM · Yarn · Operations | — | ✓ | ✓ | ✓ | — |
+| Packaging — dimensions and S/M weight | — | ✓ | ✓ | ✓ | — |
 | BOM — name a colour · add one · link a past one | ✓ | ✓ | ✓ | ✓ | — |
-| Packaging · Shipping · Costing · Pricing · Salesforce Sync | — | reads | ✓ | ✓ | — |
+| Packaging — pieces per box · Shipping · Costing · Pricing · Salesforce Sync | — | reads | ✓ | ✓ | — |
 | Confirm a figure (yellow → grey) | — | — | ✓ | ✓ | — |
 | **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | ✓ | — |
 | Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | ✓ | — |
@@ -368,7 +369,7 @@ have your change on it.
 | **EXACT REPEAT** or **NEW** | whether this product ran in an earlier season |
 | **TAG: C1** | how this style's colourways are named — `C1`, `C1/C2`, `C1 STRIPE` |
 | the colourways | each in the pen its own history gives it — see below |
-| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section, and narrowed to a few by the caret beside **Attributes** |
+| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section (the weight under **Packaging**), and narrowed to a few by the caret beside **Attributes** |
 | the checklist chips | IM, IM-P, Y%, P, S … — hover one for what it is |
 
 ### Hover any mark and the key comes to you
@@ -802,9 +803,9 @@ screen has made it matter**. Hover it and it says which:
   when *you* have just unticked both, which turns the garment off
   everywhere. The colours, the sheets and the prices all follow it.
 
-**And every section asks the same way.** Open the Index Matrix and all
-eight measurement boxes are yellow, because not one style in the book has
-been measured. Packaging and Pricing read almost entirely yellow
+**And every section asks the same way.** Open Packaging and all eight
+dimension boxes are yellow, because not one style in the book has been
+measured. The pieces per box and Pricing read almost entirely yellow
 for the same reason — those columns came across from the workbook empty.
 That is the backlog drawn rather than described: fill a box and its yellow
 goes as you type.
@@ -848,8 +849,10 @@ under its name, and a rename takes the check with it: they are the same
 lines.
 
 **The data entry account types in four sections and reads the other
-five.** Index Matrix, BOM, Yarn and Operations are open to it. Packaging,
-Shipping, Costing, Pricing and Salesforce Sync say **Read only** beside
+five.** Index Matrix, BOM, Yarn and Operations are open to it. So are the
+dimensions and the S/M weight at the top of Packaging, which moved there
+from the Index Matrix on 25 Dec 2026; the pieces per box under them say
+**Read only**. Shipping, Costing, Pricing and Salesforce Sync say **Read only** beside
 their name, their boxes are grey, and their buttons are never yellow for
 that account — a box you cannot type in is not asking you anything. The
 checking account can still type in all nine.
@@ -942,7 +945,7 @@ colours, because they follow the style.
 warehouse of its own on the BOM, and this says where they stand before
 you touch anything.
 
-**The Index Matrix has a column per size.** X/S, S/M, M/L and X/L, or
+**The dimensions on Packaging have a column per size.** X/S, S/M, M/L and X/L, or
 X/S to M/L when the X/L box is unticked — it follows that box, so the
 columns and the readout beside it always agree. It used to read the
 weights table instead, where every style in the database has one row
@@ -1239,7 +1242,7 @@ Things that are empty rather than broken, as of 10 December 2026:
   S27 onward is fine.
 - **Most of the Matrix attribute columns.** Never imported, so many cards
   print with mostly blank rows. Fill them in on the style editor's
-  **Index Matrix** section.
+  **Index Matrix** section, and the weight under **Packaging**.
 - **Measurements and trims.** Both tables exist and both are empty.
 - **Two things on the BOM are held by the screen alone.** The other seven
   sections are shut for an operator twice over: the boxes are dead, and the

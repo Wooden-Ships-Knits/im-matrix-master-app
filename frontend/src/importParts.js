@@ -26,7 +26,7 @@ export const IMPORT_PARTS = [
   { key: 'bom', label: 'BOM', needs: 'colorways',
     says: 'The yarns of each colourway, and the trims' },
   { key: 'index', label: 'Index Matrix',
-    says: 'Measurements, gauge, construction, ply, sleeve and length' },
+    says: 'Gauge, construction, ply, sleeve and length, and the dimensions' },
   { key: 'yarn', label: 'Yarn',
     says: 'Composition and care, total ends, colour sequence' },
   { key: 'operations', label: 'Operations', says: 'Each operation and its minutes' },

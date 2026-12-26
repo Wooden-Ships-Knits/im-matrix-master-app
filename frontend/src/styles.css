@@ -281,11 +281,16 @@ input, select, textarea { font-family: inherit; color: var(--text); }
    would have sized the expansion to 2.1rem as well. */
 .logo {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   color: var(--text);
   text-decoration: none;
   white-space: nowrap;
+}
+/* PT In Fashion's mark, on white because its letter is near black. */
+.logo-tile {
+  flex: none; width: 30px; height: 30px;
+  background: #fff; border-radius: 8px;
 }
 .logo-mark {
   font-family: var(--display);
@@ -8227,6 +8232,13 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .band .logo-mark {
   white-space: normal; width: min-content; line-height: 1.02;
 }
+/* PT In Fashion's mark (25 Dec 2026) is 32px more, and the front door and
+   the Checklist had 4 and 16 to spare. The gaps between the controls give
+   it, so each bar keeps the one row it had. */
+:root[data-view="tablet"] .band .logo { gap: 6px; }
+:root[data-view="tablet"] .band .logo-tile { width: 26px; height: 26px; border-radius: 6px; }
+:root[data-view="tablet"] .home-bar .band-row:first-child { column-gap: 8px; }
+:root[data-view="tablet"] .band:not(.home-bar):not(.ed-band) .band-row:first-child { column-gap: 10px; }
 :root[data-view="tablet"] .ed-band .logo-expand { display: none; }
 :root[data-view="tablet"] .ed-band .band-back { min-height: 44px; padding: 0 16px 0 12px; }
 /* The box gives, as the front door's search does: it is the one thing on

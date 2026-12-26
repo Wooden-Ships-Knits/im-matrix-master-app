@@ -58,7 +58,8 @@ const PANEL_LOCKED = 'The style itself is the operator account\u2019s \u2014 its
 const SECTIONS_LOCKED = 'This part is filled in by the data entry and'
   + ' checking accounts. Yours can change everything else on the style.';
 const SECTION_NOT_YOURS = 'Yours fills in the Index Matrix, the BOM, the'
-  + ' yarn and the operations. This part is here to read.';
+  + ' yarn, the operations, and the dimensions and weight under Packaging.'
+  + ' This part is here to read.';
 /* Behind every "Locked" chip while the style's switch is on (22 Dec 2026). */
 const STYLE_LOCKED = 'This style is locked, so nothing on it can be changed'
   + ' or deleted. Turn the lock off at the top to edit it.';
@@ -416,6 +417,11 @@ export default function StyleEditor() {
   // those itself when it is told `yarnsShut`.
   const mayNameColours = canNameColorways(session) && !locked;
   const bomOpen = section === 'bom' && mayNameColours;
+  // Packaging is one the data entry account reads, but for the garment's
+  // dimensions and weight at the top: they were typed on the Index Matrix
+  // until 25 Dec 2026 and are still that account's. The section opens for
+  // it, and is told `pcsShut` for the half that is not.
+  const sizesOpen = section === 'packaging' && mayEditSections;
   const [folded, setFolded] = useState(readFold);
   const fold = (shut) => { setFolded(shut); writeFold(shut); };
   // Tablet View (view.js). The stylesheet does most of it; what needs the
@@ -433,7 +439,7 @@ export default function StyleEditor() {
   };
   /* Enter moves on to the next box.
      A tablet's keyboard has no Tab, so without this every figure costs a
-     reach up to the glass and back — eight of them on the Index Matrix,
+     reach up to the glass and back — eight dimensions on Packaging,
      twenty on Operations. A Combo keeps Enter for itself: it picks from
      its list, and says so by preventing the default, which is the test
      here. The last box puts the keyboard away, and that is what uncovers
@@ -1343,8 +1349,11 @@ export default function StyleEditor() {
   const sectionProps = {
     form, update, meta, costing, chain: shownChain, cwPast, cwLink,
     marks, session,
-    // Read by the Index Matrix: what is still ProtoTap's own.
+    // Read by the Index Matrix and Packaging: what is still ProtoTap's own.
     temporary,
+    // Read by Packaging alone: an account that types the dimensions and
+    // the weight and not the pieces per box.
+    pcsShut: sizesOpen && !mayEditThis,
     // Read by the BOM section alone: an account that names colours and
     // does not enter their yarn lines.
     yarnsShut: !canEditSection(session, 'bom') || locked,
@@ -2223,8 +2232,8 @@ export default function StyleEditor() {
                           has to know what the tick leaves out. */}
                       <output className="chan-readout" aria-live="polite"
                         title="The sizes this style is graded for">
-                        {/* Read off the same list the Index Matrix draws
-                            its measurement columns from, so the two cannot
+                        {/* Read off the same list Packaging draws
+                            its dimension columns from, so the two cannot
                             disagree about how many sizes there are. */}
                         {`${gradedSizes(form.no_xl)[0]} \u2013 `
                           + `${gradedSizes(form.no_xl).at(-1)}`}
@@ -2296,7 +2305,7 @@ export default function StyleEditor() {
               {section !== 'bom' && (
                 <h2 className="card-title">
                   {SECTIONS.find((s) => s.key === section).label}
-                  {!mayEditThis && (
+                  {!mayEditThis && !sizesOpen && (
                     <span className={`sec-locked${locked ? ' is-style-lock' : ''}`}
                       title={locked ? STYLE_LOCKED
                         : (mayEditSections ? SECTION_NOT_YOURS : SECTIONS_LOCKED)}>
@@ -2320,7 +2329,7 @@ export default function StyleEditor() {
                   and the colour names in it are the operator's to type
                   (10 Dec 2026). BomSection shuts the yarn lines with a
                   fieldset of its own. */}
-              <fieldset className="sec-body" disabled={!mayEditThis && !bomOpen}>
+              <fieldset className="sec-body" disabled={!mayEditThis && !bomOpen && !sizesOpen}>
                 {section === 'bom' && locked && (
                   <div className="sec-locked sec-locked-loose is-style-lock" title={STYLE_LOCKED}>
                     <Lock size={12} aria-hidden="true" /> Locked

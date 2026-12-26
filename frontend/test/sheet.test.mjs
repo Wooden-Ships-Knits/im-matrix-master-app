@@ -6907,7 +6907,8 @@ is(/\.ed-flag\.is-rollover \{ background: #E3EFE9; color: #2F6B5C; \}/.test(roCs
 // in a panel that had been commented out.
 console.log('\n-- the measurement grid follows the X/L box --');
 const { gradedSizes } = await import('../src/grading.js');
-const msSrc = fs.readFileSync('frontend/src/sections/MeasurementsSection.jsx', 'utf8');
+const msSrc = cut(fs.readFileSync('frontend/src/sections/PackagingSection.jsx', 'utf8'),
+  'function Dimensions(', 'function Weight(');
 const msEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const msGrade = fs.readFileSync('frontend/src/grading.js', 'utf8');
 
@@ -7241,7 +7242,7 @@ const edLock = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 // the nine, so the question is asked of the section that is open.
 // `&& !bomOpen` since later the same day: the BOM is open in part to the
 // operator, who names its colours, and shuts its own yarn lines.
-is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen\}>/.test(edLock),
+is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen && !sizesOpen\}>/.test(edLock),
    true, 'a whole section at a time, so no box is left typeable by accident');
 is(/const mayEditSections = canEditSections\(session\) && !locked;/.test(edLock), true,
    'and the question asked is whether this account fills the sections in');
@@ -8975,7 +8976,7 @@ is(/export const ask = \(value, why\) => \(value === '' \|\| value == null \? wh
   .test(yUi), true, 'written once, beside the Field it feeds');
 
 // -- a box with no field round it --
-// The Index Matrix measures a garment in a table and a <td> is not a
+// Packaging measures a garment in a table and a <td> is not a
 // field, so NumberInput carries the class itself.
 is(/export function NumberInput\(\{ value, onChange, decimals, wanted = false,\n\s*className = '', \.\.\.rest \}\) \{/
   .test(yUi), true, 'a bare box can be asked for too');
@@ -8991,7 +8992,7 @@ is(/title=\{typeof wanted === 'string' \? wanted : undefined\}\n\s*\{\.\.\.rest\
 
 // -- the Index Matrix --
 // Every measurement box, on every style: the import carried none at all.
-is(/wanted=\{ask\(r\.values\[s\],\n\s*`\$\{r\.pom\} at \$\{s\}/.test(yMeas), true,
+is(/wanted=\{ask\(r\.values\[s\],\n\s*`\$\{r\.pom\} at \$\{s\}/.test(yPack), true,
    'every measurement cell asks, and names itself');
 is(/wanted=\{ask\(form\.gauge,/.test(yMeas), true, 'the gauge asks');
 // The knit method asked until 14 Dec 2026. It is MACHINE KNIT on every
@@ -8999,8 +9000,11 @@ is(/wanted=\{ask\(form\.gauge,/.test(yMeas), true, 'the gauge asks');
 is(/ask\(form\.construction,/.test(yMeas), false, 'the knit method does not ask: it is not typed');
 is(/wanted=\{ask\(form\.matrix_construction,/.test(yMeas), true,
    'the stitch pattern the Matrix prints asks');
-is(/wanted=\{ask\(smWeight,/.test(yMeas), true,
+is(/wanted=\{ask\(smWeight,/.test(yPack), true,
    'and the weight every other size is graded from');
+// Both moved to Packaging on 25 Dec 2026: "too many information in Index Matrix".
+is(/weight_kg|value_cm|POMS|update\(\{ (sizes|measurements)/.test(yMeas), false,
+   'and the Index Matrix has neither the dimensions nor the weight any more');
 is(/wanted=\{ask\(form\.ply,/.test(yMeas), true, 'ply asks');
 is(/wanted=\{ask\(form\.yarn_type,/.test(yMeas), true, 'and the yarn');
 // The nine attributes are a loop, so the reason rides in the list beside
@@ -9035,8 +9039,9 @@ is(/wanted=\{ask\(form\.notes,/.test(yShip), false,
 // -- packaging --
 // The packing and the box asked until 14 Dec 2026. They are set
 // automatically now (see "construction, tension and the packing are fixed",
-// at the end), so the pieces per box are all that is left to ask for.
-is((yPack.match(/wanted=\{/g) || []).length, 1, 'packaging asks for one thing');
+// at the end). The dimensions and the weight joined the pieces per box on
+// 25 Dec 2026.
+is((yPack.match(/wanted=\{/g) || []).length, 3, 'packaging asks for three things');
 is(/wanted=\{ask\(x\.pcs_per_box,/.test(yPack), true,
    'pieces per box asks, per size — a label is not a field either');
 
@@ -9926,11 +9931,11 @@ is(efSess.canEditSection(efWho('editor'), 'no-such-section'), false,
 // The screen.
 is(/const mayEditThis = canEditSection\(session, section\) && !locked;/.test(efEd), true,
    'the editor asks about the section that is open, not about sections');
-is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen\}>/.test(efEd), true,
+is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen && !sizesOpen\}>/.test(efEd), true,
    'and shuts that one whole — but for the BOM, for whoever names its colours');
 is(/<fieldset className="sec-body" disabled=\{!mayEditSections\}>/.test(efEd), false,
    'the old question, which opened all nine to the data entry account, is gone');
-is(/\{!mayEditThis && \(\n\s*<span className=\{`sec-locked\$\{locked \? ' is-style-lock' : ''\}`\}\n\s*title=\{locked \? STYLE_LOCKED\n\s*: \(mayEditSections \? SECTION_NOT_YOURS : SECTIONS_LOCKED\)\}>/
+is(/\{!mayEditThis && !sizesOpen && \(\n\s*<span className=\{`sec-locked\$\{locked \? ' is-style-lock' : ''\}`\}\n\s*title=\{locked \? STYLE_LOCKED\n\s*: \(mayEditSections \? SECTION_NOT_YOURS : SECTIONS_LOCKED\)\}>/
   .test(efEd), true, 'the Read only chip is on it, with the sentence that fits who is reading');
 const efNotYours = (efEd.match(/const SECTION_NOT_YOURS = ([\s\S]*?);\n/) || ['', ''])[1];
 for (const word of ['Index Matrix', 'BOM', 'yarn', 'operations']) {
@@ -9971,7 +9976,9 @@ const efWrites = (src) => {
   return [...keys];
 };
 const efTheirs = ['MeasurementsSection', 'BomSection', 'YarnSection', 'OperationsSection']
-  .flatMap((n) => efWrites(efSrc(n)));
+  .flatMap((n) => efWrites(efSrc(n)))
+  // And the top of Packaging, theirs since it moved there (25 Dec 2026).
+  .concat(efWrites(cut(efSrc('PackagingSection'), 'function Dimensions(', 'export default')));
 is(efTheirs.includes('measurements') && efTheirs.includes('sizes')
    && efTheirs.includes('xs_weight_factor') && efTheirs.includes('colorways')
    && efTheirs.includes('operations') && efTheirs.includes('total_ends')
@@ -10033,19 +10040,19 @@ is(efWants.MARKED.yarn.filter(
    'and every figure on the yarn section does, for the account that enters it');
 const efMeas = (drop) => efFull().measurements.filter((m) => !drop(m));
 is(efYellow(efWith({ measurements: efMeas((m) => m.size === 'M/L' && m.pom === efWants.POMS[1]) }), 'editor'),
-   ['measurements'], 'one size not measured at one point lights it');
+   ['packaging'], 'one size not measured at one point lights it');
 is(efYellow(efWith({ measurements: efMeas((m) => m.size === 'X/L') }), 'editor'),
-   ['measurements'], 'X/L counts on a style graded to X/L');
+   ['packaging'], 'X/L counts on a style graded to X/L');
 is(efYellow(efWith({ no_xl: true, measurements: efMeas((m) => m.size === 'X/L') }), 'editor'),
    [], 'and not on one that stops at M/L, where the grid draws no such column');
 is(efYellow(efWith({ measurements: [...efFull().measurements,
-  { pom: efWants.POMS[0], size: 'S/M', value_cm: '' }] }), 'editor'), ['measurements'],
+  { pom: efWants.POMS[0], size: 'S/M', value_cm: '' }] }), 'editor'), ['packaging'],
    'the last row for a size wins, as it does on the grid');
 is(efYellow(efWith({ sizes: efFull().sizes.map((x) => (
-  x.size === 'S/M' ? { ...x, weight_kg: '' } : x)) }), 'editor'), ['measurements'],
+  x.size === 'S/M' ? { ...x, weight_kg: '' } : x)) }), 'editor'), ['packaging'],
    'no S/M weight lights it');
 is(efYellow(efWith({ sizes: efFull().sizes.filter((x) => x.size !== 'S/M') }), 'editor'),
-   ['measurements'], 'and so does no S/M row at all');
+   ['packaging'], 'and so does no S/M row at all');
 is(efYellow(efWith({ colorways: [efFull().colorways[0], { name: '', bom: [{ yarn: 'YCA BLACK - 001', percent: 100, ends: 2 }] }] }), 'editor'), ['bom'],
    'a colour with no name lights the BOM');
 is(efYellow(efWith({ colorways: [{ ...efFull().colorways[0], sub_to: 'NAVY', sub_reason: '' }] }), 'editor'),
@@ -10109,6 +10116,22 @@ is(efYellow(efWith({ sell_sy: true, retail_price: '' }), 'checker', efAllMarks(e
    ['pricing'], 'and is asked where it does');
 is(efYellow(efWith({ sy_sale_price: '', notes: '' }), 'checker', efAllMarks(efFull())),
    [], 'the sale price and the notes are never asked: an empty one is an answer');
+// Packaging is two halves since 25 Dec 2026: the dimensions and the weight
+// are the data entry account's, the pieces per box the checking account's.
+is(efYellow({ ...efBare, measurements: [] }, 'editor'), ['packaging'],
+   'an unmeasured style lights Packaging for the data entry account');
+is(efYellow({ ...efBare, measurements: [] }, 'operator'), [],
+   'and never for the operator, who types in neither half');
+{
+  const ed = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
+  is(/const sizesOpen = section === 'packaging' && mayEditSections;/.test(ed), true,
+     'the section opens for every account that fills a section in, on an unlocked style');
+  is(/pcsShut: sizesOpen && !mayEditThis,/.test(ed), true, 'and says when the second half is not theirs');
+  const pk = efSrc('PackagingSection');
+  is(pk.indexOf('<Weight form') < pk.indexOf('<fieldset className="sec-body" disabled={pcsShut}>')
+     && pk.indexOf('disabled={pcsShut}>') < pk.indexOf('onChange={setPcs(x.size)}'), true,
+     'which shuts the pieces per box and nothing above them');
+}
 is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), false,
    'no form yet is no yellow');
 
@@ -10117,7 +10140,7 @@ is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), fal
 // MarkedField added to a section trips the count here, and the fix is to
 // teach wants.js the new box, not to change the number.
 const efAsks = {
-  MeasurementsSection: 7, BomSection: 2, PackagingSection: 1, ShippingSection: 0,
+  MeasurementsSection: 5, BomSection: 2, PackagingSection: 3, ShippingSection: 0,
   PricingSection: 3, YarnSection: 0, OperationsSection: 0, CostingSection: 0,
   CostingInput: 0, SalesforceSyncSection: 0, Blueprint: 0,
 };
@@ -10149,8 +10172,8 @@ is(/wanted=\{sellsWholesale && ask\(form\.wholesale_price,/.test(efSrc('PricingS
    'which is how the section asks them');
 is([...efSrc('YarnSection').matchAll(/<MarkedField \{\.\.\.mark\('([a-z_]+)'\)\}/g)].map((m) => m[1]),
    efWants.MARKED.yarn, 'the yarn section’s seven, in its own order');
-for (const [name, form] of [['MeasurementsSection', 'wanted={ask(r.values[s],'],
-  ['MeasurementsSection', 'wanted={ask(smWeight,'],
+for (const [name, form] of [['PackagingSection', 'wanted={ask(r.values[s],'],
+  ['PackagingSection', 'wanted={ask(smWeight,'],
   ['MeasurementsSection', 'wanted={ask(form[key], why)}'],
   ['BomSection', 'wanted={ask(cw.name,'], ['BomSection', 'wanted={ask(cw.sub_reason,'],
   ['PackagingSection', 'wanted={ask(x.pcs_per_box,']]) {
@@ -10158,7 +10181,7 @@ for (const [name, form] of [['MeasurementsSection', 'wanted={ask(r.values[s],'],
 }
 is(/\{cw\.sub_to && \(\n\s*<Field label="Reason"/.test(efSrc('BomSection')), true,
    'the reason is only drawn on a colour that was substituted');
-is(JSON.parse((efSrc('MeasurementsSection').match(/const POMS = (\[[^\]]*\]);/) || ['', '[]'])[1]
+is(JSON.parse((efSrc('PackagingSection').match(/const POMS = (\[[^\]]*\]);/) || ['', '[]'])[1]
   .replace(/'/g, '"')), efWants.POMS, 'the two points of measure are the grid’s own two');
 is(/const mark = marks\?\.find\(\(m\) => m\.section === section && m\.field === field\);/
   .test(fs.readFileSync('frontend/src/components/ui.jsx', 'utf8'))
@@ -10169,9 +10192,9 @@ is(/const mark = marks\?\.find\(\(m\) => m\.section === section && m\.field === 
 // Two steps since 10 Dec 2026, because one box in one shut section is the
 // operator's. What it answers is pinned by role, above and further down;
 // this is that the question of who is still asked before any other.
-is(/if \(!form\) return false;\n  if \(!canEditSection\(session, key\)\) \{\n(\s*\/\/[^\n]*\n)*\s*return key === 'bom' && canNameColorways\(session\)\n\s*&& \(form\.colorways \|\| \[\]\)\.some\(\(cw\) => blank\(cw\.name\)\);\n  \}/
+is(/if \(!form\) return false;\n  if \(!canEditSection\(session, key\)\) \{\n(\s*\/\/[^\n]*\n)*\s*if \(key === 'packaging'\) return canEditSections\(session\) && unmeasured\(form\);\n(\s*\/\/[^\n]*\n)*\s*return key === 'bom' && canNameColorways\(session\)\n\s*&& \(form\.colorways \|\| \[\]\)\.some\(\(cw\) => blank\(cw\.name\)\);\n  \}/
   .test(efWantsSrc), true,
-   'a section this account cannot type in is asked nothing, but for a colour’s name');
+   'a section this account cannot type in is asked nothing, but for a colour’s name and the top of Packaging');
 
 // The buttons.
 is(/const wanted = SECTIONS\.map\(\(\{ key \}\) => key\)\n\s*\.filter\(\(key\) => sectionWants\(key, form, \{ session, marks \}\)\);/
@@ -10717,7 +10740,7 @@ is(obAsk([byCw({ name: '' })], 'guest'), [], 'a guest is still asked nothing');
 is(obAsk([byCw({ name: '' })], null), [], 'nor is nobody');
 is(obAsk([byCw({ name: '' })], 'editor').includes('bom'), true,
    'the data entry account is asked as it always was');
-is(/import \{ canEditSection, canNameColorways, cellState \} from '\.\/session\.js';/
+is(/import \{ canEditSection, canEditSections, canNameColorways, cellState \} from '\.\/session\.js';/
   .test(obWantsSrc), true, 'the button asks session.js who, as the screen does');
 
 // -- the editor --
@@ -10729,7 +10752,7 @@ is(/const next = toForm\(saved\);/.test(obEd), true,
    'after a save the form is read back, so `was` is the new stored name');
 is(/const mayNameColours = canNameColorways\(session\) && !locked;\n\s*const bomOpen = section === 'bom' && mayNameColours;/
   .test(obEd), true, 'the BOM is open to whoever may name a colour — and only the BOM');
-is(obCount(obEd, '<fieldset className="sec-body" disabled={!mayEditThis && !bomOpen}>'), 1,
+is(obCount(obEd, '<fieldset className="sec-body" disabled={!mayEditThis && !bomOpen && !sizesOpen}>'), 1,
    'the one fieldset every section is drawn in stays open for it');
 is(/\{section === 'bom' && !mayEditThis && !locked && \(\n\s*<div className="sec-locked sec-locked-loose"/
   .test(obEd), true, 'the chip is still drawn for an account that does not fill the BOM in');
@@ -12116,8 +12139,9 @@ for (const [key, cell] of [['bagging_method', 'bagging'], ['polybag_sticker', 'p
   is(fxPack.includes(`['${key}', '`), false, 'and the Packaging section no longer prints it');
 }
 is(/FIXED|SetBox|readOnly/.test(fxPack), false, 'nor any box there that is only read');
-is((fxPack.match(/onChange=/g) || []).length === 1 && /onChange=\{setPcs\(x\.size\)\}/.test(fxPack), true,
-   'the pieces per box are the only thing on it that can be typed');
+is([...fxPack.matchAll(/onChange=\{(.*)\}/g)].map((m) => m[1]),
+   ['(v) => setValue(r.pom, s, v)', 'setSmWeight', 'setPcs(x.size)'],
+   'the dimensions, the weight and the pieces per box are all that can be typed on it');
 is((fxRepo.match(/return \[_settled\(r\) for r in cur\.fetchall\(\)\]/g) || []).length, 2,
    'the Database list and its export print the same automatic answers');
 
@@ -12600,6 +12624,8 @@ console.log('\n-- DEV DASHBOARD --');
   is(/export const APP_NAME = 'DEV DASHBOARD';/.test(rbMark), true, 'the app is called DEV DASHBOARD');
   is(/\{APP_NAME_FULL && <span className="logo-expand">/.test(rbMark), true,
      'and has no abbreviation left to expand');
+  is(/<img className="logo-tile" src="\/icon\.svg#[^"]+" alt="PT In Fashion" \/>\n\s*<span className="logo-mark">/.test(rbMark), true,
+     'PT In Fashion’s mark stands beside it on every header (25 Dec 2026)');
   const rbHtml = fs.readFileSync('frontend/index.html', 'utf8');
   is(/<title>DEV DASHBOARD — PT In Fashion<\/title>/.test(rbHtml), true, 'the tab says so');
   is(/<link rel="icon" href="\/favicon\.ico"/.test(rbHtml)
@@ -12969,7 +12995,7 @@ console.log('\n-- ProtoTap --');
   const py = read('backend/app/prototap.py') + read('backend/app/repo.py');
   is(['Lebar / Width', 'Tinggi / Length'].every((p) => py.split(`"${p}"`).length === 3
        && read('frontend/src/wants.js').includes(`'${p}'`)), true,
-     'Lebar and Tinggi are the Index Matrix’s own two points of measure');
+     'Lebar and Tinggi are the style editor’s own two points of measure');
   is(/PROTO_TEMPORARY = \("based_body", "similar_style_past", "lebar_cm", "tinggi_cm"\)/.test(py), true,
      'the four that come in as temporary, beside the name');
   is(/className=\{held\(key, form\[key\]\)\}/.test(read('frontend/src/sections/MeasurementsSection.jsx')), true,

@@ -33,7 +33,7 @@
  * until 11 Dec 2026 — an empty Target still means "use the standard" and
  * is never yellow; it is the Actual that asks.
  */
-import { canEditSection, canNameColorways, cellState } from './session.js';
+import { canEditSection, canEditSections, canNameColorways, cellState } from './session.js';
 import { gradedSizes } from './grading.js';
 import { actualState } from './ops.js';
 
@@ -41,7 +41,7 @@ import { actualState } from './ops.js';
 // been filled in.
 const blank = (v) => v === '' || v == null;
 
-// The two points every garment is measured at. MeasurementsSection draws
+// The two points every garment is measured at. PackagingSection draws
 // the grid from its own copy of this list; the suite holds the two equal.
 export const POMS = ['Lebar / Width', 'Tinggi / Length'];
 
@@ -52,8 +52,8 @@ export const ASKED = {
     'print_placement', 'based_body', 'bottom_type', 'bottom_rib',
     'similar_style_past', 'distressed', 'sleeve_category', 'sleeve_length',
     'length_category', 'ply', 'yarn_type'],
-  // Packaging asks only for the pieces per box (MORE, below): the rest of
-  // it is set automatically (fixed.js).
+  // Packaging asks for the dimensions, the weight and the pieces per box
+  // (MORE, below): the rest of it is set automatically (fixed.js).
   // Shipping asks for nothing: all of it but the note is set automatically
   // (hangtag.js, fixed.js, customs.js), and an empty note is not a gap.
   pricing: ['sample_price'],
@@ -74,6 +74,17 @@ const measured = (form) => {
     if (m.size) map[m.pom][m.size] = m.value_cm;
   }
   return map;
+};
+
+/* The top of Packaging: the S/M weight the other sizes follow, and a box for
+   every point of measure at every size the garment is graded to. Is any of
+   them empty? */
+const unmeasured = (form) => {
+  const sm = (form.sizes || []).find((x) => x.size === 'S/M');
+  if (blank(sm?.weight_kg)) return true;
+  const map = measured(form);
+  return POMS.some((pom) => gradedSizes(form.no_xl)
+    .some((size) => blank(map[pom]?.[size])));
 };
 
 /* ---- a colour's yarn lines: entered, then checked ----
@@ -122,15 +133,6 @@ export const bomState = (cw, session, marks) => {
 };
 
 const MORE = {
-  // A box for every point of measure at every size the garment is graded
-  // to, and the S/M weight the other sizes follow.
-  measurements: (form) => {
-    const sm = (form.sizes || []).find((x) => x.size === 'S/M');
-    if (blank(sm?.weight_kg)) return true;
-    const map = measured(form);
-    return POMS.some((pom) => gradedSizes(form.no_xl)
-      .some((size) => blank(map[pom]?.[size])));
-  },
   // A colour with no name, one that was substituted and does not say
   // why, or one whose yarn lines are this account's turn: none entered,
   // or entered and not yet checked by the account that checks.
@@ -141,8 +143,9 @@ const MORE = {
   // or entered and not yet checked by the account that checks.
   operations: (form, session, marks) => (form.operations || []).some(
     (o) => actualState(o, session, marks) === 'wanted'),
-  // Pieces per box, a box per size.
-  packaging: (form) => (form.sizes || []).some((x) => blank(x.pcs_per_box)),
+  // The dimensions and the weight, and pieces per box, a box per size.
+  packaging: (form) => unmeasured(form)
+    || (form.sizes || []).some((x) => blank(x.pcs_per_box)),
   // A price is asked only where the style sells. The box for a channel
   // it does not go to is shut, and a shut box asks for nothing.
   pricing: (form) => (!!form.sell_000 && blank(form.wholesale_price))
@@ -168,6 +171,9 @@ const markedWants = (section, keys, form, session, marks) => keys.some((key) => 
 export const sectionWants = (key, form, { session = null, marks = null } = {}) => {
   if (!form) return false;
   if (!canEditSection(session, key)) {
+    // The dimensions and weight there are the data entry account's, and the
+    // pieces per box under them are not (PackagingSection).
+    if (key === 'packaging') return canEditSections(session) && unmeasured(form);
     // One box in one section is open to an account that fills no section
     // in: a colour's name, on the BOM, for the operator (10 Dec 2026). It
     // is yellow while it is empty like any other box that account may
