@@ -4,9 +4,9 @@ import { ArrowLeft, ExternalLink, Plus, Timer, X } from 'lucide-react';
 import { TIME_TEST } from '../boards.js';
 import { api } from '../api.js';
 import { readSeason, seasonName, useSeason, writeSeason } from '../season.js';
-import { canAddStyle, readSession } from '../session.js';
+import { canEditProto, readSession } from '../session.js';
 import {
-  blankForm, blankYarn, changes, missing, problems, tapMachine, toForm, usedGrams,
+  blankForm, blankYarn, changes, missing, problems, tapMachine, toForm,
 } from '../prototap.js';
 import Wordmark from '../components/Wordmark.jsx';
 import BandRight from '../components/BandRight.jsx';
@@ -28,16 +28,25 @@ import {
  * costing. The server still takes `knit` and `operations`, and a save from
  * this screen never touches them.
  *
- * Panel + BS is not asked either: nothing in the app reads it. Nor is the
+ * Nor any weight of the garment. Nothing in the app reads Panel + BS, and
+ * the finished weight was taken off on 26 Dec 2026 ("it is not needed"): it
+ * is the style's S/M weight, typed under Packaging. The server still takes
+ * both, and a save from here never touches one already stored. A yarn is not
+ * weighed before and after either (off the same day): its share is typed in
+ * the BOM, and one already there stays with its yarn. Nor is the
  * similar style: it changes while the style is developed and is reviewed at
  * the end, so it is typed in the style editor, under Index Matrix.
+ *
+ * One screen, no scrolling (26 Dec 2026: "so everything is compacted in one
+ * screen. it doesnt have to be in row like this"): what it is and its body on
+ * the left, how it is knitted on the right, and Final and Input in the bar at
+ * the top. Yarn is last on the right, the only card that grows.
  *
  * The screen shows names and values and explains nothing ("clean and
  * simple interfaces without clutter"). Keep the explanations here.
  */
 
-const NOT_YOURS = 'Only the checker and superadmin accounts fill in ProtoTap';
-const round = (n) => Math.round(n * 100) / 100;
+const NOT_YOURS = 'Only the data entry, checker and superadmin accounts fill in ProtoTap';
 
 function Band() {
   return (
@@ -61,7 +70,7 @@ function ProtoTapList() {
   const [seasons, setSeasons] = useState([]);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
-  const mayAdd = canAddStyle(readSession());
+  const mayAdd = canEditProto(readSession());
 
   useEffect(() => {
     api.meta().then((m) => setSeasons(m.seasons.map((s) => s.code))).catch(() => {});
@@ -116,7 +125,6 @@ function ProtoTapList() {
 /* ------------------------------- the form ------------------------------- */
 
 function YarnLine({ y, i, yarns, maxPly, bad, onChange, onRemove }) {
-  const used = usedGrams(y);
   const set = (k) => (v) => onChange({ ...y, [k]: v });
   const cls = (k) => (bad.has(`yarn.${i}.${k}`) ? 'is-refused' : '');
   return (
@@ -135,15 +143,6 @@ function YarnLine({ y, i, yarns, maxPly, bad, onChange, onRemove }) {
           {Array.from({ length: maxPly }, (_, n) => <option key={n} value={n + 1}>{n + 1}</option>)}
         </select>
       </Field>
-      <Field label="Before (g)">
-        <NumberInput min="0" value={y.before_g} className={cls('before_g')}
-          aria-label={`Yarn ${i + 1} before, grams`} onChange={set('before_g')} />
-      </Field>
-      <Field label="After (g)">
-        <NumberInput min="0" value={y.after_g} className={cls('after_g')}
-          aria-label={`Yarn ${i + 1} after, grams`} onChange={set('after_g')} />
-      </Field>
-      <div className="pt-used"><span>Used</span><b>{used === null ? '–' : `${round(used)} g`}</b></div>
       <button type="button" className="icon-btn pt-remove" onClick={onRemove}
         aria-label={`Remove yarn ${i + 1}`} title="Remove">
         <X size={18} aria-hidden="true" />
@@ -155,7 +154,7 @@ function YarnLine({ y, i, yarns, maxPly, bad, onChange, onRemove }) {
 function ProtoTapForm({ id }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const mayAdd = canAddStyle(readSession());
+  const mayAdd = canEditProto(readSession());
   const [meta, setMeta] = useState(null);
   const [opts, setOpts] = useState(null);
   const [saved, setSaved] = useState(null);           // the prototype as stored
@@ -256,7 +255,7 @@ function ProtoTapForm({ id }) {
   };
 
   return (
-    <main className="page pt-page">
+    <main className="page pt-page pt-entry">
       <section className="card card-pad pt-bar">
         <button type="button" className="btn-ghost pt-back" onClick={() => go('/prototap')}>
           <ArrowLeft size={18} aria-hidden="true" /> ProtoTap list
@@ -275,12 +274,24 @@ function ProtoTapForm({ id }) {
           <Timer size={16} aria-hidden="true" /> Time Test
           <ExternalLink size={13} aria-hidden="true" />
         </a>
+        <div className="pt-actions">
+          {id && (
+            <CheckBox label="Final" checked={!!saved.final} onChange={setFinal}
+              title={dirty ? 'Input first' : undefined}
+              disabled={!mayAdd || busy || dirty || saved.locked} />
+          )}
+          <button type="button" className="btn btn-save" disabled={!ready}
+            title={mayAdd ? undefined : NOT_YOURS} onClick={input}>
+            {busy ? 'Saving…' : 'Input'}
+          </button>
+        </div>
       </section>
 
       <fieldset className="pt-form" disabled={!open || busy}>
+        <div className="pt-col">
         <section className="card card-pad">
           <h2 className="card-title">ProtoTap</h2>
-          <div className="pt-grid">
+          <div className="pt-grid is-what">
             <Field label="Temporary name" className={need('temporary_name')}>
               <input className="input" value={form.temporary_name} autoFocus={!id}
                 aria-label="Temporary name"
@@ -310,6 +321,7 @@ function ProtoTapForm({ id }) {
             </Field>
             <Field label="Test color">
               <Combo value={form.test_color} options={meta.colorNames || []} title="Test color"
+                enterAdds
                 onChange={(v) => set({ test_color: v.toUpperCase() })} />
             </Field>
           </div>
@@ -317,7 +329,7 @@ function ProtoTapForm({ id }) {
 
         <section className="card card-pad">
           <h2 className="card-title">Body</h2>
-          <div className="pt-grid">
+          <div className="pt-grid is-body">
             <Field label="Base body">
               <Combo value={form.based_body} options={meta.options?.based_body || []}
                 title="Base body" onChange={(v) => set({ based_body: v })} />
@@ -328,14 +340,11 @@ function ProtoTapForm({ id }) {
             </Field>
             {cm('lebar_cm', 'Lebar')}
             {cm('tinggi_cm', 'Tinggi')}
-            <Field label="Finished weight (g)">
-              <NumberInput min="0" value={form.finished_g} aria-label="Finished, grams"
-                className={bad.has('finished_g') ? 'is-refused' : ''}
-                onChange={(v) => set({ finished_g: v })} />
-            </Field>
           </div>
         </section>
+        </div>
 
+        <div className="pt-col">
         <section className="card card-pad">
           <h2 className="card-title">Gauge</h2>
           <div className="pt-machines" role="group" aria-label="Gauge">
@@ -350,31 +359,21 @@ function ProtoTapForm({ id }) {
         </section>
 
         <section className="card card-pad">
-          <h2 className="card-title">Yarn</h2>
+          <div className="pt-head">
+            <h2 className="card-title">Yarn</h2>
+            <button type="button" className="btn-chip" disabled={form.yarns.length >= opts.max_yarns}
+              onClick={() => set({ yarns: [...form.yarns, blankYarn()] })}>
+              <Plus size={16} aria-hidden="true" /> Yarn
+            </button>
+          </div>
           {form.yarns.map((y, i) => (
             <YarnLine key={i} y={y} i={i} yarns={meta.yarns || []} maxPly={opts.max_ply} bad={bad}
               onChange={(next) => setYarn(i, next)}
               onRemove={() => set({ yarns: form.yarns.filter((_, n) => n !== i) })} />
           ))}
-          <button type="button" className="btn-chip" disabled={form.yarns.length >= opts.max_yarns}
-            onClick={() => set({ yarns: [...form.yarns, blankYarn()] })}>
-            <Plus size={16} aria-hidden="true" /> Yarn
-          </button>
         </section>
+        </div>
       </fieldset>
-
-      {/* Held at the foot of the screen: the form is longer than a tablet. */}
-      <section className="card pt-foot">
-        {id && (
-          <CheckBox label="Final" checked={!!saved.final} onChange={setFinal}
-            title={dirty ? 'Input first' : undefined}
-            disabled={!mayAdd || busy || dirty || saved.locked} />
-        )}
-        <button type="button" className="btn btn-save" disabled={!ready}
-          title={mayAdd ? undefined : NOT_YOURS} onClick={input}>
-          {busy ? 'Saving…' : 'Input'}
-        </button>
-      </section>
 
       <ConfirmDialog open={!!leaving} danger title="Leave without Input?"
         message="What you changed here is not in the IM yet."

@@ -8,7 +8,7 @@ import {
 } from '../channel.js';
 import { readSeason } from '../season.js';
 import { readView, shortBelow, useView } from '../view.js';
-import { canAddStyle, canConfirm, canEditPanel, canEditSection, canEditSections,
+import { canAddStyle, canConfirm, canEditPanel, canEditSections,
          canNameColorways,
          cellState, readSession } from '../session.js';
 import { sectionWants } from '../wants.js';
@@ -52,14 +52,10 @@ import NameHistory from '../sections/NameHistory.jsx';
 const PANEL_LOCKED = 'The style itself is the operator account\u2019s \u2014 its'
   + ' name, season, warehouse, photo and code. Yours fills in the sections.';
 
-/* The two sentences behind the "Read only" chip on a section. Which one
-   depends on who is reading: an account that fills in no section at all,
-   or the data entry account on one of the five it only reads. */
+/* Behind the "Read only" chip on a section, for an account that fills in
+   none of them. */
 const SECTIONS_LOCKED = 'This part is filled in by the data entry and'
   + ' checking accounts. Yours can change everything else on the style.';
-const SECTION_NOT_YOURS = 'Yours fills in the Index Matrix, the BOM, the'
-  + ' yarn, the operations, and the dimensions and weight under Packaging.'
-  + ' This part is here to read.';
 /* Behind every "Locked" chip while the style's switch is on (22 Dec 2026). */
 const STYLE_LOCKED = 'This style is locked, so nothing on it can be changed'
   + ' or deleted. Turn the lock off at the top to edit it.';
@@ -405,23 +401,12 @@ export default function StyleEditor() {
   const [meta, setMeta] = useState(null);
   const [form, setForm] = useState(emptyForm());
   const [section, setSection] = useState('bom');
-  /* And WHICH of the nine, since 10 Dec 2026: the data entry account
-     fills in four and reads the other five (session.js, EDITOR_SECTIONS).
-     The server takes the same five out of that account's save
-     (auth.EDITOR_READS), so this is the courtesy and that is the
-     control. */
-  const mayEditThis = canEditSection(session, section) && !locked;
   // The colour list on the BOM — a name, a new colour, a link to a past
   // one — is the operator's as well as the section accounts' (10 Dec
   // 2026). The yarn lines under each colour are not: BomSection shuts
   // those itself when it is told `yarnsShut`.
   const mayNameColours = canNameColorways(session) && !locked;
   const bomOpen = section === 'bom' && mayNameColours;
-  // Packaging is one the data entry account reads, but for the garment's
-  // dimensions and weight at the top: they were typed on the Index Matrix
-  // until 25 Dec 2026 and are still that account's. The section opens for
-  // it, and is told `pcsShut` for the half that is not.
-  const sizesOpen = section === 'packaging' && mayEditSections;
   const [folded, setFolded] = useState(readFold);
   const fold = (shut) => { setFolded(shut); writeFold(shut); };
   // Tablet View (view.js). The stylesheet does most of it; what needs the
@@ -1351,12 +1336,9 @@ export default function StyleEditor() {
     marks, session,
     // Read by the Index Matrix and Packaging: what is still ProtoTap's own.
     temporary,
-    // Read by Packaging alone: an account that types the dimensions and
-    // the weight and not the pieces per box.
-    pcsShut: sizesOpen && !mayEditThis,
     // Read by the BOM section alone: an account that names colours and
     // does not enter their yarn lines.
-    yarnsShut: !canEditSection(session, 'bom') || locked,
+    yarnsShut: !mayEditSections,
     // Only a checker is handed the confirm, and only on a style that
     // exists. The server refuses anybody else regardless.
     onConfirm: id && !locked && canConfirm(session) ? confirmField : null,
@@ -1525,9 +1507,29 @@ export default function StyleEditor() {
                 {folded ? (
                   <p className="style-strip">
                     <span className="style-strip-season">{form.season || '—'}</span>
-                    <span className="style-strip-name" title={form.name}>
-                      {form.name || 'New style'}
-                    </span>
+                    {/* The name is typed here too (26 Dec 2026: "when it is
+                        collapsed, make this name editable from here"), by
+                        whoever types it on the open card. It is the same
+                        field as the one there, so Save, undo and the
+                        temporary yellow all work alike. A textarea only so
+                        a long name wraps on a tablet, as it does when read;
+                        a name is still one line, so Enter leaves the box. */}
+                    {mayEditPanel ? (
+                      <textarea ref={nameRef} value={form.name} rows={1}
+                        className={`input style-strip-input${tempName
+                          && form.name === tempName ? ' is-temporary-name' : ''}`}
+                        aria-label="Style name" title={form.name}
+                        placeholder="e.g. MAUI CHUNKY CREW COTTON"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+                        }}
+                        onChange={(e) => update({
+                          name: e.target.value.replace(/[\r\n]+/g, ' ').toUpperCase() })} />
+                    ) : (
+                      <span className="style-strip-name" title={form.name}>
+                        {form.name || 'New style'}
+                      </span>
+                    )}
                     {/* The code, as the six cells it is made of rather
                         than one box: K58C3W795 is six answers and three of
                         them are the season's, so a single field would be
@@ -2282,11 +2284,7 @@ export default function StyleEditor() {
                   typed here, the breakdown in the Costing section follows. */}
               {costingCard && (
                 <section className="card card-pad costing-input-card">
-                  {/* The Costing section's typing is in this card, so
-                      this is what "view only" has to shut for the data
-                      entry account. Asked only of an account that fills
-                      sections in: the operator's card is left as it was. */}
-                  <fieldset className="sec-body" disabled={locked || (mayEditSections && !mayEditThis)}>
+                  <fieldset className="sec-body" disabled={locked}>
                     <CostingInput form={form} update={update} meta={meta} chain={shownChain}
                       live={!!liveChain} dirty={dirty} onSection={setSection} />
                   </fieldset>
@@ -2305,10 +2303,10 @@ export default function StyleEditor() {
               {section !== 'bom' && (
                 <h2 className="card-title">
                   {SECTIONS.find((s) => s.key === section).label}
-                  {!mayEditThis && !sizesOpen && (
+                  {!mayEditSections && (
                     <span className={`sec-locked${locked ? ' is-style-lock' : ''}`}
                       title={locked ? STYLE_LOCKED
-                        : (mayEditSections ? SECTION_NOT_YOURS : SECTIONS_LOCKED)}>
+                        : SECTIONS_LOCKED}>
                       <Lock size={12} aria-hidden="true" /> {locked ? 'Locked' : 'Read only'}
                     </span>
                   )}
@@ -2329,13 +2327,13 @@ export default function StyleEditor() {
                   and the colour names in it are the operator's to type
                   (10 Dec 2026). BomSection shuts the yarn lines with a
                   fieldset of its own. */}
-              <fieldset className="sec-body" disabled={!mayEditThis && !bomOpen && !sizesOpen}>
+              <fieldset className="sec-body" disabled={!mayEditSections && !bomOpen}>
                 {section === 'bom' && locked && (
                   <div className="sec-locked sec-locked-loose is-style-lock" title={STYLE_LOCKED}>
                     <Lock size={12} aria-hidden="true" /> Locked
                   </div>
                 )}
-                {section === 'bom' && !mayEditThis && !locked && (
+                {section === 'bom' && !mayEditSections && !locked && (
                   <div className="sec-locked sec-locked-loose"
                     title={bomOpen
                       ? 'The yarn lines are entered by the data entry and'
@@ -2362,7 +2360,7 @@ export default function StyleEditor() {
                   changed={['name', 'based_body', 'matrix_construction']
                     .some((k) => String(form[k] ?? '') !== String(saved[k] ?? ''))}
                   current={form.similar_style_past}
-                  onUse={mayEditThis
+                  onUse={mayEditSections
                     ? (label) => update({ similar_style_past: label }) : null} />
               )}
               {/* The same, for the box: styles built like this one with
@@ -2374,9 +2372,9 @@ export default function StyleEditor() {
                   changed={['based_body', 'matrix_construction', 'bottom_rib']
                     .some((k) => String(form[k] ?? '') !== String(saved[k] ?? ''))}
                   sizes={form.sizes}
-                  onUse={mayEditThis
+                  onUse={mayEditSections
                     ? (pcs) => update({ sizes: applyPacking(form.sizes, pcs) }) : null}
-                  onUndo={mayEditThis
+                  onUndo={mayEditSections
                     ? (before) => update({ sizes: restorePacking(form.sizes, before) }) : null} />
               )}
             </section>

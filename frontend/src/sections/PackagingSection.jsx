@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { Lock } from 'lucide-react';
 import { ask, Field, NumberInput } from '../components/ui.jsx';
 import { gradedSizes, orderSizes, regradeSizes } from '../grading.js';
 import { heldIn } from '../held.js';
@@ -107,12 +106,9 @@ function Weight({ form, update, meta }) {
  *
  * The dimensions and the weight came from the Index Matrix on 25 Dec 2026:
  * "move the entry of the dimension lebar and tinggi inside Packaging", and
- * "also the weight input in Packaging instead". They are still the data
- * entry account's to type, and the pieces per box are still not
- * (10 Dec 2026) — so for that account the editor opens this section and
- * says `pcsShut`, which shuts the second half here.
+ * "also the weight input in Packaging instead".
  */
-export default function PackagingSection({ form, update, meta, temporary = {}, pcsShut = false }) {
+export default function PackagingSection({ form, update, meta, temporary = {} }) {
   // Pieces per box differs by size — a bigger garment means fewer in the same
   // carton — and it feeds the volumetric freight cost, so it belongs with the
   // box rather than with the knit details. Ordered by the sizes table.
@@ -131,16 +127,7 @@ export default function PackagingSection({ form, update, meta, temporary = {}, p
       <Dimensions form={form} update={update} temporary={temporary} />
       <Weight form={form} update={update} meta={meta} />
 
-      <fieldset className="sec-body" disabled={pcsShut}>
-      <div className="group-label" style={{ marginTop: 26 }}>
-        <span>Pieces per box</span>
-        {pcsShut && (
-          <span className="sec-locked"
-            title="The pieces per box are entered by the checking account. You can type the dimensions and the weight above.">
-            <Lock size={12} aria-hidden="true" /> <span>Read only</span>
-          </span>
-        )}
-      </div>
+      <div className="group-label" style={{ marginTop: 26 }}>Pieces per box</div>
       {sizes.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
           Tick the sizes this style comes in to enter pieces per box.
@@ -163,7 +150,6 @@ export default function PackagingSection({ form, update, meta, temporary = {}, p
           ))}
         </div>
       )}
-      </fieldset>
     </div>
   );
 }

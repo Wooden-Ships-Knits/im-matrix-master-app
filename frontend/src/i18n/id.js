@@ -798,18 +798,13 @@ export default {
   'Nothing to print for this selection.': 'Tidak ada yang bisa dicetak untuk pilihan ini.',
 
   // pages/ProtoTap.jsx
-  'Only the checker and superadmin accounts fill in ProtoTap':
-    'Hanya akun checker dan superadmin yang mengisi ProtoTap',
+  'Only the data entry, checker and superadmin accounts fill in ProtoTap':
+    'Hanya akun data entry, checker dan superadmin yang mengisi ProtoTap',
   'Could not load ProtoTap': 'ProtoTap tidak bisa dimuat',
   '{0} New ProtoTap': '{0} ProtoTap baru',
   'No ProtoTap yet': 'Belum ada ProtoTap',
   'Yarn {0}': 'Benang {0}',
   'Ply of yarn {0}': 'Ply benang {0}',
-  'Before (g)': 'Sebelum (g)',
-  'Yarn {0} before, grams': 'Benang {0} sebelum, gram',
-  'After (g)': 'Sesudah (g)',
-  'Yarn {0} after, grams': 'Benang {0} sesudah, gram',
-  'Used': 'Terpakai',
   'Remove yarn {0}': 'Hapus benang {0}',
   'Could not load this ProtoTap': 'ProtoTap ini tidak bisa dimuat',
   'Input into the IM': 'Masukkan ke IM',
@@ -823,8 +818,6 @@ export default {
   'Test color': 'Warna test',
   'Body': 'Badan',
   'Sleeve category': 'Kategori lengan',
-  'Finished weight (g)': 'Berat jadi (g)',
-  'Finished, grams': 'Berat jadi, gram',
   '{0} Yarn': '{0} Benang',
   'Input first': 'Input dulu',
   'Input': 'Input',
@@ -1007,8 +1000,6 @@ export default {
     'Data style ini milik akun operator — nama, season, warehouse, foto dan kode. Akun Anda mengisi bagian-bagiannya.',
   'This part is filled in by the data entry and checking accounts. Yours can change everything else on the style.':
     'Bagian ini diisi oleh akun data entry dan checker. Akun Anda bisa mengubah yang lainnya di style ini.',
-  'Yours fills in the Index Matrix, the BOM, the yarn, the operations, and the dimensions and weight under Packaging. This part is here to read.':
-    'Akun Anda mengisi Index Matrix, BOM, benang, operasi, serta dimensi dan berat di Kemasan. Bagian ini hanya untuk dibaca.',
   'This style is locked, so nothing on it can be changed or deleted. Turn the lock off at the top to edit it.':
     'Style ini terkunci, jadi isinya tidak bisa diubah atau dihapus. Matikan kuncinya di atas untuk mengedit.',
   'Something in this section is waiting for you': 'Ada yang perlu diisi di bagian ini',
@@ -1604,8 +1595,6 @@ export default {
 
   // sections/PackagingSection.jsx
   'Dimensions and weight': 'Dimensi dan berat',
-  'The pieces per box are entered by the checking account. You can type the dimensions and the weight above.':
-    'Pcs per box diisi oleh akun checker. Anda bisa mengisi dimensi dan berat di atas.',
   'Pieces per box': 'Pcs per box',
   'Tick the sizes this style comes in to enter pieces per box.':
     'Centang size style ini untuk mengisi pcs per box.',
@@ -2125,8 +2114,8 @@ export const SERVER = {
     'Data style — nama, season, warehouse, foto, dan ada tidaknya style — adalah tugas akun operator. Akun Anda mengisi bagian-bagiannya.',
   'A new style is added by the checking account from the front door, or by the operator account on the Matrix. Yours fills in the sections.':
     'Style baru ditambah oleh akun checker dari halaman depan, atau oleh akun operator di Matrix. Akun Anda mengisi bagian-bagiannya.',
-  'Only the checker and superadmin accounts fill in ProtoTap.':
-    'Hanya akun checker dan superadmin yang mengisi ProtoTap.',
+  'Only the data entry, checker and superadmin accounts fill in ProtoTap.':
+    'Hanya akun data entry, checker dan superadmin yang mengisi ProtoTap.',
   'The IM Sheet is typed into by the superadmin account. Yours reads it, and enters the same figures on the style\'s own page.':
     'IM Sheet diketik oleh akun superadmin. Akun Anda bisa membacanya, dan mengisi angka yang sama di halaman style.',
   'The parameters are changed by the superadmin account. Yours reads them.':

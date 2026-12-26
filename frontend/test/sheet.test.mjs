@@ -2165,7 +2165,7 @@ is(/placeholder="e\.g\. MAUI CHUNKY CREW COTTON"[\s\S]{0,200}?<CheckBox small cl
 is(/<Field label=\{syNameOpen \? 'Style-000' : 'Style'\}>/.test(snEd), true,
    'the Style label carries nothing beside it');
 is(/aside=\{\(/.test(snEd), false, 'the aside is gone altogether');
-const snHead = cut(snEd, '<div className="ed-flags">', 'placeholder="e.g. MAUI CHUNKY CREW COTTON"');
+const snHead = cut(snEd, '<div className="ed-flags">', '<CheckBox small className="field-switch"');
 is(snHead.indexOf('<Field label="Season">')
    < snHead.indexOf("<Field label={syNameOpen ? 'Style-000' : 'Style'}>"), true,
    'the season sits above the name');
@@ -7030,14 +7030,14 @@ console.log('\n-- the superadmin is every job at once --');
 const everyList = [...authPy.matchAll(/^([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \(([^)]*)\)$/gm)];
 is(everyList.map((m) => m[1]),
    ['WRITERS', 'SECTION_WRITERS', 'CONFIRMERS', 'PANEL_WRITERS',
-    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS', 'SHEET_WRITERS',
+    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS', 'PROTO_WRITERS', 'SHEET_WRITERS',
     'PARAMETER_WRITERS'],
-   'the nine lists the server decides from');
+   'the ten lists the server decides from');
 is(everyList.filter((m) => !/\bSUPERADMIN\b/.test(m[2])).map((m) => m[1]), [],
    'and the superadmin is in every one of them');
 const jsLists = [...sessGate.matchAll(/^export const ([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \[([^\]]*)\];$/gm)];
 is(jsLists.map((m) => m[1]), everyList.map((m) => m[1]),
-   'the browser keeps the same nine');
+   'the browser keeps the same ten');
 is(jsLists.filter((m) => !/'superadmin'/.test(m[2])).map((m) => m[1]), [],
    'with the superadmin in every one of those too');
 for (const [, name, body] of jsLists) {
@@ -7053,13 +7053,8 @@ is(/=== 'superadmin'|!== 'superadmin'/.test(sessGate), false,
 const su = { role: 'superadmin', token: 't' };
 is([canWrite(su), canEditSections(su), canConfirm(su)], [true, true, true],
    'so it may write, fill the sections in and confirm');
-// The editor's five read-only sections are the one rule written about a
-// single role (session.role !== 'editor'), and it must not catch this one.
 const sessMod = await import('../src/session.js');
-is(['measurements', 'bom', 'yarn', 'operations', 'packaging', 'shipping',
-    'costing', 'pricing', 'salesforce']
-  .filter((k) => !sessMod.canEditSection(su, k)), [],
-   'in all nine sections, not the editor’s four');
+
 is([sessMod.canEditPanel(su), sessMod.canEditMatrix(su), sessMod.canEditPlan(su),
     sessMod.canNameColorways(su)], [true, true, true, true],
    'and the style card, the Matrix, the release plan and the colours');
@@ -7238,11 +7233,9 @@ is(/field-mark`/.test(apiMark), true, 'and set');
 
 console.log('\n-- the sections are shut for the wrong account --');
 const edLock = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
-// `mayEditThis` since 10 Dec 2026: the data entry account types in four of
-// the nine, so the question is asked of the section that is open.
-// `&& !bomOpen` since later the same day: the BOM is open in part to the
+// `&& !bomOpen` since 10 Dec 2026: the BOM is open in part to the
 // operator, who names its colours, and shuts its own yarn lines.
-is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen && !sizesOpen\}>/.test(edLock),
+is(/<fieldset className="sec-body" disabled=\{!mayEditSections && !bomOpen\}>/.test(edLock),
    true, 'a whole section at a time, so no box is left typeable by accident');
 is(/const mayEditSections = canEditSections\(session\) && !locked;/.test(edLock), true,
    'and the question asked is whether this account fills the sections in');
@@ -8041,6 +8034,11 @@ is(/<p className="style-strip">\n\s*<span className="style-strip-season">\{form\
   .test(foldEd), true, 'folded, it says the season');
 is(/<span className="style-strip-name" title=\{form\.name\}>/.test(foldEd), true,
    'and the name, with the whole of it on hover');
+// 26 Dec 2026: "when it is collapsed, make this name editable from here".
+is(/\{mayEditPanel \? \(\n\s*<textarea ref=\{nameRef\} value=\{form\.name\} rows=\{1\}\n\s*className=\{`input style-strip-input/.test(foldEd), true,
+   'which is a box there for whoever may type it on the open card');
+is((foldEd.match(/onChange=\{\(e\) => update\(\{\s*name: e\.target\.value(\.replace\([^)]*\))?\.toUpperCase\(\) \}\)\}/g) || []).length, 2,
+   'and both boxes write the one name, in capitals');
 // And the code the workbook files it under. `sku_code` is the typed one and
 // it wins over the six parts: the parts make a code only when content,
 // gauge and a style number are all in, and no style in the book has all
@@ -9672,7 +9670,7 @@ is(tvFree, [], 'not one of them can apply outside Tablet View');
 // its 52px boxes stay what they were.
 const tvInputs = tvSelectors.filter((s) => /\.input\b/.test(s));
 is(tvInputs.length > 8, true, 'the boxes are restyled');
-const tvPlace = /\.section-card|\.home-bar|\.ed-band|\.strip-cell|\.page:not\(\.page-editor\)|\.dialog|\.mx-bar|\.band-right|\.sp-filters|\.im-from-season|\.ns-code/;
+const tvPlace = /\.section-card|\.style-strip-input|\.home-bar|\.ed-band|\.strip-cell|\.page:not\(\.page-editor\)|\.dialog|\.mx-bar|\.band-right|\.sp-filters|\.im-from-season|\.ns-code/;
 is(tvInputs.filter((s) => !tvPlace.test(s)), [], 'each in a place it names, none across the whole app');
 const tvCorner = tvSelectors.filter((s) => /\.band-undo-btn|\.band-out|\.acct-/.test(s));
 is(tvCorner.filter((s) => !/\.home-bar|\.ed-band|\.band-right|\.sheet-bar/.test(s)), [],
@@ -9894,76 +9892,45 @@ is(/let floor = vv \? vv\.offsetTop \+ vv\.height : window\.innerHeight;/.test(t
 is(/if \(!tablet \|\| !vv\) return undefined;/.test(tvEd), true,
    'none of it listens for a keyboard in Windows View');
 
-// ---- the editor's four, and where the yellow is ----
-// Asked for on 10 Dec 2026, in one message: the data entry account types
-// in the Index Matrix, the BOM, the yarn and the operations and only reads
-// the other five; and a section with a yellow box in it says so on the
-// button that opens it, on the tiles and on the dock.
-console.log('\n-- the data entry account fills in four sections --');
+// ---- the data entry account's sections, and where the yellow is ----
+// Four of the nine from 10 Dec 2026, and all nine since 26 Dec 2026: "set
+// editor account to have access to all data entry except for matrices". A
+// section with a yellow box in it says so on the button that opens it, on
+// the tiles and on the dock.
+console.log('\n-- the data entry account fills in every section --');
 const efSess = await import('../src/session.js');
 const efAuth = fs.readFileSync('backend/app/auth.py', 'utf8');
 const efEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const efCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
 const efNine = [...cut(efEd, 'const SECTIONS = [', '\n];')
   .matchAll(/\{ key: '(\w+)', label:/g)].map((m) => m[1]);
-const efFour = ['measurements', 'bom', 'yarn', 'operations'];
-const efFive = efNine.filter((k) => !efFour.includes(k));
-is(efSess.EDITOR_SECTIONS, efFour, 'the four, by name');
-is((efAuth.match(/^EDITOR_SECTIONS = \(([^)]*)\)$/m) || ['', ''])[1]
-  .match(/"[a-z]+"/g).map((s) => s.slice(1, -1)), efSess.EDITOR_SECTIONS,
-   'and the server names the same four');
-is(efNine.slice(0, 4), efSess.EDITOR_SECTIONS,
-   'which are the first four buttons, so the ones typed in are together');
-is(efFive, ['packaging', 'shipping', 'costing', 'pricing', 'salesforce'],
-   'the five that were asked to be read only are what is left');
 const efWho = (role) => (role ? { role, token: 't' } : null);
-is(efNine.filter((k) => efSess.canEditSection(efWho('editor'), k)), efFour,
-   'the data entry account may type in exactly those');
-is(efNine.filter((k) => efSess.canEditSection(efWho('checker'), k)), efNine,
-   'the checking account in all nine: it was not asked to be narrowed');
-for (const role of ['operator', 'guest', null]) {
-  is(efNine.filter((k) => efSess.canEditSection(efWho(role), k)), [],
-     `${role || 'nobody signed in'} in none, as before`);
-}
-is(efSess.canEditSection(efWho('editor'), 'no-such-section'), false,
-   'and a section nobody has heard of is shut, not open');
+is(['editor', 'checker', 'superadmin', 'operator', 'guest', null]
+  .filter((r) => efSess.canEditSections(efWho(r))), ['editor', 'checker', 'superadmin'],
+   'the data entry account fills the sections in, with the checking account and the superadmin');
+is(['editor', 'checker', 'superadmin', 'operator', 'guest', null]
+  .filter((r) => efSess.canEditMatrix(efWho(r))), ['superadmin', 'operator'],
+   'and still does not arrange the Matrix sheets');
+is(/EDITOR_SECTIONS|EDITOR_READS|role !== 'editor'|role == EDITOR/
+  .test(efAuth + fs.readFileSync('frontend/src/session.js', 'utf8')), false,
+   'no list of sections it only reads is left, on the screen or the server');
 
 // The screen.
-is(/const mayEditThis = canEditSection\(session, section\) && !locked;/.test(efEd), true,
-   'the editor asks about the section that is open, not about sections');
-is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen && !sizesOpen\}>/.test(efEd), true,
-   'and shuts that one whole — but for the BOM, for whoever names its colours');
-is(/<fieldset className="sec-body" disabled=\{!mayEditSections\}>/.test(efEd), false,
-   'the old question, which opened all nine to the data entry account, is gone');
-is(/\{!mayEditThis && !sizesOpen && \(\n\s*<span className=\{`sec-locked\$\{locked \? ' is-style-lock' : ''\}`\}\n\s*title=\{locked \? STYLE_LOCKED\n\s*: \(mayEditSections \? SECTION_NOT_YOURS : SECTIONS_LOCKED\)\}>/
-  .test(efEd), true, 'the Read only chip is on it, with the sentence that fits who is reading');
-const efNotYours = (efEd.match(/const SECTION_NOT_YOURS = ([\s\S]*?);\n/) || ['', ''])[1];
-for (const word of ['Index Matrix', 'BOM', 'yarn', 'operations']) {
-  is(efNotYours.includes(word), true, `which names ${word} as one that is theirs`);
-}
+is(/<fieldset className="sec-body" disabled=\{!mayEditSections && !bomOpen\}>/.test(efEd), true,
+   'one question shuts a section whole — but for the BOM, for whoever names its colours');
+is(/\{!mayEditSections && \(\n\s*<span className=\{`sec-locked\$\{locked \? ' is-style-lock' : ''\}`\}\n\s*title=\{locked \? STYLE_LOCKED\n\s*: SECTIONS_LOCKED\}>/
+  .test(efEd), true, 'the Read only chip is on it, with the reason');
 // The Costing section's typing is in a card BESIDE the section, outside
-// the fieldset. Shutting the section and leaving the card is no shut at all.
-is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{locked \|\| \(mayEditSections && !mayEditThis\)\}>\n\s*<CostingInput /
-  .test(efEd), true, 'the costing card is shut with it');
-is(/disabled=\{locked \|\| \(mayEditSections && !mayEditThis\)\}/.test(efEd), true,
-   'for an account that fills sections in — the operator’s card is as it was');
+// the fieldset.
+is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{locked\}>\n\s*<CostingInput /
+  .test(efEd), true, 'the costing card is shut on a locked style, and open to the data entry account');
 
 // The server. The screen is the courtesy; this is the control.
-const efReads = (cut(efAuth.slice(efAuth.indexOf('EDITOR_READS = frozenset({')),
-  'EDITOR_READS = frozenset({', '})').match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
 const efOwned = (cut(efAuth, 'SECTION_FIELDS = frozenset({', '})')
   .match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
-// Eleven since 14 Dec 2026, when the hang tag, the packing and the box
-// stopped being typed at all. Seven since 25 Dec 2026: the rest of
-// Shipping but the note went the same way.
-is(efReads.length, 7, 'seven keys are taken out of a data entry save');
-is(new Set(efReads).size, efReads.length, 'each listed once');
-is(efReads.filter((k) => !efOwned.includes(k)), [],
-   'every one of them a key the sections own — the panel is not this list’s business');
-is(/if role == EDITOR:\n        return \{k: v for k, v in payload\.items\(\) if k not in EDITOR_READS\}\n    if role in SECTION_WRITERS:\n        return payload/
-  .test(efAuth), true, 'taken out for the data entry account, and for nobody else on that line');
-// What the four sections write must never be in that list: a key taken
-// out of the save is a figure the data entry account types and loses.
+is(/ {4}if role in SECTION_WRITERS:\n        return payload\n/.test(cut(efAuth, 'def strip_sections(', 'PANEL_KEEPS =')), true,
+   'a save by any account that fills the sections in goes through whole');
+// Every key a section writes is one the server counts as the sections'.
 const efSrc = (name) => fs.readFileSync(`frontend/src/sections/${name}.jsx`, 'utf8');
 const efWrites = (src) => {
   const keys = new Set();
@@ -9975,26 +9942,11 @@ const efWrites = (src) => {
   }
   return [...keys];
 };
-const efTheirs = ['MeasurementsSection', 'BomSection', 'YarnSection', 'OperationsSection']
-  .flatMap((n) => efWrites(efSrc(n)))
-  // And the top of Packaging, theirs since it moved there (25 Dec 2026).
-  .concat(efWrites(cut(efSrc('PackagingSection'), 'function Dimensions(', 'export default')));
-is(efTheirs.includes('measurements') && efTheirs.includes('sizes')
-   && efTheirs.includes('xs_weight_factor') && efTheirs.includes('colorways')
-   && efTheirs.includes('operations') && efTheirs.includes('total_ends')
-   && efTheirs.includes('distressed'), true,
-   'the reading of what the four write finds what they write');
-is(efTheirs.filter((k) => efReads.includes(k)), [],
-   'and none of it is taken out of the save');
-for (const key of ['sizes', 'xs_weight_factor']) {
-  is(efReads.includes(key), false,
-     `${key} least of all: a costing figure by name, and written on the Yarn section`);
-}
-// And the other way: the list is about the five and nothing else.
-const efNotTheirs = ['PackagingSection', 'ShippingSection', 'PricingSection', 'CostingInput']
-  .flatMap((n) => efWrites(efSrc(n)));
-is(efReads.filter((k) => !efNotTheirs.includes(k)), [],
-   'every key taken out is one a read-only section would have written');
+const efTheirs = ['MeasurementsSection', 'BomSection', 'YarnSection', 'OperationsSection',
+  'PackagingSection', 'PricingSection', 'CostingInput'].flatMap((n) => efWrites(efSrc(n)));
+is(['measurements', 'sizes', 'xs_weight_factor', 'operations', 'total_ends', 'distressed',
+    'wholesale_price', 'retail_price'].filter((k) => !efTheirs.includes(k) || !efOwned.includes(k)), [],
+   'the sections write them and the server knows them for the sections’ own');
 
 console.log('\n-- a section with a yellow box in it says so on its button --');
 const efWants = await import('../src/wants.js');
@@ -10089,12 +10041,10 @@ is(efYellow(efFull(), 'checker', null), ['bom', 'yarn'],
 // Operations, Costing and Salesforce ask for nothing.
 is(efYellow(efWith({ operations: [{ code: 'LINK', minutes: '' }, { code: 'FIN', minutes: null }] }), 'checker',
   efAllMarks(efFull())), [], 'an empty Target is never yellow, and neither is the Actual of an operation not used');
-// The five the data entry account only reads are never lit for it,
-// whatever is empty in them: a box it cannot type in is not asking.
 const efBare = { ...efFull(), bagging_method: '', ship_via: '', wholesale_price: '',
   retail_price: '', sample_price: '', sizes: efFull().sizes.map((x) => ({ ...x, pcs_per_box: '' })) };
-is(efYellow(efBare, 'editor'), [],
-   'packaging, shipping and pricing all empty: no yellow button for the data entry account');
+is(efYellow(efBare, 'editor'), ['packaging', 'pricing'],
+   'packaging and pricing empty: both lit for the data entry account, whose they are to type');
 is(efYellow(efBare, 'checker', efAllMarks(efBare)), ['packaging', 'pricing'],
    'and two for the checking account: shipping has nothing left to type but a note');
 for (const role of ['guest', null]) {
@@ -10116,22 +10066,8 @@ is(efYellow(efWith({ sell_sy: true, retail_price: '' }), 'checker', efAllMarks(e
    ['pricing'], 'and is asked where it does');
 is(efYellow(efWith({ sy_sale_price: '', notes: '' }), 'checker', efAllMarks(efFull())),
    [], 'the sale price and the notes are never asked: an empty one is an answer');
-// Packaging is two halves since 25 Dec 2026: the dimensions and the weight
-// are the data entry account's, the pieces per box the checking account's.
-is(efYellow({ ...efBare, measurements: [] }, 'editor'), ['packaging'],
-   'an unmeasured style lights Packaging for the data entry account');
 is(efYellow({ ...efBare, measurements: [] }, 'operator'), [],
-   'and never for the operator, who types in neither half');
-{
-  const ed = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
-  is(/const sizesOpen = section === 'packaging' && mayEditSections;/.test(ed), true,
-     'the section opens for every account that fills a section in, on an unlocked style');
-  is(/pcsShut: sizesOpen && !mayEditThis,/.test(ed), true, 'and says when the second half is not theirs');
-  const pk = efSrc('PackagingSection');
-  is(pk.indexOf('<Weight form') < pk.indexOf('<fieldset className="sec-body" disabled={pcsShut}>')
-     && pk.indexOf('disabled={pcsShut}>') < pk.indexOf('onChange={setPcs(x.size)}'), true,
-     'which shuts the pieces per box and nothing above them');
-}
+   'and an unmeasured style never lights Packaging for the operator');
 is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), false,
    'no form yet is no yellow');
 
@@ -10192,9 +10128,9 @@ is(/const mark = marks\?\.find\(\(m\) => m\.section === section && m\.field === 
 // Two steps since 10 Dec 2026, because one box in one shut section is the
 // operator's. What it answers is pinned by role, above and further down;
 // this is that the question of who is still asked before any other.
-is(/if \(!form\) return false;\n  if \(!canEditSection\(session, key\)\) \{\n(\s*\/\/[^\n]*\n)*\s*if \(key === 'packaging'\) return canEditSections\(session\) && unmeasured\(form\);\n(\s*\/\/[^\n]*\n)*\s*return key === 'bom' && canNameColorways\(session\)\n\s*&& \(form\.colorways \|\| \[\]\)\.some\(\(cw\) => blank\(cw\.name\)\);\n  \}/
+is(/if \(!form\) return false;\n  if \(!canEditSections\(session\)\) \{\n(\s*\/\/[^\n]*\n)*\s*return key === 'bom' && canNameColorways\(session\)\n\s*&& \(form\.colorways \|\| \[\]\)\.some\(\(cw\) => blank\(cw\.name\)\);\n  \}/
   .test(efWantsSrc), true,
-   'a section this account cannot type in is asked nothing, but for a colour’s name and the top of Packaging');
+   'a section this account cannot type in is asked nothing, but for a colour’s name');
 
 // The buttons.
 is(/const wanted = SECTIONS\.map\(\(\{ key \}\) => key\)\n\s*\.filter\(\(key\) => sectionWants\(key, form, \{ session, marks \}\)\);/
@@ -10497,8 +10433,6 @@ is(skCodes.filter((c) => c !== c.toUpperCase()), [],
 // And the account that types them is allowed to save them.
 is(['content_code', 'gauge_code'].filter((k) => !efOwned.includes(k)), [],
    'both cells are the sections’ to save');
-is(['content_code', 'gauge_code'].filter((k) => efReads.includes(k)), [],
-   'and neither is taken out of a data entry save');
 
 // ---- the yarn chips stand in the season's order ----
 // Asked for on 10 Dec 2026, with a picture of the bar reading COTTON
@@ -10717,9 +10651,9 @@ const obCount = (text, piece) => text.split(piece).length - 1;
 is(['operator', 'editor', 'checker', 'guest', null]
   .filter((r) => obSess.canNameColorways(efWho(r))), ['operator', 'editor', 'checker'],
    'the operator may name a colour, with the two accounts that always could');
-is(obSess.canEditSection(efWho('operator'), 'bom'), false,
+is(obSess.canEditSections(efWho('operator')), false,
    'and the BOM section is still not the operator’s to fill in');
-is(/export const canNameColorways = \(session\) => \(\n  canEditPanel\(session\) \|\| canEditSection\(session, 'bom'\)\);/
+is(/export const canNameColorways = \(session\) => \(\n  canEditPanel\(session\) \|\| canEditSections\(session\)\);/
   .test(fs.readFileSync('frontend/src/session.js', 'utf8')), true,
    'the answer is made of the two older ones, so a role added to either follows');
 
@@ -10740,7 +10674,7 @@ is(obAsk([byCw({ name: '' })], 'guest'), [], 'a guest is still asked nothing');
 is(obAsk([byCw({ name: '' })], null), [], 'nor is nobody');
 is(obAsk([byCw({ name: '' })], 'editor').includes('bom'), true,
    'the data entry account is asked as it always was');
-is(/import \{ canEditSection, canEditSections, canNameColorways, cellState \} from '\.\/session\.js';/
+is(/import \{ canEditSections, canNameColorways, cellState \} from '\.\/session\.js';/
   .test(obWantsSrc), true, 'the button asks session.js who, as the screen does');
 
 // -- the editor --
@@ -10752,13 +10686,13 @@ is(/const next = toForm\(saved\);/.test(obEd), true,
    'after a save the form is read back, so `was` is the new stored name');
 is(/const mayNameColours = canNameColorways\(session\) && !locked;\n\s*const bomOpen = section === 'bom' && mayNameColours;/
   .test(obEd), true, 'the BOM is open to whoever may name a colour — and only the BOM');
-is(obCount(obEd, '<fieldset className="sec-body" disabled={!mayEditThis && !bomOpen && !sizesOpen}>'), 1,
+is(obCount(obEd, '<fieldset className="sec-body" disabled={!mayEditSections && !bomOpen}>'), 1,
    'the one fieldset every section is drawn in stays open for it');
-is(/\{section === 'bom' && !mayEditThis && !locked && \(\n\s*<div className="sec-locked sec-locked-loose"/
+is(/\{section === 'bom' && !mayEditSections && !locked && \(\n\s*<div className="sec-locked sec-locked-loose"/
   .test(obEd), true, 'the chip is still drawn for an account that does not fill the BOM in');
 is(/\{bomOpen \? ' Yarn lines read only' : ' Read only'\}/.test(obEd), true,
    'and says what is shut: the yarn lines for the operator, all of it for a guest');
-is(/yarnsShut: !canEditSection\(session, 'bom'\) \|\| locked,/
+is(/yarnsShut: !mayEditSections,/
   .test(cut(obEd, 'const sectionProps = {', 'const Body = {')), true,
    'the section is told the yarn is shut by the same question the fieldset used to ask');
 
@@ -12836,7 +12770,7 @@ console.log('\n-- Similar styles and base bodies --');
   const afterBody = edSrc.slice(edSrc.indexOf('<Body {...sectionProps} />'));
   is(afterBody.indexOf('</fieldset>') < afterBody.indexOf('<SimilarStyles'), true,
      'the matches sit outside the fieldset, so a read-only account can still look');
-  is(/onUse=\{mayEditThis\s*\? \(label\) => update\(\{ similar_style_past: label \}\) : null\}/.test(edSrc), true,
+  is(/onUse=\{mayEditSections\s*\? \(label\) => update\(\{ similar_style_past: label \}\) : null\}/.test(edSrc), true,
      'and Use fills Similar style from past season only for an account that may edit');
   is(/section === 'measurements' && id && \(/.test(edSrc), true,
      'under the Index Matrix, on a style that has been saved');
@@ -12855,7 +12789,7 @@ console.log('\n-- Similar styles and base bodies --');
      'the Base Bodies page has a route');
   is(hits('raglan'), ['Base Bodies'], 'and the front door finds it by "raglan"');
   // 23 Dec 2026: a card for the time testing app, on the Design row.
-  is(/export const TIME_TEST = 'https:\/\/timetest\.pt-infashion\.com\/dash\/pick-time'/
+  is(/export const TIME_TEST = 'https:\/\/timetest\.pt-infashion\.com\/'/
      .test(boardsSrc), true, 'the time test app has one address, written once');
   is(/\{ label: 'Time Test', href: TIME_TEST,/.test(boardsSrc), true,
      'and it is a Design board that leaves PDM');
@@ -12912,9 +12846,9 @@ console.log('\n-- Pieces per box from similar styles --');
   const afterFieldset = seSrc.slice(seSrc.indexOf('<Body {...sectionProps} />'));
   is(afterFieldset.indexOf('</fieldset>') < afterFieldset.indexOf('<SimilarPacking'), true,
      'outside the fieldset, so a read-only account can still look');
-  is(/onUse=\{mayEditThis\n\s*\? \(pcs\) => update\(\{ sizes: applyPacking\(form\.sizes, pcs\) \}\) : null\}/
+  is(/onUse=\{mayEditSections\n\s*\? \(pcs\) => update\(\{ sizes: applyPacking\(form\.sizes, pcs\) \}\) : null\}/
      .test(seSrc), true, 'and Use only for an account that may edit, putting the figures in the form');
-  is(/onUndo=\{mayEditThis\n\s*\? \(before\) => update\(\{ sizes: restorePacking\(form\.sizes, before\) \}\) : null\}/
+  is(/onUndo=\{mayEditSections\n\s*\? \(before\) => update\(\{ sizes: restorePacking\(form\.sizes, before\) \}\) : null\}/
      .test(seSrc), true, 'Undo, for the same accounts, puts the snapshot back');
   is(/last\?\.id === m\.id && inUse/.test(spSrc), true,
      'Undo shows beside the match just used, while the boxes still hold it');
@@ -12969,13 +12903,13 @@ console.log('\n-- ProtoTap --');
      'names are upper case');
 
   const line = (y) => [...pt.problems({ ...saved, yarns: [{ ...pt.blankYarn(), ...y }] })];
-  is(line({ yarn: 'A', before_g: 100, after_g: 200 }), ['yarn.0.after_g'],
-     'a yarn cannot weigh more after than before');
-  is(line({ ply: 2 }), ['yarn.0.yarn'], 'nor have a ply and no name');
+  is(line({ ply: 2 }), ['yarn.0.yarn'], 'a yarn cannot have a ply and no name');
   is([...pt.problems({ ...saved, operations: { LINK: '-1' } })], ['operations.LINK'],
      'nor a step take less than no time');
-  is(pt.usedGrams({ before_g: 500, after_g: 200 }), 300, 'used is before less after');
-  is(pt.usedGrams({ before_g: 500, after_g: '' }), null, 'and nothing until both are weighed');
+  // Before, After and Used were taken off on 26 Dec 2026.
+  is(pt.changes({ ...saved, yarns: [...saved.yarns, { yarn: 'b', ply: '1' }] }, saved),
+     { yarns: [{ yarn: 'COTTON A', ply: 2 }, { yarn: 'B', ply: 1 }] },
+     'a yarn is sent as its name and its ply, with no grams');
 
   // 20 Dec 2026: base body, Lebar and Tinggi come in from the prototype too,
   // and Paola wants the sleeve category.
@@ -13003,7 +12937,8 @@ console.log('\n-- ProtoTap --');
 
   const page = read('frontend/src/pages/ProtoTap.jsx');
   is(/\(minutes\)|opts\.(steps|panels)/.test(page), false, 'no minutes are asked: a prototype is not a time test');
-  is([/panel_g/.test(page), /finished_g/.test(page)], [false, true], 'one weight is asked, the finished one: nothing reads Panel + BS');
+  is([/panel_g/.test(page), /finished_g/.test(page)], [false, false], 'no weight of the garment is asked: the finished one left on 26 Dec 2026');
+  is(/before_g|after_g|usedGrams/.test(page + read('frontend/src/prototap.js')), false, 'nor of a yarn, before and after');
   is(/similar_style|Similar style/.test(page), false, 'the similar style is not asked: it is reviewed at the end');
   is(['Base body', 'Sleeve category', 'Lebar', 'Tinggi']
        .filter((w) => !page.includes(w)), [], 'and all of them are on the form');
@@ -13011,6 +12946,16 @@ console.log('\n-- ProtoTap --');
      'the machines, panels and steps are the server’s, not a second list');
   is(/<fieldset className="pt-form" disabled=\{!open \|\| busy\}>/.test(page), true,
      'shut for an account that may not add, and while it is final or locked');
+  // 26 Dec 2026: "so everything is compacted in one screen".
+  is([(page.match(/<div className="pt-col">/g) || []).length, /className="card pt-foot"/.test(page),
+      page.indexOf('className="pt-actions"') < page.indexOf('<fieldset className="pt-form"')], [2, false, true],
+     'two columns of cards, with Final and Input in the bar above them');
+  // 26 Dec 2026: "can we just add it by click enter instead of choosing the
+  // Add Color by scrolling down?"
+  is(/title="Test color"\n\s*enterAdds/.test(page)
+     && /if \(enterAdds && allowNew && query\?\.trim\(\)\) pick\(same \?\? query\.trim\(\)\);\n\s*else if \(filtered\.length > 0 && query\) pick\(filtered\[0\]\);/
+       .test(read('frontend/src/components/ui.jsx')), true,
+     'Enter adds the test color as typed, and still takes the first match everywhere else');
   is(/allowNew=\{collections\.length === 0\}/.test(page), true,
      'a collection is picked, unless the season has none yet');
   is(/>[^<>{}]*prototypes?\b[^<>{}]*<|'New prototype'/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')), false,
@@ -13029,11 +12974,11 @@ console.log('\n-- ProtoTap --');
 
   const route = read('backend/app/routers/prototap.py');
   is((route.match(/@router\.(post|put)/g) || []).length,
-     (route.match(/Depends\(auth\.require_style_adder\)/g) || []).length,
-     'every write asks whether the account may add a style');
-  is(/if who\["role"\] not in STYLE_ADDERS:/.test(
-       cut(read('backend/app/auth.py'), 'def require_style_adder(', 'def require_sheet_writer(')), true,
-     'which is the checker and the superadmin');
+     (route.match(/Depends\(auth\.require_proto_writer\)/g) || []).length,
+     'every write asks whether the account may fill ProtoTap in');
+  is(/if who\["role"\] not in PROTO_WRITERS:/.test(
+       cut(read('backend/app/auth.py'), 'def require_proto_writer(', 'def require_sheet_writer(')), true,
+     'which is the data entry account, the checker and the superadmin');
   is(/EXECUTE FUNCTION style_child_lock_guard\('style_id'\)/.test(
        read('backend/migrations/versions/0056_prototap.py')), true, 'a locked style’s prototype is locked too');
   is(/s\.name_temporary && !nameMark[\s\S]{0,200}?<span className="is-temporary-name">\{s\.name\}/.test(read('frontend/src/sections/SheetCard.jsx'))

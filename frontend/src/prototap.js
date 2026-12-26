@@ -20,7 +20,7 @@ export const num = (v) => {
   return Number.isFinite(n) ? n : NaN;
 };
 
-export const blankYarn = () => ({ yarn: '', ply: '', before_g: '', after_g: '' });
+export const blankYarn = () => ({ yarn: '', ply: '' });
 
 // Names are written in capitals; the other words stay as they are typed.
 const NAMES = ['season', 'temporary_name', 'final_name', 'collection', 'test_color'];
@@ -36,7 +36,7 @@ export const blankForm = (season = '') => ({
 export const toForm = (saved) => ({
   ...blankForm(), ...saved,
   yarns: (saved.yarns || []).map((y) => ({
-    yarn: y.yarn, ply: y.ply ?? '', before_g: y.before_g ?? '', after_g: y.after_g ?? '',
+    yarn: y.yarn, ply: y.ply ?? '',
   })),
   ...Object.fromEntries(FIGURES.map((k) => [k, saved[k] ?? ''])),
 });
@@ -54,15 +54,11 @@ export const missing = (form) => new Set(
 
 const badNumber = (v) => { const n = num(v); return n !== null && !(n >= 0); };
 
-/** Which boxes hold something that cannot be stored: `yarn.0.after_g`. */
+/** Which boxes hold something that cannot be stored: `yarn.0.yarn`. */
 export const problems = (form) => {
   const bad = new Set();
   form.yarns.forEach((y, i) => {
-    const said = [y.ply, y.before_g, y.after_g].some((v) => num(v) !== null);
-    if (!text(y.yarn) && said) bad.add(`yarn.${i}.yarn`);
-    for (const k of ['before_g', 'after_g']) if (badNumber(y[k])) bad.add(`yarn.${i}.${k}`);
-    const [before, after] = [num(y.before_g), num(y.after_g)];
-    if (before !== null && after !== null && after > before) bad.add(`yarn.${i}.after_g`);
+    if (!text(y.yarn) && num(y.ply) !== null) bad.add(`yarn.${i}.yarn`);
   });
   for (const k of FIGURES) if (badNumber(form[k])) bad.add(k);
   for (const group of ['knit', 'operations']) {
@@ -71,16 +67,9 @@ export const problems = (form) => {
   return bad;
 };
 
-/** Grams of a yarn knitted in, or null until it is weighed twice. */
-export const usedGrams = (y) => {
-  const [before, after] = [num(y.before_g), num(y.after_g)];
-  return before === null || after === null || !(before >= after) ? null : before - after;
-};
-
 const yarnLines = (yarns) => yarns
-  .map((y) => ({ yarn: text(y.yarn).toUpperCase(), ply: num(y.ply),
-                 before_g: num(y.before_g), after_g: num(y.after_g) }))
-  .filter((y) => y.yarn || y.ply !== null || y.before_g !== null || y.after_g !== null);
+  .map((y) => ({ yarn: text(y.yarn).toUpperCase(), ply: num(y.ply) }))
+  .filter((y) => y.yarn || y.ply !== null);
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 

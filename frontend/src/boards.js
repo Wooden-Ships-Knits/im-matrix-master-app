@@ -87,7 +87,7 @@ export const COLOR_BOARD = 'https://color-board.pt-infashion.com';
  * to make, picked per operation. A card on the Design row since 23 Dec 2026
  * ("add a widget portal name Time Test in Design Section").
  */
-export const TIME_TEST = 'https://timetest.pt-infashion.com/dash/pick-time';
+export const TIME_TEST = 'https://timetest.pt-infashion.com/';
 
 /**
  * How the garment is drawn before it is made: the yarn it is knitted

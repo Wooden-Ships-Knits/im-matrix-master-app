@@ -33,7 +33,7 @@
  * until 11 Dec 2026 — an empty Target still means "use the standard" and
  * is never yellow; it is the Actual that asks.
  */
-import { canEditSection, canEditSections, canNameColorways, cellState } from './session.js';
+import { canEditSections, canNameColorways, cellState } from './session.js';
 import { gradedSizes } from './grading.js';
 import { actualState } from './ops.js';
 
@@ -170,10 +170,7 @@ const markedWants = (section, keys, form, session, marks) => keys.some((key) => 
  */
 export const sectionWants = (key, form, { session = null, marks = null } = {}) => {
   if (!form) return false;
-  if (!canEditSection(session, key)) {
-    // The dimensions and weight there are the data entry account's, and the
-    // pieces per box under them are not (PackagingSection).
-    if (key === 'packaging') return canEditSections(session) && unmeasured(form);
+  if (!canEditSections(session)) {
     // One box in one section is open to an account that fills no section
     // in: a colour's name, on the BOM, for the operator (10 Dec 2026). It
     // is yellow while it is empty like any other box that account may

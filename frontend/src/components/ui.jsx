@@ -298,9 +298,13 @@ export function CheckBoxMenu({ label, checked, onChange, title,
  * Dropdown-first input: staff pick from the list instead of typing.
  * Typing filters the list; when `allowNew`, an unknown value can be
  * added with one click and is saved for next time.
+ *
+ * Enter takes the first match. With `enterAdds` it takes what was typed
+ * instead, and "+ Add" heads the list to say so: for a box whose new values
+ * are often part of an old one, such as a colour (26 Dec 2026).
  */
 export function Combo({ value, onChange, options = [], placeholder,
-  allowNew = true, onSelect, disabled = false, title, tagOf = null }) {
+  allowNew = true, enterAdds = false, onSelect, disabled = false, title, tagOf = null }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(null); // null = show saved value
   const blurTimer = useRef(null);
@@ -310,7 +314,8 @@ export function Combo({ value, onChange, options = [], placeholder,
   const filtered = query
     ? options.filter((o) => o.toLowerCase().includes(q))
     : options;
-  const exact = options.some((o) => o.toLowerCase() === q);
+  const same = options.find((o) => o.toLowerCase() === q.trim());
+  const exact = same !== undefined;
 
   const pick = (v) => {
     onChange(v);
@@ -318,6 +323,13 @@ export function Combo({ value, onChange, options = [], placeholder,
     setQuery(null);
     setOpen(false);
   };
+
+  const add = allowNew && query && query.trim() && !exact && (
+    <button type="button" className="combo-option add"
+      onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }}>
+      + Add “{query.trim()}”
+    </button>
+  );
 
   return (
     <div className="combo"
@@ -339,7 +351,8 @@ export function Combo({ value, onChange, options = [], placeholder,
           if (e.key === 'Escape') { setOpen(false); setQuery(null); }
           if (e.key === 'Enter') {
             e.preventDefault();
-            if (filtered.length > 0 && query) pick(filtered[0]);
+            if (enterAdds && allowNew && query?.trim()) pick(same ?? query.trim());
+            else if (filtered.length > 0 && query) pick(filtered[0]);
             else if (allowNew && query) pick(query.trim());
             else setOpen(false);
           }
@@ -347,6 +360,7 @@ export function Combo({ value, onChange, options = [], placeholder,
       />
       {open && !disabled && (
         <div className="combo-list" role="listbox">
+          {enterAdds && add}
           {filtered.slice(0, 80).map((o) => (
             <button type="button" key={o}
               className={`combo-option ${o === value ? 'hl' : ''}`}
@@ -358,12 +372,7 @@ export function Combo({ value, onChange, options = [], placeholder,
               {o}
             </button>
           ))}
-          {allowNew && query && query.trim() && !exact && (
-            <button type="button" className="combo-option add"
-              onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }}>
-              + Add “{query.trim()}”
-            </button>
-          )}
+          {!enterAdds && add}
           {filtered.length === 0 && (!allowNew || !query) && (
             <div className="combo-empty">No options yet</div>
           )}

@@ -99,10 +99,9 @@ confirms a gauge.
 | Link a past season | ✓ | — | — | ✓ | — |
 | SKU — Content · Gauge | — | ✓ | ✓ | ✓ | — |
 | SKU — Style # | — | — | ✓ | ✓ | — |
-| Index Matrix · BOM · Yarn · Operations | — | ✓ | ✓ | ✓ | — |
-| Packaging — dimensions and S/M weight | — | ✓ | ✓ | ✓ | — |
+| All nine sections of the style editor | — | ✓ | ✓ | ✓ | — |
+| Fill in ProtoTap, and mark one Final | — | ✓ | ✓ | ✓ | — |
 | BOM — name a colour · add one · link a past one | ✓ | ✓ | ✓ | ✓ | — |
-| Packaging — pieces per box · Shipping · Costing · Pricing · Salesforce Sync | — | reads | ✓ | ✓ | — |
 | Confirm a figure (yellow → grey) | — | — | ✓ | ✓ | — |
 | **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | ✓ | — |
 | Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | ✓ | — |
@@ -769,6 +768,11 @@ suggesting an answer.
   to confirm.
 - **Gauge** goes white as soon as it is in.
 
+**The style's name can be typed on the folded line too,** by the operator,
+without opening the card. It is the same box as Style on the open card, so
+Save and undo treat it the same. Everybody else reads it there, and so does
+the operator on a locked style.
+
 **While the card is folded,** the section tiles
 become a single row under it and the section you are filling in moves up
 into the room. **»** brings it back. Nothing is lost by folding: it changes
@@ -848,14 +852,10 @@ confirmed is the list as it read at the time. The colour is confirmed
 under its name, and a rename takes the check with it: they are the same
 lines.
 
-**The data entry account types in four sections and reads the other
-five.** Index Matrix, BOM, Yarn and Operations are open to it. So are the
-dimensions and the S/M weight at the top of Packaging, which moved there
-from the Index Matrix on 25 Dec 2026; the pieces per box under them say
-**Read only**. Shipping, Costing, Pricing and Salesforce Sync say **Read only** beside
-their name, their boxes are grey, and their buttons are never yellow for
-that account — a box you cannot type in is not asking you anything. The
-checking account can still type in all nine.
+**The data entry account types in all nine sections,** as the checking
+account does, since 26 Dec 2026. Before that it only read Packaging,
+Shipping, Costing, Pricing and Salesforce Sync. It still does not arrange
+the Matrix sheets, confirm a figure, or change the style card.
 
 **The operator names the colours on the BOM and leaves the yarn alone.**
 The name box, **+ Add color** and the past-colour links work for the
@@ -1255,11 +1255,6 @@ Things that are empty rather than broken, as of 10 December 2026:
 - **Checked-and-grey is on Yarn and on the BOM's yarn lines only.** The
   other sections draw yellow for an empty box and have nothing to confirm
   yet.
-- **Two figures are shut for the data entry account by the screen
-  alone.** Pieces per box (Packaging) and the pre-component weight
-  (Costing) are saved in the same rows as the size weights, which that
-  account does type. The server takes every other figure of the five
-  read-only sections out of its save; those two it cannot tell apart yet.
 - **A new yarn may have no duty category.** The app knows four yarns
   (see Shipping, above). For any other, enter the content code, or report
   the yarn so its rule can be added.

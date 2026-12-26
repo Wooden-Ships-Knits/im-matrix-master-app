@@ -120,6 +120,11 @@ PLAN_WRITERS = (OPERATOR, SUPERADMIN)
 # Its own list because of "for now": who may add from the front door is
 # one line to change, and it moves nothing else when it does.
 STYLE_ADDERS = (CHECKER, SUPERADMIN)
+# May FILL IN PROTOTAP: make a prototype, change it, and mark it Final. The
+# accounts that fill the sections in, since 26 Dec 2026 ("the prototap dani
+# still cant enter data"). Its own list, so the data entry account gets this
+# without the front door's blank style or a season copied whole.
+PROTO_WRITERS = (EDITOR, CHECKER, SUPERADMIN)
 # May TYPE INTO THE IM SHEET — a cell of the season's sheet, stored as it is
 # typed (im_sheet_edit.py). Asked for on 14 Dec 2026: "i expect they can
 # input data from here but only by the Super admin role that is able to do
@@ -342,18 +347,19 @@ def require_style_maker(
     return who
 
 
-def require_style_adder(
+def require_proto_writer(
         authorization: str | None = Header(default=None)) -> dict:
-    """For ProtoTap: the accounts that add a style from the front door.
+    """For ProtoTap (PROTO_WRITERS).
 
-    Narrower than require_style_maker. A prototype is a name AND its yarn,
+    Not require_style_maker. A prototype is a name AND its yarn,
     gauge, minutes and weights, and the operator account fills none of
     those in (SECTION_FIELDS), so it could save only half of the form.
     """
     who = _who(authorization)
-    if who["role"] not in STYLE_ADDERS:
+    if who["role"] not in PROTO_WRITERS:
         raise HTTPException(
-            403, "Only the checker and superadmin accounts fill in ProtoTap.")
+            403, "Only the data entry, checker and superadmin accounts fill in"
+                 " ProtoTap.")
     return who
 
 
@@ -460,45 +466,11 @@ CHECKER_FIELDS = frozenset({"style_number"})
 # warehouse boxes on a colour.
 SECTION_COLORWAY_FIELDS = frozenset()
 
-# ------------------------------------------------- the editor's own four
-#
-# Asked for on 10 Dec 2026: "Editor dont have to input anything in Shipping,
-# Costing, Pricing, Salesforce Sync, Pacakging. so make it disable and view
-# only." The data entry account fills in the Index Matrix, the BOM, the yarn
-# and the operations, and reads the rest. The checking account is not
-# narrowed — it was not asked for.
-#
-# Mirrored in frontend/src/session.js, which is what shuts the boxes. This
-# is the half that holds when the request did not come from the screen.
-EDITOR_SECTIONS = ("measurements", "bom", "yarn", "operations")
-
-# What the other five own and none of the editor's four writes. Taken out
-# of an editor's save the way the sections are taken out of an operator's:
-# an absent key means "leave this as it was".
-#
-# Two keys are costing figures and are deliberately NOT here, because the
-# editor's own sections write them:
-#
-#   xs_weight_factor  the x0.9 / x0.92 switch on the Yarn section
-#   sizes             the S/M weight is typed on Packaging, in the half of
-#                     it the editor may type (25 Dec 2026), and the
-#                     other sizes are graded from it on Yarn
-#
-# Known gap, and the same kind as the BOM's above: pieces per box
-# (Packaging) and the pre-component weight (Costing) ride inside those same
-# `sizes` rows, so for those two the screen stops an editor and the server
-# does not. Salesforce Sync stores nothing, so there is nothing to take out.
-EDITOR_READS = frozenset({
-    # Packaging: nothing. How it is packed and the box are not typed (repo.FIXED
-    # and repo.BOX, 14 Dec 2026), and pieces per box ride inside `sizes`.
-    # Shipping: the note alone. The rest is set automatically and no save
-    # writes it (repo.HANG_TAGS, repo.FIXED and repo.duty_for).
-    "notes",
-    # Costing
-    "admin_pct", "finishing_home_price_idr",
-    # Pricing
-    "retail_price", "sample_price", "sy_sale_price", "wholesale_price",
-})
+# The data entry account fills in every section, as it did before 10 Dec 2026.
+# From then until 26 Dec 2026 it only read Packaging, Shipping, Costing,
+# Pricing and Salesforce Sync, and a list here took those five's fields out
+# of its save. "set editor account to have access to all data entry except
+# for matrices": arranging the Matrix sheets is still MATRIX_WRITERS'.
 
 
 def strip_sections(payload: dict, role: str) -> dict:
@@ -520,12 +492,8 @@ def strip_sections(payload: dict, role: str) -> dict:
     (`keep_yarns`); removing one and its two warehouse boxes are stopped by
     the screen and not yet by the server.
 
-    And since 10 Dec 2026 an editor loses the five sections that account
-    only reads (EDITOR_READS), by the same taking-out. A checker's payload
-    is still passed through whole.
+    An editor's payload is passed through whole, as a checker's is.
     """
-    if role == EDITOR:
-        return {k: v for k, v in payload.items() if k not in EDITOR_READS}
     if role in SECTION_WRITERS:
         return payload
     out = {k: v for k, v in payload.items() if k not in SECTION_FIELDS}

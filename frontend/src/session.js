@@ -89,6 +89,10 @@ export const PLAN_WRITERS = ['operator', 'superadmin'];
 // style by adding a card on the Matrix. This list is who gets the button
 // and an open style card on the page it leads to.
 export const STYLE_ADDERS = ['checker', 'superadmin'];
+// And FILLING IN PROTOTAP: making a prototype, changing it, marking it
+// Final. The accounts that fill the sections in, since 26 Dec 2026. Its own
+// list, so the data entry account has this and not the button above.
+export const PROTO_WRITERS = ['editor', 'checker', 'superadmin'];
 // And TYPING INTO THE IM SHEET, since 14 Dec 2026: "i expect they can
 // input data from here but only by the Super admin role that is able to
 // do that." One account, and a list like the others — the sheet reaches
@@ -100,26 +104,10 @@ export const SHEET_WRITERS = ['superadmin'];
 // Everybody still reads them.
 export const PARAMETER_WRITERS = ['superadmin'];
 
-// And WHICH sections, since 10 Dec 2026: "Editor dont have to input
-// anything in Shipping, Costing, Pricing, Salesforce Sync, Pacakging. so
-// make it disable and view only." The data entry account fills in the
-// four that say what the garment is made of and how long it takes, and
-// reads the other five. The checking account is not narrowed: it was not
-// asked for, and somebody still has to be able to type a price.
-//
-// One part of Packaging is that account's too: the dimensions and the S/M
-// weight, which moved there from the Index Matrix on 25 Dec 2026
-// (StyleEditor, sizesOpen).
-export const EDITOR_SECTIONS = ['measurements', 'bom', 'yarn', 'operations'];
-
 /** May change anything outside the editor's sections. */
 export const canWrite = (session) => WRITERS.includes(session?.role);
-/** May change the data inside them. */
+/** May change the data inside them: all nine, for each of the three. */
 export const canEditSections = (session) => SECTION_WRITERS.includes(session?.role);
-/** May change the data inside THIS one. */
-export const canEditSection = (session, key) => (
-  canEditSections(session)
-  && (session.role !== 'editor' || EDITOR_SECTIONS.includes(key)));
 /**
  * May NAME a colour, add one, and link it to a colour of a past season.
  *
@@ -131,10 +119,10 @@ export const canEditSection = (session, key) => (
  * So the colour LIST is two jobs' work: the operator's, because which
  * colours a garment comes in is what the garment is, and the accounts
  * that fill the BOM section in, as it always was. The yarn lines under a
- * colour stay the section accounts' alone (canEditSection, 'bom').
+ * colour stay the section accounts' alone (canEditSections).
  */
 export const canNameColorways = (session) => (
-  canEditPanel(session) || canEditSection(session, 'bom'));
+  canEditPanel(session) || canEditSections(session));
 /** May confirm a figure somebody else entered. */
 export const canConfirm = (session) => CONFIRMERS.includes(session?.role);
 /** May change the style itself, as opposed to the figures about it. */
@@ -145,6 +133,8 @@ export const canEditMatrix = (session) => MATRIX_WRITERS.includes(session?.role)
 export const canEditPlan = (session) => PLAN_WRITERS.includes(session?.role);
 /** May add a style from the front door. */
 export const canAddStyle = (session) => STYLE_ADDERS.includes(session?.role);
+/** May fill in ProtoTap. Everybody may read it. */
+export const canEditProto = (session) => PROTO_WRITERS.includes(session?.role);
 /** May type into the IM Sheet. Everybody may read it. */
 export const canEditSheet = (session) => SHEET_WRITERS.includes(session?.role);
 /** May change a season's constants. Everybody may read them. */

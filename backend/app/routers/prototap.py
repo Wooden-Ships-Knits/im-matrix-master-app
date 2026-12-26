@@ -41,13 +41,13 @@ def get_prototype(style_id: int):
 
 @router.post("", status_code=201)
 def create_prototype(payload: dict = Body(...),
-                     who: dict = Depends(auth.require_style_adder)):
+                     who: dict = Depends(auth.require_proto_writer)):
     return _answer(lambda: prototap.load(prototap.save(payload, who["username"])))
 
 
 @router.put("/{style_id}")
 def update_prototype(style_id: int, payload: dict = Body(...),
-                     who: dict = Depends(auth.require_style_adder)):
+                     who: dict = Depends(auth.require_proto_writer)):
     """What was changed, and nothing else: a key left out stays as it is."""
     return _answer(lambda: prototap.load(
         prototap.save(payload, who["username"], style_id)))
@@ -55,7 +55,7 @@ def update_prototype(style_id: int, payload: dict = Body(...),
 
 @router.post("/{style_id}/final")
 def set_final(style_id: int, payload: dict = Body(...),
-              who: dict = Depends(auth.require_style_adder)):
+              who: dict = Depends(auth.require_proto_writer)):
     final = payload.get("final")
     if not isinstance(final, bool):
         raise HTTPException(status_code=400, detail="final is true or false")

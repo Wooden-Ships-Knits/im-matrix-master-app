@@ -54,6 +54,143 @@ and F27.
   (`docs/go-live-costing.md`), and dump the VM database before writing.
 - Undo for local: `~/im-master-local-before-excel-update-2026-12-25.dump`.
 
+## F27 and S27 packets into the app (26 Dec 2026)
+
+**Local: done. VM: not yet.** From `side/F27-paket-PLM` and
+`side/S27-paket-PLM`, in two passes on the same day:
+
+1. **Blanks filled** on 428 styles: style number, content code, gauge digit,
+   care label, total ends, colour sequence, CC marker, WHS code, production
+   knit minutes, finishing details, similar-style price note, time test
+   results (F27), checklist ticks, 185 colours (169 are F27 SY-only), and the
+   ends of the yarns.
+2. **Differences replaced** on 181 styles, after the user said "the packet is
+   source of truth": WHS (94 styles, 116 colours), S27 pieces per box, yarn
+   percentages, ply, the band a colour sits in, six S27 colour names, the yarn
+   of Hayes Raglan Rollneck DARK DUSK, and the sizes and weights of Key West
+   Crew, Cory Ribbed Hoodie, Remy Crew and Ali Slouchy.
+
+Left as the app had it, on purpose:
+- Pieces per box 21.5 in the packet (Ella Striped V and Lobster Roll, M/L):
+  the app keeps 21. The IM needs a whole number.
+- Gauge text (the app's says more: 3BI, Stamp, Embro), card and colour order,
+  photos, two notes that say more here, and the packets' review rows
+  (tab `Perlu ditinjau`).
+
+To check in the IM: the yarn percentages of 14 F27 colours do not add up to
+100 (99.4 to 101.0): Merry & Bright, Merry Cocktail, Merry Everything Crew,
+Mistletoe & Mimosas (both), Noel Tree Crew Cotton, Vintage Voyage.
+
+- Files, on the Mac Mini: `~/im-master-plm-packets-2026-12-26/`. Run
+  `apply.py`, `apply2.py`, `apply3.py` in that order, each with its own
+  `.json`; each is a dry run unless given `--write`. The lists use local
+  ids: rebuild them for the VM.
+- Undo for local: `~/im-master-local-before-packet-conflicts-2026-12-26.dump`
+  (before pass 2) or `~/im-master-local-before-plm-packets-2026-12-26.dump`
+  (before both).
+
+## S25, S26 and F26 packets into the app (26 Dec 2026)
+
+**Local: done. VM: not yet.** From `side/S25-paket-PLM`, `side/S26-paket-PLM`
+and `side/F26-paket-PLM`, by the same rule: the packet is the source of truth.
+
+1. **Added**: 7 S25 TRANSITION styles the app never had (Bisous Crew, Bows Tee,
+   Eloise Henley Top, Heart Tee, Love 3/4 Sleeve V, Love Zip Hoodie, Shelley V),
+   178 more colours, 40 S25 colour names corrected.
+2. **Blanks filled** on 763 styles: 5,072 yarn lines (these seasons had
+   none), style number, content code, gauge digit, care label, total ends,
+   colour sequence, CC marker, WHS code, knit minutes, finishing details,
+   similar-style price note, sales rep colours, checklist ticks.
+3. **Differences replaced** on 175 styles: WHS (86 styles, 174 colours), the band
+   93 colours sit in, S25 pieces per box (4 styles), the S25 WHLS price of Lake
+   Life Top (46) and Pocket Full of Sunshine Crew (45.75), both now 61, eight
+   S/M measurements (four S26, two F26 styles), one based body and one yarn type.
+
+Left as the app had it: gauge text (29), colorway tag where the app's says more
+(35), photos, card order, Cropped Desertscape S26 (stays in SALE), and Starry Top
+S25 in M/L and X/L (the packet has pieces per box but no weight).
+
+Not in the packets, so still blank: the yarns of 374 colours in normal
+collections (35 styles have none at all), and everything in SALE, YR,
+CUSTOM ORDER and GAME DAY (2). 355 yarn lines have no number in Ends.
+
+To check in the IM: recipes that do not add up to 100: S25 C'est La Vie Crew
+(100.8), Regatta V SUNLIGHT (100.8); S26 Maui Tipped Chunky V (99.0); F26 Merry
+Everything Crew (101.0), Thankful Crew (99.4).
+
+The 7 new styles' photos are uploaded to the shared online storage
+(`uploads/s25/`, 26 Dec 2026, approved by the user).
+
+- Files, on the Mac Mini: `~/im-master-plm-packets-2026-12-26/S25-S26-F26/`
+  (`applyA.py` then `applyB.py`; `conflicts.csv` lists every difference with
+  the old value). The lists use local ids: rebuild them for the VM.
+- Undo for local: `~/im-master-local-before-s25-s26-f26-packets-2026-12-26.dump`
+
+## F25 packet into the app (26 Dec 2026)
+
+**Local: done. VM: not yet.** From `side/F25-paket-PLM`, by the same rule.
+
+1. **Added**: the first page of ESSENTIALS COTTON, which was never imported: 16
+   styles the app did not have, plus the Essentials cards of Miles Cropped Crew
+   and Cider House (until now only in FALL). They stand first in the
+   collection. Box sizes are from the F25 IM. Also 62 colours, mostly on styles
+   that are in two collections, and Greta Crew's CEMENT/PURE SNOW MARL is now
+   CEMENT/PURE SNOW.
+2. **Blanks filled** on 249 styles, 1,343 yarn lines among them.
+3. **Differences replaced** on 68 styles: WHS (41 styles, 63 colours) and the
+   band 53 colours sit in. Weights and prices already matched.
+
+Left as the app had it: photos, Inez Striped Raglan Crew M/L (the packet says 12.5
+pieces per box, the app keeps 12), and Camo Skull Crew X/S (pieces per box but no
+weight). Four colours whose WHS the packet leaves open also stay as they were.
+
+Not in the packet, so still blank: the yarns of 205 colours in normal
+collections (24 styles have none at all; the packet's tab `Perlu ditinjau`
+holds 61 back) and everything in SALE, YR and CUSTOM ORDER.
+
+To decide: three names are used by two different styles in the IM: Purl-Knit
+Game Day Chunky Crew (639 and 095), Wonderful Christmas Crew (747 and 635) and
+Merry Chunky Crew Cotton (640 and 633). The packet holds back what differs.
+
+The 16 new styles have no photo yet (`side/F25-paket-PLM/foto-F25`).
+
+- Files, on the Mac Mini: `~/im-master-plm-packets-2026-12-26/F25/`.
+- Undo for local: `~/im-master-local-before-f25-packet-2026-12-26.dump`
+
+## Blank SKUs outside the packets (26 Dec 2026)
+
+**Local: done. VM: not yet.** The packets leave out CUSTOM ORDER, SALE, YR and
+GAME DAY (2), so those cards had no SKU.
+
+- Style number, content code and gauge digit filled from the season's IM on 281
+  styles of S25, F25, S26 and F26, only where the IM has one clear answer.
+- 56 of the cards left out of the packets have a twin in a normal collection of
+  the same season with the same style number: their blank garment fields
+  (construction, printed, base body, bottom, distressed, sleeves, length, ply,
+  yarn, gauge text) are copied from it.
+- 27 styles still have no number: the IM has two numbers for the name, or none,
+  or no single content code and gauge. Listed per season in
+  `~/im-master-plm-packets-2026-12-26/SKU/*.txt`.
+- Undo for local: `~/im-master-local-before-sku-fill-2026-12-26.dump`
+
+## CUSTOM ORDER removed (26 Dec 2026)
+
+**Local: done. VM: not yet.** The packets do not have it, and the user said to
+follow the packets, so the CUSTOM ORDER collection of S25, F25, S26 and F26 is
+gone: 38 styles. Do not import it again.
+
+- The sales of four of them were moved to the style's card in a normal
+  collection: Fly Eagles Fly F26, Eryn Cardigan F26 and S26, Lobster Roll S26.
+  Four Eryn colours are not on that card (F26 BREAKER WHITE and SANDSTONE, S26
+  BLACK and CHOCOLATE ALE): their sales are kept on the style without a colour.
+- 28 of the 38 were nowhere else in the same season (Go Birds!, Phillies, Aloha
+  V, Cabbage Key and others).
+- SALE, YR and GAME DAY (2) are not in the packets either; they are still in the
+  app, waiting for a decision.
+- Undo for local:
+  `~/im-master-local-before-custom-order-removal-2026-12-26.dump`. Script:
+  `~/im-master-plm-packets-2026-12-26/remove_custom_order.py`.
+
 ## Top priority for the next update
 
 ### Pieces per box from similar styles: built 23 Dec 2026
@@ -116,7 +253,7 @@ and F27.
 - **Diagram card (23 Dec 2026):** the design sheets (/design, where C1 and
   C2 are dragged onto the garment) are back on the Design row.
 - **Time Test card:** on the home page's Design row since 23 Dec 2026; it
-  opens timetest.pt-infashion.com/dash/pick-time.
+  opens timetest.pt-infashion.com (its front page, since 26 Dec 2026).
 - **Not ours or not needed (18 Dec meeting):** the website sleeve tag
   (product pages), read-only weight and similar style on the Matrix (done
   another way), provisional measurements and a required temporary name
