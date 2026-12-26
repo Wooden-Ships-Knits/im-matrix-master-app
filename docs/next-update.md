@@ -7,9 +7,21 @@ When the meeting says "input it in IM" it means the old Excel flow. The app is
 one database: the style editor, the Matrix and the IM Sheet all read the same
 rows, so nothing has to "flow" from one to another.
 
+## The VM has the local database (26 Dec 2026)
+
+The local database replaced the VM's, so the packets, the 25 Dec Excel update,
+the SKUs and the CUSTOM ORDER removal are live. Any "not on the VM yet" note
+below written before this is out of date. Brought over from the VM first: spec
+sheets, the S28 Rihanna Chunky Cardi, a header colour. Left behind: three
+REEGAN / REGAN test styles in F27.
+
+- Undo: the old database is still on the VM as `im_master_before_20261226`, and
+  on the Mac Mini as `~/im-master-vm-before-local-push-2026-12-26.dump`.
+  Delete the one on the VM once nobody needs it.
+
 ## Excel catch-up: the live IM and Matrix files into the app (25 Dec 2026)
 
-**Local: done. VM: not yet.** The team had kept editing the Excel files after
+**Local: done. VM: done 26 Dec 2026.** The team had kept editing the Excel files after
 the last backfill. The local database now has those edits for S26, F26, S27
 and F27.
 
@@ -56,7 +68,7 @@ and F27.
 
 ## F27 and S27 packets into the app (26 Dec 2026)
 
-**Local: done. VM: not yet.** From `side/F27-paket-PLM` and
+**Local: done. VM: done 26 Dec 2026.** From `side/F27-paket-PLM` and
 `side/S27-paket-PLM`, in two passes on the same day:
 
 1. **Blanks filled** on 428 styles: style number, content code, gauge digit,
@@ -91,7 +103,7 @@ Mistletoe & Mimosas (both), Noel Tree Crew Cotton, Vintage Voyage.
 
 ## S25, S26 and F26 packets into the app (26 Dec 2026)
 
-**Local: done. VM: not yet.** From `side/S25-paket-PLM`, `side/S26-paket-PLM`
+**Local: done. VM: done 26 Dec 2026.** From `side/S25-paket-PLM`, `side/S26-paket-PLM`
 and `side/F26-paket-PLM`, by the same rule: the packet is the source of truth.
 
 1. **Added**: 7 S25 TRANSITION styles the app never had (Bisous Crew, Bows Tee,
@@ -128,7 +140,7 @@ The 7 new styles' photos are uploaded to the shared online storage
 
 ## F25 packet into the app (26 Dec 2026)
 
-**Local: done. VM: not yet.** From `side/F25-paket-PLM`, by the same rule.
+**Local: done. VM: done 26 Dec 2026.** From `side/F25-paket-PLM`, by the same rule.
 
 1. **Added**: the first page of ESSENTIALS COTTON, which was never imported: 16
    styles the app did not have, plus the Essentials cards of Miles Cropped Crew
@@ -159,7 +171,7 @@ The 16 new styles have no photo yet (`side/F25-paket-PLM/foto-F25`).
 
 ## Blank SKUs outside the packets (26 Dec 2026)
 
-**Local: done. VM: not yet.** The packets leave out CUSTOM ORDER, SALE, YR and
+**Local: done. VM: done 26 Dec 2026.** The packets leave out CUSTOM ORDER, SALE, YR and
 GAME DAY (2), so those cards had no SKU.
 
 - Style number, content code and gauge digit filled from the season's IM on 281
@@ -175,7 +187,7 @@ GAME DAY (2), so those cards had no SKU.
 
 ## CUSTOM ORDER removed (26 Dec 2026)
 
-**Local: done. VM: not yet.** The packets do not have it, and the user said to
+**Local: done. VM: done 26 Dec 2026.** The packets do not have it, and the user said to
 follow the packets, so the CUSTOM ORDER collection of S25, F25, S26 and F26 is
 gone: 38 styles. Do not import it again.
 
