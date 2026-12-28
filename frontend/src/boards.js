@@ -31,9 +31,10 @@ export const MATRICES = [
   // { art: 'shoot', sheet: 'shoot', label: 'Shoot',
   //   find: 'photo photos photograph photography camera missing' },
   // The colours above the thin black rule on the Matrix card: what the
-  // sales reps carry. In Shoot's place since 23 Dec 2026.
-  { art: 'rep', sheet: 'rep', label: 'Sales Rep',
-    find: 'rep reps representative representatives sample samples carry black line' },
+  // sales reps carry, laid out for the line sheet. In Shoot's place since
+  // 23 Dec 2026, and called Sales Rep until the 28th.
+  { art: 'rep', sheet: 'rep', label: 'Placement', was: 'Sales Rep',
+    find: 'sales rep reps line sheet representative representatives sample samples carry black line' },
   // Not a sheet of the Matrix page but a matrix all the same: it asks for
   // a period as well as a season, which is a form rather than a tab, so it
   // keeps the screen it already had.

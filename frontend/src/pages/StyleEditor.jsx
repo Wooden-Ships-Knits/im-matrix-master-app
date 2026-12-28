@@ -116,7 +116,7 @@ const MATRIX_SHEETS = [
   // { key: 'shoot', label: 'Shoot' },
   // Offered when the style has a colour above the black rule: the sheet
   // carries only those, so it would open on nothing of this style.
-  { key: 'rep', label: 'Sales Rep', rep: true },
+  { key: 'rep', label: 'Placement', rep: true },
 ];
 
 // Yarn colours are named, never given a value: "YCA BREAKER WHITE - 658" says

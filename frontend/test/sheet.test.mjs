@@ -1104,8 +1104,8 @@ is(/const firstColour = c === allColorways\(r\)\[0\];/.test(npMx), true,
 is(/const wantsShot = firstColour\s*\n\s*\? !!r\.needs_photo\s*\n\s*: !!r\.colorway_needs_photo\?\.\[c\];/
    .test(npMx), true,
    'the first colour reads the style\u2019s flag, every other its own');
-is(/\{!shoot && wantsShot && \(/.test(npMx), true,
-   'drawn on the two availability sheets and not on Shoot, which is '
+is(/\{!shoot && !rep && wantsShot && \(/.test(npMx), true,
+   'drawn on the two availability sheets and not on Placement or on Shoot, which is '
    + 'already the list of colours with no photograph');
 is(npMx.indexOf('sy-wanted') < npMx.indexOf('className="sy-badges"'), true,
    'above the yarn and weight badges in the markup');
@@ -2068,7 +2068,7 @@ is(/\{lanes\.map\(\(lane\) => \(/.test(lnMx), true,
 is(/\{lane\.map\(\(c\) => \{/.test(lnMx), true, 'and the cells come off the column');
 // The number is a sibling of the lanes, not inside one, or a style
 // that runs on would be two columns numbered the same.
-is(/<div className="sy-num"[\s\S]{0,400}?<\/div> <div className="sy-lanes">/
+is(/<div className="sy-num"[\s\S]{0,400}?<\/div> \)\} <div className="sy-lanes">/
    .test(lnFlat), true, 'with the number over the whole group');
 
 // The rule itself, run. Five is the case worth naming: filled to the
@@ -2132,7 +2132,7 @@ console.log('\n-- SY-AV and 000-AV number themselves --');
 const avNum = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 is(/\{cols\.map\(\(\{ row: r, colours \}, at\) => \{/.test(avNum), true,
    'the columns are counted as they are drawn');
-is(/\{shoot \|\| rep \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
+is(/\{shoot \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
    'and numbered 1, 2, 3 — not by what the Master called them');
 // `cols` is what SURVIVED the channel filter, so counting it is the
 // whole point: counting g.items would reproduce the holes.
@@ -2148,10 +2148,9 @@ is(/at \+ 1/.test(avNum) && !/S\$\{at/.test(avNum), true,
    'and the AV sheets do not');
 // Shoot is a list of work carried back to the Master card, so it keeps
 // the Master's numbering.
-// Sales Rep (23 Dec 2026) too: the reps' colours are found on the Master
-// card by its number.
-is(/shoot \|\| rep \? g\.numbers\[r\.id\]/.test(avNum), true,
-   'Shoot and Sales Rep still point back at the Master');
+// Placement draws no number at all: an image and a name.
+is(/shoot \? g\.numbers\[r\.id\] : at \+ 1/.test(avNum), true,
+   'Shoot still points back at the Master');
 
 // ---- the name it is sold under on the store ----
 // The store writes for a shopper and the line sheet for a buyer, so
@@ -3237,10 +3236,10 @@ is(/const SHEETS = \['master', 'pricing', 'syav', '000av', 'shoot', 'rep'\]/.tes
    true, 'the page offers six sheets, Shoot among them though its tab is hidden');
 is(/\{\/\* Hidden on 23 Dec 2026[\s\S]{0,600}?onClick=\{\(\) => setSheet\('shoot'\)\}>Shoot<\/button> \*\/\}/
    .test(syMx), true, 'the Shoot tab is commented out, not deleted');
-is(/onClick=\{\(\) => setSheet\('rep'\)\}>Sales Rep<\/button>/.test(syMx), true,
-   'and Sales Rep has a tab');
+is(/onClick=\{\(\) => setSheet\('rep'\)\}>Placement<\/button>/.test(syMx), true,
+   'and Placement has a tab');
 is(/\(!rep \|\| byZone\(r\)\.sample\.includes\(c\)\)/.test(syMx), true,
-   'Sales Rep shows the colours above the black rule, as the card draws them');
+   'Placement shows the colours above the black rule, as the card draws them');
 is(/AV_OF\[sheet\] === 'sy' \|\| AV_OF\[sheet\] === '000'\n\s*\? \{ channel: AV_OF\[sheet\],/
    .test(syMx), true, 'and asks the server for every channel, like Shoot');
 is(/sheet === 'master' \? '' : sheet/.test(syMx), true,
@@ -3300,7 +3299,7 @@ is(/onClick=\{\(\) => setSheet\('pricing'\)\}>Pricing Matrix<\/button>/.test(syM
 // 70px of page to say one thing, which is what the search cost before
 // it moved up on 1 Dec.
 is(/\{season && av && !rep && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-shows">/
-   .test(syMx), true, 'the availability switch is in the bar, and not on Sales Rep');
+   .test(syMx), true, 'the availability switch is in the bar, and not on Placement');
 is(/className="card card-pad sy-head"/.test(syMx), false,
    'and the card it had to itself is gone');
 is(/\.sy-head/.test(cssSrcEarly), false, 'with nothing left styling it');
@@ -3647,8 +3646,8 @@ const boardsLive = boardsSrc.replace(/^\s*\/\/.*$/gm, '');
 const HOME_SHEETS = [...boardsLive.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
   .map((m) => [m[1], m[2]]);
 is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['pricing', 'Pricing'],
-                 ['000av', 'Rep Color Matrix'], ['rep', 'Sales Rep']],
-   'the front door lists every sheet the Matrix shows, Sales Rep in Shoot\'s place');
+                 ['000av', 'Rep Color Matrix'], ['rep', 'Placement']],
+   'the front door lists every sheet the Matrix shows, Placement in Shoot\'s place');
 is(/\n\s*\/\/ \{ art: 'shoot', sheet: 'shoot', label: 'Shoot',/.test(boardsSrc), true,
    'Shoot is commented out, not deleted');
 // Which only works while those ids are the ones the Matrix answers to.
@@ -3743,7 +3742,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // a row about when things happen rather than what they are. Spec & Pola's
 // button is commented out since 22 Dec 2026 ("hide the button ... just dont
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
-is(hits(''), ['Master', 'SY-AV', 'Pricing', 'Rep Color Matrix', 'Sales Rep',
+is(hits(''), ['Master', 'SY-AV', 'Pricing', 'Rep Color Matrix', 'Placement',
               'Historical Matrix', 'Playground',
               'Color Board', 'Base Bodies', 'Color Sequence', 'Time Test', 'ProtoTap', 'Release Plan', 'Tracking Admin',
               'Browse', 'Margins', 'Salesforce Sync', 'IM', 'Parameter'],
@@ -3771,10 +3770,10 @@ is(hits('photos'), ['SY-AV', 'Rep Color Matrix'],
 is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
 // Both, and rightly: "sales" is inside "salesforce", and somebody typing
 // it could mean either the figures or the shop.
-// And Sales Rep since 23 Dec 2026, whose name starts with it.
-is(hits('sales'), ['Sales Rep', 'Historical Matrix', 'Salesforce Sync'],
+// And Placement, which was called Sales Rep.
+is(hits('sales'), ['Placement', 'Historical Matrix', 'Salesforce Sync'],
    'and "sales" the sales matrix — and the Salesforce list, which contains it');
-is(hits('reps'), ['Sales Rep'], 'and "reps" finds the reps\' sheet');
+is(hits('reps'), ['Placement'], 'and "reps" finds the reps\' sheet');
 is(hits('historical'), ['Historical Matrix'],
    'while the word that is only one of them finds only that one');
 is(hits('000'), ['Rep Color Matrix'], 'a number is a word like any other');
@@ -3863,10 +3862,10 @@ is(/band-link/.test(liveBand), false,
 const labelsOf = (list) => list.map((b) => b.label);
 is(labelsOf(orderBoards(BOARDS, null)), labelsOf(BOARDS),
    'no saved order leaves the boards as boards.js lists them');
-is(labelsOf(orderBoards(BOARDS, ['Sales Rep', 'Master'])).slice(0, 2),
-   ['Sales Rep', 'Master'], 'a saved order is applied');
+is(labelsOf(orderBoards(BOARDS, ['Placement', 'Master'])).slice(0, 2),
+   ['Placement', 'Master'], 'a saved order is applied');
 // A board added to the app after somebody saved an order is not in it.
-is(labelsOf(orderBoards(BOARDS, ['Sales Rep'])).slice(0, 2), ['Sales Rep', 'Master'],
+is(labelsOf(orderBoards(BOARDS, ['Placement'])).slice(0, 2), ['Placement', 'Master'],
    'and a board the order has never heard of follows, in its own order');
 // On a list of its own, not on BOARDS: the calls above would have
 // reordered that one already, and a sort that is checked against what
@@ -6234,8 +6233,8 @@ is(/\{ key: 'measurements', label: 'Index Matrix', icon: Ruler \},\n\s*\{ key: '
 
 is(/\{ key: 'master', label: 'Matrix Master' \},\n\s*\{ key: 'pricing', label: 'Pricing Matrix' \},/
    .test(smEd), true, 'the button offers the Matrix’s own five sheets');
-is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: 'Rep Color Matrix', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Sales Rep', rep: true \},\n\];/
-   .test(smEd), true, 'and only the two availability sheets name a channel; Shoot is hidden, Sales Rep offered');
+is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: 'Rep Color Matrix', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Placement', rep: true \},\n\];/
+   .test(smEd), true, 'and only the two availability sheets name a channel; Shoot is hidden, Placement offered');
 // The Matrix decides what ?sheet= will take; an option it would refuse
 // would open the sheet the Matrix falls back to, silently.
 const takes = cut(smMx, "const SHEETS = [", "];");
@@ -6343,12 +6342,12 @@ for (const saved of [
   }
 }
 
-// Sales Rep (23 Dec 2026) only when a colour is above the black rule, and
+// Placement only when a colour is above the black rule, and
 // not for a style sold only on SY, whose card draws no sample band.
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'BOTH', zone: 'sample' },
                                       { whs_channel: 'BOTH', zone: 'main' }] }),
    ['master', 'pricing', 'syav', '000av', 'rep'],
-   'a style with a reps\' colour is offered Sales Rep');
+   'a style with a reps\' colour is offered Placement');
 is(sheetsFor({ sell_sy: true, sell_000: false, whs_channel: 'SY ONLY',
                colorways: [{ whs_channel: 'SY ONLY', zone: 'sample' }] }).includes('rep'),
    false, 'but not when it sells only on SY');
@@ -13258,7 +13257,7 @@ console.log('\n-- ProtoTap wired in --');
     is(/\/> (Sales|Design)<\/Link>/.test(read(`frontend/src/pages/${page}.jsx`)), false,
        `${page} calls the pages what the main menu calls them`);
   }
-  is(/\['rep', 'Sales Rep'\]/.test(read('frontend/src/pages/Report.jsx')), true, 'Sales Rep is where Shoot was');
+  is(/\['rep', 'Placement'\]/.test(read('frontend/src/pages/Report.jsx')), true, 'Placement is where Shoot was');
   is(/<Route path="\*" element=\{<NoSuchPage \/>\} \/>/.test(read('frontend/src/App.jsx')), true,
      'and an address with nothing at it says so');
 }
@@ -13409,6 +13408,7 @@ console.log('\n-- the names the team uses --');
   is([orderBoards(D, ['Diagram'])[0].label, orderBoards(I, ['IM Sheet'])[0].label], ['Color Sequence', 'IM'], 'of the four');
   is(orderBoards(M, ['000-AV', 'Master']).map((b) => b.label).slice(0, 2), ['Rep Color Matrix', 'Master'],
      'the 000 sheet among them');
+  is(orderBoards(M, ['Sales Rep']).map((b) => b.label)[0], 'Placement', 'and the reps’ sheet, now Placement');
   is([hits('000-av'), hits('rep color')], [['Rep Color Matrix'], ['Rep Color Matrix']], 'and it is found by either name');
   is(orderBoards(P, ['Tracking Admin', 'Release Plan']).map((b) => b.label), ['Tracking Admin', 'Release Plan'],
      'and so does one saved under the new');
@@ -13418,6 +13418,12 @@ console.log('\n-- the names the team uses --');
   is(/> (Sales Historical|Diagram|Checklist)<\/Link>/.test(links), false, 'no page links to another by its old name');
   is(['Matrix', 'Report', 'StyleEditor', 'SalesforceSync'].map((f) => [/Rep Color Matrix/.test(read(`pages/${f}.jsx`)),
     /(>|')000-AV/.test(read(`pages/${f}.jsx`))]), Array(4).fill([true, false]), 'the 000 sheet has one name on every screen');
+  // "It's just an image and a name. It's just for planning purposes."
+  const place = read('pages/Matrix.jsx');
+  is([/\{!rep && \(\n\s*<div className="sy-num"/, /!rep && wantsShot && \(/, /\{!rep && \(yarnWord \|\| plyWord\) && \(/,
+    /\{!rep && \(\n\s*<button type="button" className="sy-add"/, /\{!rep && \(\n\s*<span className=\{`sy-color/].map((x) => x.test(place)),
+     Array(5).fill(true), 'Placement leaves out the number, the marks, the photo button and the colour');
+  is(/\{rep \? \(\n\s*<span className="result-count">\{cols\.length\} of/.test(place), true, 'and counts styles, not colours');
   is(/label: 'Pieces per Box', icon/.test(read('pages/StyleEditor.jsx')), true, 'the section of the style is Pieces per Box');
   is(/line\('Packaging', \(r\) => usd\(r\.pack_usd, 4\)\)/.test(read('sections/CostingSection.jsx')), true,
      'while the packaging fee in Costing is the plastic, and keeps its name');

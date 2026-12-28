@@ -9,7 +9,7 @@ import { BLANK, BLANK_LABEL } from './ColumnFilter.jsx';
  * every Raglan, both at once.
  *
  * One bar over six sheets. Matrix Master draws cards, SY-AV and 000-AV
- * draw a column of colours per style, Sales Rep draws what the reps carry
+ * draw a column of colours per style, Placement draws what the reps carry
  * and Sales Historical draws figures; all are the same styles, and "show
  * me the chunky ones" is the same sentence on each.
  *
