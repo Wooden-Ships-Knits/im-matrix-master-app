@@ -1878,6 +1878,8 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 }
 /* Finished styles stay in place but stop competing for attention — the
    workbook greys them for the same reason. */
+.chk-grid .chk-group > * { background: var(--inset); }
+.chk-grid .chk-group .chk-style { font-weight: 700; }
 .chk-grid tr.is-complete .chk-style,
 .chk-grid tr.is-complete .chk-count { color: #9a9a9a; }
 .chk-grid tr.is-complete .chk-box.on { background: #b6b6b6; border-color: #b6b6b6; }

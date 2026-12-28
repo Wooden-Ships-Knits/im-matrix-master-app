@@ -2449,8 +2449,8 @@ is(/named\.filter\(\(c\) => !pills\.includes\(c\.key\)\)/.test(attrBar),
    true, 'the same attribute cannot be filtered twice');
 // The count beside the search says what is ON SCREEN — which, since the
 // yarn chips went on the bar beside them, is what survived
-// all three, and the warehouses since 28 Dec 2026.
-is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length \|\| whsAsked\?\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
+// all three, and the warehouses and body types since 28 Dec 2026.
+is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length \|\| whsAsked\?\.length \|\| bodies\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
    .test(barPage), true, 'and the count counts what survived all of them');
 
 // The rules themselves, run rather than read. passesFilters is what
@@ -4857,9 +4857,9 @@ is(/const placed = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => !r\.matrix_par
    .test(yarnMx), true, 'the chips narrow the sheet');
 is(/const waiting = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => r\.matrix_parked\), yarns\);/
    .test(yarnMx), true, 'and the tray beside it, which is the same season');
-is(/\}, \[rows, query, yarns, whsAsked\]\);/.test(yarnMx), true,
+is(/\}, \[rows, query, yarns, whsAsked, bodies\]\);/.test(yarnMx), true,
    'both recomputed when a chip is pressed');
-is((yarnMx.match(/\}, \[rows, query, yarns, whsAsked\]\);/g) || []).length, 2,
+is((yarnMx.match(/\}, \[rows, query, yarns, whsAsked, bodies\]\);/g) || []).length, 2,
    'the sheet and the tray, and nothing else reading rows this way');
 is(/<TickPill label="Yarn kind" picked=\{yarns\} onPick=\{setYarns\}/.test(yarnMx), true,
    'each yarn is a tick of its own, any number at once');
@@ -13295,8 +13295,8 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
      && /const whsAsked = channelSheet \? null : warehouses;/.test(mxSrc), true,
      'not on SY-AV and 000-AV, where a filter nobody can see would be narrowing the sheet');
 
-  is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\)\}/.test(mxSrc)
-     && /const clearFilters = \(\) => \{ clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); \};/.test(mxSrc), true,
+  is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\) \+ bodies\.length\}/.test(mxSrc)
+     && /const clearFilters = \(\) => \{ clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); setBodies\(\[\]\); \};/.test(mxSrc), true,
      'and the X clears the yarns and the warehouses with the attributes');
 
   // Color Sequence & Diagram has it as well, over rows that have to carry
@@ -13323,6 +13323,44 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
   is(/!incoming\?\.matrix_parked/.test(mover), true, 'and a card of another collection is refused');
   is(/const was = blockOf\(group\.name\)/.test(cut(mxSrc, 'const resetOrder = async', 'const live = useRef')), true,
      'Reset order clears the hidden cards as well');
+}
+
+// ---- the body type, and the Checklist's order ----
+// From the meeting with Paola, 28 Dec 2026: cardigans together, V-necks
+// together, the way the shop sorts them; and the tracking list in the
+// Matrix's order, A to Z, or A to Z inside each collection.
+console.log('\n-- the body type filter, and the order of the Checklist --');
+{
+  const { BODY_TYPES, bodyKept, bodyTypesOf } = await import('../src/bodytype.js');
+  const { CHECKLIST_ORDERS, inOrder } = await import('../src/checklistorder.js');
+  const of = (name, based_body = null) => bodyTypesOf({ name, based_body });
+  is(of('MAYA V BUTTON CARDI CHUNKY'), ['cardigan', 'v'], 'a V cardigan is a cardigan and a V-neck, as on the shop');
+  is([of('JUDE T NECK CHUNKY'), of('HUTTON MOCK T NECK CHUNKY'), of('SNOW COWLNECK CHUNKY')], [['t'], ['t'], ['t']],
+     'T-necks, mocks and cowls are one kind');
+  is([of('PERFECT TEE COTTON'), of('BEACH HALF SLEEVE TOP COTTON'), of('MONTAUK STRIPED TANK COTTON')], [['tee'], ['tee'], ['tee']],
+     'and tees, tanks and short sleeves another');
+  is([of('SYLVAN TOP'), of('CREWE TOP'), of('CHEVRON TOP')], [['other'], ['other'], ['other']], 'a letter inside a name is not a neckline');
+  is(of('FLAG ROLL NECK COTTON', 'LOBSTER CREW'), ['roll'], 'the name outranks the base body');
+  is(of('AVALON TOP COTTON', 'Lobster Crew'), ['crew'], 'which answers when the name does not');
+  is([bodyTypesOf(null), of('', '')], [['other'], ['other']], 'and no answer is OTHER, never nothing');
+  const book = [{ name: 'A V CARDI' }, { name: 'B CREW' }, { name: 'C TOP' }];
+  const names = (list) => list.map((r) => r.name[0]).join('');
+  is([bodyKept(book, ['v']), bodyKept(book, ['cardigan', 'crew']), bodyKept(book, ['other']), bodyKept(book, []), bodyKept(null, ['v'])].map(names),
+     ['A', 'AB', 'C', 'ABC', ''], 'any of the ticked kinds, and none ticked is all of it');
+  is(new Set(BODY_TYPES.map((b) => b.key)).size, 10, 'ten kinds, each once');
+
+  const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  const rep = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
+  is([mx, rep].map((x) => (x.match(/<BodyTypePill /g) || []).length), [1, 1], 'on the Matrix and on Sales Historical');
+  is([mx, rep].map((x) => (x.match(/bodyKept\(warehouseKept\(/g) || []).length), [2, 2],
+     'over the sheet and the tray, and over the figures and what the pills offer');
+
+  const list = [{ name: 'ZED', collection: 'LUXE' }, { name: 'ANN 10', collection: 'LUXE' },
+    { name: 'ann 9', collection: 'LUXE' }, { name: 'BEA', collection: 'FALL' }];
+  is(CHECKLIST_ORDERS.map((o) => inOrder(list, o.key).map((r) => r.name).join()),
+     ['ZED,ANN 10,ann 9,BEA', 'ann 9,ANN 10,BEA,ZED', 'ann 9,ANN 10,ZED,BEA'],
+     'as the Matrix has it, A to Z, or A to Z with the collections where they were');
+  is([list[0].name, inOrder(null, 'name').length], ['ZED', 0], 'and the rows handed in are left alone');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
