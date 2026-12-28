@@ -636,7 +636,7 @@ export default function ColorTable() {
           <Wordmark />
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
           <Link to="/checklist" className="band-link"><ListChecks size={18} /> Tracking Admin</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical Matrix</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical</Link>
           <Link to="/design" className="band-link"><Palette size={18} /> Color Sequence</Link>
           <BandRight />
         </div>

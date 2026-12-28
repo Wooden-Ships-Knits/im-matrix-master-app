@@ -3649,7 +3649,7 @@ const boardsLive = boardsSrc.replace(/^\s*\/\/.*$/gm, '');
 const HOME_SHEETS = [...boardsLive.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
   .map((m) => [m[1], m[2]]);
 is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['pricing', 'Pricing'],
-                 ['000av', 'Rep Color Matrix'], ['rep', 'Placement']],
+                 ['000av', 'Rep Color'], ['rep', 'Placement']],
    'the front door lists every sheet the Matrix shows, Placement in Shoot\'s place');
 is(/\{ art: 'shoot', page: '\/shoot-matrix', label: 'Shoot Matrix', soon: true,/.test(boardsLive), true,
    'Shoot has its place kept, and does not open the hidden sheet');
@@ -3745,8 +3745,8 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // a row about when things happen rather than what they are. Spec & Pola's
 // button is commented out since 22 Dec 2026 ("hide the button ... just dont
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
-is(hits(''), ['Master', 'SY-AV', 'Pricing', 'Rep Color Matrix', 'Placement',
-              'Line Sheet', 'Shoot Matrix', 'Historical Matrix', 'Playground',
+is(hits(''), ['Master', 'SY-AV', 'Pricing', 'Rep Color', 'Placement',
+              'Line Sheet', 'Shoot Matrix', 'Historical', 'Playground',
               'Color Board', 'Base Bodies', 'Color Sequence', 'Time Test', 'ProtoTap', 'Release Plan', 'Tracking Admin',
               'Browse', 'Margins', 'Salesforce Sync', 'IM', 'Parameter'],
    'an empty box shows every board, in its own order');
@@ -3768,28 +3768,28 @@ is(/path="\/spec"/.test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
    'and its page is still there to come back to');
 is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
 is(hits('landed'), ['Margins'], 'as does the word the costing is built to');
-is(hits('photos'), ['SY-AV', 'Rep Color Matrix', 'Shoot Matrix'],
+is(hits('photos'), ['SY-AV', 'Rep Color', 'Shoot Matrix'],
    'a word nobody can see on a card still finds it');
 is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
 // Both, and rightly: "sales" is inside "salesforce", and somebody typing
 // it could mean either the figures or the shop.
 // And Placement, which was called Sales Rep.
-is(hits('sales'), ['Placement', 'Historical Matrix', 'Salesforce Sync'],
+is(hits('sales'), ['Placement', 'Historical', 'Salesforce Sync'],
    'and "sales" the sales matrix — and the Salesforce list, which contains it');
 is(hits('reps'), ['Placement'], 'and "reps" finds the reps\' sheet');
-is(hits('historical'), ['Historical Matrix'],
+is(hits('historical'), ['Historical'],
    'while the word that is only one of them finds only that one');
-is(hits('000'), ['Rep Color Matrix'], 'a number is a word like any other');
+is(hits('000'), ['Rep Color'], 'a number is a word like any other');
 // Colour and color: the board is spelled one way and asked for both.
 // The AV sheets answer too, and should — they are grids of colours.
-is(hits('colour'), ['SY-AV', 'Rep Color Matrix', 'Color Board', 'Color Sequence'],
+is(hits('colour'), ['SY-AV', 'Rep Color', 'Color Board', 'Color Sequence'],
    'colour finds the colour board and the sheets of colours');
-is(hits('COLOR'), ['SY-AV', 'Rep Color Matrix', 'Color Board', 'Color Sequence'],
+is(hits('COLOR'), ['SY-AV', 'Rep Color', 'Color Board', 'Color Sequence'],
    'in any case, either spelling');
 is(hits('swatches'), ['Color Board'], 'and a word only it owns finds it alone');
 // Two words narrow. Widening on the second word would make every extra
 // keystroke bring MORE back, which is the opposite of searching.
-is(hits('av wholesale'), ['Rep Color Matrix'], 'a second word narrows rather than widens');
+is(hits('av wholesale'), ['Rep Color'], 'a second word narrows rather than widens');
 is(hits('zzz'), [], 'and nothing is nothing, not everything');
 is(boardHit({ label: 'Shoot' }, 'shoot'), true,
    'a board with no words of its own still answers to its name');
@@ -3942,8 +3942,8 @@ is(/fill="var\(--danger\)"/.test(thumbSrc), true,
 // it asks for a period as well as a season, which is a form, not a tab.
 const repSrc = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
 const cardSrc = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
-is(/\{ art: 'sales', page: '\/report', label: 'Historical Matrix', was: 'Sales Historical',/
-   .test(boardsSrc), true, 'Historical Matrix is a card in Matrices');
+is(/\{ art: 'sales', page: '\/report', label: 'Historical', was: \['Historical Matrix', 'Sales Historical'\],/
+   .test(boardsSrc), true, 'Historical is a card in Matrices');
 is(/sales: \(/.test(thumbSrc), true, 'with a miniature of its own');
 // And it sits in the Matrix's own row of sheets, as a link: the row is
 // how you get from one matrix to another, and this one is elsewhere.
@@ -3955,7 +3955,7 @@ is(/\.card-title\.tab \{[^}]*text-decoration: none;/.test(cssSrcEarly), true,
    'and wears no underline of its own');
 // And the row is the same row from the other side, so the last tab is
 // not a one-way door.
-is(/<span className="card-title tab on">Historical Matrix<\/span>/.test(repSrc),
+is(/<span className="card-title tab on">Historical<\/span>/.test(repSrc),
    true, 'the row is on its own page too, with itself as the current one');
 is((repSrc.match(/\['[a-z0-9]*', '[^']+'\]/g) || []).length, 5,
    'listing the five sheets back');
@@ -6237,7 +6237,7 @@ is(/\{ key: 'measurements', label: 'Index Matrix', icon: Ruler \},\n\s*\{ key: '
 
 is(/\{ key: 'master', label: 'Matrix Master' \},\n\s*\{ key: 'pricing', label: 'Pricing Matrix' \},/
    .test(smEd), true, 'the button offers the Matrix’s own five sheets');
-is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: 'Rep Color Matrix', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Placement', rep: true \},\n\];/
+is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: 'Rep Color', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Placement', rep: true \},\n\];/
    .test(smEd), true, 'and only the two availability sheets name a channel; Shoot is hidden, Placement offered');
 // The Matrix decides what ?sheet= will take; an option it would refuse
 // would open the sheet the Matrix falls back to, silently.
@@ -13410,10 +13410,16 @@ console.log('\n-- the names the team uses --');
   // The order is stored by label, in each person's own browser.
   is(orderBoards(P, ['Checklist', 'Release Plan']).map((b) => b.label), ['Tracking Admin', 'Release Plan'],
      'an order saved under the old name still holds');
-  is(orderBoards(M, ['Sales Historical']).map((b) => b.label)[0], 'Historical Matrix', 'on every row');
+  is(orderBoards(M, ['Sales Historical']).map((b) => b.label)[0], 'Historical', 'on every row');
   is([orderBoards(D, ['Diagram'])[0].label, orderBoards(I, ['IM Sheet'])[0].label], ['Color Sequence', 'IM'], 'of the four');
-  is(orderBoards(M, ['000-AV', 'Master']).map((b) => b.label).slice(0, 2), ['Rep Color Matrix', 'Master'],
+  is(orderBoards(M, ['000-AV', 'Master']).map((b) => b.label).slice(0, 2), ['Rep Color', 'Master'],
      'the 000 sheet among them');
+  // The word matrix came off both, so each has two names behind it.
+  is(orderBoards(M, ['Historical Matrix', 'Rep Color Matrix', 'Master']).map((b) => b.label).slice(0, 3),
+     ['Historical', 'Rep Color', 'Master'], 'by the name in between as well');
+  is([hits('historical matrix'), hits('rep color matrix')], [['Historical'], ['Rep Color']], 'which still finds them');
+  is(['pages/Matrix.jsx', 'pages/Report.jsx', 'pages/StyleEditor.jsx', 'pages/SalesforceSync.jsx', 'pages/Login.jsx']
+    .filter((f) => /(Historical|Rep Color) Matrix/.test(read(f))), [], 'and is on no screen');
   is(orderBoards(M, ['Sales Rep']).map((b) => b.label)[0], 'Placement', 'and the reps’ sheet, now Placement');
   // "Even if you don't have shoot matrix, you should have the placeholder for it."
   is(M.filter((b) => b.soon).map((b) => [b.label, b.page]),
@@ -13422,13 +13428,13 @@ console.log('\n-- the names the team uses --');
      'each at an address of its own');
   is(/\{soon && <span className="home-soon">Not built yet<\/span>\}/.test(read('pages/Home.jsx')), true, 'and its card says so');
   is([hits('line sheet'), hits('shoot')], [['Line Sheet'], ['Shoot Matrix']], 'and each is found by its name alone');
-  is([hits('000-av'), hits('rep color')], [['Rep Color Matrix'], ['Rep Color Matrix']], 'and it is found by either name');
+  is([hits('000-av'), hits('rep color')], [['Rep Color'], ['Rep Color']], 'and it is found by either name');
   is(orderBoards(P, ['Tracking Admin', 'Release Plan']).map((b) => b.label), ['Tracking Admin', 'Release Plan'],
      'and so does one saved under the new');
 
   const links = ['Checklist', 'Browse', 'ColorTable', 'Design', 'StyleEditor', 'Matrix'].map((f) => read(`pages/${f}.jsx`)).join('\n');
   is(/> (Sales Historical|Diagram|Checklist)<\/Link>/.test(links), false, 'no page links to another by its old name');
-  is(['Matrix', 'Report', 'StyleEditor', 'SalesforceSync'].map((f) => [/Rep Color Matrix/.test(read(`pages/${f}.jsx`)),
+  is(['Matrix', 'Report', 'StyleEditor', 'SalesforceSync'].map((f) => [/Rep Color/.test(read(`pages/${f}.jsx`)),
     /(>|')000-AV/.test(read(`pages/${f}.jsx`))]), Array(4).fill([true, false]), 'the 000 sheet has one name on every screen');
   // "It's just an image and a name. It's just for planning purposes."
   const place = read('pages/Matrix.jsx');

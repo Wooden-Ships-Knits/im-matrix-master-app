@@ -1562,7 +1562,7 @@ export default function Matrix() {
               onClick={() => setSheet('syav')}>SY-AV Matrix</button>
             <button type="button" role="tab" aria-selected={sheet === '000av'}
               className={`card-title tab${sheet === '000av' ? ' on' : ''}`}
-              onClick={() => setSheet('000av')}>Rep Color Matrix</button>
+              onClick={() => setSheet('000av')}>Rep Color</button>
             {/* Hidden on 23 Dec 2026 ("let's hide shoot matrix for now").
                 The sheet still opens at ?sheet=shoot; take the comment off
                 to bring the tab back.
@@ -1578,7 +1578,7 @@ export default function Matrix() {
                 screen — but it belongs in this row, because the row is how
                 you get from one matrix to another. */}
             <Link to="/report" className="card-title tab"
-              title="Historical Matrix — its own screen">Historical Matrix</Link>
+              title="Historical — its own screen">Historical</Link>
           </div>
 
           {/* The two views of Matrix Master, beside the sheets rather than
