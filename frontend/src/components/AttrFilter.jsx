@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import TickPill, { PanelFind, Pill } from './FilterPill.jsx';
-import { contains, holds } from '../attrs.js';
+import { fromWords, wordsOf } from '../attrs.js';
 import { BLANK, BLANK_LABEL } from './ColumnFilter.jsx';
 
 /**
@@ -15,7 +15,8 @@ import { BLANK, BLANK_LABEL } from './ColumnFilter.jsx';
  *
  * A pill per attribute being asked about, and "More filters" to ask about
  * another: 1 Ply AND Raglan AND Cropped is the sheet somebody is actually
- * looking for. Inside one pill the ticks are OR — 7GG or 9GG.
+ * looking for. Inside one pill the ticks are OR — 7GG or 9GG — and a word
+ * typed can be asked for or left out: Style name “fair isle”, not “cardi”.
  *
  * It owns which pills stand on the bar and in what order, and nothing else.
  * The answers are the page's, because on Matrix Master they are the
@@ -24,7 +25,8 @@ import { BLANK, BLANK_LABEL } from './ColumnFilter.jsx';
  */
 export default function AttrFilter({
   // [{ key, label }] — every column the sheet could be asked about.
-  // `name` is not offered: the box beside it searches names already.
+  // `name` is offered first, for what the search box beside this cannot
+  // do: leave a word out.
   columns = [],
   // { [key]: filter } — see attrs.js for the two shapes a filter takes.
   filters = {},
@@ -63,11 +65,14 @@ export default function AttrFilter({
     return next;
   });
 
-  const labelOf = (key) => columns.find((c) => c.key === key)?.label || key;
+  // "Style" is the grid's heading for it; on the bar that says nothing.
+  const named = columns.map((c) => (
+    c.key === 'name' ? { ...c, label: 'Style name' } : c));
+  const labelOf = (key) => named.find((c) => c.key === key)?.label || key;
 
   // An attribute already being asked about is not offered again: two pills
   // on one column would fight, the second winning silently.
-  const offered = columns.filter((c) => c.key !== 'name' && !pills.includes(c.key));
+  const offered = named.filter((c) => !pills.includes(c.key));
 
   return (
     <>
@@ -80,8 +85,8 @@ export default function AttrFilter({
               { key: v, label: v === BLANK ? BLANK_LABEL : v, blank: v === BLANK }))}
             picked={Array.isArray(f) ? f : []}
             onPick={(kept) => answer(key, kept.length ? kept : null)}
-            like={holds(f) ? f.has : null}
-            onLike={(text) => answer(key, text ? contains(text) : null)} />
+            words={wordsOf(f)}
+            onWords={(words) => answer(key, fromWords(words))} />
         );
       })}
 

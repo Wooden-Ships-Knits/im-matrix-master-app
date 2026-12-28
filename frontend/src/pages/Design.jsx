@@ -8,6 +8,8 @@ import BandRight from '../components/BandRight.jsx';
 import { record } from '../undo.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
+import WarehousePill from '../components/WarehousePill.jsx';
+import { warehouseKept } from '../channel.js';
 import { readSeason, writeSeason, useSeason } from '../season.js';
 
 /**
@@ -541,6 +543,8 @@ export default function Design() {
   const season = useSeason();
   const [collection, setCollection] = useState(params.get('collection') || '');
   const [query, setQuery] = useState('');
+  // The Matrix's own filter — see WarehousePill.
+  const [warehouses, setWarehouses] = useState([]);
 
   useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
 
@@ -605,10 +609,11 @@ export default function Design() {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows || [];
-    return (rows || []).filter(
+    const here = warehouseKept(rows, warehouses);
+    if (!q) return here;
+    return here.filter(
       (r) => `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));
-  }, [rows, query]);
+  }, [rows, query, warehouses]);
 
   return (
     <>
@@ -645,6 +650,9 @@ export default function Design() {
                 {collections.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
+            {rows?.length > 0 && (
+              <WarehousePill picked={warehouses} onPick={setWarehouses} />
+            )}
             {rows?.length > 0 && (
               <Field label="Find a style">
                 <input className="input" type="search" value={query}

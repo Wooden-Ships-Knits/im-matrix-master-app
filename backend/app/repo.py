@@ -3275,7 +3275,7 @@ def design_rows(season=None, collection=None, style_id: int | None = None) -> li
                se.code AS season, col.name AS collection,
                concat(se.cat_code, se.season_number, cc.code, s.gauge,
                       se.style_letter, s.style_number) AS style_code,
-               s.matrix_order, s.colorway_tag, s.design_marks,
+               s.matrix_order, s.colorway_tag, s.design_marks, s.whs_channel,
                cw.id AS cw_id, cw.ws_tag_color AS colorway, cw.sort_order,
                cy.slot, cy.ends, cy.percent, yc.name AS yarn
           FROM styles s
@@ -3301,6 +3301,8 @@ def design_rows(season=None, collection=None, style_id: int | None = None) -> li
                         "style_code": r["style_code"], "image_path": r["image_path"],
                         "season": r["season"], "collection": r["collection"],
                         "colorway_tag": r["colorway_tag"],
+                        # What the page's Warehouse filter reads.
+                        "whs_channel": r["whs_channel"],
                         # Where each slot's marker sits on the photo, as
                         # fractions. A slot missing from here is unplaced.
                         "design_marks": r["design_marks"] or {},

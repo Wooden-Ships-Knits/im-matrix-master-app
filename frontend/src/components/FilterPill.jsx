@@ -54,7 +54,7 @@ export function Pill({ label, said = '', on = false, startOpen = false,
 
   return (
     <span className="fpill" ref={box}>
-      <button type="button" ref={button} title={title}
+      <button type="button" ref={button} title={title || said || undefined}
         className={`btn-chip fpill-btn${on ? ' on' : ''}`}
         aria-haspopup="dialog" aria-expanded={open}
         onClick={() => turn(!open)}>
@@ -114,37 +114,55 @@ const LONG = 10;
  * A pill whose panel is ticks.
  *
  * `items` is [{ key, label, title?, blank? }], `picked` the keys ticked, and
- * `onPick` is handed the next list. `like` and `onLike` add the other way of
- * asking — every value with these letters in it — and only an attribute has
- * it; `like` is null while it is not being asked.
+ * `onPick` is handed the next list. `words` and `onWords` add the other way
+ * of asking — every value with these letters in it, or without them — and
+ * only an attribute has it. They are { has, not }: see wordsOf in attrs.js.
  */
 export default function TickPill({ label, items = [], picked = [], onPick,
-  like = null, onLike, startOpen, onToggle, title }) {
+  words = { has: null, not: [] }, onWords, startOpen, onToggle, title }) {
   const [find, setFind] = useState('');
-  const names = picked.map((k) => items.find((i) => i.key === k)?.label ?? k);
+  const { has, not } = words;
   const text = find.trim();
   const listed = text
     ? items.filter((i) => i.label.toLowerCase().includes(text.toLowerCase())) : items;
-  const asking = like !== null;
+  const asking = has !== null || not.length > 0;
+  const names = asking
+    ? [...(has !== null ? [`“${has}”`] : []), ...not.map((t) => `not “${t}”`)]
+    : picked.map((k) => items.find((i) => i.key === k)?.label ?? k);
+  // A question typed is a question asked: the box empties for the next one.
+  const ask = (next) => { onWords(next); setFind(''); };
 
   return (
     <Pill label={label} title={title} startOpen={startOpen}
       on={asking || picked.length > 0}
-      said={asking ? `“${like}”` : saidOf(names)}
+      // Words are said in full: "+1" would hide which way the second one asks.
+      said={asking ? names.join(', ') : saidOf(names)}
       onToggle={(is) => { if (!is) setFind(''); onToggle?.(is); }}>
       {() => (
         <>
-          {(onLike || items.length > LONG) && (
-            <PanelFind value={find} onChange={setFind} placeholder="Search values" />
-          )}
-          <div className="fpill-list" role="group" aria-label={label}>
-            {asking && (
-              <TickRow checked label={`Contains “${like}”`} onChange={() => onLike(null)} />
+          {onWords
+            ? <PanelFind value={find} onChange={setFind} placeholder="Search, or type a word" />
+            : items.length > LONG && (
+              <PanelFind value={find} onChange={setFind} placeholder="Search values" />
             )}
-            {onLike && text && text !== like && (
+          <div className="fpill-list" role="group" aria-label={label}>
+            {has !== null && (
+              <TickRow checked label={`Contains “${has}”`}
+                onChange={() => onWords({ has: null, not })} />
+            )}
+            {not.map((t) => (
+              <TickRow key={`not ${t}`} checked label={`Does not contain “${t}”`}
+                onChange={() => onWords({ has, not: not.filter((x) => x !== t) })} />
+            ))}
+            {onWords && text && text !== has && (
               <TickRow checked={false} label={`Contains “${text}”`}
                 title="Every value with this in it, the ones added later too"
-                onChange={() => { onLike(text); setFind(''); }} />
+                onChange={() => ask({ has: text, not })} />
+            )}
+            {onWords && text && !not.includes(text) && (
+              <TickRow checked={false} label={`Does not contain “${text}”`}
+                title="Leave out every value with this in it"
+                onChange={() => ask({ has, not: [...not, text] })} />
             )}
             {listed.map((i) => (
               <TickRow key={i.key} label={i.label} title={i.title} blank={i.blank}
@@ -154,9 +172,9 @@ export default function TickPill({ label, items = [], picked = [], onPick,
             ))}
             {listed.length === 0 && <p className="colf-none">Nothing matches.</p>}
           </div>
+          {/* Nothing picked is no answer of either kind, words included. */}
           <button type="button" className="fpill-clear"
-            disabled={!asking && picked.length === 0}
-            onClick={() => { if (asking) onLike(null); else onPick([]); }}>
+            disabled={!asking && picked.length === 0} onClick={() => onPick([])}>
             Clear all
           </button>
         </>
