@@ -1,6 +1,6 @@
 import { compare } from './attrs.js';
 
-/** The orders the Checklist can be read in. */
+/** The orders the Checklist can be read in. Color Sequence uses the second. */
 export const CHECKLIST_ORDERS = [
   // As the server sends it, so a row is found by looking at the Matrix.
   { key: 'matrix', label: 'Same as the Matrix' },

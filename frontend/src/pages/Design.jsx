@@ -8,7 +8,8 @@ import BandRight from '../components/BandRight.jsx';
 import { record } from '../undo.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
-import WarehousePill from '../components/WarehousePill.jsx';
+import WarehousePill, { WarehouseName } from '../components/WarehousePill.jsx';
+import { inOrder } from '../checklistorder.js';
 import { warehouseKept } from '../channel.js';
 import { readSeason, writeSeason, useSeason } from '../season.js';
 
@@ -383,6 +384,9 @@ export function DesignSheet({ style: s, onMarks = null }) {
       <h3 className="design-title">
         {s.style_code ? <span className="design-code">{s.style_code}</span> : null}
         {s.style_code ? ' — ' : ''}{s.name}
+        {/* One name can have a sheet for Shopify and another for 000, with
+            the yarns in a different order. */}
+        <WarehouseName channel={s.whs_channel} />
         <Link className="btn-chip ghost design-open" to={`/edit/${s.id}`}>
           Open
         </Link>
@@ -609,7 +613,9 @@ export default function Design() {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const here = warehouseKept(rows, warehouses);
+    // A to Z, which is how a sheet is looked for here. The Matrix's own
+    // running order opened the season on its Christmas styles.
+    const here = inOrder(warehouseKept(rows, warehouses), 'name');
     if (!q) return here;
     return here.filter(
       (r) => `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));

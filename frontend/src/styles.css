@@ -6966,6 +6966,7 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 .sf-chan.is-sy { color: var(--chan-sy); }
 .sf-chan.is-000 { color: #D81BC0; }
 .sf-chan.is-both { color: var(--text); }
+.sf-chan.is-none { color: var(--muted); }
 /* In the style row it sits where the eye already stops, before the state. */
 .sf-head .sf-chan { margin-left: 14px; }
 .sf-variant .sf-chan { margin-left: 4px; }
