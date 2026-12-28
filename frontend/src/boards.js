@@ -9,6 +9,10 @@
  * on screen. It is not a tag system; it is a list of synonyms kept beside
  * the thing it names, so adding a board means adding its words in the same
  * line rather than somewhere else.
+ *
+ * `was` is what a board was called before. The order somebody dragged their
+ * cards into is stored by label, so without it a new name sends the card to
+ * the end of its row (orderBoards).
  */
 
 /** The sheets of the Matrix, plus the one matrix that is its own screen. */
@@ -32,7 +36,7 @@ export const MATRICES = [
   // Not a sheet of the Matrix page but a matrix all the same: it asks for
   // a period as well as a season, which is a form rather than a tab, so it
   // keeps the screen it already had.
-  { art: 'sales', page: '/report', label: 'Sales Historical',
+  { art: 'sales', page: '/report', label: 'Historical Matrix', was: 'Sales Historical',
     find: 'sales history historical sold quantity report figures' },
   // A board of its own, not a view of anything: a scratch sheet to work an
   // arrangement out on before it goes on a real one. It sat above the
@@ -67,8 +71,8 @@ export const INDEXES = [
   // The season laid out the way its IM MASTER workbook is: one row per
   // size and colour of a style, under the workbook's own headings. Read
   // only — it is the workbook to look things up in, filled from the app.
-  { page: '/im-sheet', label: 'IM Sheet',
-    find: 'im master excel workbook spreadsheet rows sku breakdown per-size weights' },
+  { page: '/im-sheet', label: 'IM', was: 'IM Sheet',
+    find: 'im sheet master excel workbook spreadsheet rows sku breakdown per-size weights' },
   // The constants a season is costed with — the figures the workbook keeps
   // above its header row. Asked for on 14 Dec 2026.
   { page: '/parameters', label: 'Parameter',
@@ -121,9 +125,10 @@ export const DESIGN = [
   // colourway, with the C1, C2 ... markers dragged onto the garment's
   // photo. Hidden from the front door since 26 Nov 2026; back on 23 Dec
   // as Diagram ("unhide design page where we drag C1 and C2 ... call it
-  // Diagram"). The page itself was never gone.
-  { page: '/design', label: 'Diagram',
-    find: 'diagram diagrams design sheet sheets slot slots c1 c2 c3 ply marker markers arrow arrows drag yoke' },
+  // Diagram"). The page itself was never gone. Color Sequence since
+  // 28 Dec 2026, the name the team uses.
+  { page: '/design', label: 'Color Sequence', was: 'Diagram',
+    find: 'colour sequence diagram diagrams design sheet sheets slot slots c1 c2 c3 ply marker markers arrow arrows drag yoke' },
   // Leaves PDM, like the colour board: the time testing app.
   { label: 'Time Test', href: TIME_TEST,
     find: 'time test testing timetest minutes stopwatch timer operation operations pick' },
@@ -151,7 +156,7 @@ export const PLANNING = [
   // purpose: they find Spec & Pola, which is what somebody typing them
   // wants. Nor is "swatch": the colour board owns it, and a hanging
   // swatch is found by "hanging".
-  { page: '/checklist', label: 'Checklist',
+  { page: '/checklist', label: 'Tracking Admin', was: 'Checklist',
     find: 'checklist check list tick ticks done prepared preparation hanging pb progress' },
 ];
 
@@ -182,7 +187,8 @@ export const boardHit = (board, query) => {
 export const orderBoards = (list, order) => {
   if (!order?.length) return list || [];
   const at = new Map(order.map((label, i) => [label, i]));
-  const place = (b) => (at.has(b?.label) ? at.get(b.label) : Infinity);
+  // By the name it had before too, for an order saved under that one.
+  const place = (b) => at.get(b?.label) ?? at.get(b?.was) ?? Infinity;
   // Array#sort is stable, so boards the order does not name keep the
   // order boards.js lists them in.
   return [...(list || [])].sort((a, b) => place(a) - place(b));

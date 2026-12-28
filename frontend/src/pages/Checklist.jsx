@@ -156,16 +156,16 @@ export default function Checklist() {
           <Wordmark />
           <SeasonTag />
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales Historical</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical Matrix</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-          <Link to="/design" className="band-link"><Palette size={18} /> Diagram</Link>
+          <Link to="/design" className="band-link"><Palette size={18} /> Color Sequence</Link>
           <BandRight />
         </div>
       </header>
 
       <main className="page">
         <section className="card card-pad">
-          <h2 className="card-title">Checklist</h2>
+          <h2 className="card-title">Tracking Admin</h2>
           {/* <p className="card-sub">
             What has been prepared for each style. Ticks save as you make them.
             Columns marked <em>auto</em> are worked out from the style record
@@ -217,7 +217,7 @@ export default function Checklist() {
 
         {named && !season && (
           <p className="result-count mx-waiting">
-            No season chosen. The checklist is worked through one season at
+            No season chosen. Tracking Admin is worked through one season at
             a time — pick one on the <Link to="/">main menu</Link>.
           </p>
         )}

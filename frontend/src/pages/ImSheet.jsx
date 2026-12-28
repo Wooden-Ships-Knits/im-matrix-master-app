@@ -962,7 +962,7 @@ export default function ImSheet() {
         <div className="band-row">
           <Wordmark />
           <div className="mx-sheets">
-            <span className="card-title tab on">IM Sheet</span>
+            <span className="card-title tab on">IM</span>
           </div>
           {/* The front door's own button, asked for here on 14 Dec 2026:
               "let's add a button to add a new style. the same way as the

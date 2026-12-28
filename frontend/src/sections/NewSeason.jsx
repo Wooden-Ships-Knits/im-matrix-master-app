@@ -150,7 +150,7 @@ export default function NewSeason({ codes, onClose, onMade }) {
                   : `Not ${source}'s Parameter values: ${want} starts on the newest season's`}
               </li>
               <li className="no">
-                Never the checklist, notes, pen marks or prices — those are {want}&rsquo;s to decide
+                Never the Tracking Admin ticks, notes, pen marks or prices — those are {want}&rsquo;s to decide
               </li>
             </ul>
             {error && <p className="import-error" role="alert">{error}</p>}

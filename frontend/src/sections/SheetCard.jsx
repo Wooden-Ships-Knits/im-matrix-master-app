@@ -1785,7 +1785,7 @@ function SheetCard({
             <dd key={a.key}
               className={[a.value ? '' : 'empty', a.swatchClass]
                 .filter(Boolean).join(' ') || undefined}
-              title={a.typed ? `${a.label} — typed in the style editor, Packaging`
+              title={a.typed ? `${a.label} — typed in the style editor, Pieces per Box`
                 : `${a.label} — typed in the style editor, Index Matrix`}>
               {/* Yellow while it is still what ProtoTap brought in. */}
               {a.key === 'based_body' && s.body_temporary

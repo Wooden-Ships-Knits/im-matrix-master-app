@@ -264,10 +264,11 @@ function ProtoTapForm({ id }) {
         {id && (
           <button type="button" className="btn-ghost" onClick={() => go(`/edit/${id}`)}>Open style</button>
         )}
-        {/* The minutes are timed in the Time Test app (25 Dec 2026). A new
+        {/* The minutes are timed in the Time Test app (25 Dec 2026). Called
+            Time Recording here: a first sample is recorded, not tested. A new
             tab, so nothing typed here is left behind; no data passes. */}
         <a className="btn-ghost pt-timetest" href={TIME_TEST} target="_blank" rel="noopener noreferrer">
-          <Timer size={16} aria-hidden="true" /> Time Test
+          <Timer size={16} aria-hidden="true" /> Time Recording
           <ExternalLink size={13} aria-hidden="true" />
         </a>
         <div className="pt-actions">

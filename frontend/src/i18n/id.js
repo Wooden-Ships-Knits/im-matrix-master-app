@@ -38,7 +38,7 @@ export default {
   'Tinggi {0} cm': 'Tinggi {0} cm',
   'Lebar S/M': 'Lebar S/M',
   'Lebar {0} cm': 'Lebar {0} cm',
-  '{0} — typed in the style editor, Packaging': '{0} — diisi di editor style, Kemasan',
+  '{0} — typed in the style editor, Pieces per Box': '{0} — diisi di editor style, Pcs per Box',
   'There is no page here': 'Tidak ada halaman di sini',
   'The address may be old or mistyped.': 'Alamatnya mungkin sudah lama atau salah ketik.',
   'Go to the main menu': 'Ke menu utama',
@@ -317,8 +317,8 @@ export default {
   '{0}Hide completed': '{0}Sembunyikan yang selesai',
   'Put your name in first. Every tick is recorded against the person who made it, so the sheet can say who did what and when.':
     'Isi nama Anda dulu. Setiap centang dicatat atas nama orang yang melakukannya, supaya sheet bisa menunjukkan siapa mengerjakan apa dan kapan.',
-  'No season chosen. The checklist is worked through one season at a time — pick one on the {0}.':
-    'Belum ada season yang dipilih. Checklist dikerjakan satu season setiap kali — pilih di {0}.',
+  'No season chosen. Tracking Admin is worked through one season at a time — pick one on the {0}.':
+    'Belum ada season yang dipilih. Tracking Admin dikerjakan satu season setiap kali — pilih di {0}.',
   'main menu': 'menu utama',
   'No styles for this selection.': 'Tidak ada style untuk pilihan ini.',
   'No style matches “{0}”{1}.': 'Tidak ada style yang cocok dengan “{0}”{1}.',
@@ -565,8 +565,8 @@ export default {
   'Sign in': 'Masuk',
   'or': 'atau',
   '{0} Continue as guest': '{0} Lanjut sebagai tamu',
-  'A guest can browse the styles. Adding, editing and the Matrix, Checklist and Report screens need an account.':
-    'Tamu bisa melihat-lihat style. Menambah, mengubah, serta layar Matrix, Checklist dan Report memerlukan akun.',
+  'A guest can browse the styles. Adding, editing and the Matrix, Tracking Admin and Historical Matrix screens need an account.':
+    'Tamu bisa melihat-lihat style. Menambah, mengubah, serta layar Matrix, Tracking Admin dan Historical Matrix memerlukan akun.',
 
   // pages/Margins.jsx
   'Same as Excel': 'Sama dengan Excel',
@@ -661,7 +661,7 @@ export default {
   'Drag to move {0} within {1}': 'Seret untuk memindah {0} di dalam {1}',
   'the note on {0}': 'catatan pada {0}',
   'Which sheet': 'Sheet yang mana',
-  'Sales Historical — its own screen': 'Sales Historical — layar tersendiri',
+  'Historical Matrix — its own screen': 'Historical Matrix — layar tersendiri',
   'Which view': 'Tampilan yang mana',
   'Layout': 'Tata letak',
   'Attributes': 'Atribut',
@@ -762,8 +762,8 @@ export default {
   'Drop to delete': 'Lepas untuk menghapus',
   'Nobody has written what this means yet': 'Belum ada yang menulis arti tanda ini',
   'Delete {0}?': 'Hapus {0}?',
-  'Its colourways, sizes, sales, checklist ticks and yarn lines go with it. This cannot be undone.':
-    'Colorway, size, penjualan, centang checklist dan baris benangnya ikut terhapus. Ini tidak bisa dibatalkan.',
+  'Its colourways, sizes, sales, Tracking Admin ticks and yarn lines go with it. This cannot be undone.':
+    'Colorway, size, penjualan, centang Tracking Admin dan baris benangnya ikut terhapus. Ini tidak bisa dibatalkan.',
   'Delete it': 'Hapus',
   'Make {0} editable?': 'Buka kunci {0}?',
   'Once it is editable, anybody who can edit styles can change or delete its information again.':
@@ -906,7 +906,7 @@ export default {
   'from {0}': 'dari {0}',
   'up to {0}': 'sampai {0}',
   'Pick a season': 'Pilih season',
-  'Sales history — {0}': 'Riwayat penjualan — {0}',
+  'Historical matrix — {0}': 'Historical matrix — {0}',
   '{0}, all collections': '{0}, semua koleksi',
   'Report created — fetching sales…': 'Report dibuat — mengambil data penjualan…',
   'Sales loaded — {0}{1}': 'Penjualan dimuat — {0}{1}',
@@ -1043,6 +1043,7 @@ export default {
   'This style is locked, so nothing on it can be changed or deleted. Turn the lock off at the top to edit it.':
     'Style ini terkunci, jadi isinya tidak bisa diubah atau dihapus. Matikan kuncinya di atas untuk mengedit.',
   'Something in this section is waiting for you': 'Ada yang perlu diisi di bagian ini',
+  'Pieces per Box': 'Pcs per Box',
   'Packaging': 'Kemasan',
   'The content code is entered by the data entry account and confirmed by the checking one.':
     'Kode content diisi akun data entry dan dikonfirmasi akun checker.',
@@ -1125,8 +1126,8 @@ export default {
   'No colour matched': 'Tidak ada warna yang cocok',
   '{0} Show in Matrix': '{0} Lihat di Matrix',
   'Open this style on one of the matrices': 'Buka style ini di salah satu matrix',
-  '{0} Show in IM Sheet': '{0} Lihat di IM Sheet',
-  'Open this season\'s IM Sheet at this style': 'Buka IM Sheet season ini di style ini',
+  '{0} Show in IM': '{0} Lihat di IM',
+  'Open this season\'s IM at this style': 'Buka IM season ini di style ini',
   '{0} Delete style': '{0} Hapus style',
   'Delete this style and everything on it': 'Hapus style ini dan semua isinya',
   'Read only': 'Hanya baca',
@@ -1449,8 +1450,8 @@ export default {
   'Collection in {0} for every style': 'Koleksi di {0} untuk semua style',
   'Choose existing': 'Pilih yang ada',
   '+ New collection': '+ Koleksi baru',
-  'Never the checklist, notes, pen marks or prices — those are {0}’s to decide':
-    'Checklist, catatan, tanda pena dan harga tidak ikut — itu ditentukan di {0}',
+  'Never the Tracking Admin ticks, notes, pen marks or prices — those are {0}’s to decide':
+    'Centang Tracking Admin, catatan, tanda pena dan harga tidak ikut — itu ditentukan di {0}',
   '{0} ticked': '{0} dicentang',
   'Nothing ticked yet': 'Belum ada yang dicentang',
   '· {0} with {1} own parts': '· {0} dengan bagian tersendiri',
@@ -1468,8 +1469,8 @@ export default {
     'Colorway dan benangnya, size dan berat, ukuran, trim, menit, dan blok atribut',
   'Linked to {0} as the same garment, keeping its style number':
     'Dihubungkan ke {0} sebagai garmen yang sama, dengan nomor style yang sama',
-  'Not the checklist, notes, pen marks or prices — those are this season’s to decide':
-    'Checklist, catatan, tanda pena dan harga tidak ikut — itu ditentukan season ini',
+  'Not the Tracking Admin ticks, notes, pen marks or prices — those are this season’s to decide':
+    'Centang Tracking Admin, catatan, tanda pena dan harga tidak ikut — itu ditentukan season ini',
   'Import into {0}': 'Impor ke {0}',
   'Type at least two letters. Any season — the copy lands in {0}.':
     'Ketik minimal dua huruf. Season mana pun — salinannya masuk ke {0}.',
@@ -1742,9 +1743,9 @@ export default {
   'Library width': 'Lebar daftar',
   'Drag to widen the library · double-click to reset':
     'Seret untuk melebarkan daftar · klik dua kali untuk mengembalikan',
-  'Legend': 'Keterangan',
-  'Each style is a block with its SY colours in it. Click a colour’s box to set its legend; drag a colour’s cell to another place in its style (or Alt + arrow keys); drag a style’s bar to move it; × takes it off. Notes go under a style and under its double photo.':
-    'Setiap style adalah satu blok berisi warna SY-nya. Klik kotak warna untuk mengatur keterangannya; seret sel warna ke tempat lain di style-nya (atau Alt + tombol panah); seret bar style untuk memindahnya; × untuk melepasnya. Catatan ditulis di bawah style dan di bawah foto dobelnya.',
+  'Key': 'Keterangan',
+  'Each style is a block with its SY colours in it. Click a colour’s box to mark it from the key; drag a colour’s cell to another place in its style (or Alt + arrow keys); drag a style’s bar to move it; × takes it off. Notes go under a style and under its double photo.':
+    'Setiap style adalah satu blok berisi warna SY-nya. Klik kotak warna untuk menandainya menurut keterangan; seret sel warna ke tempat lain di style-nya (atau Alt + tombol panah); seret bar style untuk memindahnya; × untuk melepasnya. Catatan ditulis di bawah style dan di bawah foto dobelnya.',
   'not printed yet': 'belum dicetak',
   'changed since it was printed': 'berubah sejak dicetak',
   'Print this release, every collection': 'Cetak rilis ini, semua koleksi',
@@ -2028,8 +2029,8 @@ export default {
   'For pricing': 'Untuk pricing',
   'from Matrix': 'dari Matrix',
   'X/S factor': 'Faktor X/S',
-  'S/M is entered under Packaging. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at whichever factor this style uses.{0}{1}':
-    'S/M diisi di Kemasan. M/L dan X/L mengikutinya dengan ×1.1 dan ×1.21, dan X/S dengan faktor yang dipakai style ini.{0}{1}',
+  'S/M is entered under Pieces per Box. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at whichever factor this style uses.{0}{1}':
+    'S/M diisi di Pcs per Box. M/L dan X/L mengikutinya dengan ×1.1 dan ×1.21, dan X/S dengan faktor yang dipakai style ini.{0}{1}',
   'Tolerances are ×{0} and ×{1}, distribution adds {2} kg, and the pricing weight is that ×{3} — from {4}\'s rates.':
     'Toleransi ×{0} dan ×{1}, distribusi menambah {2} kg, dan berat pricing adalah itu ×{3} — dari tarif {4}.',
   '{0} has no rates seeded, so the tolerance and distribution columns are blank.':
@@ -2165,8 +2166,8 @@ export const SERVER = {
     'Style baru ditambah oleh akun checker dari halaman depan, atau oleh akun operator di Matrix. Akun Anda mengisi bagian-bagiannya.',
   'Only the data entry, checker and superadmin accounts fill in ProtoTap.':
     'Hanya akun data entry, checker dan superadmin yang mengisi ProtoTap.',
-  'The IM Sheet is typed into by the superadmin account. Yours reads it, and enters the same figures on the style\'s own page.':
-    'IM Sheet diketik oleh akun superadmin. Akun Anda bisa membacanya, dan mengisi angka yang sama di halaman style.',
+  'IM is typed into by the superadmin account. Yours reads it, and enters the same figures on the style\'s own page.':
+    'IM diketik oleh akun superadmin. Akun Anda bisa membacanya, dan mengisi angka yang sama di halaman style.',
   'The parameters are changed by the superadmin account. Yours reads them.':
     'Parameter diubah oleh akun superadmin. Akun Anda bisa membacanya.',
   '{0}: write the figure with a point and no thousands separators — 12500.5, not 12,500.5':
@@ -2327,8 +2328,8 @@ export const SERVER = {
     'Report {0} tidak bisa menjadi {1}',
   'A collection belongs to a season — choose one first':
     'Koleksi adalah milik satu season — pilih season dulu',
-  '{0} is not on the checklist':
-    '{0} tidak ada di checklist',
+  '{0} is not in Tracking Admin':
+    '{0} tidak ada di Tracking Admin',
   'no season {0}':
     'tidak ada season {0}',
   'weight_sm must be a number of kilograms':
@@ -2505,16 +2506,16 @@ export const KEEP = [
   'Pricing',
   '000-AV',
   'Sales Rep',
-  'Sales Historical',
+  'Historical Matrix',
   'Playground',
   'Margins',
   'Salesforce Sync',
-  'IM Sheet',
+  'IM',
   'Parameter',
   'Base Bodies',
   'ProtoTap',
   'Release Plan',
-  'Checklist',
+  'Tracking Admin',
   'SY ONLY',
   'SHOPIFY ONLY',
   'Body type',
@@ -2568,9 +2569,10 @@ export const KEEP = [
   'Misc.',
   '· {0} end{1}',
   '{0} Browse',
-  '{0} Sales Historical',
+  '{0} Historical Matrix',
   '{0} Color Table',
-  '{0} Diagram',
+  'Color Sequence',
+  '{0} Color Sequence',
   'Overstock',
   'Open color',
   'Obsolete',
@@ -2581,7 +2583,7 @@ export const KEEP = [
   '{0} {1} {2} kg',
   '{0} kg',
   '· {0} kg',
-  '{0} Checklist',
+  '{0} Tracking Admin',
   'Color Table',
   'palette',
   'season',
@@ -2639,7 +2641,7 @@ export const KEEP = [
   'Wholesale only. Not sold on the SY web store, so an empty SY column is expected, not a gap.',
   'SY web store only. Not sold through wholesale, so an empty 000 column is expected.',
   'ALL SEASONS',
-  '— SALES HISTORY',
+  '— HISTORICAL MATRIX',
   'PAGE {0} OF {1}',
   'Printed {0}',
   'KEY',
@@ -2654,7 +2656,7 @@ export const KEEP = [
   'Ply',
   '{0} (cm)',
   '{0}, cm',
-  '{0} Time Test{1}',
+  '{0} Time Recording{1}',
   'Base body',
   'plan',
   'releases',

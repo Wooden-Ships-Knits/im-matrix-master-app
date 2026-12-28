@@ -166,7 +166,7 @@ export default function ImportMany({ season, onClose, onImported }) {
 
         <ul className="import-carries">
           <li className="no">
-            Never the checklist, notes, pen marks or prices — those are
+            Never the Tracking Admin ticks, notes, pen marks or prices — those are
             {' '}{season}&rsquo;s to decide
           </li>
         </ul>

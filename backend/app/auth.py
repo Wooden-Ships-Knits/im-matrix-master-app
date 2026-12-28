@@ -369,7 +369,7 @@ def require_sheet_writer(
     who = _who(authorization)
     if who["role"] not in SHEET_WRITERS:
         raise HTTPException(
-            403, "The IM Sheet is typed into by the superadmin account."
+            403, "IM is typed into by the superadmin account."
                  " Yours reads it, and enters the same figures on the"
                  " style's own page.")
     return who
