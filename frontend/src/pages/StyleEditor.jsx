@@ -111,7 +111,7 @@ const MATRIX_SHEETS = [
   // open on a style that has no row there. The other three carry every
   // style, so they have no channel and are always offered.
   { key: 'syav', label: 'SY-AV Matrix', av: 'sy' },
-  { key: '000av', label: '000-AV Matrix', av: '000' },
+  { key: '000av', label: 'Rep Color Matrix', av: '000' },
   // Hidden with its tab on 23 Dec 2026.
   // { key: 'shoot', label: 'Shoot' },
   // Offered when the style has a colour above the black rule: the sheet

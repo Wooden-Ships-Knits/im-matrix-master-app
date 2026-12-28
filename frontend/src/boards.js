@@ -23,8 +23,9 @@ export const MATRICES = [
     find: 'availability web store shopify colours colors photos' },
   { art: 'pricing', sheet: 'pricing', label: 'Pricing',
     find: 'price prices cost money retail wholesale sale faf fah' },
-  { art: '000av', sheet: '000av', label: '000-AV',
-    find: 'availability wholesale whs colours colors photos' },
+  // 000-AV until 28 Dec 2026; the team calls it the rep color matrix.
+  { art: '000av', sheet: '000av', label: 'Rep Color Matrix', was: '000-AV',
+    find: '000 000-av availability wholesale whs colours colors photos' },
   // Hidden on 23 Dec 2026 ("let's hide shoot matrix for now"); the sheet
   // still opens at /matrix?sheet=shoot. Take the comment off to bring it back.
   // { art: 'shoot', sheet: 'shoot', label: 'Shoot',
