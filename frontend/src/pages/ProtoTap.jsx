@@ -9,6 +9,7 @@ import {
   blankForm, blankYarn, changes, missing, problems, tapMachine, toForm,
 } from '../prototap.js';
 import Wordmark from '../components/Wordmark.jsx';
+import { useLeaveGuard } from '../leaveGuard.js';
 import BandRight from '../components/BandRight.jsx';
 import {
   CheckBox, Combo, ConfirmDialog, Field, NumberInput, useToast,
@@ -190,12 +191,7 @@ function ProtoTapForm({ id }) {
   // so it does not count as something typed here.
   const changed = useMemo(() => changes(form, base), [form, base]);
   const dirty = Object.keys(changed).length > 0;
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const leave = useLeaveGuard(dirty, setLeaving);
   const go = (to) => { if (dirty) setLeaving(to); else navigate(to); };
 
   if (error || !opts || !meta) {
@@ -378,7 +374,8 @@ function ProtoTapForm({ id }) {
       <ConfirmDialog open={!!leaving} danger title="Leave without Input?"
         message="What you changed here is not in the IM yet."
         confirmLabel="Leave" cancelLabel="Stay"
-        onConfirm={() => navigate(leaving)} onCancel={() => setLeaving(null)} />
+        onConfirm={() => { const to = leaving; setLeaving(null); leave(to); }}
+        onCancel={() => setLeaving(null)} />
     </main>
   );
 }

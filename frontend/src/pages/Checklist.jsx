@@ -7,13 +7,24 @@ import { serverText } from '../i18n/index.js';
 import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useSeason } from '../season.js';
+import { readSession } from '../session.js';
 import SeasonTag from '../components/SeasonTag.jsx';
 
-// Who ticked it. The API records this against every tick; until there are
-// accounts, the browser remembers what was typed so it is not retyped daily.
+// Who ticked it. The API records this against every tick. It opens on the
+// account that is signed in; a different name typed over it is remembered in
+// this browser, because one account is sometimes used by two people. Only a
+// typed one: remembering the account would hand one person's name to the
+// next to sign in here.
 const WHO_KEY = 'im-master:checklist-who';
 const readWho = () => {
-  try { return window.localStorage.getItem(WHO_KEY) || ''; } catch { return ''; }
+  const account = readSession()?.username || '';
+  try { return window.localStorage.getItem(WHO_KEY) || account; } catch { return account; }
+};
+const keepWho = (who) => {
+  try {
+    if (who.trim()) window.localStorage.setItem(WHO_KEY, who);
+    else window.localStorage.removeItem(WHO_KEY);
+  } catch { /* fine */ }
 };
 
 /**
@@ -55,10 +66,6 @@ export default function Checklist() {
       .then(setRows)
       .catch(() => setRows([]));
   }, [season, collection]);
-
-  useEffect(() => {
-    try { window.localStorage.setItem(WHO_KEY, who); } catch { /* fine */ }
-  }, [who]);
 
   const named = who.trim().length > 0;
 
@@ -144,9 +151,9 @@ export default function Checklist() {
           <Wordmark />
           <SeasonTag />
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales Historical</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
+          <Link to="/design" className="band-link"><Palette size={18} /> Diagram</Link>
           <BandRight />
         </div>
       </header>
@@ -168,7 +175,7 @@ export default function Checklist() {
             <Field label="Your name" hint="Recorded against each tick">
               <input className="input" value={who} placeholder="e.g. Putri"
                 required aria-required="true"
-                onChange={(e) => setWho(e.target.value)} />
+                onChange={(e) => { setWho(e.target.value); keepWho(e.target.value); }} />
             </Field>
             <Field label="Collection"
               hint={season ? `${collections.length} in ${season}` : 'Pick a season first'}>

@@ -1277,6 +1277,8 @@ const PAGE_ROUTE = {
   'BaseBodies.jsx': '/base-bodies',
   // ProtoTap (24 Dec): the prototypes, and the form one is entered on.
   'ProtoTap.jsx': '/prototap',
+  // An address with nothing at it (28 Dec): no route of its own to point at.
+  'NoSuchPage.jsx': null,
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1307,6 +1309,8 @@ const BARE_BAND = {
   'Parameter.jsx': [],
   'BaseBodies.jsx': [],
   'ProtoTap.jsx': [],
+  // One way on, and it is the button on the page.
+  'NoSuchPage.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -3673,13 +3677,26 @@ is(/home-foot/.test(seasonHome), false, 'and nothing is parked at the foot');
 // and the one in hand eight rows down.
 is(/const options = seasons \|\| \[\];/.test(seasonHome), true,
    'the newest season is the first in the list');
-// The third, not the first: the newest codes are made before the work
-// reaches them — F28 and S28 exist while F27 is being filled in.
-is(/const DEFAULT_SEASON_FROM_TOP = 2;/.test(seasonHome), true,
-   'and the page opens on the third one down');
-is(/codes\[Math\.min\(DEFAULT_SEASON_FROM_TOP, codes\.length - 1\)\]/
-   .test(seasonHome), true,
-   'or the oldest there is, when there are not three');
+// Turned round on 28 Dec 2026. It was "the third one down", because the
+// newest codes are made before the work reaches them; then S29 was made
+// and the third one down was S28, with 3 styles in it. Now it is the
+// newest with real work in it, run here against the list as it stood.
+{
+  const from = fs.readFileSync('frontend/src/season.js', 'utf8');
+  const opening = new Function(`${cut(from, 'export const IN_WORK', 'export const readSeason')
+    .replace(/export /g, '')}\nreturn openingSeason;`)();
+  const list = (...rows) => rows.map(([code, styles]) => ({ code, styles }));
+  is(opening(list(['S29', 3], ['F28', 1], ['S28', 3], ['F27', 207], ['S27', 224])), 'F27',
+     'the page opens on the newest season with real work in it');
+  is(opening(list(['S29', 3], ['F28', 1], ['S28', 3])), 'S28',
+     'or the third one down, when none has');
+  is(opening([{ code: 'S29' }, { code: 'F28' }, { code: 'S28' }, { code: 'F27' }]), 'S28',
+     'and when an older server does not say how many');
+  is(opening(list(['F27', 2])), 'F27', 'or the oldest there is, when there are not three');
+  is(opening([]), '', 'and none, when there are none');
+}
+is(/writeSeason\(openingSeason\(m\.seasons\), \{ fade: false \}\)/.test(seasonHome), true,
+   'and the front door asks for it');
 // An opening offer, not a reset: a season picked on purpose outlives a
 // page load.
 is(/if \(!readSeason\(\) && codes\.length\)/.test(seasonHome), true,
@@ -5914,10 +5931,28 @@ is(/\{details && \(\n\s*<dl className="sheet-attrs">/.test(amCard), false,
 // this browser beside the other three switches.
 is(/const ATTR_KEY = new Set\(ATTRIBUTES\.map\(\(a\) => a\.key\)\);/.test(amMx),
    true, 'the Matrix knows the card’s own keys');
-is(/detailKeys: Array\.isArray\(parsed\?\.detailKeys\)\n\s*\? parsed\.detailKeys\.filter\(\(k\) => ATTR_KEY\.has\(k\)\)\n\s*: null,/
+is(/\? parsed\.detailKeys\.filter\(\(k\) => ATTR_KEY\.has\(k\)\)\n\s*: null,/
    .test(amMx), true, 'a stored choice is checked against them');
-is(/checklist: true, details: true, detailKeys: null, editing: true, notes: true,/
-   .test(amMx), true, 'and a browser that cannot remember draws all of them');
+// 28 Dec 2026: "in the matrix, by default it only shows sleeve category,
+// sleeve length and the S/M tinggi and lebar". Run against a stored choice
+// from before, one from after, and none.
+{
+  const run = (stored) => new Function('window', 'ATTRIBUTES', 'DEFAULT_ROWS',
+    `${cut(amMx, "const BLOCKS_KEY = ", 'const writeBlocks')}\nreturn readBlocks();`)(
+    { localStorage: { getItem: () => stored } },
+    ['gauge_detail', 'sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'].map((key) => ({ key })),
+    ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm']).detailKeys;
+  const four = ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'];
+  is(run(null), four, 'the sheet opens on the four rows');
+  is(run('{"checklist":false,"detailKeys":null}'), four, 'also where an older choice was kept');
+  is(run('{"v":2,"detailKeys":null}'), null, 'all of them, picked since, stays all of them');
+  is(run('{"v":2,"detailKeys":["gauge_detail","gone"]}'), ['gauge_detail'], 'and so does a list');
+  is(/export const DEFAULT_ROWS = \['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'\];/.test(amCard),
+     true, 'and those are the four');
+  is(/JSON\.stringify\(\{ \.\.\.value, v: BLOCKS_VERSION \}\)/.test(amMx), true, 'a choice is kept with its version');
+}
+is(/checklist: true, details: true, detailKeys: DEFAULT_ROWS, editing: true, notes: true,/
+   .test(amMx), true, 'and a browser that cannot remember draws the four');
 is(/<CheckBoxMenu label="Attributes" checked=\{blocks\.details\}/.test(amMx), true,
    'the Attributes switch is the one with the list');
 is(/items=\{ATTRIBUTES\}\n\s*picked=\{blocks\.detailKeys\}\n\s*onPick=\{showBlock\('detailKeys'\)\}/
@@ -5943,12 +5978,13 @@ is(/if \(keys === null\) next\.delete\('rows'\); else next\.set\('rows', keys\.j
    .test(amPrint), true, 'all of them clears the parameter rather than writing it out');
 // The whole point of narrowing is a shorter card. A page that still
 // budgets for ten prints half the rows of cards it could have held.
-is(/const \{ checklist = true, details = true, detailRows = 10 \} = blocks;/
+is(/const \{ checklist = true, details = true, detailRows = 12 \} = blocks;/
    .test(amPrint), true, 'the page-height sum knows how many rows there are');
 // Written out because cardHeightMm is lifted out of the file and run on
 // its own above, without the import. This is what keeps the two in step.
-is(ATTRIBUTES_COUNT, 10,
-   'and ten is still how many attribute rows the card has');
+// Twelve since 28 Dec 2026: Tinggi and Lebar at S/M.
+is(ATTRIBUTES_COUNT, 12,
+   'and twelve is still how many attribute rows the card has');
 is(/\+ \(details \? detailRows : 0\) \* \(type\.body \* MM_PER_PT \* 1\.35\);/
    .test(amPrint), true, 'and counts those, not always ten');
 is(/\(details \? 10 : 0\)/.test(amPrint), false, 'the fixed ten is gone');
@@ -7152,8 +7188,9 @@ console.log('\n-- the Yarn section is marked field by field --');
 const yarnSrc = fs.readFileSync('frontend/src/sections/YarnSection.jsx', 'utf8');
 const marked = [...yarnSrc.matchAll(/\{\.\.\.mark\('([a-z_]+)'\)\}/g)]
   .map((m) => m[1]);
-// Five since 16 Dec 2026 (a322cf4): logo label and details left it.
-is(marked.length, 5, 'five figures on it can be confirmed');
+// Five since 16 Dec 2026 (a322cf4): logo label and details left it. Four
+// since 28 Dec 2026: the knitting minutes went to Operations.
+is(marked.length, 4, 'four figures on it can be confirmed');
 is(marked.filter((k) => !sectionFields.includes(k)), [],
    'and the server counts every one of them as the section’s own');
 // Gauge is read off the Matrix screen. Confirming a figure nobody can type
@@ -7465,9 +7502,13 @@ for (const [from, to] of [['@router.get("")', '@router.get("/rows")'],
 
 // Single click opens the colours, double click opens the style — the pair
 // the Matrix cards and the Salesforce list already use.
-is(/onDoubleClick=\{readOnly \? undefined : \(ev\) => \{\n\s*ev\.stopPropagation\(\);\n\s*navigate\(`\/edit\/\$\{s\.id\}`\);/
+is(/onDoubleClick=\{readOnly \? undefined : \(ev\) => \{\n\s*ev\.stopPropagation\(\);\n\s*openStyle\(s\.id\);/
   .test(sheetBrowse), true,
    'double-clicking a name on the card list opens the style');
+// 28 Dec 2026: through openStyle, which notes the row on the way out so
+// that Back lands on it again.
+is(/const openStyle = \(id\) => \{\n\s*leftAt = \{ id, filters: applied \};\n\s*navigate\(`\/edit\/\$\{id\}`\);/
+  .test(sheetBrowse), true, 'and the list remembers which one it was');
 is(/title=\{readOnly \? undefined : `\$\{s\.name\} — double-click to open it`\}/
   .test(sheetBrowse), true, 'and the name says so');
 // A guest is sent nowhere: the editor is not theirs, which is also why the
@@ -7770,7 +7811,7 @@ is(/\{notes && \(\n\s*<div className=\{`sheet-note/.test(card), true,
    'and draws the strip only when it is on');
 is(/notes: parsed\?\.notes !== false,/.test(mxSrc), true,
    'the sheet remembers the choice, on by default');
-is(/checklist: true, details: true, detailKeys: null, editing: true, notes: true,/
+is(/checklist: true, details: true, detailKeys: DEFAULT_ROWS, editing: true, notes: true,/
   .test(mxSrc), true, 'and a browser that cannot remember draws it');
 is(/<CheckBox label="Notes" checked=\{blocks\.notes\}/.test(mxSrc), true,
    'the switch is beside the other three');
@@ -7817,8 +7858,12 @@ is(fs.existsSync('frontend/src/components/SignOut.jsx'), false,
 // The corner, not the end of a row. The band wraps — the editor’s is three
 // lines at 1100px — and "last in the row" put the chip on whichever line
 // the wrap left it, which on the editor was a line of its own.
-is(/\.band \{ position: relative; \}/.test(cssSrcEarly), true,
+// :where since 28 Dec 2026: as a plain .band it beat the Matrix bar's own
+// `position: sticky`, and the bar scrolled away with the page.
+is(/^:where\(\.band\) \{ position: relative; \}/m.test(cssSrcEarly), true,
    'the band is something to be in the corner of');
+is(/^\.band \{[^}]*position:/m.test(cssSrcEarly), false,
+   'and says so quietly enough that a bar can still be sticky');
 is(/\.band \.band-right \{ position: absolute; top: 10px; right: 20px; margin-left: 0; \}/
   .test(cssSrcEarly), true, 'and the corner is in it, at every width');
 // Turned round on 10 Dec 2026: 230 became 334 when the view switch joined
@@ -9809,7 +9854,7 @@ is(tvFold.indexOf('=== null') < tvFold.indexOf("=== '1'"), true,
 // The band: one line, one Save.
 is(/<header className="band ed-band">/.test(tvEd), true,
    'the editor band has a name the view can find it by');
-is(/\{!tablet && \(\n\s*<button type="button" className="btn-ghost" disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => save\(form\.status === 'draft'\)\}>/
+is(/\{!tablet && \(\n\s*<button type="button" className=\{`btn-ghost ed-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => save\(form\.status === 'draft'\)\}>/
   .test(tvEd), true, 'the band’s Save is not drawn in Tablet View');
 is((tvEd.match(/onClick=\{\(\) => save\(form\.status === 'draft'\)\}/g) || []).length, 2,
    'there are two Saves in the file');
@@ -9819,7 +9864,7 @@ is(/\.ed-band \.band-meta:empty \{ display: none; \}/.test(tvCss), true,
    'an empty box no longer wraps the band onto a second line');
 
 // The tiles and the dock are the same nine, and never both.
-is(/\{!tablet && \(\n\s*<section className="card card-pad">\n\s*<h2 className="card-title">Select Section<\/h2>/
+is(/\{!tablet && \(\n\s*<section className="card card-pad" ref=\{tilesCard\}>\n\s*<h2 className="card-title">Select Section<\/h2>/
   .test(tvEd), true, 'the tiles are not drawn in Tablet View');
 is((tvEd.match(/SECTIONS\.map\(\(\{ key, label, icon: Icon \}\) => \(/g) || []).length, 2,
    'both are drawn from the one list, so they cannot hold different sections');
@@ -9975,8 +10020,8 @@ const efYellow = (form, role, marks = []) => efNine.filter(
   (k) => efWants.sectionWants(k, form, { session: efWho(role), marks }));
 const efWith = (patch) => ({ ...efFull(), ...patch });
 is(efYellow(efFull(), 'editor'), [], 'a style with everything filled in has no yellow button');
-is(efYellow(efFull(), 'checker'), ['bom', 'yarn'],
-   'but for the checking account two are: a yarn list and seven figures nobody has confirmed');
+is(efYellow(efFull(), 'checker'), ['bom', 'yarn', 'operations'],
+   'but for the checking account three are: a yarn list, four figures and the knitting minutes nobody has confirmed');
 is(efYellow(efWith({ gauge: '' }), 'editor'), ['measurements'],
    'one empty box on the Index Matrix lights the Index Matrix');
 is(efYellow(efWith({ ply: 0 }), 'editor'), [], '0 is an answer, not an empty box');
@@ -9987,9 +10032,16 @@ for (const [sec, keys] of Object.entries(efWants.ASKED)) {
   is(keys.filter((k) => !efYellow(efWith({ [k]: '' }), 'checker').includes(sec)), [],
      `every box ${sec} asks for lights it when empty`);
 }
-is(efWants.MARKED.yarn.filter(
-  (k) => !efYellow(efWith({ [k]: '' }), 'editor').includes('yarn')), [],
-   'and every figure on the yarn section does, for the account that enters it');
+for (const [sec, keys] of Object.entries(efWants.MARKED)) {
+  is(keys.filter((k) => !efYellow(efWith({ [k]: '' }), 'editor').includes(sec)), [],
+     `and every checked figure on ${sec} does, for the account that enters it`);
+}
+// 28 Dec 2026, "move this to operations": the box moved and its checks did
+// not, so what was confirmed on Yarn is still confirmed.
+is(efWants.MARKED.operations, ['knit_minutes_dev'], 'the knitting minutes are asked for on Operations');
+is(efYellow(efWith({ knit_minutes_dev: '' }), 'editor'), ['operations'], 'and light that button alone');
+is(/<MarkedField section="yarn" field="knit_minutes_dev" value=\{form\.knit_minutes_dev\}/
+  .test(efSrc('OperationsSection')), true, 'filed under the word they were first checked by');
 const efMeas = (drop) => efFull().measurements.filter((m) => !drop(m));
 is(efYellow(efWith({ measurements: efMeas((m) => m.size === 'M/L' && m.pom === efWants.POMS[1]) }), 'editor'),
    ['packaging'], 'one size not measured at one point lights it');
@@ -10019,7 +10071,7 @@ is(efYellow(efWith({ colorways: [] }), 'editor'), [], 'no colours at all is not 
 // color_sequence since 16 Dec 2026 (a322cf4), when details stopped being checked.
 const efMark = (value) => [{ section: 'yarn', field: 'color_sequence', value, confirmed_by: 'wayan' }];
 const efAllMarks = (form) => [
-  ...efWants.MARKED.yarn.map((field) => (
+  ...Object.values(efWants.MARKED).flat().map((field) => (
     { section: 'yarn', field, value: String(form[field]), confirmed_by: 'wayan' })),
   ...(form.colorways || []).map((cw) => ({ section: 'bom', field: efWants.bomKey(cw),
     value: efWants.bomSignature(cw.bom), confirmed_by: 'wayan' })),
@@ -10036,7 +10088,7 @@ is(efYellow(efWith({ color_sequence: 'NEW' }), 'checker', efAllMarks(efFull())),
    'a figure edited since it was confirmed wants a look again');
 is(efYellow(efWith({ color_sequence: '' }), 'editor', efMark('S')), ['yarn'],
    'and emptied, it is the data entry account’s turn again');
-is(efYellow(efFull(), 'checker', null), ['bom', 'yarn'],
+is(efYellow(efFull(), 'checker', null), ['bom', 'yarn', 'operations'],
    'marks still on their way read as none, exactly as the boxes do');
 // Operations, Costing and Salesforce ask for nothing.
 is(efYellow(efWith({ operations: [{ code: 'LINK', minutes: '' }, { code: 'FIN', minutes: null }] }), 'checker',
@@ -10087,8 +10139,9 @@ for (const [name, n] of Object.entries(efAsks)) {
 for (const name of Object.keys(efAsks)) {
   // Five since 16 Dec 2026 (a322cf4): logo label and details left the
   // yarn section's checked figures.
-  is((efSrc(name).match(/<MarkedField /g) || []).length, name === 'YarnSection' ? 5 : 0,
-     `${name}: ${name === 'YarnSection' ? 'five checked figures' : 'no checked figures'}`);
+  // Four, and one on Operations, since 28 Dec 2026: the knitting minutes.
+  const checked = { YarnSection: 4, OperationsSection: 1 }[name] || 0;
+  is((efSrc(name).match(/<MarkedField /g) || []).length, checked, `${name}: ${checked} checked figures`);
 }
 const efAsked = (name) => [...efSrc(name).matchAll(/ask\(form\.([a-z_0-9]+),/g)].map((m) => m[1]);
 const efAttr = [...efSrc('MeasurementsSection').matchAll(/\n  \['([a-z_]+)', '/g)].map((m) => m[1]);
@@ -10139,8 +10192,8 @@ is(/className=\{`tile \$\{section === key \? 'active' : ''\}\$\{wanted\.includes
   .test(efEd), true, 'a tile carries it, in Windows View');
 is(/className=\{`dock-tab\$\{section === key \? ' on' : ''\}\$\{wanted\.includes\(key\) \? ' is-wanted' : ''\}`\}/
   .test(efEd), true, 'and a dock tab, in Tablet View');
-is((efEd.match(/title=\{wanted\.includes\(key\) \? WAITING : undefined\}/g) || []).length, 2,
-   'both say why on hover, and say nothing when there is nothing');
+is((efEd.match(/title=\{wanted\.includes\(key\) \? WAITING : undefined\}/g) || []).length, 3,
+   'both say why on hover, and so does the strip under the header (28 Dec 2026)');
 
 // The colours. One yellow: the box's own.
 const efBox = (efCss.match(/\.input\.is-wanted \{\n  background: (#[0-9A-F]{6});/) || [])[1];
@@ -10514,7 +10567,8 @@ is(vsCorner.indexOf('<ViewSwitch compact />') > 0, true, 'and inside the one ele
 // Every screen, by way of the corner.
 const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.jsx'));
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
-is(vsInner.length, 17, 'seventeen screens behind the door');
+// Eighteen since 28 Dec 2026: the one for an address with nothing at it.
+is(vsInner.length, 18, 'eighteen screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -10844,7 +10898,12 @@ is(/\{Array\.from\(\{ length: OPS_COLUMNS \}, \(_, k\) => \(\n\s*<div className=
   .test(atSec), true, 'one caption row per column, named as asked: Actual, then Target');
 is(atSec.indexOf('ops-head') < atSec.indexOf('{rows.map((o) => {'), true,
    'the captions are the grid’s first items, so they stand in its first row');
-is(atCount(atSec, '<NumberInput'), 2, 'two boxes to an operation');
+// The grid alone: the knitting minutes stand above it since 28 Dec 2026.
+const atGrid = atSec.slice(atSec.indexOf('<div className="ops-grid">'));
+is(atCount(atGrid, '<NumberInput'), 2, 'two boxes to an operation');
+is(/<div>\n\s*\{knitting\}\n\s*<div className="ops-grid">/.test(atSec)
+   && atCount(atSec, '{knitting}') === 2, true,
+   'under the knitting minutes, which a style not saved yet can be given too');
 is(/data-col="actual"\n\s*aria-label=\{`\$\{o\.name\}, actual minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setCell\(o\.code, 'actual_minutes'\)\}/
   .test(atSec), true, 'the Actual box writes the actual');
 is(/data-col="target"\n\s*aria-label=\{`\$\{o\.name\}, target minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setCell\(o\.code, 'minutes'\)\}/
@@ -10856,8 +10915,8 @@ is(/value=\{o\.actual_minutes \?\? ''\}\n\s*min="0"\n\s*className=\{`ops-actual-
    'each shows its own figure');
 is(/operations: rows\.map\(\(o\) => \(o\.code === code \? \{ \.\.\.o, \[key\]: v \} : o\)\),/.test(atSec), true,
    'typing in one leaves the other, and the rest of the row');
-is(atCount(atSec, 'placeholder='), 1, 'one grey hint');
-is(atSec.indexOf('placeholder=') > atSec.indexOf('data-col="target"'), true,
+is(atCount(atGrid, 'placeholder='), 1, 'one grey hint');
+is(atGrid.indexOf('placeholder=') > atGrid.indexOf('data-col="target"'), true,
    'on the Target, where empty means the standard: an empty Actual means nothing and says nothing');
 is(/placeholder=\{\n\s*o\.default_minutes != null \? String\(o\.default_minutes\) : undefined\n\s*\}/.test(atSec), true,
    'and it still shows the standard in grey where there is one, as a figure that fits a two-digit box');
@@ -12046,7 +12105,7 @@ for (const key of ['construction', 'tension']) {
   is(imsAt(key), undefined, `${key} is no longer a column on the IM Sheet`);
   is(new RegExp(`FIXED\\.${key}|(field|mark)\\('${key}'\\)`).test(efSrc('YarnSection')), false,
      `the Yarn section has no ${key} box`);
-  is(Object.values(efWants.ASKED).flat().includes(key) || efWants.MARKED.yarn.includes(key), false,
+  is(Object.values(efWants.ASKED).flat().includes(key) || Object.values(efWants.MARKED).flat().includes(key), false,
      `${key} never turns a button yellow: there is nothing to enter`);
 }
 // And the Index Matrix's copy went on 16 Dec 2026 (f067a58).
@@ -13068,6 +13127,98 @@ console.log('\n-- ProtoTap wired in --');
   is(/<a className="btn-ghost pt-timetest" href=\{TIME_TEST\} target="_blank" rel="noopener noreferrer">/.test(page),
      true, 'the ProtoTap form opens Time Test in a new tab');
   is(/const season = useSeason\(\);/.test(page), true, 'and its list opens on the season on top');
+}
+
+// ================= Four asks on the Matrix card (28 Dec 2026) =================
+{
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  const c = read('frontend/src/sections/SheetCard.jsx');
+  const mx = read('frontend/src/pages/Matrix.jsx');
+  const ch = read('frontend/src/sections/CardChange.jsx');
+  const st = read('frontend/src/styles.css');
+  // 1. NEED NEW PHOTO is on the picture, and the circles are always there.
+  const above = cut(c, '<div className="sheet-next"', 'className={`sheet-photo${frameMark');
+  is(/needs_photo|<button/.test(above), false, 'the circles’ row is the circles’ alone');
+  is(c.indexOf('sheet-shoot') > c.indexOf('className={`sheet-photo${frameMark')
+     && c.indexOf('sheet-shoot') < c.indexOf('className="sheet-photo-add"'), true,
+     'the new-photo switch is inside the photo');
+  is(/\.sheet-shoot \{\n\s*position: absolute; right: 3px; bottom: 3px;/.test(st), true, 'at its foot on the right');
+  // 2. One click never saves.
+  is(/ASKED_FIRST = \['whs_channel', 'matrix_band', 'matrix_highlight', 'needs_photo'\]/.test(ch), true,
+     'the number, the two bars and the new-photo switch ask first');
+  is(/onChannel: \(s, v\) => h\.current\.askChange\(s, 'whs_channel', v\)/.test(mx)
+     && /onCardEdit: \(\.\.\.a\) => h\.current\.askChange\(\.\.\.a\)/.test(mx)
+     && /onMarkPeek=\{showPeek\}\n\s*onEdit=\{proxies\.onCardEdit\}/.test(mx), true, 'by way of the question');
+  is(/if \(!ASKED_FIRST\.includes\(key\)\) \{ save\(row, key, value\); return; \}/.test(mx), true,
+     'a note or a tag, which are typed, are saved as they were');
+  // 3. A locked card is grey, and its number unless it names one channel.
+  is(/if \(showLock && s\.locked\) classes\.push\('is-locked'\);/.test(c), true, 'a locked card says so all over');
+  is(/\.sheet-card\.is-locked \.sheet-index:not\(\.idx-whs\):not\(\.idx-sy\) \{ background:/.test(st), true,
+     'and keeps the 000 only and SY only colours');
+  // 4. The rows are sent (their default is checked with the switch).
+  const py = read('backend/app/repo.py');
+  is(/m\.point = 'Tinggi \/ Length' LIMIT 1\) AS length_sm/.test(py)
+     && /m\.point = 'Lebar \/ Width' LIMIT 1\) AS width_sm/.test(py), true, 'Tinggi and Lebar come with the card');
+}
+
+// ================= The review of every screen (28 Dec 2026) =================
+{
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  // Unsaved work: one guard, on every page that holds typing.
+  const guard = read('frontend/src/leaveGuard.js');
+  const { appPath, stepsMoved } = new Function(
+    `${cut(guard, 'export const appPath', '/* The browser\'s back and forward').replace(/export /g, '')}
+     return { appPath, stepsMoved };`)();
+  is([appPath('#/browse?q=a'), appPath('#/'), appPath('https://example.com/#/x'), appPath('#top'), appPath(null)],
+     ['/browse?q=a', '/', null, null, null], 'a link in the app is told from one out of it');
+  is([stepsMoved(4, 3), stepsMoved(4, 5), stepsMoved(4, undefined), stepsMoved(undefined, 3), stepsMoved(4, 4)],
+     [-1, 1, null, -1, null], 'and a step back from a step on, and from an address typed by hand');
+  const mainSrc = read('frontend/src/main.jsx');
+  is(/^import '\.\/leaveGuard\.js';$/m.test(mainSrc) && /^let onPop = null;/m.test(guard)
+     && !/^import App /m.test(mainSrc), true,
+     'the guard is listening before the router is, or Back would be gone before it was asked about');
+  for (const page of ['StyleEditor', 'ProtoTap', 'Parameter']) {
+    is(/const leave = useLeaveGuard\(dirty, set\w+\);/.test(read(`frontend/src/pages/${page}.jsx`)), true,
+       `${page} asks before unsaved work is left, whichever way it is left`);
+  }
+  is(/addEventListener\('beforeunload'/.test(
+    ['StyleEditor', 'ProtoTap', 'Parameter'].map((x) => read(`frontend/src/pages/${x}.jsx`)).join('')), false,
+     'and none of them has a second guard of its own');
+
+  // The question box.
+  const uiSrc = read('frontend/src/components/ui.jsx');
+  is(/data-first=\{\(danger && !hasAlt\) \|\| undefined\}>/.test(uiSrc)
+     && /data-first=\{\(!danger && !hasAlt\) \|\| undefined\}>/.test(uiSrc)
+     && /querySelector\('\[data-first\]'\)\?\.focus\(\);/.test(uiSrc), true,
+     'Enter on a question that destroys something is Cancel');
+  is(/if \(e\.key === 'Escape'\) \{[\s\S]{0,120}if \(!live\.current\.busy\) live\.current\.onCancel\(\);/.test(uiSrc), true,
+     'and Escape is Cancel, unless it is already being done');
+  is(/type === 'error' \? 7000 : 3200/.test(uiSrc), true, 'a message about a failure stays long enough to read');
+
+  // Browse.
+  const br = read('frontend/src/pages/Browse.jsx');
+  is(/const mayDelete = !readOnly && canEditPanel\(readSession\(\)\);/.test(br)
+     && /\{mayDelete && \(\n\s*<button type="button" className="icon-btn danger" title="Delete style"/.test(br), true,
+     'the bin is drawn for the accounts the server will take it from');
+  const head = cut(br, '<button type="button" className="acc-head"', '<span className="acc-actions">');
+  is((head.match(/<button/g) || []).length, 1, 'and no button is inside another');
+  is(/const \[was\] = useState\(\(\) => \(cameBack \? leftAt : null\)\);/.test(br), true,
+     'Back lands on the style that was opened');
+  const repoPy = read('backend/app/repo.py');
+  const listSql = cut(repoPy, 'def list_styles(', 'def sheet_rows(');
+  is(/concat\(se\.cat_code, se\.season_number, cc\.code,\n\s*s\.gauge, se\.style_letter, s\.style_number\)\n\s*END\) AS sku/.test(listSql), true,
+     'and each row carries its SKU, by the rule the other lists keep');
+  is(/count\(\*\) FROM styles s[^\n]*\n[^\n]*s\.season_id = se\.id\) AS styles/.test(repoPy), true,
+     'the seasons say how many styles they hold');
+
+  // The menus say one name for one page.
+  for (const page of ['Checklist', 'ColorTable', 'Design', 'Browse']) {
+    is(/\/> (Sales|Design)<\/Link>/.test(read(`frontend/src/pages/${page}.jsx`)), false,
+       `${page} calls the pages what the main menu calls them`);
+  }
+  is(/\['rep', 'Sales Rep'\]/.test(read('frontend/src/pages/Report.jsx')), true, 'Sales Rep is where Shoot was');
+  is(/<Route path="\*" element=\{<NoSuchPage \/>\} \/>/.test(read('frontend/src/App.jsx')), true,
+     'and an address with nothing at it says so');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

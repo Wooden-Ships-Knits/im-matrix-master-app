@@ -8,6 +8,7 @@ import { idr } from '../costing.js';
 import { changedOf, minutesIdr, shown, stored } from '../parameters.js';
 import { ConfirmDialog, Field, NumberInput, useToast } from '../components/ui.jsx';
 import Wordmark from '../components/Wordmark.jsx';
+import { useLeaveGuard } from '../leaveGuard.js';
 import SeasonTag from '../components/SeasonTag.jsx';
 import BandRight from '../components/BandRight.jsx';
 
@@ -63,14 +64,10 @@ export default function Parameter() {
   const changed = changedOf(fields, values, draft);
   const says = (f) => (f.key in draft ? draft[f.key] : shown(f, values[f.key]));
 
-  // A closed tab would lose what was typed without a word.
+  // Leaving would lose what was typed without a word.
   const dirty = Object.values(drafts).some((d) => Object.keys(d).length > 0);
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const [leaving, setLeaving] = useState(null);
+  const leave = useLeaveGuard(dirty, setLeaving);
 
   const type = (f, v) => {
     const next = { ...draft, [f.key]: v };
@@ -214,6 +211,11 @@ export default function Parameter() {
         confirmLabel={saving ? 'Saving…' : 'Yes, save'} busy={saving}
         onConfirm={save}
         onCancel={() => setAsking(false)} />
+      <ConfirmDialog open={!!leaving} danger title="Leave without saving?"
+        message="Everything you changed since the last save will be lost."
+        confirmLabel="Leave" cancelLabel="Stay"
+        onConfirm={() => { const to = leaving; setLeaving(null); leave(to); }}
+        onCancel={() => setLeaving(null)} />
     </>
   );
 }

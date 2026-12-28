@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState } from 
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
+import NoSuchPage from './pages/NoSuchPage.jsx';
 import { readSession, canWrite, SESSION_EXPIRED } from './session.js';
 import DevBanner from './components/DevBanner.jsx';
 import UndoKeys from './components/UndoKeys.jsx';
@@ -196,6 +197,7 @@ export default function App() {
             <Route path="/prototap/:id" element={<ProtoTap />} />
             <Route path="/spec/style/:styleId" element={<Spec />} />
             <Route path="/spec/sheet/:sheetId" element={<Spec />} />
+            <Route path="*" element={<NoSuchPage />} />
           </Routes>
         </Suspense>
       </ChunkBoundary>

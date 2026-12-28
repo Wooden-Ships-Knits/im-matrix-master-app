@@ -38,7 +38,8 @@ import { canEditMatrix, canEditPanel, canWrite, readSession } from '../session.j
 import { stoppedForSy } from '../systop.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
-import SheetCard, { ATTRIBUTES, COLORWAY_ZONES, MARK_KEYS, byZone, cardsOf, nameOn,
+import CardChange, { ASKED_FIRST } from '../sections/CardChange.jsx';
+import SheetCard, { ATTRIBUTES, DEFAULT_ROWS, COLORWAY_ZONES, MARK_KEYS, byZone, cardsOf, nameOn,
   numberCards, partNumber, rowMainRows, zoneOf } from '../sections/SheetCard.jsx';
 import AddStyle from '../sections/AddStyle.jsx';
 import ImportStyle from '../sections/ImportStyle.jsx';
@@ -214,6 +215,7 @@ function SheetGrid({ children }) {
  * sheet that cannot remember the choice simply draws both.
  */
 const BLOCKS_KEY = 'im-master:mx-blocks';
+const BLOCKS_VERSION = 2;
 
 /** The attribute rows a card can carry, for checking a stored choice. */
 const ATTR_KEY = new Set(ATTRIBUTES.map((a) => a.key));
@@ -228,21 +230,26 @@ const readBlocks = () => {
       // null is all of them. A stored list is filtered against the card's
       // own keys, so a renamed or dropped attribute cannot leave somebody
       // with a sheet that is missing a row for no reason they can see.
-      detailKeys: Array.isArray(parsed?.detailKeys)
-        ? parsed.detailKeys.filter((k) => ATTR_KEY.has(k))
-        : null,
+      //
+      // A choice kept from before the sheet opened on DEFAULT_ROWS (28 Dec
+      // 2026) is let go once, so every browser starts from the four that
+      // were asked for. What is picked after that is kept, all of them too.
+      detailKeys: parsed?.v !== BLOCKS_VERSION ? DEFAULT_ROWS
+        : Array.isArray(parsed.detailKeys)
+          ? parsed.detailKeys.filter((k) => ATTR_KEY.has(k))
+          : null,
       editing: parsed?.editing !== false,
       notes: parsed?.notes !== false,
     };
   } catch {
     return {
-      checklist: true, details: true, detailKeys: null, editing: true, notes: true,
+      checklist: true, details: true, detailKeys: DEFAULT_ROWS, editing: true, notes: true,
     };
   }
 };
 
 const writeBlocks = (value) => {
-  try { window.localStorage.setItem(BLOCKS_KEY, JSON.stringify(value)); }
+  try { window.localStorage.setItem(BLOCKS_KEY, JSON.stringify({ ...value, v: BLOCKS_VERSION })); }
   catch { /* a sheet that cannot remember it still draws both */ }
 };
 
@@ -1096,6 +1103,20 @@ export default function Matrix() {
    */
   const [unlockAsk, setUnlockAsk] = useState(null);
   const lockBusy = useRef(new Set());
+  /* A click on one of a card's boxes asks before it is saved
+     (CardChange.jsx). What is typed, the note and the tag, does not: nobody
+     types by mistake. Undo and redo call save() and are not asked either. */
+  const [changeAsk, setChangeAsk] = useState(null);
+  const askChange = (row, key, value) => {
+    if (!ASKED_FIRST.includes(key)) { save(row, key, value); return; }
+    if (row.locked) {
+      // The server would refuse it. Said now, not after a yes.
+      toast?.(`${row.name} is locked. Unlock it to change it.`, 'error');
+      return;
+    }
+    setChangeAsk({ row, key, value });
+  };
+
   const lockStyle = async (row, on, asked = false) => {
     if (!on && !asked) { setUnlockAsk(row); return; }
     if (lockBusy.current.has(row.id)) return;
@@ -1302,7 +1323,7 @@ export default function Matrix() {
   const live = useRef({});
   live.current = {
     save, markColour, highlightColour, arrangeColours, renameColour, tickStep,
-    lockStyle,
+    lockStyle, askChange,
     addColour, deleteColour, addPhoto, addColorwayPhoto, move, deleteStyle, navigate,
     dragging, over,
     // Which list a dragged card belongs to is the SHEET's question, not the
@@ -1322,12 +1343,15 @@ export default function Matrix() {
     const h = live;
     proxyRef.current = {
       onEdit: (...a) => h.current.save(...a),
+      // The Matrix card's own: the same save, with a question first where
+      // one click is all it takes. The price cards type, and use onEdit.
+      onCardEdit: (...a) => h.current.askChange(...a),
       onStep: (s, code, on) => h.current.tickStep(s, code, on),
       onLock: (s, on) => h.current.lockStyle(s, on),
       // The operator's (MATRIX_WRITERS), like everything else here: the
       // read-only set below turns it off for anybody else.
       onRename: (s, name) => h.current.save(s, 'name', name),
-      onChannel: (s, v) => h.current.save(s, 'whs_channel', v),
+      onChannel: (s, v) => h.current.askChange(s, 'whs_channel', v),
       onMarkColour: (...a) => h.current.markColour(...a),
       onHighlightColour: (...a) => h.current.highlightColour(...a),
       onArrange: (...a) => h.current.arrangeColours(...a),
@@ -1965,7 +1989,7 @@ export default function Matrix() {
                   notes={blocks.notes}
                   detailKeys={detailKeys}
                   onMarkPeek={showPeek}
-                  onEdit={proxies.onEdit}
+                  onEdit={proxies.onCardEdit}
                   onStep={onStep}
                   showLock
                   onLock={onLock}
@@ -2617,6 +2641,15 @@ export default function Matrix() {
           onConfirm={() => { const r = binAsk; setBinAsk(null); deleteStyle(r); }}
           onCancel={() => setBinAsk(null)}
         />
+
+        <CardChange ask={changeAsk}
+          onPick={(value) => setChangeAsk((was) => was && { ...was, value })}
+          onConfirm={() => {
+            const { row, key, value } = changeAsk;
+            setChangeAsk(null);
+            save(row, key, value);
+          }}
+          onCancel={() => setChangeAsk(null)} />
 
         {/* Unlocking from a card's corner asks, as the style editor does. */}
         <ConfirmDialog

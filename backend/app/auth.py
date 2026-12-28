@@ -404,10 +404,10 @@ SECTION_FIELDS = frozenset({
     "similar_style_past", "distressed", "sleeve_category", "sleeve_length",
     "length_category",
     # Yarn
-    "color_sequence", "composition_care", "details", "knit_minutes_dev",
+    "color_sequence", "composition_care", "details",
     "logo_label", "material", "total_ends",
     # Operations
-    "operations",
+    "operations", "knit_minutes_dev",
     # Packaging: nothing. How it is packed and the box are not typed (repo.FIXED
     # and repo.BOX, 14 Dec 2026), and pieces per box ride inside `sizes`.
     # Shipping: the note alone. The rest is set automatically and no save

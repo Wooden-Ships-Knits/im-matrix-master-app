@@ -60,10 +60,10 @@ const MM_PER_PX = 25.4 / 96;
  * card does rather than being a number someone has to remember to update.
  */
 const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
-  // The ten written out rather than read off ATTRIBUTES: this function is
+  // The twelve written out rather than read off ATTRIBUTES: this function is
   // lifted out of the file and run on its own by the tests, where the
   // import does not come with it. A pin there ties the number to the card.
-  const { checklist = true, details = true, detailRows = 10 } = blocks;
+  const { checklist = true, details = true, detailRows = 12 } = blocks;
   const width = cardWidthMm(columns);
   const photo = width * (oneRow ? 3.6 / 3 : 3.4 / 3);
   // Nothing at all when the block is switched off — otherwise the warning

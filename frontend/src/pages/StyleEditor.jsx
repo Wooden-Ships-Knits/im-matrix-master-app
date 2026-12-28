@@ -41,6 +41,7 @@ import { applyPacking, restorePacking } from '../packing.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
 import StyleJump from '../sections/StyleJump.jsx';
 import Wordmark from '../components/Wordmark.jsx';
+import { useLeaveGuard } from '../leaveGuard.js';
 import NameHistory from '../sections/NameHistory.jsx';
 
 // In the order a cost is built: what the garment is, what it is made of,
@@ -422,6 +423,28 @@ export default function StyleEditor() {
     setSection(key);
     sectionCard.current?.scrollIntoView({ block: 'start' });
   };
+  /* Picking a section at the desk, from the tiles or from the strip under
+     the header. The section opens below the style card, and on a laptop
+     that is below the screen: the tile went dark and nothing else seemed
+     to happen. So the page goes to it, unless it is already in view.
+     Costing stays put, because its figures open right under the tiles. */
+  const pickSection = (key) => {
+    setSection(key);
+    if (key === 'costing') return;
+    requestAnimationFrame(() => {
+      const card = sectionCard.current;
+      if (!card) return;
+      const { top } = card.getBoundingClientRect();
+      if (top >= 0 && top < window.innerHeight * 0.45) return;
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      card.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+    });
+  };
+  /* Whether the tiles have gone off the top. While they have, the header
+     carries the garment's name and the nine sections on one thin line, so
+     a long BOM never costs the way back up. */
+  const tilesCard = useRef(null);
+  const [tilesGone, setTilesGone] = useState(false);
   /* Enter moves on to the next box.
      A tablet's keyboard has no Tab, so without this every figure costs a
      reach up to the glass and back — eight dimensions on Packaging,
@@ -478,6 +501,15 @@ export default function StyleEditor() {
   }, [tablet]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!!id);
+  useEffect(() => {
+    const el = tilesCard.current;
+    if (!el) { setTilesGone(false); return undefined; }
+    const seen = new IntersectionObserver(([entry]) => {
+      setTilesGone(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    }, { rootMargin: '-64px' });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [tablet, loading]);
   // Where to go once the discard is confirmed, or false when not asking.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Whether the delete gate is open. Deleting takes eight tables with it,
@@ -999,7 +1031,7 @@ export default function StyleEditor() {
     const to = confirmDiscard;
     if (await save(form.status === 'draft')) {
       setConfirmDiscard(false);
-      navigate(to);
+      leave(to);
     }
     // On failure the dialog stays open with the error toast behind it, so the
     // way back to the work is still one click away.
@@ -1012,6 +1044,10 @@ export default function StyleEditor() {
 
   // Leaving with unsaved changes asks first; confirming discards them.
   const leaveTo = (href) => setConfirmDiscard(href);
+  // And the ways out this page did not write: the logo, the browser's own
+  // back button, a refresh. Until 28 Dec 2026 each of them dropped the work
+  // without a word.
+  const leave = useLeaveGuard(dirty, setConfirmDiscard);
 
   // Opened in a fresh tab there is nothing behind the editor, so Back
   // falls to the front door rather than doing nothing.
@@ -1414,7 +1450,8 @@ export default function StyleEditor() {
               the button that throws the work away should not be the
               neighbour of the one that keeps it. */}
           {!tablet && (
-            <button type="button" className="btn-ghost" disabled={saving || loading || locked}
+            <button type="button" className={`btn-ghost ed-save${dirty ? ' is-due' : ''}`}
+              disabled={saving || loading || locked}
               title={locked ? STYLE_LOCKED : undefined}
               onClick={() => save(form.status === 'draft')}>
               {saving ? 'Saving…' : 'Save'}
@@ -1481,6 +1518,23 @@ export default function StyleEditor() {
               and a control added after it must not push it inboard. */}
           <BandRight />
         </div>
+        {!tablet && !loading && tilesGone && (
+          <div className="ed-strip">
+            <span className="ed-strip-season">{form.season || '—'}</span>
+            <span className="ed-strip-name" title={form.name}>{form.name || 'New style'}</span>
+            <div className="ed-strip-tabs" role="group" aria-label="Go to a section">
+              {SECTIONS.map(({ key, label }) => (
+                <button key={key} type="button"
+                  aria-current={section === key || undefined}
+                  className={`ed-strip-tab${section === key ? ' on' : ''}${wanted.includes(key) ? ' is-asking' : ''}`}
+                  title={wanted.includes(key) ? WAITING : undefined}
+                  onClick={() => pickSection(key)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="page page-editor">
@@ -2264,7 +2318,7 @@ export default function StyleEditor() {
                   screen, and two lists of the same nine would be two
                   places to look. */}
               {!tablet && (
-              <section className="card card-pad">
+              <section className="card card-pad" ref={tilesCard}>
                 <h2 className="card-title">Select Section</h2>
                 <div className="tiles" style={{ marginTop: 16 }} role="tablist" aria-label="Style sections">
                   {SECTIONS.map(({ key, label, icon: Icon }) => (
@@ -2272,7 +2326,7 @@ export default function StyleEditor() {
                       aria-selected={section === key}
                       className={`tile ${section === key ? 'active' : ''}${wanted.includes(key) ? ' is-wanted' : ''}`}
                       title={wanted.includes(key) ? WAITING : undefined}
-                      onClick={() => setSection(key)}>
+                      onClick={() => pickSection(key)}>
                       <Icon size={30} strokeWidth={1.7} />
                       {label}
                     </button>
@@ -2286,7 +2340,7 @@ export default function StyleEditor() {
                 <section className="card card-pad costing-input-card">
                   <fieldset className="sec-body" disabled={locked}>
                     <CostingInput form={form} update={update} meta={meta} chain={shownChain}
-                      live={!!liveChain} dirty={dirty} onSection={setSection} />
+                      live={!!liveChain} dirty={dirty} onSection={pickSection} />
                   </fieldset>
                 </section>
               )}
@@ -2424,7 +2478,7 @@ export default function StyleEditor() {
         altLabel="Save changes"
         onAlt={saveAndLeave}
         busy={saving}
-        onConfirm={() => { const to = confirmDiscard; setConfirmDiscard(false); navigate(to); }}
+        onConfirm={() => { const to = confirmDiscard; setConfirmDiscard(false); leave(to); }}
         onCancel={() => setConfirmDiscard(false)}
       />
 

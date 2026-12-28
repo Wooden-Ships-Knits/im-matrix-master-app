@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
-import { NumberInput } from '../components/ui.jsx';
+import { MarkedField, NumberInput } from '../components/ui.jsx';
 import {
   OPS_COLUMNS, actualGap, actualState, actualValue, opsTotals, targetChanged,
 } from '../ops.js';
@@ -27,6 +27,11 @@ import {
  * white once the data entry account has typed it, yellow again for the
  * checking account until it is confirmed, grey after. Under the name, how
  * far it is from the Target: over wants a review, faster is said in green.
+ *
+ * The knitting minutes stand above the grid since 28 Dec 2026 ("move this to
+ * operations"; they were the first box on Yarn). A box of their own and not
+ * a row: they are one figure with no Target and no season standard, and they
+ * are costed on the machine's rate, not the operators'.
  */
 export default function OperationsSection({
   form, update, marks = null, session = null, onConfirm = null,
@@ -59,16 +64,33 @@ export default function OperationsSection({
     next.select();
   };
 
+  /* Filed under "yarn", where it was first checked: the mark is kept by that
+     word, and every check already made would be lost under a new one. */
+  const knitting = (
+    <div className="form-grid ops-knit">
+      <MarkedField section="yarn" field="knit_minutes_dev" value={form.knit_minutes_dev}
+        marks={marks} session={session} onConfirm={onConfirm}
+        label="Knit minutes / pc" hint="Drives the knitting cost">
+        <NumberInput value={form.knit_minutes_dev} min="0"
+          onChange={(v) => update({ knit_minutes_dev: v })} placeholder="e.g. 72.25" />
+      </MarkedField>
+    </div>
+  );
+
   if (rows.length === 0) {
     return (
-      <p className="muted" style={{ margin: 0 }}>
-        Save the style to set its operation minutes.
-      </p>
+      <div>
+        {knitting}
+        <p className="muted" style={{ margin: 0 }}>
+          Save the style to set its operation minutes.
+        </p>
+      </div>
     );
   }
 
   return (
     <div>
+      {knitting}
       <div className="ops-grid">
         {Array.from({ length: OPS_COLUMNS }, (_, k) => (
           <div className="ops-row ops-head" key={`head-${k}`} aria-hidden="true">

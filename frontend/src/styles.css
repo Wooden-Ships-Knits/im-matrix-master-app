@@ -914,7 +914,7 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 .cw-link-pick { height: 30px; font-size: 0.8rem; }
 .bom-label { font-weight: 700; font-size: 0.95rem; margin: 6px 0 8px; }
 .bom-row {
-  display: grid; grid-template-columns: minmax(180px, 2.4fr) 100px 100px 132px 44px;
+  display: grid; grid-template-columns: minmax(180px, 2.4fr) 100px 100px 172px 44px;
   gap: 10px; margin-bottom: 10px; align-items: center;
 }
 /* The blueprint's rows carry no Part column: the part is the thing that was
@@ -2678,18 +2678,6 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
   }
 }
 
-/* ---- NEED NEW PHOTO ----
-   Shares the circles' row: a style whose picture must be reshot is being
-   handed to the photographer, and where it sells next season is not the
-   question at that moment. Clicking the row switches between the two. */
-.sheet-next { position: relative; }
-.sheet-next-hit {
-  position: absolute; inset: 0; border: 0; background: transparent;
-  padding: 0; cursor: pointer; border-radius: 2px;
-}
-.sheet-next-hit:hover { background: rgba(27, 27, 27, 0.07); }
-.sheet-next-hit:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; }
-/* The circles sit above the row's own target, so each keeps its own click. */
 .sheet-next-dot { position: relative; z-index: 1; }
 
 /* ---- The X inside a filled dot ----
@@ -2703,9 +2691,7 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
    the dot on its own: 9px on the printed sheet, 12px on the Matrix screen,
    7px in a one-row block. A character would need a font-size for each.
 
-   Safe as a pseudo-element because the dot is already positioned — it sits
-   above the row's NEED NEW PHOTO target by design, and this changes
-   nothing about what a click does. */
+   Safe as a pseudo-element because the dot is already positioned. */
 .sheet-next-dot.on::before,
 .sheet-next-dot.on::after {
   content: '';
@@ -2717,23 +2703,39 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .sheet-next-dot.on::before { transform: translate(-50%, -50%) rotate(45deg); }
 .sheet-next-dot.on::after  { transform: translate(-50%, -50%) rotate(-45deg); }
 
-.sheet-next.needs-photo {
-  background: var(--chan-sy);
-  border-radius: 2px;
+/* ---- NEED NEW PHOTO ----
+   A switch on the picture it is about, at its foot on the right (28 Dec
+   2026). It was the circles' row, which it hid while it was on. */
+.sheet-shoot {
+  position: absolute; right: 3px; bottom: 3px; z-index: 3;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 18px; height: 18px; padding: 0; margin: 0; border-radius: 3px;
+  border: 1px solid #ddd; background: rgba(255, 255, 255, 0.92); color: #9a9a9a;
+  font: inherit; font-size: 5.5pt; font-weight: 800; letter-spacing: 0.04em;
+  line-height: 1; white-space: nowrap; cursor: pointer;
 }
-.sheet-next-label {
-  position: relative; z-index: 1; pointer-events: none;
-  font-size: 5.5pt; font-weight: 800; letter-spacing: 0.04em; color: #fff;
-  line-height: 1; white-space: nowrap;
-}
-.mx-sheet .sheet-next-label { font-size: 0.6rem; }
-.sheet-grid.one-row .sheet-next-label { font-size: var(--chip-pt, 4.5pt); }
-
+.sheet-shoot:hover { color: #1b1b1b; border-color: #1b1b1b; }
+.sheet-shoot:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.sheet-shoot.is-on { padding: 0 6px; background: var(--chan-sy); border-color: #9c1f14; color: #fff; }
+button.sheet-shoot.is-on:hover { background: #9c1f14; color: #fff; }
+.sheet-shoot.is-read { height: auto; min-width: 0; padding: 2px 4px; pointer-events: none; }
+.mx-sheet .sheet-shoot { font-size: 0.6rem; }
+.sheet-grid.one-row .sheet-shoot { font-size: var(--chip-pt, 4.5pt); }
+/* The words take the foot of the picture: the yarn badge and the Replace
+   button stand on top of them. */
+.sheet-photo.needs-photo .sy-badges { bottom: 24px; }
+.sheet-photo.needs-photo .sheet-photo-add { bottom: 26px; }
 @media print {
-  .sheet-next.needs-photo {
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
-  }
+  button.sheet-shoot:not(.is-on) { display: none !important; }
+  .sheet-shoot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---- A locked style ----
+   Grey behind the name, the tag and the rest, and on the number, unless the
+   number is saying the style sells on one channel only: that colour is a
+   fact about the garment, and stays. The photo keeps its white. */
+.sheet-card.is-locked { background: #E3E3E3; box-shadow: 0 0 0 5px #E3E3E3; border-radius: 2px; }
+.sheet-card.is-locked .sheet-index:not(.idx-whs):not(.idx-sy) { background: #BDBDBD; border-color: #9a9a9a; }
 
 /* ---- Editing a colourway from the card ----
    The name is typed in; the pen and the background each keep a swatch at the
@@ -3410,7 +3412,8 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 @media (max-width: 900px) {
   /* The bar is four blocks that each want a line of their own down here;
      stickiness would then eat half the screen it was meant to save. */
-  .mx-bar, .home-bar { position: static; }
+  /* relative, not static: the corner is placed against the bar. */
+  .mx-bar, .home-bar { position: relative; }
 }
 
 .mx-season-pick { display: flex; gap: 6px; align-items: center; }
@@ -6661,7 +6664,11 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
    line of its own with nothing else on it. Lifted out of the flow it is in
    the same place on every screen at every width, and the first row keeps
    room so nothing can run under it. */
-.band { position: relative; }
+:where(.band) { position: relative; }
+/* :where, so that it counts for nothing against a bar that says otherwise.
+   As a plain `.band` it came after `.mx-bar { position: sticky }` and won,
+   and the Matrix's bar scrolled away with the page from the day the corner
+   was lifted out of the row until 28 Dec 2026. */
 .band .band-right { position: absolute; top: 10px; right: 20px; margin-left: 0; }
 /* 334 since 10 Dec 2026, when the view switch joined the corner. It is
    the corner at its widest and 8px clear of it: the switch (82), 10, undo
@@ -7641,6 +7648,147 @@ select.ims-cell { padding: 0 5px; }
   }
 }
 
+/* ================= 28 Dec 2026: the review of every screen =================
+   What was found by walking the app as each account. Nothing here changes
+   what a colour means or where a figure is kept. */
+
+/* ---- The editor's header, at the desk ----
+   Save was a screen and a half above the figures it saves on a style with
+   eleven colours. One line, and it stays. */
+.ed-band .band-meta:empty { display: none; }
+.ed-band {
+  position: sticky; top: 0; z-index: 45; padding: 9px 16px;
+}
+.ed-band .band-row { gap: 8px 14px; }
+.ed-band .btn { padding: 7px 16px; min-height: 38px; font-size: 0.92rem; }
+/* Save is quiet until there is something to save, and then it is the
+   brightest thing on the bar. The dock's rule, in Tablet View. Discard was
+   the heavier of the two whichever state the page was in. */
+.ed-band .btn.btn-dark { background: transparent; border: 1.5px solid rgba(255, 255, 255, 0.28); box-shadow: none; }
+.band .ed-save.is-due,
+.band .ed-save.is-due:hover { background: #fff; border-color: #fff; color: var(--band-dark); }
+
+/* The garment and its nine sections, under the header once the tiles have
+   gone off the top. Hung from the header rather than put in it: a header
+   that grew as it was scrolled would push the page it is scrolling. */
+.ed-strip {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 1;
+  display: flex; align-items: center; gap: 10px;
+  padding: 5px 16px; background: #fff; color: var(--text);
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: 0 6px 16px rgba(35, 33, 28, 0.08);
+}
+.ed-strip-season { font-size: 0.76rem; font-weight: 700; color: var(--muted); }
+.ed-strip-name {
+  flex: 0 1 auto; min-width: 90px;
+  font-family: var(--display); font-weight: 600; font-size: 1rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ed-strip-tabs { margin-left: auto; display: flex; gap: 2px; flex: 0 0 auto; }
+.ed-strip-tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 4px 10px;
+  border: 0; border-radius: 8px; background: none; color: var(--muted);
+  font: inherit; font-size: 0.82rem; font-weight: 600; white-space: nowrap;
+}
+.ed-strip-tab:hover { background: var(--inset); color: var(--text); }
+.ed-strip-tab.on { background: var(--primary); color: #fff; }
+/* Something in it is waiting: the tiles' yellow, as a dot. */
+.ed-strip-tab.is-asking::after {
+  content: ''; width: 8px; height: 8px; border-radius: 50%;
+  background: #FFFF00; border: 1px solid #B89F00;
+}
+@media (max-width: 1100px) {
+  .ed-strip-tabs { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+}
+/* A phone has no room to give four lines of buttons for good. */
+@media (max-width: 900px) { .ed-band { position: relative; } }
+@media print { .ed-strip { display: none !important; } }
+/* Where a picked section lands: clear of the header and the strip. */
+.section-card { scroll-margin-top: 118px; }
+
+/* A style card an account only reads asks it for nothing: the rule the
+   sections keep (.sec-body:disabled), said for the panel beside them. */
+.style-form:disabled .field.is-wanted .input {
+  background: var(--inset); border-color: var(--border);
+}
+
+/* ---- The BOM ----
+   "+ yarn line" was a bar the width of the page under every colour. As wide
+   as its words now, and black as it was ("keep this button color as black",
+   28 Dec 2026). Yellow still, on a colour that has no yarn at all. */
+.cw-yarns > .btn-chip:not(.is-wanted) { align-self: flex-start; }
+.photo-btn { white-space: nowrap; }
+
+/* "FAF — finishing at factory" lost its last letters in this box. */
+.style-form .chan-finish .input { font-size: 0.84rem; padding-left: 9px; padding-right: 26px; text-overflow: ellipsis; }
+
+/* ---- Operations: the knitting minutes, over the grid of the others ---- */
+.ops-knit { margin-bottom: 22px; }
+
+/* ---- A question with more than two answers (CardChange.jsx) ---- */
+.pick-one { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 22px; }
+.pick-one-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 14px;
+  border: 1.5px solid var(--border-strong); border-radius: 10px; background: #fff; color: var(--text);
+  font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer;
+}
+.pick-one-btn:hover { border-color: #8a8a8a; }
+.pick-one-btn[aria-pressed="true"] { border-color: #1b1b1b; box-shadow: inset 0 0 0 1px #1b1b1b; }
+.pick-one-btn > i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #b5b5b5; background: #fff; }
+.pick-one-btn > small { font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+.pick-one-btn.is-000-only > i { background: var(--chan-000); border-color: #a63cb0; }
+.pick-one-btn.is-sy-only > i { background: var(--chan-sy); border-color: #9c1f14; }
+.pick-one-btn.is-green > i { background: var(--hl-green); border-color: #4bbd2a; }
+.pick-one-btn.is-amber > i { background: var(--hl-amber); border-color: #c2941f; }
+.pick-one-btn.is-blue > i { background: var(--hl-blue); border-color: #3a9ccc; }
+
+/* ---- Browse: a row, with the garment on it ---- */
+.acc.is-list { margin-bottom: 8px; scroll-margin: 90px; }
+.acc-line { display: flex; align-items: center; transition: background 0.14s var(--ease); }
+.acc-line:hover { background: #FBF9F5; }
+.acc-line .acc-head { flex: 1 1 auto; min-width: 0; width: auto; padding: 7px 12px 7px 16px; }
+.acc-line .acc-head:hover { background: none; }
+.acc-line .acc-head:focus-visible { box-shadow: inset 0 0 0 3px rgba(var(--accent-rgb), 0.35); }
+.acc-line .acc-name { font-size: 1.05rem; }
+.acc-line .acc-actions { flex: 0 0 auto; margin-left: 0; padding-right: 14px; }
+.acc-thumb {
+  flex: 0 0 auto; width: 44px; height: 48px;
+  display: grid; place-items: center; overflow: hidden;
+  border-radius: 6px; color: #b9b5ad;
+}
+.acc-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.acc-sku {
+  margin-left: auto; padding-left: 12px; white-space: nowrap;
+  font-size: 0.82rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) { .acc-line .acc-sku, .acc-line .acc-count { display: none; } }
+
+/* ---- The Matrix ----
+   The bin keeps its corner and stays on screen, small, so it no longer
+   covers the last card's figures; picking a card up opens it to its full
+   size. And a colour name that does not fit says so with dots, with the
+   whole of it on a hover. */
+.mx-bin:not(:hover):not(:focus-visible):not(.is-over) { width: 46px; padding: 10px 0; }
+.mx-bin:not(:hover):not(:focus-visible):not(.is-over) .mx-bin-cap { display: none; }
+:root:has(.dragging) .mx-bin:not(.is-over) { width: 92px; padding: 10px 6px; opacity: 1; }
+:root:has(.dragging) .mx-bin .mx-bin-cap { display: block !important; }
+.sheet-colour-name { text-overflow: ellipsis; }
+
+/* ---- A question with three answers keeps them on one line ---- */
+.dialog.has-three { max-width: 540px; }
+
+/* ---- A phone ----
+   The corner is lifted out of the row and pinned over it, which needs a bar
+   wide enough to hold both. Here it goes on a line of its own. */
+@media (max-width: 640px) {
+  .band .band-right {
+    position: relative; top: auto; right: auto; order: -1;
+    flex: 1 0 100%; justify-content: flex-end; margin: 0;
+  }
+  .band .band-row:first-child { padding-right: 0; gap: 8px 10px; }
+}
+
 /* ================= Tablet View =================
    Asked for on 10 Dec 2026: "currently is good for windows… not optimized
    for tablet user", so the data entry account can work on a tablet — a
@@ -8616,3 +8764,22 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .sim-use,
 :root[data-view="tablet"] .sim-undo { min-height: 44px; }
 :root[data-view="tablet"] .sheet-split { height: 32px; padding: 0 10px; font-size: 0.72rem; }
+
+/* The editor's header stays put at the desk (28 Dec 2026). Here the dock at
+   the foot already holds Save and the sections, and the glass is short. */
+:root[data-view="tablet"] .ed-band { position: relative; top: auto; }
+:root[data-view="tablet"] .section-card { scroll-margin-top: 0; }
+@media (max-width: 640px) {
+  :root[data-view="tablet"] .home-bar .band-right,
+  :root[data-view="tablet"] .ed-band .band-right { top: auto; right: auto; }
+  :root[data-view="tablet"] .home-bar .band-row:first-child,
+  :root[data-view="tablet"] .ed-band .band-row:first-child { padding-right: 0; }
+}
+
+/* NEED NEW PHOTO under a finger, with the add-photo button above it. */
+:root[data-view="tablet"] .sheet-shoot { right: 4px; bottom: 4px; min-width: 40px; height: 40px; border-radius: 999px; color: #3a3a3a; }
+:root[data-view="tablet"] .sheet-shoot svg { width: 18px; height: 18px; }
+:root[data-view="tablet"] .sheet-shoot.is-on { padding: 0 12px; font-size: 0.72rem; color: #fff; }
+:root[data-view="tablet"] .sheet-shoot.is-read { height: 28px; }
+:root[data-view="tablet"] .sheet-photo:has(.sheet-shoot) .sheet-photo-add { bottom: 48px; }
+:root[data-view="tablet"] .sheet-photo.needs-photo .sy-badges { bottom: 50px; }

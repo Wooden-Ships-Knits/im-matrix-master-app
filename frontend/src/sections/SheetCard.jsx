@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
-import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen, FlaskConical } from 'lucide-react';
+import { Camera, GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen, FlaskConical } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 import { commaDecimal, roundFixed } from '../format.js';
 import { serverText } from '../i18n/index.js';
@@ -584,6 +584,13 @@ export const ATTRIBUTES = [
   { key: 'based_body', label: 'Base body', fmt: String },
   { key: 'sleeve_category', label: 'Sleeve category', fmt: String },
   { key: 'sleeve_length', label: 'Sleeve length', fmt: String },
+  // The two dimensions at S/M (28 Dec 2026). Each says which it is, since
+  // two figures in centimetres under each other do not. `typed` marks the
+  // two that are entered under Packaging.
+  { key: 'length_sm', label: 'Tinggi S/M', typed: true,
+    fmt: (v) => `Tinggi ${commaDecimal(Number(v))} cm` },
+  { key: 'width_sm', label: 'Lebar S/M', typed: true,
+    fmt: (v) => `Lebar ${commaDecimal(Number(v))} cm` },
   // Four values — Cropped, Super Cropped, Biasa, Long — each with a colour
   // of its own on the sheet. The colour is on the row rather than on a chip
   // inside it, so it prints as well as showing on screen.
@@ -602,6 +609,10 @@ export const ATTRIBUTES = [
 ];
 
 const blank = (v) => v === null || v === undefined || v === '';
+
+/** The rows the Matrix opens with, until somebody picks others: asked for on
+ *  28 Dec 2026. The rest are a tick away, under Attributes. */
+export const DEFAULT_ROWS = ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'];
 
 export const slug = (value) => String(value ?? '')
   .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -779,6 +790,9 @@ function SheetCard({
   if (isDragging || drag?.isDragging) classes.push('dragging');
   if (isOver || drag?.isOver) classes.push('drop-here');
   if (onEdit) classes.push('is-editable');
+  // Grey all over while it is locked (28 Dec 2026), on the sheet that shows
+  // the lock: what is settled is told from what is not across a whole row.
+  if (showLock && s.locked) classes.push('is-locked');
   // The card clips its content so long names cannot escape their column; the
   // note panel has to escape, so the clipping lifts while it is open.
   if (noteOpen || noteShown) classes.push('note-open');
@@ -1037,42 +1051,20 @@ function SheetCard({
       )}
       </>)}
 
-      {/* One row, two things it can say.
+      {/* The two circles: which channels last season's version of this
+          style sold through.
 
-          Normally the two circles: which channels the next season's version
-          of this style is set to sell through. Flagged, the whole row becomes
-          NEED NEW PHOTO — because a style whose picture has to be reshot is
-          being handed to the photographer, and where it sells next season is
-          not the question being asked at that moment.
-
-          Clicking the row switches between them; clicking a circle rings it,
-          which is why the row's own target sits behind them. */}
-      {s.needs_photo ? (
-        <div className="sheet-next needs-photo">
-          {onEdit && (
-            <button type="button" className="sheet-next-hit"
-              title="Click to clear NEED NEW PHOTO"
-              aria-label={`Clear need new photo for ${s.name}`}
-              onClick={(e) => { e.stopPropagation(); onEdit(s, 'needs_photo', 'false'); }}
-              onDoubleClick={(e) => e.stopPropagation()} />
-          )}
-          <span className="sheet-next-label">NEED NEW PHOTO</span>
-        </div>
-      ) : (
-        <div className="sheet-next" aria-hidden={onEdit ? undefined : "true"}
+          The row was also the switch for NEED NEW PHOTO, and turned into
+          those words when it was on, so a flagged style lost its circles.
+          The switch is on the photo since 28 Dec 2026 ("on the right bottom
+          on the image instead of above the image"). */}
+        <div className="sheet-next" aria-hidden="true"
           title={hasPast
             ? `Repeat of last season — SY: ${s.prev_sells_sy ? 'yes' : 'no'},`
               + ` WHS 000: ${s.prev_sells_000 ? 'yes' : 'no'}`
               + (s.past_seasons ? ` · ran in ${s.past_seasons} earlier season`
                   + `${s.past_seasons === 1 ? '' : 's'}` : '')
             : undefined}>
-          {onEdit && (
-            <button type="button" className="sheet-next-hit"
-              title="Click to flag NEED NEW PHOTO"
-              aria-label={`Flag ${s.name} as needing a new photo`}
-              onClick={(e) => { e.stopPropagation(); onEdit(s, 'needs_photo', 'true'); }}
-              onDoubleClick={(e) => e.stopPropagation()} />
-          )}
           {/* The ring is read off the season links, not clicked on. It says
               the garment ran in BOTH of the two previous seasons, which is a
               fact about the links — so there is nothing to set, and no way for
@@ -1117,11 +1109,10 @@ function SheetCard({
             );
           })}
         </div>
-      )}
 
       <div
         className={`sheet-photo${frameMark ? ` mark-${frameMark}` : ''}${
-          shot || open ? ' can-open' : ''}`}
+          shot || open ? ' can-open' : ''}${s.needs_photo ? ' needs-photo' : ''}`}
         {...peek.frame(shot, open)}
         title={[shot && 'Click to see the photo',
                 open && `double-click to open ${s.name}`]
@@ -1195,6 +1186,30 @@ function SheetCard({
             onDoubleClick={(e) => e.stopPropagation()}>
             <FlaskConical size={11} strokeWidth={2.2} />
           </button>
+        )}
+
+        {/* NEED NEW PHOTO, at the photo's foot on the right: about the
+            picture, so on the picture. A quiet camera while it is off, the
+            words in red while it is on. Paper and an account that may not
+            change it get the words alone. */}
+        {onEdit ? (
+          <button type="button" role="switch" aria-checked={!!s.needs_photo}
+            className={`sheet-shoot${s.needs_photo ? ' is-on' : ''}`}
+            title={s.needs_photo ? 'Click to clear NEED NEW PHOTO'
+              : 'Click to flag NEED NEW PHOTO'}
+            aria-label={s.needs_photo ? `Clear need new photo for ${s.name}`
+              : `Flag ${s.name} as needing a new photo`}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (s.needs_photo) onEdit(s, 'needs_photo', 'false');
+              else onEdit(s, 'needs_photo', 'true');
+            }}
+            onDoubleClick={(e) => e.stopPropagation()}>
+            <Camera size={11} strokeWidth={2.2} aria-hidden="true" />
+            {s.needs_photo && <span>NEED NEW PHOTO</span>}
+          </button>
+        ) : s.needs_photo && (
+          <span className="sheet-shoot is-on is-read">NEED NEW PHOTO</span>
         )}
 
         {/* Split / Join, at the photo's foot on the left (asked for on 23
@@ -1590,6 +1605,7 @@ function SheetCard({
                   <input
                     className="sheet-colour-name"
                     defaultValue={c}
+                    title={c}
                     aria-label={`Colourway of ${s.name}`}
                     onClick={(e) => e.stopPropagation()}
                     onInput={(e) => {
@@ -1769,7 +1785,8 @@ function SheetCard({
             <dd key={a.key}
               className={[a.value ? '' : 'empty', a.swatchClass]
                 .filter(Boolean).join(' ') || undefined}
-              title={`${a.label} — typed in the style editor, Index Matrix`}>
+              title={a.typed ? `${a.label} — typed in the style editor, Packaging`
+                : `${a.label} — typed in the style editor, Index Matrix`}>
               {/* Yellow while it is still what ProtoTap brought in. */}
               {a.key === 'based_body' && s.body_temporary
                 ? <span className="is-temporary-name">{a.value}</span> : a.value}

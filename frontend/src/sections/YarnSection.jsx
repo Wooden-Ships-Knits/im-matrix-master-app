@@ -1,4 +1,4 @@
-import { Field, MarkedField, NumberInput, Combo } from '../components/ui.jsx';
+import { Field, MarkedField, Combo } from '../components/ui.jsx';
 import { roundFixed } from '../format.js';
 import { gradeOf, offRatio, orderSizes, regradeSizes } from '../grading.js';
 
@@ -58,11 +58,8 @@ export default function YarnSection({
   return (
     <div>
       <div className="form-grid">
-        <MarkedField {...mark('knit_minutes_dev')} label="Knit minutes / pc"
-          hint="Drives the knitting cost">
-          <NumberInput value={form.knit_minutes_dev} min="0"
-            onChange={field('knit_minutes_dev')} placeholder="e.g. 72.25" />
-        </MarkedField>
+        {/* Knit minutes stood first here until 28 Dec 2026. It is a time,
+            and is entered with the other times: OperationsSection. */}
         <MarkedField {...mark('material')} label="Material (yarn price)"
           hint="Sets the raw-material cost, and with it landed cost and margin">
           <Combo value={form.material} onChange={field('material')}

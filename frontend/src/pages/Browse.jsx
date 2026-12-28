@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CirclePlus, Play, Pencil, Trash2, Download, ClipboardList, ListChecks, Palette, SwatchBook } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useNavigationType } from 'react-router-dom';
+import { CirclePlus, Play, Pencil, Shirt, Trash2, Download, ClipboardList, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { inEnglish } from '../i18n/index.js';
 import { ConfirmDialog, useToast } from '../components/ui.jsx';
 import { useSeason, writeSeason, readSeason, applySeasonTheme } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
+import { canEditPanel, readSession } from '../session.js';
+import { skuOf } from '../sku.js';
 import BandRight from '../components/BandRight.jsx';
 import ColumnPicker from '../components/ColumnPicker.jsx';
 // The funnel the Matrix grid has had since the bands went on: sort, search,
@@ -107,6 +109,13 @@ const readSheetView = () => {
   try { return window.localStorage.getItem(SHEET_KEY) === '1'; } catch { return false; }
 };
 
+// Where the list was when a style was opened from it, so that Back lands on
+// that style again and not at the top of 224 of them. In memory and used
+// once: it is the way back from one visit, not a setting.
+// Read as the page is made and forgotten in the effect: React's strict mode
+// runs an effect twice, and the second run would find it already gone.
+let leftAt = null;
+
 /**
  * The style list.
  *
@@ -117,6 +126,13 @@ const readSheetView = () => {
 export default function Browse({ readOnly = false }) {
   const navigate = useNavigate();
   const showToast = useToast();
+  // Whether a style exists at all is the operator's (session.js). The data
+  // entry and checking accounts had a bin on every row, which asked "are
+  // you sure?" and then was refused by the server.
+  const mayDelete = !readOnly && canEditPanel(readSession());
+  const cameBack = useNavigationType() === 'POP';
+  const [was] = useState(() => (cameBack ? leftAt : null));
+  const returnTo = useRef(null);
 
   // Where the season filter starts: the one chosen on the front door.
   // Browse used to open on every season at once, which is right for
@@ -207,7 +223,31 @@ export default function Browse({ readOnly = false }) {
       });
     return () => { live = false; };
   }, [sheet, applied]); // eslint-disable-line
-  useEffect(() => { search(); /* the season chosen on the front door */ }, []); // eslint-disable-line
+  useEffect(() => {
+    leftAt = null;
+    // Only on the way BACK, and only while the app is still in that season.
+    if (was && (!was.filters.season || was.filters.season === season)) {
+      returnTo.current = was.id;
+      setFilters(was.filters);
+      setTyped(was.filters.q);
+      search(was.filters);
+      return;
+    }
+    search();   // the season chosen on the front door
+  }, []); // eslint-disable-line
+
+  useLayoutEffect(() => {
+    if (!results || !returnTo.current) return;
+    const row = document.getElementById(`style-${returnTo.current}`);
+    returnTo.current = null;
+    row?.scrollIntoView({ block: 'center' });
+    row?.querySelector('.acc-head')?.focus({ preventScroll: true });
+  }, [results]);
+
+  const openStyle = (id) => {
+    leftAt = { id, filters: applied };
+    navigate(`/edit/${id}`);
+  };
 
   async function search(f = filters) {
     setResults(null);
@@ -369,9 +409,9 @@ export default function Browse({ readOnly = false }) {
               to put them back.
           {!readOnly && (<>
               <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-            <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
+            <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales Historical</Link>
             <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-            <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
+            <Link to="/design" className="band-link"><Palette size={18} /> Diagram</Link>
           </>)} */}
           {/* The view switch. In the band rather than over the list,
               because it changes the whole screen under it — and a guest
@@ -513,11 +553,22 @@ export default function Browse({ readOnly = false }) {
         )}
 
         {!sheet && results?.map((s) => (
-          <section key={s.id} className="card acc">
+          <section key={s.id} id={`style-${s.id}`} className="card acc is-list">
+            {/* The row is two things side by side, the button that opens it
+                and the buttons that act on it. They were one inside the
+                other, which a keyboard cannot reach into. */}
+            <div className="acc-line">
             <button type="button" className="acc-head" onClick={() => toggle(s.id)}
               aria-expanded={openId === s.id}>
               <Play size={16} fill="currentColor"
                 className={`caret ${openId === s.id ? 'open' : ''}`} />
+              {/* The garment. A name like FLAG CREW and FLAG V are told
+                  apart by the picture long before they are by the words. */}
+              <span className="acc-thumb" aria-hidden="true">
+                {s.image_path
+                  ? <img src={s.image_path} alt="" loading="lazy" decoding="async" />
+                  : <Shirt size={18} strokeWidth={1.5} />}
+              </span>
               {s.season && <span className="acc-season">{s.season}</span>}
               {/* Single click opens the colours, double click opens the
                   style — the pair the Matrix cards and the Salesforce list
@@ -529,27 +580,31 @@ export default function Browse({ readOnly = false }) {
                 title={readOnly ? undefined : `${s.name} — double-click to open it`}
                 onDoubleClick={readOnly ? undefined : (ev) => {
                   ev.stopPropagation();
-                  navigate(`/edit/${s.id}`);
+                  openStyle(s.id);
                 }}>
                 {s.name}
               </span>
               <span className="acc-count">({s.colorway_count} colorway{s.colorway_count === 1 ? '' : 's'})</span>
-              <span className="acc-actions" onClick={(e) => e.stopPropagation()}>
-                {s.status === 'draft' && <span className="badge-draft">DRAFT</span>}
-                {!readOnly && (<>
+              {s.status === 'draft' && <span className="badge-draft">DRAFT</span>}
+              {s.sku && <span className="acc-sku">{s.sku}</span>}
+            </button>
+              <span className="acc-actions">
+                {!readOnly && (
                   <button type="button" className="icon-btn" title="Edit style"
                     aria-label={`Edit ${s.name}`}
-                    onClick={() => navigate(`/edit/${s.id}`)}>
-                    <Pencil size={19} />
+                    onClick={() => openStyle(s.id)}>
+                    <Pencil size={18} />
                   </button>
+                )}
+                {mayDelete && (
                   <button type="button" className="icon-btn danger" title="Delete style"
                     aria-label={`Delete ${s.name}`}
                     onClick={() => setToDelete(s)}>
-                    <Trash2 size={19} />
+                    <Trash2 size={18} />
                   </button>
-                </>)}
+                )}
               </span>
-            </button>
+            </div>
 
             {openId === s.id && (
               <div className="acc-body">
@@ -569,7 +624,7 @@ export default function Browse({ readOnly = false }) {
                           {(details[s.id].sizes.length ? details[s.id].sizes : [{ size: '—' }]).map((sz) => (
                             <tr key={sz.size}>
                               <td><strong>{sz.size}</strong></td>
-                              <td>{details[s.id].sku_code || '—'}</td>
+                              <td>{skuOf(details[s.id], meta?.seasons) || '—'}</td>
                               <td>{fmtKg(sz.weight_kg)}</td>
                               <td>{fmt$(details[s.id].wholesale_price)}</td>
                               <td>{fmt$(details[s.id].retail_price)}</td>

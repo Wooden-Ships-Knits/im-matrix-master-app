@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import Wordmark from '../components/Wordmark.jsx';
 import { api } from '../api.js';
-import { useSeason, writeSeason, readSeason, seasonName } from '../season.js';
+import { useSeason, writeSeason, readSeason, seasonName, openingSeason } from '../season.js';
 // The boards and the words that find them. Each card is a name and a
 // picture of the sheet, nothing else — the front door is a set of doors,
 // not a page to read — so what somebody types has to be matched against
@@ -99,11 +99,6 @@ const writeOrder = (value) => {
     }
   } catch { /* a door that cannot remember an order still opens */ }
 };
-
-// Which row of the picker the page opens on, counting from the newest.
-// See the note where it is used: the top two are seasons made ahead of
-// the work.
-const DEFAULT_SEASON_FROM_TOP = 2;
 
 export default function Home() {
   const season = useSeason();
@@ -205,17 +200,13 @@ export default function Home() {
         // the front door to pick S25; they come to get into the season
         // the team is in, and until now that was two clicks every time.
         //
-        // THE THIRD one, not the first. The newest codes are made
-        // before the work reaches them — F28 and S28 exist while the
-        // sheets being filled in are F27's — so the newest season is
-        // the least likely to be wanted. Third from the top is the one
-        // in hand. Fewer than three seasons: the oldest of them.
+        // The newest one with real work in it, not the newest: codes
+        // are made before the work reaches them (season.js).
         //
         // Only when nothing is chosen yet. A season picked on purpose
         // outlives a page load; this is the opening offer, not a reset.
         if (!readSeason() && codes.length) {
-          writeSeason(codes[Math.min(DEFAULT_SEASON_FROM_TOP, codes.length - 1)],
-            { fade: false });
+          writeSeason(openingSeason(m.seasons), { fade: false });
         }
       })
       // No toast: this page has no band to put one under, and the failure

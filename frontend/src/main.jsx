@@ -7,6 +7,9 @@ import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 import '@fontsource/inter/800.css';
 import './styles.css';
+// Read here, before the router starts: it has to hear the browser's back
+// button first.
+import './leaveGuard.js';
 import { applyPalette } from './palette.js';
 import { startLang } from './i18n/index.js';
 

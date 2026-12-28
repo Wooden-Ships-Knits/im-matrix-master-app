@@ -60,9 +60,13 @@ export const ASKED = {
 };
 
 export const MARKED = {
-  yarn: ['knit_minutes_dev', 'material', 'total_ends',
-    'composition_care', 'color_sequence'],
+  yarn: ['material', 'total_ends', 'composition_care', 'color_sequence'],
+  // On Yarn until 28 Dec 2026.
+  operations: ['knit_minutes_dev'],
 };
+// All of them are filed under this one word in field_marks, whichever
+// section draws them: moving a box must not undo the checks made on it.
+const FILED = 'yarn';
 
 /* What is stored for each point of measure, by size — built the way the
    grid builds it, last row wins, so the two cannot read one style two
@@ -154,9 +158,9 @@ const MORE = {
 
 /* MarkedField's own reading: confirmed means confirmed AT THIS VALUE, so
    a figure edited since it was checked wants a look again. */
-const markedWants = (section, keys, form, session, marks) => keys.some((key) => {
+const markedWants = (keys, form, session, marks) => keys.some((key) => {
   const value = form[key];
-  const mark = marks?.find((m) => m.section === section && m.field === key);
+  const mark = marks?.find((m) => m.section === FILED && m.field === key);
   const confirmed = !!mark && String(mark.value) === String(value ?? '');
   return cellState(session, { filled: !blank(value), confirmed }) === 'wanted';
 });
@@ -180,6 +184,6 @@ export const sectionWants = (key, form, { session = null, marks = null } = {}) =
       && (form.colorways || []).some((cw) => blank(cw.name));
   }
   if ((ASKED[key] || []).some((k) => blank(form[k]))) return true;
-  if (MARKED[key] && markedWants(key, MARKED[key], form, session, marks)) return true;
+  if (MARKED[key] && markedWants(MARKED[key], form, session, marks)) return true;
   return MORE[key] ? MORE[key](form, session, marks) : false;
 };

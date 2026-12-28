@@ -680,9 +680,22 @@ def list_styles(season=None, q=None, color=None, size=None, collection=None,
         SELECT s.id, s.style_name AS name, s.status, s.photo_url AS image_path,
                se.code AS season, se.season_number,
                (SELECT count(*) FROM style_colorways c2 WHERE c2.style_id = s.id)
-                   AS colorway_count
+                   AS colorway_count,
+               -- The code on the row, by the rule sheet_rows and the editor
+               -- keep: all six parts or none.
+               COALESCE(NULLIF(s.sku_code, ''),
+                   CASE WHEN se.cat_code IS NOT NULL
+                         AND se.season_number IS NOT NULL
+                         AND cc.code IS NOT NULL
+                         AND s.gauge IS NOT NULL
+                         AND se.style_letter IS NOT NULL
+                         AND s.style_number IS NOT NULL
+                        THEN concat(se.cat_code, se.season_number, cc.code,
+                                    s.gauge, se.style_letter, s.style_number)
+                   END) AS sku
         FROM styles s
         LEFT JOIN seasons se ON se.id = s.season_id
+        LEFT JOIN content_codes cc ON cc.id = s.content_code_id
         LEFT JOIN collections col ON col.id = s.collection_id
         WHERE 1 = 1
     """
@@ -1304,11 +1317,12 @@ _IMPORT_PART_COLUMNS = {
     },
     "yarn": {
         "color_sequence", "composition_care", "care_label_base", "details",
-        "knit_minutes_dev", "logo_label", "material_id",
+        "logo_label", "material_id",
         "total_ends",
     },
     "operations": {
-        "knit_minutes_prod", "knit_minutes_breakdown", "knit_minutes_basis",
+        # _dev was the Yarn part's until its box moved here (28 Dec 2026).
+        "knit_minutes_dev", "knit_minutes_prod", "knit_minutes_breakdown", "knit_minutes_basis",
         "finishing_home_minutes", "finishing_location",
         "final_finishing_category", "embroidery_minutes",
         "embroidery_price_idr",
@@ -2992,6 +3006,16 @@ def matrix_rows(season=None, collection=None, q=None,
                (SELECT ss.finished_wt_kg FROM style_sizes ss
                   JOIN sizes sz ON sz.id = ss.size_id
                  WHERE ss.style_id = s.id AND sz.code = 'S/M') AS weight_sm,
+               -- Tinggi and Lebar at S/M, as Packaging holds them: two of
+               -- the four rows the Matrix opens with (28 Dec 2026).
+               (SELECT m.value_cm FROM style_measurements m
+                  JOIN sizes sz ON sz.id = m.size_id
+                 WHERE m.style_id = s.id AND sz.code = 'S/M'
+                   AND m.point = 'Tinggi / Length' LIMIT 1) AS length_sm,
+               (SELECT m.value_cm FROM style_measurements m
+                  JOIN sizes sz ON sz.id = m.size_id
+                 WHERE m.style_id = s.id AND sz.code = 'S/M'
+                   AND m.point = 'Lebar / Width' LIMIT 1) AS width_sm,
                -- The preparation checklist, same rules as the Checklist page.
                {STEPS_DONE} AS steps,
                -- Locked in the style editor (migration 0055): the card
@@ -3643,8 +3667,12 @@ def meta() -> dict:
             # cat_code / season_number / style_letter are the fixed parts of
             # the style code — the K, the 58 and the W in K58C3W795 — so the
             # editor can show it dissected the way the sheet writes it.
-            cur.execute("SELECT code, name, cat_code, season_number, style_letter"
-                        " FROM seasons ORDER BY season_number DESC")
+            # `styles` is how the front door tells the season in hand from
+            # the ones made ahead of the work (season.js, openingSeason).
+            cur.execute("SELECT se.code, se.name, se.cat_code, se.season_number,"
+                        "       se.style_letter, (SELECT count(*) FROM styles s"
+                        "         WHERE s.season_id = se.id) AS styles"
+                        " FROM seasons se ORDER BY se.season_number DESC")
             seasons = [dict(r) for r in cur.fetchall()]
 
             # One scan of styles for every distinct-values list, not one

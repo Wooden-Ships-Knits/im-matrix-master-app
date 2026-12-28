@@ -29,7 +29,7 @@ export const IMPORT_PARTS = [
     says: 'Gauge, construction, ply, sleeve and length, and the dimensions' },
   { key: 'yarn', label: 'Yarn',
     says: 'Composition and care, total ends, colour sequence' },
-  { key: 'operations', label: 'Operations', says: 'Each operation and its minutes' },
+  { key: 'operations', label: 'Operations', says: 'The knitting minutes, and each operation and its minutes' },
   { key: 'shipping', label: 'Shipping',
     says: 'HS code, duty category, ship via, hang tag' },
   { key: 'costing', label: 'Sizes & costing',
