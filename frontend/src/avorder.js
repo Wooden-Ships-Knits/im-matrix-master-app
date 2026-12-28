@@ -57,6 +57,22 @@ export const avPlaced = (items, key) => (
   !!key && (items || []).some((r) => typeof r?.[key] === 'number'));
 
 /**
+ * `rows` with the styles in `ids` put in that order, in the places those
+ * styles already held. Every other row stays where it was.
+ *
+ * What the screen shows between a drag and the server's answer. It is given
+ * the whole block, so a card the filter is hiding is still there when the
+ * filter comes off.
+ */
+export const reseated = (rows, ids) => {
+  const byId = new Map((rows || []).map((r) => [r.id, r]));
+  const next = ids.filter((id) => byId.has(id));
+  const placed = new Set(next);
+  let i = 0;
+  return (rows || []).map((r) => (placed.has(r.id) ? byId.get(next[i++]) : r));
+};
+
+/**
  * `ids` with `from` lifted out and dropped where `to` sits.
  *
  * Returned whole rather than as a move, for the same reason the server is

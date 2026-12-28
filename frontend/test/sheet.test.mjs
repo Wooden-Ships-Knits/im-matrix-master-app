@@ -2414,49 +2414,43 @@ is(/channel: str \| None = Query\(None, pattern="\^\(sy\|000\)\$"\)/
 // thing on both — a sheet narrowed to "1 Ply" that goes back to 313
 // cards when you switch tab is two filters, not one.
 const attrBar = fs.readFileSync('frontend/src/components/AttrFilter.jsx', 'utf8');
-is(/<div className="mx-bar-filter">/.test(attrBar), true,
+is(/<div className="mx-bar-filter">/.test(barPage), true,
    'the bar can narrow the sheet to one answer');
 is(/const kept = useMemo\(\(\) => shown\.filter\(\(r\) => passes\(r\)\)/
    .test(barPage), true, 'and the Layout blocks are built from what passes');
 is(/for \(const r of kept\) \{/.test(barPage), true,
    'which is what the collections are grouped from');
 // One state, two views: the bar writes the grid's own colFilters.
-is(/if \(picked === ANY\) delete next\[key\]; else next\[key\] = \[picked\];/
-   .test(attrBar), true, 'the bar writes the filter the grid reads');
-// "Any" is the column saying nothing, which is the filter removed —
-// not a value to keep and match against. It is a sentinel and not the
-// empty string, because the empty string is a real answer: the styles
-// whose gauge nobody has filled in. They shared one <option value="">
-// in the select this replaced, so "(blank)" was unpickable — choosing
-// it came back as "Any" and showed the whole season.
-is(/export const ANY = '\\u0000any';/.test(attrBar), true,
-   'Any is its own value, not the blank one');
-is(attrBar.includes("{ value: ANY, label: 'Any' }"), true,
-   'and it is offered as a value like the rest');
-is(attrBar.includes("{ value: v, label: v === BLANK ? BLANK_LABEL : v }"), true,
+is(/if \(f\) next\[key\] = f; else delete next\[key\];/.test(attrBar), true,
+   'the bar writes the filter the grid reads');
+// Nothing ticked is the column saying nothing, which is the filter
+// removed — not an empty list, which would keep no style at all.
+is(/onPick=\{\(kept\) => answer\(key, kept\.length \? kept : null\)\}/.test(attrBar), true,
+   'and un-ticking the last one takes the filter off');
+// The empty string is a real answer: the styles whose gauge nobody has
+// filled in. It is a tick like any other.
+is(/label: v === BLANK \? BLANK_LABEL : v, blank: v === BLANK/.test(attrBar), true,
    'so the blank answer can be asked for on its own');
 is(/export const BLANK_LABEL = '\(Blank\)';/.test(
      fs.readFileSync('frontend/src/components/ColumnFilter.jsx', 'utf8')), true,
    'spelled the one way the column funnel spells it');
 // Several at once: 1 Ply AND Raglan AND Cropped is the sheet somebody
 // is looking for, and asked one at a time it is three readings.
-is(attrBar.includes("const [slots, setSlots] = useState([{ key: '', op: OPS[0][0] }]);"),
-   true, 'the bar holds a list of filters, not one');
-is(/onClick=\{\(\) => setSlots\(\(was\) => \[\.\.\.was, \{ key: '', op: OPS\[0\]\[0\] \}\]\)\}/
-   .test(attrBar), true, 'Add filter adds another');
-// A row of empty pickers is a row of nothing.
-is(/\{slots\[slots\.length - 1\]\.key && \(/.test(attrBar), true,
-   'and only once the last one is answering something');
+is(/\{pills\.map\(\(key\) => \{/.test(attrBar) && /<TickPill key=\{key\} label=\{labelOf\(key\)\}/.test(attrBar),
+   true, 'the bar holds a pill per attribute, not one filter');
+is(/<Pill label="More filters">/.test(attrBar), true, 'More filters adds another');
+// The pills are read off the filters themselves, so a column narrowed on
+// the Attributes grid is on the bar as well, and one cleared there goes.
+is(/const pills = order\.filter\(\(k\) => filters\[k\] \|\| k === openKey\);/.test(attrBar), true,
+   'a pill stands while it is answered, or while it is open');
 // An attribute already being asked about is not offered again: two
-// slots on one column would fight, the second winning silently.
-is(/\(c\.key === key \|\| !keys\.includes\(c\.key\)\)/.test(attrBar),
+// pills on one column would fight, the second winning silently.
+is(/c\.key !== 'name' && !pills\.includes\(c\.key\)/.test(attrBar),
    true, 'the same attribute cannot be filtered twice');
-// Changing a slot's attribute drops the question it used to ask.
-is(/const askAbout = \(slot, was, picked\) => \{\n[\s\S]{0,160}?forget\(was\);/
-   .test(attrBar), true, 'and changing one takes its old answer with it');
 // The count beside the search says what is ON SCREEN — which, since the
-// yarn chips went on the bar beside them, is what survived all three.
-is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
+// yarn chips went on the bar beside them, is what survived
+// all three, and the warehouses since 28 Dec 2026.
+is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length \|\| whsAsked\?\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
    .test(barPage), true, 'and the count counts what survived all of them');
 
 // The rules themselves, run rather than read. passesFilters is what
@@ -2497,35 +2491,34 @@ is(valuesFor([ply1, ply2], cols, { ply: ['1'] }).ply, ['1', '2'],
 is(valuesFor([ply1, ply2], cols, {}).gg, ['7GG', ''],
    'and the blank sorts last, as it does everywhere else');
 
-// ---- Equal to, or Contains ----
-// "Equal to" is the whole cell off a list of the values that exist.
-// "Contains" is a fragment typed at it: cotton finds JERSEY COTTON and
-// RIB COTTON and COTTON SLUB in one slot rather than three.
-is(attrBar.includes("['eq', 'Equal to']") && attrBar.includes("['has', 'Contains']"),
+// ---- ticks, or Contains ----
+// A tick is the whole cell, off a list of the values that exist.
+// Contains is a fragment typed at the same list: cotton finds JERSEY
+// COTTON and RIB COTTON and COTTON SLUB in one tick rather than three.
+const pill = fs.readFileSync('frontend/src/components/FilterPill.jsx', 'utf8');
+is(/picked=\{Array\.isArray\(f\) \? f : \[\]\}/.test(attrBar)
+   && /like=\{holds\(f\) \? f\.has : null\}/.test(attrBar),
    true, 'the bar can ask either way');
-is(/const \[slots, setSlots\] = useState\(\[\{ key: '', op: OPS\[0\]\[0\] \}\]\);/
-   .test(attrBar), true, 'and opens on Equal to, which cannot be got wrong');
-// The two take different SHAPES of answer, so the old one cannot ride
-// across the change: an exact value is not a fragment.
-is(/const askHow = \(slot, key, op\) => \{\n\s*forget\(key\);/.test(attrBar), true,
-   'changing how it asks drops what it was asking');
-// An empty fragment is every cell, which is no filter — not a filter
-// that keeps everything and leaves Clear lit with nothing to clear.
-is(/if \(!text\) delete next\[key\]; else next\[key\] = contains\(text\);/
-   .test(attrBar), true, 'and an emptied fragment takes the filter off');
-// Free typing, because the answer is the text and not a pick off a
-// list — the list beside it is advice.
-is(/<Suggest\n\s*free\n/.test(attrBar), true,
-   'a fragment is typed, not chosen');
-// Two choices is a select. The typeahead is for the lists long enough
-// to lose your place in, and it sits between two of them, so it is
-// sized rather than left to the longest word the browser finds.
-is(/<select className="input mx-bar-op" value=\{op\}/.test(attrBar), true,
-   'but how to ask is picked, because there are two of them');
-is(/\.mx-bar-op \{ width: \d+px; min-width: 0; \}/.test(cssSrcEarly), true,
-   'and it is sized for the longer of the two words');
-is(/options=\{likeFor\(key\)\}/.test(attrBar), true,
-   'with the sheet’s own values listed under it as advice');
+// One filter per column in one shape or the other, so asking the second
+// way replaces the first.
+is(/onLike=\{\(text\) => answer\(key, text \? contains\(text\) : null\)\}/.test(attrBar), true,
+   'and an emptied fragment takes the filter off');
+is(/\{onLike && text && text !== like && \(/.test(pill), true,
+   'what is typed over the list is offered as a fragment');
+is(/items\.filter\(\(i\) => i\.label\.toLowerCase\(\)\.includes\(text\.toLowerCase\(\)\)\)/.test(pill), true,
+   'and narrows the list to the values it would catch');
+// The panel is ticks, and real ones: a keyboard and a screen reader get
+// checkboxes, whatever is drawn over them.
+is(/<input type="checkbox" className="sr-only" checked=\{checked\}/.test(pill), true,
+   'every row is a checkbox');
+is(/e\.key === 'Escape'/.test(pill) && /addEventListener\('pointerdown', away, true\)/.test(pill), true,
+   'Escape and a press anywhere else shut it');
+is(/Clear all\n/.test(pill) && /className="fpill-off" onClick=\{onClear\}/.test(attrBar), true,
+   'one question is cleared in its panel, all of them by the X on the bar');
+const { saidOf } = await import('data:text/javascript,' + encodeURIComponent(
+  cut(pill, 'export const saidOf', '// Past this many')));
+is([[], ['7GG'], ['7GG', '9GG', '']].map(saidOf), ['', '7GG', '7GG +2'],
+   'a pill says its answer, and how many more there are');
 
 // The two are told apart by their shape, not by a flag beside them —
 // one fact, so they cannot be stored one way and read the other.
@@ -2584,7 +2577,7 @@ is(/contains=\{holds\(f\) \? f\.has : null\}/.test(barPage), true,
 // SY-AV, 000-AV and Shoot draw the same styles as columns of colours;
 // "show me the chunky ones" is the same sentence there, and before
 // this they had the whole season or nothing.
-is(/\{season && rows\?\.length > 0 && \(\n\s*<AttrFilter/.test(barPage), true,
+is(/\{season && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-filter">/.test(barPage), true,
    'the filter bar asks nothing about which sheet is open');
 // All five read their cards out of `groups`, which is built from
 // `kept` — so narrowing the bar narrows every one of them.
@@ -2650,13 +2643,13 @@ is(cut(repPage, 'className="rep-submit"', '</form>').includes('previewHref'),
 is(/\{sheetRows\?\.length > 0 && kept\.length === 0 && \(/.test(repPage), true,
    'a sheet filtered down to nothing says which question emptied it');
 
-// ---- the pickers are typed at, not scrolled through ----
+// ---- the typeahead ----
+// The bar picked with it until the pills of 28 Dec 2026.
 // Ninety yarn types is a long way to drag a mouse. A plain text box is
 // worse: "ragln" matches nothing and an empty sheet reads as an empty
 // season rather than a typo. So the options sit under your hand as you
 // type, and only a pick commits.
 const sug = fs.readFileSync('frontend/src/components/Suggest.jsx', 'utf8');
-is(attrBar.includes('<Suggest'), true, 'the bar picks with the typeahead');
 is(/role="combobox"/.test(sug), true, 'which is a combobox, and says so');
 is(/const \[typed, setTyped\] = useState\(null\);/.test(sug), true,
    'the typing is held apart from the answer');
@@ -4840,21 +4833,19 @@ is(/const placed = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => !r\.matrix_par
    .test(yarnMx), true, 'the chips narrow the sheet');
 is(/const waiting = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => r\.matrix_parked\), yarns\);/
    .test(yarnMx), true, 'and the tray beside it, which is the same season');
-is(/\}, \[rows, query, yarns\]\);/.test(yarnMx), true,
+is(/\}, \[rows, query, yarns, whsAsked\]\);/.test(yarnMx), true,
    'both recomputed when a chip is pressed');
-is((yarnMx.match(/\}, \[rows, query, yarns\]\);/g) || []).length, 2,
+is((yarnMx.match(/\}, \[rows, query, yarns, whsAsked\]\);/g) || []).length, 2,
    'the sheet and the tray, and nothing else reading rows this way');
-is(/const toggleYarn = \(kind\) => setYarns\(\(was\) => \(was\.includes\(kind\)/
-   .test(yarnMx), true, 'each chip is its own on and off');
+is(/<TickPill label="Yarn kind" picked=\{yarns\} onPick=\{setYarns\}/.test(yarnMx), true,
+   'each yarn is a tick of its own, any number at once');
 // Turned round on 10 Dec 2026: "for season that starts with F, the order
 // should be Grassy Cotton Poodle Mercer". The bar asks yarn.js for the
 // season's order rather than reading one list for every season.
-is(/\{yarnKindsFor\(season\)\.map\(\(kind\) => \(/.test(yarnMx), true,
-   'one chip per yarn, in the order of the season on screen');
+is(/items=\{yarnKindsFor\(season\)\.map\(\(kind\) => \(\{/.test(yarnMx), true,
+   'one tick per yarn, in the order of the season on screen');
 is(/\{YARN_KINDS\.map\(/.test(yarnMx), false,
    'and not from the one list that knew nothing of the season');
-is(/aria-pressed=\{yarns\.includes\(kind\)\}/.test(yarnMx), true,
-   'saying whether it is on');
 is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length/.test(yarnMx), true,
    'and the count beside the search says "23 of 223" while it is');
 // Two of the four need saying. Grassy is the one no name names, and
@@ -4887,8 +4878,8 @@ is(/\.sy-shot \.sy-add \{ top: 6px; bottom: auto; \}/.test(yarnCss), true,
 is(/@media print \{\n\s*\.sy-badge \{ -webkit-print-color-adjust: exact;/
    .test(yarnCss), true, 'and the colours survive the printer, which drops '
    + 'backgrounds by default and would leave two identical grey words');
-is(/\.mx-bar \.btn-chip\.on \{\n\s*background: #fff;/.test(yarnCss), true,
-   'a lit chip is filled, so a glance says the sheet is not showing everything');
+is(/\.mx-bar \.fpill-btn\.on, \.mx-bar \.fpill-btn\.on:hover \{\n\s*background: linear-gradient\([^;]*\) #fff;/.test(yarnCss), true,
+   'an answered pill is light, so a glance says the sheet is not showing everything');
 
 console.log('\n-- a colour nobody has settled on --');
 const { isTbd } = await import('../src/tbd.js');
@@ -10548,8 +10539,8 @@ is(/\bYARN_KINDS\b/.test(yfMx.replace(/\{\/\*[\s\S]*?\*\/\}/g, '')), false,
 is((yfMx.match(/yarnKindsFor\(/g) || []).length, 1, 'asked once, where the chips are drawn');
 is(/const season = useSeason\(\);/.test(yfMx), true,
    'with the season the page is already showing');
-is(/<button type="button" key=\{kind\}/.test(yfMx), true,
-   'each chip keyed by its yarn, so a lit one stays lit when the order changes');
+is(/key: kind,\n\s*label: YARN_LABEL\[kind\],/.test(yfMx), true,
+   'each tick keyed by its yarn, so a ticked one stays ticked when the order changes');
 
 // ---- the view switch on every page ----
 // Asked for on 10 Dec 2026: "put the Swtich Windows View / Tablet View on
@@ -13243,6 +13234,63 @@ console.log('\n-- ProtoTap wired in --');
   is(/\['rep', 'Sales Rep'\]/.test(read('frontend/src/pages/Report.jsx')), true, 'Sales Rep is where Shoot was');
   is(/<Route path="\*" element=\{<NoSuchPage \/>\} \/>/.test(read('frontend/src/App.jsx')), true,
      'and an address with nothing at it says so');
+}
+
+// ---- the warehouse filter, and dragging a sheet that is narrowed ----
+// 28 Dec 2026: a Shopify-only button on Matrix Master, the same on Sales
+// Historical, any combination of the warehouses, and moving styles by hand
+// after filtering.
+console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
+{
+  const { warehouseKept } = await import('../src/channel.js');
+  const { reseated } = await import('../src/avorder.js');
+  const whsBook = [
+    { id: 1, whs_channel: 'SY ONLY' }, { id: 2, whs_channel: '000 ONLY' },
+    { id: 3, whs_channel: 'BOTH' }, { id: 4, whs_channel: null }, { id: 5, whs_channel: 'SY ONLY' },
+  ];
+  const ids = (list) => list.map((r) => r.id);
+  is(ids(warehouseKept(whsBook, ['SY ONLY'])), [1, 5], 'Shopify-only is SY ONLY, and BOTH is not in it');
+  is(ids(warehouseKept(whsBook, ['SY ONLY', 'BOTH'])), [1, 3, 5], 'with BOTH, everything available on Shopify');
+  is(ids(warehouseKept(whsBook, ['000 ONLY', 'BOTH'])), [2, 3], 'and everything available on 000');
+  is(ids(warehouseKept(whsBook, ['SY ONLY', '000 ONLY'])), [1, 2, 5], 'or the ones on one warehouse only');
+  is(ids(warehouseKept(whsBook, [])), [1, 2, 3, 4, 5], 'nothing lit is all of it, the unrecorded ones too');
+  is([warehouseKept(whsBook, null).length, warehouseKept(undefined, ['BOTH']), warehouseKept(null, [])], [5, [], []],
+     'and a sheet that has not arrived is empty');
+
+  const chips = fs.readFileSync('frontend/src/components/WarehousePill.jsx', 'utf8');
+  const chanSrc = fs.readFileSync('backend/app/repo.py', 'utf8');
+  const kinds = [...chips.matchAll(/key: '([^']+)'/g)].map((m) => m[1]);
+  is(kinds, ['SY ONLY', '000 ONLY', 'BOTH'], 'three ticks, one per answer the column can hold');
+  is(kinds.every((k) => (chanSrc.match(/^WHS_CHANNELS\b.*$/m) || [''])[0].includes(`"${k}"`)), true,
+     'in the words the server keeps');
+
+  const mxSrc = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  const repSrc = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
+  is([mxSrc, repSrc].map((x) => (x.match(/<WarehousePill /g) || []).length), [1, 1], 'on the Matrix and on Sales Historical');
+  is(/!channelSheet && \(\n\s*<WarehousePill/.test(mxSrc)
+     && /const whsAsked = channelSheet \? null : warehouses;/.test(mxSrc), true,
+     'not on SY-AV and 000-AV, where a filter nobody can see would be narrowing the sheet');
+
+  is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\)\}/.test(mxSrc)
+     && /const clearFilters = \(\) => \{ clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); \};/.test(mxSrc), true,
+     'and the X clears the yarns and the warehouses with the attributes');
+
+  // Two collections, and a filter hiding 2 and 4 of the first.
+  const season = [1, 2, 3, 4, 5].map((id) => ({ id, collection: 'A' }))
+    .concat([{ id: 8, collection: 'B' }, { id: 9, collection: 'B' }]);
+  const after = moved([1, 2, 3, 4, 5], 5, 1);
+  is(after, [5, 1, 2, 3, 4], 'the whole block is numbered, hidden cards included');
+  is(ids(reseated(season, after)), [5, 1, 2, 3, 4, 8, 9], 'no card leaves the page, and the next collection stays put');
+  is(ids(reseated(season, [9, 8])), [1, 2, 3, 4, 5, 9, 8], 'a block further down is reordered where it is');
+  is(ids(season), [1, 2, 3, 4, 5, 8, 9], 'and the list handed in is left alone');
+  is(ids(reseated(season, [3, 77, 1])), [3, 2, 1, 4, 5, 8, 9], 'an id that is not here takes no place');
+
+  const mover = cut(mxSrc, '  const move = async (', '  const blockOf =');
+  is(/const was = blockOf\(collectionName\)/.test(mover) && !/group\.items/.test(mover), true,
+     'a drag on Matrix Master starts from the block, not from the cards on screen');
+  is(/!incoming\?\.matrix_parked/.test(mover), true, 'and a card of another collection is refused');
+  is(/const was = blockOf\(group\.name\)/.test(cut(mxSrc, 'const resetOrder = async', 'const live = useRef')), true,
+     'Reset order clears the hidden cards as well');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

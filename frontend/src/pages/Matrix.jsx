@@ -7,7 +7,7 @@ import { CheckBox, CheckBoxMenu, ConfirmDialog, Field, useToast }
 import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
 import { commaDecimal, roundFixed } from '../format.js';
-import { channelCrossings, effectiveChannel } from '../channel.js';
+import { channelCrossings, effectiveChannel, warehouseKept } from '../channel.js';
 // ⌘Z. The stack is the app's, not this page's — see undo.js. This board was
 // where it started, and it still records the most steps.
 import { forget, record, snapshot, subscribe, undoLast } from '../undo.js';
@@ -21,7 +21,7 @@ import { colorwayPhoto } from '../photo.js';
 // style with nine of them is not one tall column beside a row of
 // stubs with a sideways scrollbar under the lot.
 import { spread } from '../lanes.js';
-import { AV_ORDER_KEY, avOrdered, avPlaced, moved } from '../avorder.js';
+import { AV_ORDER_KEY, avOrdered, avPlaced, moved, reseated } from '../avorder.js';
 // Mercer, cotton or grassy, and chunky or 1 ply — all four read off
 // the style's name, which is the only place any of them is written.
 import { YARN_LABEL, yarnBadge, yarnKept, plyBadge, yarnKindsFor } from '../yarn.js';
@@ -54,6 +54,8 @@ import LegendKey, { markFill, markRing, MARK_LOOKUP }
 import { useLevelRules } from '../levelrules.js';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import AttrFilter from '../components/AttrFilter.jsx';
+import TickPill from '../components/FilterPill.jsx';
+import WarehousePill from '../components/WarehousePill.jsx';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 
 /**
@@ -355,6 +357,11 @@ export default function Matrix() {
   // and a filter that outlives the visit is a filter that greets
   // the next person with two thirds of the book missing.
   const [yarns, setYarns] = useState([]);
+  // Which warehouses, the same way. SY-AV and 000-AV already ARE the answer
+  // to that question, so the pill is not drawn there and does not count:
+  // a filter that cannot be seen must not be narrowing the sheet.
+  const [warehouses, setWarehouses] = useState([]);
+  const whsAsked = channelSheet ? null : warehouses;
   // One file input for the whole sheet, and the cell that opened it.
   // One per frame would be a thousand hidden inputs on a full season.
   const syFileRef = useRef(null);
@@ -527,8 +534,9 @@ export default function Matrix() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const placed = yarnKept((rows || []).filter((r) => !r.matrix_parked), yarns);
-    return q ? placed.filter((r) => matches(r, q)) : placed;
-  }, [rows, query, yarns]);
+    const here = warehouseKept(placed, whsAsked);
+    return q ? here.filter((r) => matches(r, q)) : here;
+  }, [rows, query, yarns, whsAsked]);
 
   // The tray narrows with the sheet. A yarn filter that emptied the
   // grid and left forty cotton styles waiting beside it would be the
@@ -536,8 +544,9 @@ export default function Matrix() {
   const parked = useMemo(() => {
     const q = query.trim().toLowerCase();
     const waiting = yarnKept((rows || []).filter((r) => r.matrix_parked), yarns);
-    return q ? waiting.filter((r) => matches(r, q)) : waiting;
-  }, [rows, query, yarns]);
+    const here = warehouseKept(waiting, whsAsked);
+    return q ? here.filter((r) => matches(r, q)) : here;
+  }, [rows, query, yarns, whsAsked]);
 
   const columns = useMemo(
     () => [
@@ -565,13 +574,10 @@ export default function Matrix() {
     [shown, colFilters, columns]);
 
   const filterCount = Object.values(colFilters).filter(Boolean).length;
-  // One chip per yarn, each its own on and off rather than a choice of
-  // one: "mercer and grassy" — everything that is not the house cotton
-  // — is a question that gets asked, and a pick-one control cannot
-  // answer it.
-  const toggleYarn = (kind) => setYarns((was) => (was.includes(kind)
-    ? was.filter((k) => k !== kind) : [...was, kind]));
   const clearColumns = () => { setColFilters({}); setColSort(null); };
+  // The X at the end of the pills: every pill on the row, not the columns
+  // alone. The search beside them is not one of them and stays.
+  const clearFilters = () => { clearColumns(); setYarns([]); setWarehouses([]); };
 
   const setColumnFilter = (key, kept) => setColFilters((was) => {
     const next = { ...was };
@@ -702,41 +708,30 @@ export default function Matrix() {
   };
 
   const move = async (collectionName, fromId, toId) => {
-    if (fromId === toId) return;
-    const group = groups.find((g) => g.name === collectionName);
-    if (!group) return;
-    const ids = group.items.map((r) => r.id);
-    const from = ids.indexOf(fromId);
-    const to = ids.indexOf(toId);
-    if (to < 0) return;
-    if (from < 0) {
+    // The whole block, not the cards on screen: the search and the
+    // filters each hide some, and numbering only the rest would
+    // leave the hidden ones on their old numbers, mixed in among the new.
+    // The block as it stood is also what ⌘Z puts back.
+    const was = blockOf(collectionName).map((r) => r.id);
+    let ids = moved(was, fromId, toId);
+    if (!was.includes(fromId)) {
       // Dragged out of the tray: it has no position to move from, so it is
       // inserted rather than shuffled. setMatrixOrder clears matrix_parked
       // for everything it numbers, which is what takes it out of the tray.
+      // A card of another collection is refused, as moved() refuses it.
       const incoming = (rows || []).find((r) => r.id === fromId);
-      if (!incoming) return;
-      ids.splice(to, 0, fromId);
-    } else {
-      ids.splice(to, 0, ids.splice(from, 1)[0]);
+      const to = was.indexOf(toId);
+      if (!incoming?.matrix_parked || to < 0) return;
+      ids = [...was.slice(0, to), fromId, ...was.slice(to)];
     }
+    if (ids === was) return;              // dropped on itself, or not ours
 
     // Shown straight away, then confirmed. The whole block is sent, so the
     // server never has to work out what the screen meant by "third".
-    // From every row, not just this block's: a style coming out of the tray
-    // is not in group.items yet, and byId.get would hand back undefined.
-    // The block as it stood, for ⌘Z. Taken before the splice above, which
-    // worked on a copy — `ids` is the new order and `was` the old one.
-    const was = group.items.map((r) => r.id);
-    const byId = new Map((rows || []).map((r) => [r.id, r]));
     // matrix_parked is cleared here as well as on the server: leaving it set
     // would draw the style in the grid and in the tray at the same time.
-    const reordered = ids.map((id) => ({ ...byId.get(id), matrix_parked: false }));
-    setRows((prev) => {
-      const others = prev.filter((r) => (r.collection || 'No collection') !== collectionName);
-      return [...others, ...reordered].sort(
-        (a, b) => groups.findIndex((g) => g.name === (a.collection || 'No collection'))
-                - groups.findIndex((g) => g.name === (b.collection || 'No collection')));
-    });
+    setRows((prev) => reseated(prev, ids).map((r) => (
+      r.id === fromId && r.matrix_parked ? { ...r, matrix_parked: false } : r)));
     try {
       await api.setMatrixOrder(ids);
       // Through refresh rather than a second optimistic reorder: putting a
@@ -1293,7 +1288,8 @@ export default function Matrix() {
   };
 
   const resetOrder = async (group) => {
-    const was = group.items.map((r) => r.id);
+    // The whole block, hidden cards too — see move().
+    const was = blockOf(group.name).map((r) => r.id);
     try {
       await api.setMatrixOrder(was, true);
       refresh();
@@ -1679,59 +1675,50 @@ export default function Matrix() {
           </div>
           )}
 
-          {/* Which yarn, on every sheet. The name is the only record of
-              it — a style is a mercer because it says MERCER — so the
-              chips read the same string the badges on the photographs
-              are printed from, and the two cannot come to disagree.
+          {/* The filters, a pill each — see FilterPill.jsx. In one box so
+              the row wraps between pills and never inside one.
 
-              Three buttons rather than a dropdown: there are three, they
-              are short words, and the one you want is already on screen.
-              None lit is all of them.
-
-              The ORDER is the season's — asked for on 10 Dec 2026: a
+              YARN KIND, on every sheet — "kind", because Yarn is a column
+              too and stands under More filters. The name is the only record of it — a
+              style is a mercer because it says MERCER — so the ticks read
+              the same string the badges on the photographs are printed
+              from. The ORDER is the season's, asked for on 10 Dec 2026: a
               season whose code starts with F reads GRASSY COTTON POODLE
-              MERCER. yarn.js holds both orders; this only says which
-              season is on screen. */}
+              MERCER. yarn.js holds both orders.
+
+              WAREHOUSE, everywhere but SY-AV and 000-AV, which are the
+              answer to it.
+
+              Then the attributes, on all of the sheets: SY-AV and 000-AV
+              draw the same styles as columns of colours, and "show me the
+              chunky ones" is the same sentence there. They write the
+              Attributes grid's own filters, so the two views of Matrix
+              Master never disagree about which styles are being looked
+              at. */}
           {season && rows?.length > 0 && (
-          <div className="mx-bar-yarns" role="group" aria-label="Which yarn">
-            {yarnKindsFor(season).map((kind) => (
-              <button type="button" key={kind}
-                className={`btn-chip ghost${yarns.includes(kind) ? ' on' : ''}`}
-                aria-pressed={yarns.includes(kind)}
-                title={{
-                  grassy: 'Styles whose name says none of the other three',
-                  // The one kind the name can miss — see yarn.js.
-                  poodle: 'Styles with POODLE in the name or in the yarn column',
-                }[kind] || `Styles with ${YARN_LABEL[kind]} in the name`}
-                onClick={() => toggleYarn(kind)}>
-                {YARN_LABEL[kind]}
-              </button>
-            ))}
-          </div>
-          )}
-
-          {/* Narrow the sheet — every 1 Ply, every Raglan, both at
-              once. On all five sheets, not Matrix Master alone: SY-AV,
-              000-AV and Shoot draw the same styles as columns of
-              colours, and "show me the chunky ones" is the same
-              sentence there. Before this they had the whole season or
-              nothing.
-
-              Typed at, not picked from a list: ninety yarn types is a
-              long way to scroll, and the options sit under your hand as
-              you type so "ragln" cannot quietly show an empty sheet.
-
-              It writes the Attributes grid's own filters, so the two
-              views of Matrix Master never disagree about which styles
-              are being looked at. */}
-          {season && rows?.length > 0 && (
-            <AttrFilter
-              columns={columns}
-              filters={colFilters}
-              setFilters={setColFilters}
-              options={colOptions}
-              onClear={clearColumns}
-            />
+            <div className="mx-bar-filter">
+              <TickPill label="Yarn kind" picked={yarns} onPick={setYarns}
+                items={yarnKindsFor(season).map((kind) => ({
+                  key: kind,
+                  label: YARN_LABEL[kind],
+                  title: {
+                    grassy: 'Styles whose name says none of the other three',
+                    // The one kind the name can miss — see yarn.js.
+                    poodle: 'Styles with POODLE in the name or in the yarn column',
+                  }[kind] || `Styles with ${YARN_LABEL[kind]} in the name`,
+                }))} />
+              {!channelSheet && (
+                <WarehousePill picked={warehouses} onPick={setWarehouses} />
+              )}
+              <AttrFilter
+                columns={columns}
+                filters={colFilters}
+                setFilters={setColFilters}
+                options={colOptions}
+                others={yarns.length + (whsAsked?.length || 0)}
+                onClear={clearFilters}
+              />
+            </div>
           )}
 
           {/* Everything that steers the sheet, at the right. No labels:
@@ -1745,7 +1732,7 @@ export default function Matrix() {
                   placeholder="Find a style" aria-label="Find a style"
                   onChange={(e) => setQuery(e.target.value)} />
                 <span className="result-count">
-                  {query.trim() || filterCount || yarns.length
+                  {query.trim() || filterCount || yarns.length || whsAsked?.length
                     ? `${kept.length} of ${rows.length}`
                     : `${rows.length} styles`}
                 </span>
@@ -1860,8 +1847,13 @@ export default function Matrix() {
             )}
           </section>
         )}
-        {rows?.length > 0 && shown.length === 0 && (
-          <p className="result-count">No style matches “{query}”.</p>
+        {/* The Attributes grid says it itself, above its own headings. */}
+        {rows?.length > 0 && (shown.length === 0
+          || (kept.length === 0 && !(sheet === 'master' && tab === 'grid'))) && (
+          <p className="result-count">
+            {query.trim() && shown.length === 0
+              ? `No style matches “${query}”.` : 'No style answers the filter.'}
+          </p>
         )}
 
 

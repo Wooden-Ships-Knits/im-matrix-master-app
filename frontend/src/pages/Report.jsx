@@ -13,6 +13,8 @@ import Wordmark from '../components/Wordmark.jsx';
 // sentence whether the card shows a photo or a figure.
 import AttrFilter from '../components/AttrFilter.jsx';
 import { passesFilters, valuesFor } from '../attrs.js';
+import WarehousePill from '../components/WarehousePill.jsx';
+import { warehouseKept } from '../channel.js';
 // The same card the Matrix draws and the printer prints, so the figures
 // are read in the shape they will be handed over in.
 import SheetCard, { sum, numberCards, repeatVerdict } from '../sections/SheetCard.jsx';
@@ -86,6 +88,8 @@ export default function Report() {
   const [fields, setFields] = useState([]);
   const [colFilters, setColFilters] = useState({});
   const [query, setQuery] = useState('');
+  // Which warehouses, the same pill as on the Matrix.
+  const [warehouses, setWarehouses] = useState([]);
   // One period, not one per channel: the Sales Report service takes a
   // single start_date/end_date and returns both sides of it. Salesforce
   // becomes the WHS 000 column, Shopify the SY column. The keys match
@@ -211,15 +215,16 @@ export default function Report() {
     `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));
   const kept = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (sheetRows || []).filter(
+    return warehouseKept(sheetRows, warehouses).filter(
       (r) => passesFilters(r, colFilters) && (!q || matches(r, q)));
-  }, [sheetRows, colFilters, query]);
+  }, [sheetRows, colFilters, query, warehouses]);
   const filterCount = Object.values(colFilters).filter(Boolean).length;
   const colOptions = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const searched = (sheetRows || []).filter((r) => !q || matches(r, q));
+    const searched = warehouseKept(sheetRows, warehouses)
+      .filter((r) => !q || matches(r, q));
     return valuesFor(searched, columns, colFilters);
-  }, [sheetRows, columns, colFilters, query]);   // eslint-disable-line
+  }, [sheetRows, columns, colFilters, query, warehouses]);   // eslint-disable-line
 
   // One collection per block, in server order. No hand order here — that
   // is the printed sheet's, and this page is the question, not the
@@ -380,13 +385,17 @@ export default function Report() {
             which is the question that was asked. */}
         <div className="band-row mx-bar-line">
           {sheetRows?.length > 0 && (
-            <AttrFilter
-              columns={columns}
-              filters={colFilters}
-              setFilters={setColFilters}
-              options={colOptions}
-              onClear={() => setColFilters({})}
-            />
+            <div className="mx-bar-filter">
+              <WarehousePill picked={warehouses} onPick={setWarehouses} />
+              <AttrFilter
+                columns={columns}
+                filters={colFilters}
+                setFilters={setColFilters}
+                options={colOptions}
+                others={warehouses.length}
+                onClear={() => { setColFilters({}); setWarehouses([]); }}
+              />
+            </div>
           )}
 
           {/* Everything that steers the sheet, at the right, in the
@@ -401,7 +410,7 @@ export default function Report() {
                   placeholder="Find a style" aria-label="Find a style"
                   onChange={(e) => setQuery(e.target.value)} />
                 <span className="result-count">
-                  {query.trim() || filterCount
+                  {query.trim() || filterCount || warehouses.length
                     ? `${kept.length} of ${sheetRows.length}`
                     : `${sheetRows.length} styles`}
                 </span>
