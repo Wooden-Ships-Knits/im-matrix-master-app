@@ -13306,6 +13306,10 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
      'and on Color Sequence & Diagram');
   is(/"whs_channel": r\["whs_channel"\]/.test(cut(chanSrc, 'def design_rows(', 'def _sales_index(')), true,
      'whose rows say which warehouse they sell from');
+  is(/<WarehouseName channel=\{s\.whs_channel\} \/>/.test(dsWhs), true, 'and each sheet says it, by its name');
+  is([...chips.matchAll(/tone: '([^']+)'/g)].map((m) => m[1]), ['is-sy', 'is-000', 'is-both'],
+     'red, pink and black, as everywhere else');
+  is(/inOrder\(warehouseKept\(rows, warehouses\), 'name'\)/.test(dsWhs), true, 'and the sheets run A to Z');
 
   // Two collections, and a filter hiding 2 and 4 of the first.
   const season = [1, 2, 3, 4, 5].map((id) => ({ id, collection: 'A' }))
