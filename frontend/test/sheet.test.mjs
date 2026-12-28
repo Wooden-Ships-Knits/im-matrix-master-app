@@ -3988,6 +3988,10 @@ is(/\.sheet-note\.is-long \{ display: block; \}/.test(printNote), true,
 // ---- the sheet is on the page ----
 // It took a click on Preview to see a single figure: the form filed a
 // report and the print layout was where you found out what it said.
+// The note strip is the Matrix's: SEND TO PB said nothing about sales (28 Dec 2026).
+is(/<SheetCard[\s\S]{0,260}notes=\{false\}/.test(repSrc)
+   && /notes=\{view !== 'sales'\}/.test(fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8')), true,
+   'Sales Historical shows no notes, on the screen or on paper');
 is(/view="sales"/.test(repSrc), true,
    'Sales Historical draws the sales cards itself');
 is(/<SheetCard\n/.test(repSrc), true, 'with the same card the printer prints');

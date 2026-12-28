@@ -683,6 +683,7 @@ export default function PrintSheet() {
                 part={part}
                 index={partNumber(p.numbers[s.id], part)}
                 view={view}
+                notes={view !== 'sales'}
                 steps={blocks.checklist ? steps : []}
                 details={blocks.details}
                 detailKeys={blocks.detailKeys}
