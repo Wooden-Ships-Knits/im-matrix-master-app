@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CirclePlus, ClipboardList, TextSearch, Check, Palette, SwatchBook } from 'lucide-react';
 import { Field, useToast } from '../components/ui.jsx';
@@ -7,6 +7,7 @@ import { serverText } from '../i18n/index.js';
 import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useSeason } from '../season.js';
+import { CHECKLIST_ORDERS, inOrder } from '../checklistorder.js';
 import { readSession } from '../session.js';
 import SeasonTag from '../components/SeasonTag.jsx';
 
@@ -48,6 +49,7 @@ export default function Checklist() {
   const season = useSeason();
   const [collection, setCollection] = useState('');
   const [hideDone, setHideDone] = useState(false);
+  const [order, setOrder] = useState('matrix');
   const [query, setQuery] = useState('');
   const [who, setWho] = useState(readWho);
   // Ticks in flight, so a cell cannot be clicked twice before it answers.
@@ -84,12 +86,12 @@ export default function Checklist() {
   // Search matches the name or the style code, so K57C3W207 finds it too.
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (rows || []).filter((r) => {
+    return inOrder(rows, order).filter((r) => {
       if (hideDone && complete(r)) return false;
       if (!q) return true;
       return `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q);
     });
-  }, [rows, hideDone, steps, query]);
+  }, [rows, order, hideDone, steps, query]);
 
   // Which step is holding things up. Counted over what is on screen rather
   // than the whole season: the numbers describe the rows under them, so
@@ -143,6 +145,9 @@ export default function Checklist() {
   };
 
   const total = shown.length;
+  // A to Z inside each collection reads as no order at all without the
+  // collections' names in it. One collection on its own needs none.
+  const headed = order === 'collection' && !collection;
 
   return (
     <>
@@ -185,6 +190,14 @@ export default function Checklist() {
                   {season ? `All collections in ${season}` : '—'}
                 </option>
                 {collections.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </Field>
+            <Field label="Order">
+              <select className="input" value={order}
+                onChange={(e) => setOrder(e.target.value)}>
+                {CHECKLIST_ORDERS.map((o) => (
+                  <option key={o.key} value={o.key}>{o.label}</option>
+                ))}
               </select>
             </Field>
             <label className="chk-toggle">
@@ -249,8 +262,15 @@ export default function Checklist() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r) => (
-                    <tr key={r.id} className={complete(r) ? 'is-complete' : undefined}>
+                  {shown.map((r, i) => (
+                    <Fragment key={r.id}>
+                    {headed && (i === 0 || shown[i - 1].collection !== r.collection) && (
+                      <tr className="chk-group">
+                        <th scope="rowgroup" className="chk-style">{r.collection || 'No collection'}</th>
+                        <td colSpan={steps.length + 1} />
+                      </tr>
+                    )}
+                    <tr className={complete(r) ? 'is-complete' : undefined}>
                       <th scope="row" className="chk-style">
                         <Link to={`/edit/${r.id}`}>{r.name}</Link>
                         <span className="chk-code">{r.style_code}</span>
@@ -279,6 +299,7 @@ export default function Checklist() {
                       })}
                       <td className="chk-count">{doneCount(r)}/{steps.length}</td>
                     </tr>
+                    </Fragment>
                   ))}
                 </tbody>
                 <tfoot>

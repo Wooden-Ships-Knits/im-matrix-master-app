@@ -56,6 +56,8 @@ import ColumnFilter from '../components/ColumnFilter.jsx';
 import AttrFilter from '../components/AttrFilter.jsx';
 import TickPill from '../components/FilterPill.jsx';
 import WarehousePill from '../components/WarehousePill.jsx';
+import BodyTypePill from '../components/BodyTypePill.jsx';
+import { bodyKept } from '../bodytype.js';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 
 /**
@@ -362,6 +364,8 @@ export default function Matrix() {
   // a filter that cannot be seen must not be narrowing the sheet.
   const [warehouses, setWarehouses] = useState([]);
   const whsAsked = channelSheet ? null : warehouses;
+  // And which garments: cardigans, crewnecks, V-necks. On every sheet.
+  const [bodies, setBodies] = useState([]);
   // One file input for the whole sheet, and the cell that opened it.
   // One per frame would be a thousand hidden inputs on a full season.
   const syFileRef = useRef(null);
@@ -534,9 +538,9 @@ export default function Matrix() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const placed = yarnKept((rows || []).filter((r) => !r.matrix_parked), yarns);
-    const here = warehouseKept(placed, whsAsked);
+    const here = bodyKept(warehouseKept(placed, whsAsked), bodies);
     return q ? here.filter((r) => matches(r, q)) : here;
-  }, [rows, query, yarns, whsAsked]);
+  }, [rows, query, yarns, whsAsked, bodies]);
 
   // The tray narrows with the sheet. A yarn filter that emptied the
   // grid and left forty cotton styles waiting beside it would be the
@@ -544,9 +548,9 @@ export default function Matrix() {
   const parked = useMemo(() => {
     const q = query.trim().toLowerCase();
     const waiting = yarnKept((rows || []).filter((r) => r.matrix_parked), yarns);
-    const here = warehouseKept(waiting, whsAsked);
+    const here = bodyKept(warehouseKept(waiting, whsAsked), bodies);
     return q ? here.filter((r) => matches(r, q)) : here;
-  }, [rows, query, yarns, whsAsked]);
+  }, [rows, query, yarns, whsAsked, bodies]);
 
   const columns = useMemo(
     () => [
@@ -577,7 +581,7 @@ export default function Matrix() {
   const clearColumns = () => { setColFilters({}); setColSort(null); };
   // The X at the end of the pills: every pill on the row, not the columns
   // alone. The search beside them is not one of them and stays.
-  const clearFilters = () => { clearColumns(); setYarns([]); setWarehouses([]); };
+  const clearFilters = () => { clearColumns(); setYarns([]); setWarehouses([]); setBodies([]); };
 
   const setColumnFilter = (key, kept) => setColFilters((was) => {
     const next = { ...was };
@@ -1688,7 +1692,7 @@ export default function Matrix() {
               MERCER. yarn.js holds both orders.
 
               WAREHOUSE, everywhere but SY-AV and 000-AV, which are the
-              answer to it.
+              answer to it. BODY TYPE, on all of them.
 
               Then the attributes, on all of the sheets: SY-AV and 000-AV
               draw the same styles as columns of colours, and "show me the
@@ -1711,12 +1715,13 @@ export default function Matrix() {
               {!channelSheet && (
                 <WarehousePill picked={warehouses} onPick={setWarehouses} />
               )}
+              <BodyTypePill picked={bodies} onPick={setBodies} />
               <AttrFilter
                 columns={columns}
                 filters={colFilters}
                 setFilters={setColFilters}
                 options={colOptions}
-                others={yarns.length + (whsAsked?.length || 0)}
+                others={yarns.length + (whsAsked?.length || 0) + bodies.length}
                 onClear={clearFilters}
               />
             </div>
@@ -1733,7 +1738,7 @@ export default function Matrix() {
                   placeholder="Find a style" aria-label="Find a style"
                   onChange={(e) => setQuery(e.target.value)} />
                 <span className="result-count">
-                  {query.trim() || filterCount || yarns.length || whsAsked?.length
+                  {query.trim() || filterCount || yarns.length || whsAsked?.length || bodies.length
                     ? `${kept.length} of ${rows.length}`
                     : `${rows.length} styles`}
                 </span>
