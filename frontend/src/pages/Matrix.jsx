@@ -339,7 +339,7 @@ export default function Matrix() {
   const channelSheet = av === 'sy' || av === '000';
   // The row field this sheet arranges by, or null where the sheet has no
   // order of its own (Master, Pricing, Shoot). Having it as a key rather
-  // than a flag is what lets one sort and one mover serve both AV sheets.
+  // than a flag is what lets one sort and one mover serve all three.
   const avKey = AV_ORDER_KEY[sheet] || null;
   // The shoot sheet is a list of work, so it opens on what is left: the
   // colours with no photograph. Untick to see the whole season.
@@ -2198,7 +2198,9 @@ export default function Matrix() {
               <div className="mx-layout-head">
                 <h3 className="card-title">{g.name}</h3>
                 {rep ? (
-                  <span className="result-count">{cols.length} of {g.items.length} styles</span>
+                  <span className="result-count">
+                    {cols.length} of {g.items.length} styles{placed && ' · arranged'}
+                  </span>
                 ) : (
                 <span className="result-count">
                   {total} colour{total === 1 ? '' : 's'}
@@ -2253,7 +2255,8 @@ export default function Matrix() {
                     // over the first, so a style that runs on is read as
                     // one thing and not as two numbered the same.
                     const lanes = spread(colours);
-                    // Arrangeable on the two availability sheets, not on
+                    // Arrangeable on the two availability sheets and on
+                    // Placement, not on
                     // Shoot: Shoot shows the Master's numbers, and dragging
                     // a card into a place its number denies would be the
                     // sheet contradicting itself.
@@ -2263,6 +2266,11 @@ export default function Matrix() {
                     // photo and a double-click that opens the style; a
                     // draggable frame would start a drag out of both, and
                     // the picture itself would become the drag image.
+                    //
+                    // Placement has no number, and moving the boxes is what
+                    // it is for: the whole box drags, as a Matrix card does,
+                    // by the same grip. Its pictures are not draggable, so
+                    // what moves under the pointer is the box.
                     const drag = avKey ? dragFor(g.name, r) : null;
                     // What it is knitted in and how heavy, both read off
                     // the name — see yarn.js. Worked out once for the
@@ -2286,9 +2294,17 @@ export default function Matrix() {
                       // style yourself.
                       data-style-id={r.id}
                       style={{ '--lanes': lanes.length }}
+                      draggable={rep && drag ? true : undefined}
+                      onDragStart={rep ? drag?.handlers.onDragStart : undefined}
+                      onDragEnd={rep ? drag?.handlers.onDragEnd : undefined}
                       onDragOver={drag?.handlers.onDragOver}
                       onDragLeave={drag?.handlers.onDragLeave}
                       onDrop={drag?.handlers.onDrop}>
+                      {rep && drag && (
+                        <span className="sheet-drag" aria-hidden="true" title={drag.title}>
+                          <GripVertical size={13} />
+                        </span>
+                      )}
                       {!rep && (
                       <div className="sy-num"
                         title={drag ? drag.title : r.name}
@@ -2368,7 +2384,8 @@ export default function Matrix() {
                                       () => proxies.onOpen(r))}>
                                     {src
                                       ? <img src={src} alt={`${r.name} in ${c}`}
-                                          loading="lazy" decoding="async" />
+                                          loading="lazy" decoding="async"
+                                          draggable={rep ? false : undefined} />
                                       : (
                                         <span className="sy-empty">
                                           <Shirt size={28} strokeWidth={1.3} />

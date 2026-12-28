@@ -4478,10 +4478,11 @@ const row = (id, n) => (n === undefined ? { id } : { id, [K]: n });
 // One key per AV sheet, and Shoot deliberately without one: its numbers
 // are the Master's, because the photographer carries them back to the
 // Master card to find the garment.
-is(Object.keys(AV_ORDER_KEY).sort(), ['000av', 'syav'],
-   'the two availability sheets arrange themselves, and only those two');
+is(Object.keys(AV_ORDER_KEY).sort(), ['000av', 'rep', 'syav'],
+   'the two availability sheets and Placement arrange themselves, and only those');
 is(AV_ORDER_KEY.shoot, undefined, 'Shoot keeps the Matrix Master numbering');
-is([AV_ORDER_KEY.syav, AV_ORDER_KEY['000av']], ['syav_order', 'av000_order'],
+is([AV_ORDER_KEY.syav, AV_ORDER_KEY['000av'], AV_ORDER_KEY.rep],
+   ['syav_order', 'av000_order', 'placement_order'],
    'each reading its own column, so one sheet cannot move the other');
 
 // THE DEFAULT. Nothing placed means the list comes back exactly as the
@@ -4567,7 +4568,7 @@ is(/Null means it has not been\b/.test(avMig), true,
    'with null spelled out as "follow matrix_order"');
 
 const avRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
-is(/AV_ORDER_COLUMN = \{"syav": "syav_order", "000av": "av000_order"\}/
+is(/AV_ORDER_COLUMN = \{"syav": "syav_order", "000av": "av000_order",\s+"rep": "placement_order"\}/
    .test(avRepo), true, 'the sheet name reaches SQL only through a dict');
 is(/"shoot"/.test(cut(avRepo, 'AV_ORDER_COLUMN = {', 'def _av_column')), false,
    'and Shoot is not in it');
@@ -4590,9 +4591,9 @@ is(/\{col\} = NULL/.test(cut(avRepo, 'def clear_av_order', 'def yarn_codes')),
    true, 'and the way back is null, not a copy of today’s Master numbers');
 // Both columns travel to the sheet, and neither is carried into a copy:
 // a fresh import has been arranged by nobody.
-is(/s\.syav_order, s\.av000_order,/.test(avRepo), true,
+is(/s\.syav_order, s\.av000_order, s\.placement_order,/.test(avRepo), true,
    'both are selected for the sheet');
-is(/"syav_order", "av000_order",/.test(
+is(/"syav_order", "av000_order", "placement_order",/.test(
      cut(avRepo, '_IMPORT_SKIP = {', 'def _import_columns')), true,
    'and an imported style starts out following the Master, as it should');
 
@@ -4633,7 +4634,7 @@ is(/const drag = avKey \? dragFor\(g\.name, r\) : null;/.test(avMx), true,
    'the two AV sheets are arrangeable and Shoot is not');
 is(/<div className="sy-num" title=\{drag \? drag\.title : r\.name\} draggable=\{drag \? true : undefined\}/
    .test(avFlat), true, 'the number is the handle');
-is(/<div className=\{`sy-group[\s\S]{0,400}?onDragOver=\{drag\?\.handlers\.onDragOver\} onDragLeave=\{drag\?\.handlers\.onDragLeave\} onDrop=\{drag\?\.handlers\.onDrop\}>/
+is(/<div className=\{`sy-group[\s\S]{0,700}?onDragOver=\{drag\?\.handlers\.onDragOver\} onDragLeave=\{drag\?\.handlers\.onDragLeave\} onDrop=\{drag\?\.handlers\.onDrop\}>/
    .test(avFlat), true, 'and the whole style is the place to drop one');
 is(/draggable=\{drag \? true : undefined\}[\s\S]{0,200}?<div className="sy-lanes">/
    .test(avFlat), false, 'the frames themselves are never draggable');
@@ -13423,7 +13424,16 @@ console.log('\n-- the names the team uses --');
   is([/\{!rep && \(\n\s*<div className="sy-num"/, /!rep && wantsShot && \(/, /\{!rep && \(yarnWord \|\| plyWord\) && \(/,
     /\{!rep && \(\n\s*<button type="button" className="sy-add"/, /\{!rep && \(\n\s*<span className=\{`sy-color/].map((x) => x.test(place)),
      Array(5).fill(true), 'Placement leaves out the number, the marks, the photo button and the colour');
-  is(/\{rep \? \(\n\s*<span className="result-count">\{cols\.length\} of/.test(place), true, 'and counts styles, not colours');
+  is(/\{rep \? \(\n\s*<span className="result-count">\n\s*\{cols\.length\} of/.test(place), true, 'and counts styles, not colours');
+  // "I need to still be able to do is move things around ... my placement is my plan."
+  is(/draggable=\{rep && drag \? true : undefined\}\n\s*onDragStart=\{rep \? drag\?\.handlers\.onDragStart : undefined\}\n\s*onDragEnd=\{rep \? drag\?\.handlers\.onDragEnd : undefined\}/.test(place), true,
+     'the whole box drags on Placement, and only there');
+  is(/\{rep && drag && \(\n\s*<span className="sheet-drag"/.test(place), true, 'by the grip a Matrix card has');
+  is(/draggable=\{rep \? false : undefined\} \/>/.test(place), true, 'and its picture does not drag on its own');
+  const placeMig = fs.readFileSync('backend/migrations/versions/0059_placement_order.py', 'utf8');
+  is(/ADD COLUMN placement_order integer/.test(placeMig) && /DROP COLUMN placement_order/.test(placeMig)
+     && /FREE_0056 \+ \["placement_order"\]/.test(placeMig), true,
+     'its order is a column of its own, free under the style lock');
   is(/label: 'Pieces per Box', icon/.test(read('pages/StyleEditor.jsx')), true, 'the section of the style is Pieces per Box');
   is(/line\('Packaging', \(r\) => usd\(r\.pack_usd, 4\)\)/.test(read('sections/CostingSection.jsx')), true,
      'while the packaging fee in Costing is the plastic, and keeps its name');

@@ -22,11 +22,17 @@
  * the person would expect of something that arrived after the arranging.
  */
 
+// Placement ('rep') has one too since 28 Dec 2026, and for a better reason
+// than either: the line sheet is laid out on it, by moving the pictures
+// around until they look right side by side.
+//
 // Which row field each sheet arranges by. Mirrors repo.AV_ORDER_COLUMN,
 // which is the half of this that writes. Shoot is absent on purpose: its
 // numbers are the Master's, because the photographer carries them back to
 // the Master card to find the garment.
-export const AV_ORDER_KEY = { syav: 'syav_order', '000av': 'av000_order' };
+export const AV_ORDER_KEY = {
+  syav: 'syav_order', '000av': 'av000_order', rep: 'placement_order',
+};
 
 /**
  * `items` arranged for one AV sheet: placed cards in their placed order,

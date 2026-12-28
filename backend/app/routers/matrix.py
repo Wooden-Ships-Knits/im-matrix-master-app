@@ -237,12 +237,12 @@ def order(payload: dict = Body(...),
 @router.post("/av-order")
 def av_order(payload: dict = Body(...),
              who: dict = Depends(auth.require_matrix_writer)):
-    """Place one availability sheet's styles, first to last.
+    """Place the styles of SY-AV, 000-AV or Placement, first to last.
 
     Its own endpoint rather than a `sheet` argument on /order, because the
     two write different things: /order sets the agreed running order and
-    unparks what it numbers, this sets where a card sits on SY-AV or on
-    000-AV and touches nothing else. Clearing puts the sheet back to
+    unparks what it numbers, this sets where a card sits on that one
+    sheet and touches nothing else. Clearing puts the sheet back to
     following the Matrix Master, which is where every block starts.
     """
     ids = payload.get("style_ids")

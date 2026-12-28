@@ -293,8 +293,8 @@ export const api = {
       method: 'POST', body: JSON.stringify({ style_ids: styleIds, clear }),
     }),
 
-  // The same, for one availability sheet's own running order. `sheet` is
-  // 'syav' or '000av'; clearing puts that sheet back to following the
+  // The same, for a sheet with a running order of its own. `sheet` is
+  // 'syav', '000av' or 'rep' (Placement); clearing puts that sheet back to following the
   // Matrix Master, which is where every block starts.
   setAvOrder: (sheet, styleIds, clear = false) =>
     request('/api/matrix/av-order', {

@@ -721,7 +721,7 @@ export default {
   'Adding…': 'Menambah…',
   'Import an existing style': 'Impor style yang sudah ada',
   'Add a style{0}to {1}': 'Tambah style{0}ke {1}',
-  '{0} of {1} styles': '{0} dari {1} style',
+  '{0} of {1} styles{2}': '{0} dari {1} style{2}',
   '{0} colour{1}{2} · {3} of {4} styles{5}': '{0} warna{2} · {3} dari {4} style{5}',
   'to shoot': 'belum difoto',
   'in all': 'semuanya',
