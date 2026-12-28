@@ -10,9 +10,12 @@
  * the thing it names, so adding a board means adding its words in the same
  * line rather than somewhere else.
  *
- * `was` is what a board was called before. The order somebody dragged their
- * cards into is stored by label, so without it a new name sends the card to
- * the end of its row (orderBoards).
+ * `soon` is a board whose page is not built yet: a place kept for it.
+ *
+ * `was` is what a board was called before, latest first when there are
+ * several. The order somebody dragged their cards into is stored by label,
+ * so without it a new name sends the card to the end of its row
+ * (orderBoards).
  */
 
 /** The sheets of the Matrix, plus the one matrix that is its own screen. */
@@ -23,23 +26,28 @@ export const MATRICES = [
     find: 'availability web store shopify colours colors photos' },
   { art: 'pricing', sheet: 'pricing', label: 'Pricing',
     find: 'price prices cost money retail wholesale sale faf fah' },
-  // 000-AV until 28 Dec 2026; the team calls it the rep color matrix.
-  { art: '000av', sheet: '000av', label: 'Rep Color Matrix', was: '000-AV',
-    find: '000 000-av availability wholesale whs colours colors photos' },
-  // Hidden on 23 Dec 2026 ("let's hide shoot matrix for now"); the sheet
-  // still opens at /matrix?sheet=shoot. Take the comment off to bring it back.
-  // { art: 'shoot', sheet: 'shoot', label: 'Shoot',
-  //   find: 'photo photos photograph photography camera missing' },
+  // 000-AV until 28 Dec 2026, then Rep Color Matrix for a day.
+  { art: '000av', sheet: '000av', label: 'Rep Color', was: ['Rep Color Matrix', '000-AV'],
+    find: 'matrix 000 000-av availability wholesale whs colours colors photos' },
   // The colours above the thin black rule on the Matrix card: what the
-  // sales reps carry, laid out for the line sheet. In Shoot's place since
-  // 23 Dec 2026, and called Sales Rep until the 28th.
+  // sales reps carry, laid out for the line sheet. Called Sales Rep
+  // until 28 Dec 2026.
   { art: 'rep', sheet: 'rep', label: 'Placement', was: 'Sales Rep',
-    find: 'sales rep reps line sheet representative representatives sample samples carry black line' },
+    find: 'sales rep reps representative representatives sample samples carry black line' },
+  // Two places kept for matrices that are not built yet (ComingSoon.jsx):
+  // "even if you don't have shoot matrix, you should have the placeholder
+  // for it". `soon` marks the card; take it off when the page is real.
+  { art: 'linesheet', page: '/line-sheet', label: 'Line Sheet', soon: true,
+    find: 'linesheet buyer buyers customer customers' },
+  // The Shoot sheet hidden on 23 Dec 2026 ("let's hide shoot matrix for
+  // now") still opens at /matrix?sheet=shoot; this card does not go there.
+  { art: 'shoot', page: '/shoot-matrix', label: 'Shoot Matrix', soon: true,
+    find: 'photo photos photograph photography photoshoot camera' },
   // Not a sheet of the Matrix page but a matrix all the same: it asks for
   // a period as well as a season, which is a form rather than a tab, so it
   // keeps the screen it already had.
-  { art: 'sales', page: '/report', label: 'Historical Matrix', was: 'Sales Historical',
-    find: 'sales history historical sold quantity report figures' },
+  { art: 'sales', page: '/report', label: 'Historical', was: ['Historical Matrix', 'Sales Historical'],
+    find: 'matrix sales history historical sold quantity report figures' },
   // A board of its own, not a view of anything: a scratch sheet to work an
   // arrangement out on before it goes on a real one. It sat above the
   // Matrix sheets until 7 Dec 2026, where it pushed the sheet down the
@@ -190,7 +198,8 @@ export const orderBoards = (list, order) => {
   if (!order?.length) return list || [];
   const at = new Map(order.map((label, i) => [label, i]));
   // By the name it had before too, for an order saved under that one.
-  const place = (b) => at.get(b?.label) ?? at.get(b?.was) ?? Infinity;
+  const place = (b) => [b?.label].concat(b?.was)
+    .map((name) => at.get(name)).find((i) => i !== undefined) ?? Infinity;
   // Array#sort is stable, so boards the order does not name keep the
   // order boards.js lists them in.
   return [...(list || [])].sort((a, b) => place(a) - place(b));

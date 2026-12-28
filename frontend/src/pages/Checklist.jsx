@@ -156,7 +156,7 @@ export default function Checklist() {
           <Wordmark />
           <SeasonTag />
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical Matrix</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <Link to="/design" className="band-link"><Palette size={18} /> Color Sequence</Link>
           <BandRight />

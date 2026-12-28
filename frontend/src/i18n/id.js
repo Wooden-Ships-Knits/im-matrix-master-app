@@ -39,6 +39,12 @@ export default {
   'Lebar S/M': 'Lebar S/M',
   'Lebar {0} cm': 'Lebar {0} cm',
   '{0} — typed in the style editor, Pieces per Box': '{0} — diisi di editor style, Pcs per Box',
+  'Not built yet': 'Belum dibuat',
+  'This page is not built yet. It will show each style in its rep sample color, with prices and swatches, in the order arranged on Placement.':
+    'Halaman ini belum dibuat. Nanti isinya setiap style dalam warna sample rep, dengan harga dan swatch, menurut urutan yang disusun di Placement.',
+  'Open Placement': 'Buka Placement',
+  'This page is not built yet. It will list the colors to photograph for a shoot.':
+    'Halaman ini belum dibuat. Nanti isinya daftar warna yang perlu difoto saat photoshoot.',
   'There is no page here': 'Tidak ada halaman di sini',
   'The address may be old or mistyped.': 'Alamatnya mungkin sudah lama atau salah ketik.',
   'Go to the main menu': 'Ke menu utama',
@@ -565,8 +571,8 @@ export default {
   'Sign in': 'Masuk',
   'or': 'atau',
   '{0} Continue as guest': '{0} Lanjut sebagai tamu',
-  'A guest can browse the styles. Adding, editing and the Matrix, Tracking Admin and Historical Matrix screens need an account.':
-    'Tamu bisa melihat-lihat style. Menambah, mengubah, serta layar Matrix, Tracking Admin dan Historical Matrix memerlukan akun.',
+  'A guest can browse the styles. Adding, editing and the Matrix, Tracking Admin and Historical screens need an account.':
+    'Tamu bisa melihat-lihat style. Menambah, mengubah, serta layar Matrix, Tracking Admin dan Historical memerlukan akun.',
 
   // pages/Margins.jsx
   'Same as Excel': 'Sama dengan Excel',
@@ -661,7 +667,7 @@ export default {
   'Drag to move {0} within {1}': 'Seret untuk memindah {0} di dalam {1}',
   'the note on {0}': 'catatan pada {0}',
   'Which sheet': 'Sheet yang mana',
-  'Historical Matrix — its own screen': 'Historical Matrix — layar tersendiri',
+  'Historical — its own screen': 'Historical — layar tersendiri',
   'Which view': 'Tampilan yang mana',
   'Layout': 'Tata letak',
   'Attributes': 'Atribut',
@@ -2504,9 +2510,11 @@ export const SERVER = {
 export const KEEP = [
   'SY-AV',
   'Pricing',
-  'Rep Color Matrix',
+  'Rep Color',
   'Placement',
-  'Historical Matrix',
+  'Line Sheet',
+  'Shoot Matrix',
+  'Historical',
   'Playground',
   'Margins',
   'Salesforce Sync',
@@ -2569,7 +2577,7 @@ export const KEEP = [
   'Misc.',
   '· {0} end{1}',
   '{0} Browse',
-  '{0} Historical Matrix',
+  '{0} Historical',
   '{0} Color Table',
   'Color Sequence',
   '{0} Color Sequence',

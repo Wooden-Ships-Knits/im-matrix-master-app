@@ -357,13 +357,17 @@ export default function Home() {
               Matrices{resetFor('matrices')}
             </h2>
             <div className="home-wrap">
-              {matrices.map(({ art, sheet, page, label }) => (
-                <Link key={label} {...dragFor('matrices', label)}
-                  to={hrefFor({ sheet, page })}>
-                  <span className="thumb-frame"><SheetThumb sheet={art} /></span>
-                  <span className="label">{label}</span>
-                </Link>
-              ))}
+              {matrices.map(({ art, sheet, page, label, soon }) => {
+                const drag = dragFor('matrices', label);
+                return (
+                  <Link key={label} {...drag} to={hrefFor({ sheet, page })}
+                    className={`${drag.className}${soon ? ' is-soon' : ''}`}>
+                    <span className="thumb-frame"><SheetThumb sheet={art} /></span>
+                    <span className="label">{label}</span>
+                    {soon && <span className="home-soon">Not built yet</span>}
+                  </Link>
+                );
+              })}
             </div>
           </section>
           )}
