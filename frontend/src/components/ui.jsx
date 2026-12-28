@@ -70,7 +70,7 @@ function OpenDialog({ title, message, confirmLabel = 'Yes, continue',
         return;
       }
       if (e.key !== 'Tab') return;
-      const all = [...(box.current?.querySelectorAll('button:not([disabled])') || [])];
+      const all = [...(box.current?.querySelectorAll('button:not([disabled]), input:not([disabled])') || [])];
       if (all.length === 0) return;
       const at = all.indexOf(document.activeElement);
       const next = e.shiftKey ? at - 1 : at + 1;

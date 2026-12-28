@@ -771,7 +771,7 @@ is(/ADD COLUMN finishing_000 text[\s\S]*ADD COLUMN finishing_sy\s+text[\s\S]*ADD
 // value is a message, not a 500.
 is(/if key in \("finishing_000", "finishing_sy"\):[\s\S]{0,400}?FINISHING_SIDES/.test(pxSave),
    true, 'a FAF / FAH value is validated on the way in');
-is(/if key in \("needs_photo", "no_xl", "matrix_split"\):/.test(pxSave), true,
+is(/if key in \("needs_photo", "photo_tbd", "no_xl", "matrix_split"\):/.test(pxSave), true,
    'and NO X/L is read as words, so "false" is not true');
 
 // FAF is finishing AT FACTORY and FAH is finishing AT HOME — the words the
@@ -5495,10 +5495,9 @@ is(/<Link to=\{`\/edit\/\$\{r\.id\}`\}>\{r\.name\}<\/Link>/.test(gridRow), true,
 // What onEdit is still for. Blocking the attributes must not have taken the
 // band, the highlight, NEED NEW PHOTO, the note or the colourway tag with it.
 for (const call of ["onEdit(s, 'matrix_band'", "onEdit(s, 'matrix_highlight'",
-                    // Both ends of NEED NEW PHOTO: one call each way, and a
-                    // pin on the key alone stayed green with one of them cut.
-                    "onEdit(s, 'needs_photo', 'false')",
-                    "onEdit(s, 'needs_photo', 'true')",
+                    // One question with two boxes since 28 Dec 2026: TBD and
+                    // Need New Photo, opened as they stand.
+                    "onEdit(s, 'photo_status', { photo_tbd: !!s.photo_tbd, needs_photo: !!s.needs_photo })",
                     "onEdit(s, 'notes', note)",
                     "onEdit(s, 'colorway_tag', next)"]) {
   is(card.includes(call), true, `the card still writes ${call}`);
@@ -13190,13 +13189,22 @@ console.log('\n-- ProtoTap wired in --');
      'the new-photo switch is inside the photo');
   is(/\.sheet-shoot \{\n\s*position: absolute; right: 3px; bottom: 3px;/.test(st), true, 'at its foot on the right');
   // 2. One click never saves.
-  is(/ASKED_FIRST = \['whs_channel', 'matrix_band', 'matrix_highlight', 'needs_photo'\]/.test(ch), true,
-     'the number, the two bars and the new-photo switch ask first');
+  is(/ASKED_FIRST = \['whs_channel', 'matrix_band', 'matrix_highlight', 'photo_status'\]/.test(ch), true,
+     'the number, the two bars and the photo status ask first');
   is(/onChannel: \(s, v\) => h\.current\.askChange\(s, 'whs_channel', v\)/.test(mx)
      && /onCardEdit: \(\.\.\.a\) => h\.current\.askChange\(\.\.\.a\)/.test(mx)
      && /onMarkPeek=\{showPeek\}\n\s*onEdit=\{proxies\.onCardEdit\}/.test(mx), true, 'by way of the question');
   is(/if \(!ASKED_FIRST\.includes\(key\)\) \{ save\(row, key, value\); return; \}/.test(mx), true,
      'a note or a tag, which are typed, are saved as they were');
+  // 2b. TBD and Need New Photo, two boxes behind the camera (28 Dec 2026).
+  is(/\{ key: 'photo_tbd', label: 'TBD', cls: 'is-tbd' \},\n\s*\{ key: 'needs_photo', label: 'Need New Photo', cls: 'is-new' \}/.test(ch)
+     && /<input type="checkbox" checked=\{value\[box\]\}/.test(ch), true, 'the camera asks with two checkboxes');
+  is(/\{s\.photo_tbd && <span className="shoot-tag is-tbd">TBD<\/span>\}/.test(c)
+     && /\{s\.needs_photo && <span className="shoot-tag is-new">NEED NEW PHOTO<\/span>\}/.test(c), true, 'and each ticked one is on the picture');
+  is(/\.shoot-tag\.is-tbd \{ background: #FFFF00;/.test(st) && /\.shoot-tag\.is-new \{ background: var\(--chan-sy\);/.test(st), true, 'TBD in yellow, the new photo in red');
+  is(/if \(boxes\[key\] !== !!row\[key\]\) await save\(row, key, String\(boxes\[key\]\)\);/.test(mx), true, 'only the box that changed is saved, one after the other');
+  is(/s\.needs_photo, s\.photo_tbd, s\.notes,/.test(read('backend/app/repo.py'))
+     && /"past_000_mark", "needs_photo", "photo_tbd",/.test(read('backend/app/repo.py')), true, 'TBD comes with the card, and is not copied into a new season');
   // 3. A locked card is grey, and its number unless it names one channel.
   is(/if \(showLock && s\.locked\) classes\.push\('is-locked'\);/.test(c), true, 'a locked card says so all over');
   is(/\.sheet-card\.is-locked \.sheet-index:not\(\.idx-whs\):not\(\.idx-sy\) \{ background:/.test(st), true,

@@ -2709,9 +2709,9 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 .sheet-next-dot.on::before { transform: translate(-50%, -50%) rotate(45deg); }
 .sheet-next-dot.on::after  { transform: translate(-50%, -50%) rotate(-45deg); }
 
-/* ---- NEED NEW PHOTO ----
-   A switch on the picture it is about, at its foot on the right (28 Dec
-   2026). It was the circles' row, which it hid while it was on. */
+/* ---- TBD and NEED NEW PHOTO ----
+   On the picture they are about, at its foot on the right (28 Dec 2026): a
+   camera while neither is ticked, the ticked words once one is. */
 .sheet-shoot {
   position: absolute; right: 3px; bottom: 3px; z-index: 3;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
@@ -2722,18 +2722,28 @@ button.sheet-next-dot:focus-visible { outline: 2px solid #1b1b1b; outline-offset
 }
 .sheet-shoot:hover { color: #1b1b1b; border-color: #1b1b1b; }
 .sheet-shoot:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.sheet-shoot.is-on { padding: 0 6px; background: var(--chan-sy); border-color: #9c1f14; color: #fff; }
-button.sheet-shoot.is-on:hover { background: #9c1f14; color: #fff; }
-.sheet-shoot.is-read { height: auto; min-width: 0; padding: 2px 4px; pointer-events: none; }
+.sheet-shoot.is-on {
+  gap: 3px; min-width: 0; max-width: calc(100% - 6px); height: auto; min-height: 18px;
+  border: 0; background: none;
+}
+.shoot-tag {
+  display: inline-flex; align-items: center; min-height: 18px; padding: 2px 6px;
+  border: 1px solid; border-radius: 3px; line-height: 1; white-space: nowrap;
+}
+.shoot-tag.is-tbd { background: #FFFF00; border-color: #E0C200; color: #1b1b1b; }
+.shoot-tag.is-new { background: var(--chan-sy); border-color: #9c1f14; color: #fff; }
+button.sheet-shoot.is-on:hover .shoot-tag { border-color: #1b1b1b; }
+.sheet-shoot.is-read { pointer-events: none; }
+.sheet-shoot.is-read .shoot-tag { min-height: 0; padding: 2px 4px; }
 .mx-sheet .sheet-shoot { font-size: 0.6rem; }
 .sheet-grid.one-row .sheet-shoot { font-size: var(--chip-pt, 4.5pt); }
 /* The words take the foot of the picture: the yarn badge and the Replace
    button stand on top of them. */
-.sheet-photo.needs-photo .sy-badges { bottom: 24px; }
-.sheet-photo.needs-photo .sheet-photo-add { bottom: 26px; }
+.sheet-photo.has-shoot-tag .sy-badges { bottom: 24px; }
+.sheet-photo.has-shoot-tag .sheet-photo-add { bottom: 26px; }
 @media print {
   button.sheet-shoot:not(.is-on) { display: none !important; }
-  .sheet-shoot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .shoot-tag { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* ---- A locked style ----
@@ -7798,6 +7808,16 @@ select.ims-cell { padding: 0 5px; }
 .pick-one-btn[aria-pressed="true"] { border-color: #1b1b1b; box-shadow: inset 0 0 0 1px #1b1b1b; }
 .pick-one-btn > i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #b5b5b5; background: #fff; }
 .pick-one-btn > small { font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+/* And the one where both can be ticked: a photo's status. */
+.pick-boxes { display: grid; gap: 8px; margin: -6px 0 22px; }
+.pick-box {
+  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 14px;
+  border: 1.5px solid var(--border-strong); border-radius: 10px; background: #fff; cursor: pointer;
+}
+.pick-box:hover { border-color: #8a8a8a; }
+.pick-box:has(input:checked) { border-color: #1b1b1b; box-shadow: inset 0 0 0 1px #1b1b1b; }
+.pick-box input { width: 18px; height: 18px; margin: 0; accent-color: #1b1b1b; cursor: pointer; }
+.pick-box .shoot-tag { min-height: 24px; padding: 2px 9px; font-size: 0.84rem; font-weight: 800; }
 .pick-one-btn.is-000-only > i { background: var(--chan-000); border-color: #a63cb0; }
 .pick-one-btn.is-sy-only > i { background: var(--chan-sy); border-color: #9c1f14; }
 .pick-one-btn.is-green > i { background: var(--hl-green); border-color: #4bbd2a; }
@@ -8842,10 +8862,11 @@ select.ims-cell { padding: 0 5px; }
   :root[data-view="tablet"] .ed-band .band-row:first-child { padding-right: 0; }
 }
 
-/* NEED NEW PHOTO under a finger, with the add-photo button above it. */
+/* TBD and NEED NEW PHOTO under a finger, with the add-photo button above it. */
 :root[data-view="tablet"] .sheet-shoot { right: 4px; bottom: 4px; min-width: 40px; height: 40px; border-radius: 999px; color: #3a3a3a; }
 :root[data-view="tablet"] .sheet-shoot svg { width: 18px; height: 18px; }
-:root[data-view="tablet"] .sheet-shoot.is-on { padding: 0 12px; font-size: 0.72rem; color: #fff; }
-:root[data-view="tablet"] .sheet-shoot.is-read { height: 28px; }
+:root[data-view="tablet"] .sheet-shoot.is-on { min-width: 0; font-size: 0.72rem; border-radius: 3px; }
+:root[data-view="tablet"] .sheet-shoot.is-on .shoot-tag { min-height: 28px; }
+:root[data-view="tablet"] .sheet-shoot.is-read { height: auto; }
 :root[data-view="tablet"] .sheet-photo:has(.sheet-shoot) .sheet-photo-add { bottom: 48px; }
-:root[data-view="tablet"] .sheet-photo.needs-photo .sy-badges { bottom: 50px; }
+:root[data-view="tablet"] .sheet-photo.has-shoot-tag .sy-badges { bottom: 50px; }

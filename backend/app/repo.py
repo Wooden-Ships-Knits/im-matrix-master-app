@@ -1260,8 +1260,10 @@ _IMPORT_SKIP = {
     # Where it sits on SY-AV, 000-AV and Placement, when it has been placed
     # there at all. Null is the usual state and means "follow matrix_order",
     # which is exactly what a fresh copy should do.
-    "syav_order", "av000_order", "placement_order",
-    "past_sy_mark", "past_000_mark", "needs_photo",
+    "syav_order", "av000_order","placement_order",
+    "past_sy_mark", "past_000_mark", "needs_photo", "photo_tbd",
+    
+    
     # Said about the garment this season, by somebody, about this season.
     "notes", "status",
     # Prices are renegotiated every season. Carrying them over would make
@@ -2982,7 +2984,7 @@ def matrix_rows(season=None, collection=None, q=None,
                -- above: used there it builds a string, and a column that is
                -- only ever concatenated never reaches the sheet.
                s.matrix_highlight,
-               s.matrix_band, s.needs_photo, s.notes,
+               s.matrix_band, s.needs_photo, s.photo_tbd, s.notes,
                -- The colourway naming scheme, printed under the repeat
                -- line: it says what the names below it are naming.
                s.colorway_tag,
@@ -4088,7 +4090,7 @@ _MATRIX_MONEY = {
 }
 
 _MATRIX_KEYS = ({f["key"] for f in MATRIX_FIELDS}
-                | {"matrix_highlight", "matrix_band", "needs_photo", "notes"}
+                | {"matrix_highlight", "matrix_band", "needs_photo", "photo_tbd", "notes"}
                 | {"matrix_split"}
                 | {"whs_channel", "colorway_tag"}
                 | _MATRIX_MONEY | {"finishing_location", "style_number"}
@@ -4179,7 +4181,7 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
             # and the same scheme written two ways reads as two schemes — so
             # the case is settled here rather than left to whoever types it.
             text = text.upper()
-        if key in ("needs_photo", "no_xl", "matrix_split"):
+        if key in ("needs_photo", "photo_tbd", "no_xl", "matrix_split"):
             # It arrives over JSON as a string, and "false" is a true one, so
             # the words are read rather than left to Python's truthiness.
             sets.append(f"{key} = %s")

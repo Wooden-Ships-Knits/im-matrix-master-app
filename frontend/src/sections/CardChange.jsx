@@ -2,7 +2,14 @@ import { ConfirmDialog } from '../components/ui.jsx';
 import { HIGHLIGHTS, WHS_CHANNELS } from './SheetCard.jsx';
 
 /** What a click on a Matrix card asks about before it is saved. */
-export const ASKED_FIRST = ['whs_channel', 'matrix_band', 'matrix_highlight', 'needs_photo'];
+export const ASKED_FIRST = ['whs_channel', 'matrix_band', 'matrix_highlight', 'photo_status'];
+
+/** The boxes behind the camera on a card's photo: the column each one is, and
+ *  the class that gives it the colour it has on the picture. */
+const PHOTO_BOXES = [
+  { key: 'photo_tbd', label: 'TBD', cls: 'is-tbd' },
+  { key: 'needs_photo', label: 'Need New Photo', cls: 'is-new' },
+];
 
 /**
  * "Are you sure?" for the boxes on a Matrix card.
@@ -16,6 +23,10 @@ export const ASKED_FIRST = ['whs_channel', 'matrix_band', 'matrix_highlight', 'n
  * steps to the next one. Asked one step at a time, going from BOTH to SY ONLY
  * would have saved 000 ONLY on the way. So the question offers all of them,
  * opened on the one the click meant.
+ *
+ * The photo's status is two boxes and not one answer (asked for the same day):
+ * a picture can be TBD and need a new photo at once. Its `value` is both of
+ * them, { photo_tbd, needs_photo }, and the page saves the ones that changed.
  *
  * `ask` is { row, key, value }, or null for nothing being asked.
  */
@@ -42,14 +53,10 @@ export default function CardChange({ ask, onPick, onConfirm, onCancel }) {
       message: 'The bar with the star, above the photo.',
       confirmLabel: 'Yes, take it off',
     },
-    needs_photo: value === 'true' ? {
-      title: `Does ${row.name} need a new photo?`,
-      message: 'NEED NEW PHOTO will show on its picture.',
-      confirmLabel: 'Yes, flag it',
-    } : {
-      title: `Take NEED NEW PHOTO off ${row.name}?`,
-      message: 'Do this once the new photo is in.',
-      confirmLabel: 'Yes, take it off',
+    photo_status: {
+      title: `Photo status of ${row.name}`,
+      message: 'What is ticked shows on the picture.',
+      confirmLabel: 'Save',
     },
   }[key];
   const choices = {
@@ -73,6 +80,17 @@ export default function CardChange({ ask, onPick, onConfirm, onCancel }) {
               <i aria-hidden="true" />{label}
               {v === (row[key] || (key === 'whs_channel' ? 'BOTH' : '')) && <small>now</small>}
             </button>
+          ))}
+        </div>
+      )}
+      {key === 'photo_status' && (
+        <div className="pick-boxes" role="group" aria-label={said.title}>
+          {PHOTO_BOXES.map(({ key: box, label, cls }) => (
+            <label key={box} className="pick-box">
+              <input type="checkbox" checked={value[box]}
+                onChange={(e) => onPick({ ...value, [box]: e.target.checked })} />
+              <span className={`shoot-tag ${cls}`}>{label}</span>
+            </label>
           ))}
         </div>
       )}
