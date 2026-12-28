@@ -3298,19 +3298,55 @@ button.sheet-shoot.is-on:hover { background: #9c1f14; color: #fff; }
 }
 .mx-bar-filter { flex-wrap: wrap; }
 /* Nothing to its left on the sheets with no switches — SY-AV, 000-AV,
-   Shoot, Sales Historical — and a divider with nothing on the other
+   Sales Rep, Sales Historical — and a divider with nothing on the other
    side of it is a line to nowhere. */
 .mx-bar-filter:first-child { padding-left: 0; border-left: 0; }
-/* One attribute and its answer, kept together when the row wraps. */
-.mx-bar-pair { display: inline-flex; align-items: center; gap: 6px; }
-.mx-bar-filter .sug { width: 148px; }
-/* Two words, so it is sized for the longer of them and no more. A
-   select, not a box to type at: the typeahead is for the lists long
-   enough to lose your place in. */
-.mx-bar-op { width: 102px; min-width: 0; }
-/* The values are the season's own words — "Jersey + Intarsia 1x1" —
-   and they are longer than the attribute names. */
-.mx-bar-filter .sug.mx-bar-value { width: 210px; }
+/* A question on the bar: a pill, and a white panel of ticks under it.
+   Light once it is answered, in the season's own accent, so a glance at
+   the bar says whether the sheet is showing everything. */
+.fpill { position: relative; display: inline-flex; }
+.mx-bar .fpill-btn { padding: 4px 9px 4px 12px; border-radius: 8px; font-weight: 600; }
+.fpill-word { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-bar .fpill-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.26); }
+.mx-bar .fpill-btn.on, .mx-bar .fpill-btn.on:hover {
+  background: linear-gradient(rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.16)) #fff;
+  border-color: #fff; color: var(--green-deep);
+}
+.fpill-panel {
+  position: absolute; top: calc(100% + 5px); z-index: 70;
+  width: 244px; padding: 6px;
+  background: #fff; border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.17);
+  color: var(--text); text-align: left;
+}
+.fpill-panel .colf-find { margin: 2px 2px 6px; }
+.fpill-list { max-height: 290px; overflow-y: auto; }
+/* The whole line is the target, not the box at its left. */
+.fpill-row {
+  position: relative; display: flex; align-items: center; gap: 9px; width: 100%;
+  padding: 7px 8px; border: 0; border-radius: 7px; background: none;
+  font: inherit; font-size: 0.84rem; color: var(--text); text-align: left; cursor: pointer;
+}
+.fpill-row:hover { background: var(--inset); }
+.fpill-row .colf-tick { margin-top: 0; }
+.fpill-row:has(:focus-visible) .colf-tick { outline: 2px solid var(--green-deep); outline-offset: 1px; }
+.fpill-val { min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.fpill-val.blank { color: var(--muted); font-style: italic; }
+.fpill-clear {
+  display: block; margin-top: 3px; padding: 6px 8px; border: 0; background: none;
+  font: inherit; font-size: 0.84rem; font-weight: 600; color: var(--green-deep); cursor: pointer;
+}
+.fpill-clear:hover { text-decoration: underline; }
+.fpill-clear:disabled { color: #b5b5b5; cursor: default; text-decoration: none; }
+/* Every filter off, at the end of the row. */
+.fpill-off {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0; margin-left: 2px;
+  border: 0; border-radius: 6px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.72); color: var(--band-dark);
+}
+.fpill-off:hover { background: #fff; }
+.fpill-off:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* The box is drawn for the dark band; the list is not, because the
    values are read and white on white is not reading. */
 /* .mx-bar .input is written later in this file and at the same weight,
@@ -3385,22 +3421,6 @@ button.sheet-shoot.is-on:hover { background: #9c1f14; color: #fff; }
 @media (max-width: 1600px) {
   .home-bar .logo-expand { display: none; }
 }
-
-/* ---- Which yarn, on the bar ----
-   Three short words that are either on or off, sized down from the
-   bar's other chips: they are a way of reading the sheet, a step below
-   the season and the search beside them. */
-.mx-bar-yarns { display: inline-flex; align-items: center; gap: 6px; }
-.mx-bar-yarns .btn-chip {
-  min-height: 26px; padding: 3px 10px;
-  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
-}
-/* Lit, not merely hovered: filled rather than outlined, so a glance at
-   the bar says whether the sheet is showing everything. */
-.mx-bar .btn-chip.on {
-  background: #fff; border-color: #fff; color: var(--ink, #1b1b1b);
-}
-.mx-bar .btn-chip.on:hover { background: #fff; }
 
 /* And the page under it runs the full width of the glass. The 1440px cap
    is right for a form or a report — a line of text past about 90
@@ -8045,7 +8065,11 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .mx-bar select.input { padding-right: 32px; }
 :root[data-view="tablet"] .mx-bar .mx-season-add { width: 44px; height: 44px; }
 :root[data-view="tablet"] .mx-bar .btn-chip { min-height: 44px; padding: 4px 16px; }
-:root[data-view="tablet"] .mx-bar-yarns .btn-chip { min-height: 40px; padding: 4px 10px; font-size: 0.8rem; }
+:root[data-view="tablet"] .mx-bar .fpill-btn { padding: 4px 12px; }
+:root[data-view="tablet"] .fpill-panel { width: 290px; }
+:root[data-view="tablet"] .fpill-list { max-height: 50vh; }
+:root[data-view="tablet"] .fpill-row, :root[data-view="tablet"] .fpill-clear { min-height: 44px; font-size: 0.95rem; }
+:root[data-view="tablet"] .fpill-off { width: 44px; height: 44px; }
 :root[data-view="tablet"] .mx-bar-shows { gap: 10px; flex-wrap: wrap; }
 :root[data-view="tablet"] .mx-bar-shows .check { min-height: 44px; font-size: 0.9rem; }
 :root[data-view="tablet"] .mx-bar-shows .check .box { width: 24px; height: 24px; }

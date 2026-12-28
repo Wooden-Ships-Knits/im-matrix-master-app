@@ -69,6 +69,17 @@ export const sellsOnSy = (channel) => channel === 'SY ONLY' || channel === 'BOTH
 export const sellsOn000 = (channel) => channel === '000 ONLY' || channel === 'BOTH';
 
 /**
+ * The styles that sell through one of the picked channels — `kinds` is any
+ * of 'SY ONLY', '000 ONLY' and 'BOTH', the words the column itself holds.
+ *
+ * The STYLE's channel, not its colours': a garment on BOTH with one colour
+ * that only goes to Shopify is not a Shopify-only garment. Nothing picked
+ * is everything, blank channels included, like yarnKept.
+ */
+export const warehouseKept = (items, kinds) => (
+  kinds?.length ? (items || []).filter((r) => kinds.includes(r?.whs_channel)) : items || []);
+
+/**
  * What a colour becomes when it is dragged OUT of the SY band and the
  * garment sells both ways. See channelForZone.
  *

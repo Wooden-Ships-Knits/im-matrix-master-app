@@ -62,22 +62,15 @@ export default {
   'Change it': 'Ganti',
 
   // components/AttrFilter.jsx
-  'Equal to': 'Sama dengan',
-  'Any': 'Apa saja',
-  'Filter…': 'Filter…',
-  'Filter {0}, which attribute': 'Filter {0}, atribut yang mana',
-  'No attribute by that name': 'Tidak ada atribut dengan nama itu',
-  '{0} — how to match': '{0} — cara mencocokkan',
-  'Any text…': 'Teks apa saja…',
-  '{0} contains': '{0} berisi',
-  'Nothing on this sheet has that in it': 'Tidak ada yang berisi itu di sheet ini',
-  '{0} is': '{0} adalah',
-  'No value like that on this sheet': 'Tidak ada nilai seperti itu di sheet ini',
-  '{0} Add filter': '{0} Tambah filter',
-  'Narrow it further': 'Persempit lagi',
-  '{0} Clear{1}': '{0} Hapus{1}',
-  'Show every style again': 'Tampilkan semua style lagi',
-  '{0} filters — show every style again': '{0} filter — tampilkan semua style lagi',
+  'More filters': 'Filter lain',
+  'Clear all filters': 'Hapus semua filter',
+  'Find an attribute': 'Cari atribut',
+
+  // components/FilterPill.jsx
+  'Yarn kind': 'Jenis benang',
+  'Contains “{0}”': 'Berisi “{0}”',
+  'Every value with this in it, the ones added later too':
+    'Semua nilai yang berisi teks ini, termasuk yang ditambahkan nanti',
 
   // components/BandRight.jsx
   'Could not {0} that': 'Itu tidak bisa dilakukan',
@@ -678,12 +671,14 @@ export default {
   'Show held and discontinued': 'Tampilkan yang ditahan dan dihentikan',
   'Colours pencilled blue (discontinued for SY) or red (held for SY). Off this sheet by default — they are not for sale. Shown here so a hold can be released.':
     'Warna yang ditandai biru (dihentikan untuk SY) atau merah (ditahan untuk SY). Biasanya tidak tampil di sheet ini karena tidak dijual. Ditampilkan supaya yang ditahan bisa dilepas.',
-  'Which yarn': 'Benang yang mana',
   'Styles whose name says none of the other three':
     'Style yang namanya tidak menyebut ketiga lainnya',
   'Styles with POODLE in the name or in the yarn column':
     'Style dengan POODLE di nama atau di kolom benang',
   'Styles with {0} in the name': 'Style dengan {0} di namanya',
+  'Styles sold on Shopify (SY) and nowhere else': 'Style yang hanya dijual di Shopify (SY)',
+  'Styles sold from warehouse 000 and nowhere else': 'Style yang hanya dijual dari warehouse 000',
+  'Styles sold on Shopify and from warehouse 000': 'Style yang dijual di Shopify dan dari warehouse 000',
   '{0} of {1}': '{0} dari {1}',
   'e.g. CHRISTMAS COTTON': 'mis. CHRISTMAS COTTON',
   'New collection name': 'Nama koleksi baru',
@@ -2027,7 +2022,6 @@ export default {
 
   // single words (SHOWN_WORDS in frontend/i18n/plugin.mjs)
   'Buttons': 'Kancing',
-  'Contains': 'Berisi',
   'Columns': 'Kolom',
   'Estimated': 'Perkiraan',
   'Everything': 'Semuanya',
@@ -2504,6 +2498,7 @@ export const KEEP = [
   'Release Plan',
   'Checklist',
   'SY ONLY',
+  'SHOPIFY ONLY',
   '000 ONLY',
   'error',
   'PT In Fashion',
