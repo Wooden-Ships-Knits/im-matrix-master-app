@@ -849,6 +849,14 @@ function SheetCard({
   const photo = partColour ? (s.colorway_photos?.[partColour] || null) : s.image_path;
   const photoLabel = partColour ? `${s.name} in ${partColour}` : s.name;
   const shot = photo ? { src: photo, label: photoLabel } : null;
+  // What is ticked behind the camera on the photo, as the photo shows it.
+  const flagged = !!(s.photo_tbd || s.needs_photo);
+  const photoTags = (
+    <>
+      {s.photo_tbd && <span className="shoot-tag is-tbd">TBD</span>}
+      {s.needs_photo && <span className="shoot-tag is-new">NEED NEW PHOTO</span>}
+    </>
+  );
 
   /**
    * Drop the colour being dragged into `zone`.
@@ -1112,7 +1120,7 @@ function SheetCard({
 
       <div
         className={`sheet-photo${frameMark ? ` mark-${frameMark}` : ''}${
-          shot || open ? ' can-open' : ''}${s.needs_photo ? ' needs-photo' : ''}`}
+          shot || open ? ' can-open' : ''}${flagged ? ' has-shoot-tag' : ''}`}
         {...peek.frame(shot, open)}
         title={[shot && 'Click to see the photo',
                 open && `double-click to open ${s.name}`]
@@ -1188,28 +1196,26 @@ function SheetCard({
           </button>
         )}
 
-        {/* NEED NEW PHOTO, at the photo's foot on the right: about the
-            picture, so on the picture. A quiet camera while it is off, the
-            words in red while it is on. Paper and an account that may not
-            change it get the words alone. */}
+        {/* What the picture is waiting for, at its foot on the right: about
+            the picture, so on the picture. A quiet camera while there is
+            nothing to say; TBD in yellow and NEED NEW PHOTO in red once they
+            are ticked. A click asks with both boxes (CardChange.jsx). Paper
+            and an account that may not change it get the words alone. */}
         {onEdit ? (
-          <button type="button" role="switch" aria-checked={!!s.needs_photo}
-            className={`sheet-shoot${s.needs_photo ? ' is-on' : ''}`}
-            title={s.needs_photo ? 'Click to clear NEED NEW PHOTO'
-              : 'Click to flag NEED NEW PHOTO'}
-            aria-label={s.needs_photo ? `Clear need new photo for ${s.name}`
-              : `Flag ${s.name} as needing a new photo`}
+          <button type="button" aria-haspopup="dialog"
+            className={`sheet-shoot${flagged ? ' is-on' : ''}`}
+            title="Photo status: TBD or Need New Photo"
+            aria-label={`Photo status of ${s.name}`}
             onClick={(e) => {
               e.stopPropagation();
-              if (s.needs_photo) onEdit(s, 'needs_photo', 'false');
-              else onEdit(s, 'needs_photo', 'true');
+              onEdit(s, 'photo_status', { photo_tbd: !!s.photo_tbd, needs_photo: !!s.needs_photo });
             }}
             onDoubleClick={(e) => e.stopPropagation()}>
-            <Camera size={11} strokeWidth={2.2} aria-hidden="true" />
-            {s.needs_photo && <span>NEED NEW PHOTO</span>}
+            {flagged ? photoTags
+              : <Camera size={11} strokeWidth={2.2} aria-hidden="true" />}
           </button>
-        ) : s.needs_photo && (
-          <span className="sheet-shoot is-on is-read">NEED NEW PHOTO</span>
+        ) : flagged && (
+          <span className="sheet-shoot is-on is-read">{photoTags}</span>
         )}
 
         {/* Split / Join, at the photo's foot on the left (asked for on 23

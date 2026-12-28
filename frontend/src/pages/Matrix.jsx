@@ -685,7 +685,7 @@ export default function Matrix() {
       // been put back on screen, so there is nothing to take back.
       if (track) {
         const named = columns.find((c) => c.key === key)?.label
-          || { matrix_split: 'Split' }[key] || key;
+          || { matrix_split: 'Split', needs_photo: 'NEED NEW PHOTO', photo_tbd: 'TBD' }[key] || key;
         record(`${row.name} · ${named}`,
           () => save({ id: row.id, name: row.name, [key]: value }, key, before, false),
           null, null,
@@ -1120,6 +1120,14 @@ export default function Matrix() {
       return;
     }
     setChangeAsk({ row, key, value });
+  };
+  /* The two boxes behind the camera, those that changed. One after the other:
+     each save answers with the whole card, and of two at once the later answer
+     could still be holding the first box as it was. */
+  const savePhotoStatus = async (row, boxes) => {
+    for (const key of ['photo_tbd', 'needs_photo']) {
+      if (boxes[key] !== !!row[key]) await save(row, key, String(boxes[key]));
+    }
   };
 
   const lockStyle = async (row, on, asked = false) => {
@@ -2655,7 +2663,8 @@ export default function Matrix() {
           onConfirm={() => {
             const { row, key, value } = changeAsk;
             setChangeAsk(null);
-            save(row, key, value);
+            if (key === 'photo_status') savePhotoStatus(row, value);
+            else save(row, key, value);
           }}
           onCancel={() => setChangeAsk(null)} />
 
