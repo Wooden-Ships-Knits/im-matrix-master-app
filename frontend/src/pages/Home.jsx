@@ -31,18 +31,18 @@ import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook,
 // magnifier, being the one that really is a search.
 const INDEX_ICON = {
   'Release Plan': CalendarDays,
-  Checklist: ListChecks,
+  'Tracking Admin': ListChecks,
   Margins: Percent,
   'Spec & Pola': DraftingCompass,
   'Salesforce Sync': CloudUpload,
-  'IM Sheet': Sheet,
+  IM: Sheet,
   Parameter: SlidersHorizontal,
   // A body is the garment's shape before anything is put on it.
   'Base Bodies': Shirt,
   // The time testing app, off site like the colour board.
   'Time Test': Timer,
   // The design sheets: slots marked out on the garment.
-  Diagram: Shapes,
+  'Color Sequence': Shapes,
   // A style still being tried out.
   ProtoTap: FlaskConical,
 };

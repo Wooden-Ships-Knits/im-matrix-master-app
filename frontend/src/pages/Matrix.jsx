@@ -1576,7 +1576,7 @@ export default function Matrix() {
                 screen — but it belongs in this row, because the row is how
                 you get from one matrix to another. */}
             <Link to="/report" className="card-title tab"
-              title="Sales Historical — its own screen">Sales Historical</Link>
+              title="Historical Matrix — its own screen">Historical Matrix</Link>
           </div>
 
           {/* The two views of Matrix Master, beside the sheets rather than
@@ -1609,7 +1609,7 @@ export default function Matrix() {
               empty the page. */}
           {season && sheet === 'master' && tab === 'layout' && (
           <div className="mx-bar-shows">
-            <CheckBox label="Checklist" checked={blocks.checklist}
+            <CheckBox label="Tracking Admin" checked={blocks.checklist}
               onChange={showBlock('checklist')}
               title="The prepared-steps chips: P, S, C-PB, SW-S, SW-R" />
             {/* "Attributes", the word the sheet uses for those rows —
@@ -2642,7 +2642,7 @@ export default function Matrix() {
           open={!!binAsk}
           danger
           title={binAsk ? `Delete ${binAsk.name}?` : ''}
-          message={'Its colourways, sizes, sales, checklist ticks and yarn'
+          message={'Its colourways, sizes, sales, Tracking Admin ticks and yarn'
             + ' lines go with it. This cannot be undone.'}
           confirmLabel="Delete it"
           cancelLabel="Keep it"

@@ -540,7 +540,7 @@ export default function PrintSheet() {
             shorter, so the page fits more of them — which is the point of
             the switch, and why the row estimate above is told about it. */}
         <span className="sheet-shows">
-          <CheckBox label="Checklist" checked={blocks.checklist}
+          <CheckBox label="Tracking Admin" checked={blocks.checklist}
             onChange={showBlock('checklist')}
             title="The prepared-steps chips: P, S, C-PB, SW-S, SW-R" />
           <CheckBoxMenu label="Details" checked={blocks.details}
@@ -602,7 +602,7 @@ export default function PrintSheet() {
           <header className="sheet-head">
             <h1>
               {seasonTitle(season)} — {p.collection.toUpperCase()}
-              {view === 'sales' && ' — SALES HISTORY'}
+              {view === 'sales' && ' — HISTORICAL MATRIX'}
             </h1>
             <span className="sheet-page">PAGE {p.page} OF {p.of}</span>
             {view === 'sales' && startDate && (

@@ -130,7 +130,7 @@ export default function YarnSection({
             })}
           </div>
           <p className="calc-note">
-            S/M is entered under Packaging. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at
+            S/M is entered under Pieces per Box. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at
             whichever factor this style uses.
             {rates ? (
               <> Tolerances are ×{rates.wt_tolerance_low} and ×{rates.wt_tolerance_high},

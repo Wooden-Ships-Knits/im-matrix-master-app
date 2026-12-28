@@ -443,13 +443,13 @@ export default function ReleaseBoard({ season, onChanged, readOnly = false }) {
       {/* ---- the releases ---- */}
       <div className="rpb-releases">
         <div className="rpb-key">
-          <div className="rpb-key-boxes" aria-label="Legend">
+          <div className="rpb-key-boxes" aria-label="Key">
             {LEGEND.map((l) => (
               <span key={l.key} className="rpb-key-box" style={{ background: l.fill }}>{l.label}</span>
             ))}
           </div>
           <p>
-            Each style is a block with its SY colours in it. Click a colour&rsquo;s box to set its legend;
+            Each style is a block with its SY colours in it. Click a colour&rsquo;s box to mark it from the key;
             drag a colour&rsquo;s cell to another place in its style (or Alt + arrow keys); drag a style&rsquo;s bar
             to move it; × takes it off. Notes go under a style and under its double photo.
           </p>

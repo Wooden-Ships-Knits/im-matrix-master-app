@@ -333,7 +333,7 @@ const OPEN_KEY = 'im-master:legend-open';
  * bar the height of its own title, because a key open by default would
  * push the sheet down to explain marks nobody has asked about yet.
  */
-export default function LegendKey({ title = 'Legend', rows = LEGEND, flow = false,
+export default function LegendKey({ title = 'Key', rows = LEGEND, flow = false,
   // This season's hand marks: {mark: note}. Given one, the key grows a
   // "Marked by hand" section; given onMarkNote as well, the notes can be
   // written here. The sheet is where they are read — on hover — and this

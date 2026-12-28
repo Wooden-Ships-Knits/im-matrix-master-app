@@ -408,10 +408,10 @@ export default function Browse({ readOnly = false }) {
               that is one click in. The routes all still work; uncomment
               to put them back.
           {!readOnly && (<>
-              <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-            <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales Historical</Link>
+              <Link to="/checklist" className="band-link"><ListChecks size={18} /> Tracking Admin</Link>
+            <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical Matrix</Link>
             <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-            <Link to="/design" className="band-link"><Palette size={18} /> Diagram</Link>
+            <Link to="/design" className="band-link"><Palette size={18} /> Color Sequence</Link>
           </>)} */}
           {/* The view switch. In the band rather than over the list,
               because it changes the whole screen under it — and a guest

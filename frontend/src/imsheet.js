@@ -851,7 +851,7 @@ export const planImport = (table, columns, rows) => {
   const out = { changes: [], locked: [], problems: [], unmatched: [], fixed: [], read: 0 };
   const at = (table || []).slice(0, 10).findIndex((r) => (r || []).some((c) => loose(c) === 'DESCRIPTION'));
   if (at < 0) {
-    out.error = 'This file has no DESCRIPTION heading. Import the file the IM Sheet exports.';
+    out.error = 'This file has no DESCRIPTION heading. Import the file the IM page exports.';
     return out;
   }
   const heads = table[at].map(loose);

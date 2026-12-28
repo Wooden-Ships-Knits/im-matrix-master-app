@@ -3909,7 +3909,7 @@ def set_step(style_id: int, step: str, done: bool, done_by=None) -> dict:
     if step not in STEP_CODES:
         # Accepting it would store a tick no screen reads, which looks like
         # the save having failed.
-        raise ValueError(f"{step} is not on the checklist")
+        raise ValueError(f"{step} is not in Tracking Admin")
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT 1 FROM styles WHERE id = %s", (style_id,))

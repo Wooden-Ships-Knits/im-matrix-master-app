@@ -270,7 +270,7 @@ export default function Report() {
       await api.createReport({
         // Saved with the report and printed, so it is the same words for
         // whoever opens it next.
-        title: inEnglish(() => `Sales history — ${scope || `${season}, all collections`}`),
+        title: inEnglish(() => `Historical matrix — ${scope || `${season}, all collections`}`),
         kind: KIND,
         season,
         prepared_by: preparedBy,
@@ -379,7 +379,7 @@ export default function Report() {
               <Link key={label} className="card-title tab"
                 to={`/matrix${sheet ? `?sheet=${sheet}` : ''}`}>{label}</Link>
             ))}
-            <span className="card-title tab on">Sales Historical</span>
+            <span className="card-title tab on">Historical Matrix</span>
           </div>
           <BandRight />
         </div>

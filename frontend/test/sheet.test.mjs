@@ -1974,7 +1974,7 @@ is(/<main className="page page-wide">/.test(barPage), true,
 // screen is read the same way and had none, so the Layout tab drew
 // every chip and every empty attribute row of 36 cards whatever the
 // job was.
-is(/<CheckBox label="Checklist" checked=\{blocks\.checklist\}/.test(barPage),
+is(/<CheckBox label="Tracking Admin" checked=\{blocks\.checklist\}/.test(barPage),
    true, 'the Layout tab can put the checklist away');
 is(/<CheckBoxMenu label="Attributes" checked=\{blocks\.details\}/.test(barPage),
    true, 'and the attribute rows with it \u2014 all of them, or the few picked');
@@ -3533,8 +3533,8 @@ is(rowsThatFit(5, false, typeScale(5),
 
 // The toolbar. Two boxes, both on unless the URL says otherwise — an old
 // link has to print the sheet it always printed.
-is(/label="Checklist"/.test(sheetSrc) && /label="Details"/.test(sheetSrc), true,
-   'the toolbar offers Checklist and Details');
+is(/label="Tracking Admin"/.test(sheetSrc) && /label="Details"/.test(sheetSrc), true,
+   'the toolbar offers Tracking Admin and Details');
 is(/checklist: params\.get\('checklist'\) !== '0'/.test(sheetSrc)
    && /details: params\.get\('details'\) !== '0'/.test(sheetSrc), true,
    'both default to on, and off is carried in the URL');
@@ -3744,9 +3744,9 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // button is commented out since 22 Dec 2026 ("hide the button ... just dont
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
 is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Sales Rep',
-              'Sales Historical', 'Playground',
-              'Color Board', 'Base Bodies', 'Diagram', 'Time Test', 'ProtoTap', 'Release Plan', 'Checklist',
-              'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet', 'Parameter'],
+              'Historical Matrix', 'Playground',
+              'Color Board', 'Base Bodies', 'Color Sequence', 'Time Test', 'ProtoTap', 'Release Plan', 'Tracking Admin',
+              'Browse', 'Margins', 'Salesforce Sync', 'IM', 'Parameter'],
    'an empty box shows every board, in its own order');
 is(hits('salesforce'), ['Salesforce Sync'], 'and its name finds it alone');
 // Both, and rightly: SY-AV is the availability sheet for the shop, and
@@ -3772,17 +3772,17 @@ is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
 // Both, and rightly: "sales" is inside "salesforce", and somebody typing
 // it could mean either the figures or the shop.
 // And Sales Rep since 23 Dec 2026, whose name starts with it.
-is(hits('sales'), ['Sales Rep', 'Sales Historical', 'Salesforce Sync'],
+is(hits('sales'), ['Sales Rep', 'Historical Matrix', 'Salesforce Sync'],
    'and "sales" the sales matrix — and the Salesforce list, which contains it');
 is(hits('reps'), ['Sales Rep'], 'and "reps" finds the reps\' sheet');
-is(hits('historical'), ['Sales Historical'],
+is(hits('historical'), ['Historical Matrix'],
    'while the word that is only one of them finds only that one');
 is(hits('000'), ['000-AV'], 'a number is a word like any other');
 // Colour and color: the board is spelled one way and asked for both.
 // The AV sheets answer too, and should — they are grids of colours.
-is(hits('colour'), ['SY-AV', '000-AV', 'Color Board'],
+is(hits('colour'), ['SY-AV', '000-AV', 'Color Board', 'Color Sequence'],
    'colour finds the colour board and the sheets of colours');
-is(hits('COLOR'), ['SY-AV', '000-AV', 'Color Board'],
+is(hits('COLOR'), ['SY-AV', '000-AV', 'Color Board', 'Color Sequence'],
    'in any case, either spelling');
 is(hits('swatches'), ['Color Board'], 'and a word only it owns finds it alone');
 // Two words narrow. Widening on the second word would make every extra
@@ -3940,8 +3940,8 @@ is(/fill="var\(--danger\)"/.test(thumbSrc), true,
 // it asks for a period as well as a season, which is a form, not a tab.
 const repSrc = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
 const cardSrc = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
-is(/\{ art: 'sales', page: '\/report', label: 'Sales Historical',/
-   .test(boardsSrc), true, 'Sales Historical is a card in Matrices');
+is(/\{ art: 'sales', page: '\/report', label: 'Historical Matrix', was: 'Sales Historical',/
+   .test(boardsSrc), true, 'Historical Matrix is a card in Matrices');
 is(/sales: \(/.test(thumbSrc), true, 'with a miniature of its own');
 // And it sits in the Matrix's own row of sheets, as a link: the row is
 // how you get from one matrix to another, and this one is elsewhere.
@@ -3953,7 +3953,7 @@ is(/\.card-title\.tab \{[^}]*text-decoration: none;/.test(cssSrcEarly), true,
    'and wears no underline of its own');
 // And the row is the same row from the other side, so the last tab is
 // not a one-way door.
-is(/<span className="card-title tab on">Sales Historical<\/span>/.test(repSrc),
+is(/<span className="card-title tab on">Historical Matrix<\/span>/.test(repSrc),
    true, 'the row is on its own page too, with itself as the current one');
 is((repSrc.match(/\['[a-z0-9]*', '[^']+'\]/g) || []).length, 5,
    'listing the five sheets back');
@@ -11467,11 +11467,11 @@ is(/prefix="\/api\/im-sheet"/.test(imsRoute) && /@router\.get\("\/\{season\}"\)/
 is(/app\.include_router\(im_sheet\.router\)/.test(imsMain), true, 'and the app serves it');
 is(/<Route path="\/im-sheet" element=\{<ImSheet \/>\} \/>/.test(imsApp), true, 'the page has an address');
 is(INDEX_BOARDS.map((b) => b.page).includes('/im-sheet'), true, 'its card is in Misc.');
-is(/'IM Sheet': Sheet,/.test(imsHome), true, 'with a picture of its own');
-is(hits('im sheet'), ['IM Sheet'], 'its name finds it alone');
-is(hits('workbook'), ['IM Sheet'], 'so does the word for what it is laid out like');
-is(hits('master'), ['Master', 'IM Sheet'], '"master" finds both masters, the Matrix’s and the IM’s');
-is(hits('excel'), ['Margins', 'IM Sheet'], 'and "excel" both screens that are held against the workbook');
+is(/ IM: Sheet,/.test(imsHome), true, 'with a picture of its own');
+is(hits('im sheet'), ['IM'], 'the name it had finds it alone');
+is(hits('workbook'), ['IM'], 'so does the word for what it is laid out like');
+is(hits('master'), ['Master', 'IM'], '"master" finds both masters, the Matrix’s and the IM’s');
+is(hits('excel'), ['Margins', 'IM'], 'and "excel" both screens that are held against the workbook');
 
 // ---- adding a style from the front door ----
 // Asked for on 12 Dec 2026, with a stretch of the home bar framed in red:
@@ -11991,7 +11991,7 @@ is(Object.values(efWants.ASKED).flat().includes('hang_tag'), false,
 // IM Sheet".
 console.log('\n-- show in IM Sheet --');
 const siEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
-const siBtn = siEd.indexOf('<Sheet size={15} /> Show in IM Sheet');
+const siBtn = siEd.indexOf('<Sheet size={15} /> Show in IM');
 is(siBtn > siEd.indexOf('<LayoutGrid size={15} /> Show in Matrix')
    && siBtn < siEd.indexOf('{id && <NameHistory'), true, 'the button is right below Show in Matrix');
 is(/const imSheetHref = id && saved\.season\n/.test(siEd), true,
@@ -12460,17 +12460,17 @@ const ckBoards = fs.readFileSync('frontend/src/boards.js', 'utf8');
 const ckHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
 const ckRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
 const ckPlan = cut(ckBoards, 'export const PLANNING = [', 'export const boardHit');
-is(/label: 'Release Plan'[\s\S]*page: '\/checklist', label: 'Checklist'/.test(ckPlan), true,
-   'Checklist sits in Planning, right after Release Plan');
+is(/label: 'Release Plan'[\s\S]*page: '\/checklist', label: 'Tracking Admin'/.test(ckPlan), true,
+   'Tracking Admin sits in Planning, right after Release Plan');
 is(/'\/checklist'/.test(cut(ckBoards, 'export const INDEXES = [', 'export const COLOR_BOARD')),
    false, 'and in no other row');
-is(PLANNING_BOARDS.map((b) => b.label), ['Release Plan', 'Checklist'],
+is(PLANNING_BOARDS.map((b) => b.label), ['Release Plan', 'Tracking Admin'],
    'the Planning row is the plan and the checklist');
-is(/Checklist: ListChecks,/.test(ckHome), true, 'it wears the checklist icon');
+is(/'Tracking Admin': ListChecks,/.test(ckHome), true, 'it wears the checklist icon');
 is(/<Link to="\/checklist" className="home-card">/.test(ckHome), false,
    'and the old commented-out card is gone, not left to be uncommented twice');
-is(hits('checklist'), ['Checklist'], '"checklist" finds it');
-is(hits('hanging'), ['Checklist'], 'and so does a step on it');
+is(hits('checklist'), ['Tracking Admin'], '"checklist", its name before, finds it');
+is(hits('hanging'), ['Tracking Admin'], 'and so does a step on it');
 
 const ckSteps = cut(ckRepo, 'CHECKLIST_STEPS = [', 'STEP_CODES = ');
 is([...ckSteps.matchAll(/"code": "([^"]+)"/g)].map((m) => m[1]),
@@ -12896,11 +12896,11 @@ console.log('\n-- Similar styles and base bodies --');
      'and it is a Design board that leaves PDM');
   is(hits('time test'), ['Time Test'], 'and "time test" finds it');
   // 23 Dec 2026: the design sheets back on the front door, as Diagram.
-  is(/\{ page: '\/design', label: 'Diagram',/.test(boardsSrc), true,
-     'the design sheets are a Design board called Diagram');
-  is(hits('diagram'), ['Diagram'], 'and "diagram" finds it');
-  is(hits('c1'), ['Diagram'], 'and so does the slot you drag');
-  is(/Diagram: Shapes/.test(fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8')), true,
+  is(/\{ page: '\/design', label: 'Color Sequence', was: 'Diagram',/.test(boardsSrc), true,
+     'the design sheets are a Design board called Color Sequence');
+  is(hits('diagram'), ['Color Sequence'], 'and "diagram" finds it');
+  is(hits('c1'), ['Color Sequence'], 'and so does the slot you drag');
+  is(/'Color Sequence': Shapes/.test(fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8')), true,
      'with its own icon');
   is(/'Time Test': Timer/.test(fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8')), true,
      'with a timer for its icon');
@@ -13394,6 +13394,30 @@ console.log('\n-- the body type filter, and the order of the Checklist --');
      ['ZED,ANN 10,ann 9,BEA', 'ann 9,ANN 10,BEA,ZED', 'ann 9,ANN 10,ZED,BEA'],
      'as the Matrix has it, A to Z, or A to Z with the collections where they were');
   is([list[0].name, inOrder(null, 'name').length], ['ZED', 0], 'and the rows handed in are left alone');
+}
+
+// ---- the names the team uses ----
+// From the meeting with Paola, 28 Dec 2026: "we've got to all have the same
+// names".
+console.log('\n-- the names the team uses --');
+{
+  const { MATRICES: M, DESIGN: D, PLANNING: P, INDEXES: I } = await import('../src/boards.js');
+  // The order is stored by label, in each person's own browser.
+  is(orderBoards(P, ['Checklist', 'Release Plan']).map((b) => b.label), ['Tracking Admin', 'Release Plan'],
+     'an order saved under the old name still holds');
+  is(orderBoards(M, ['Sales Historical']).map((b) => b.label)[0], 'Historical Matrix', 'on every row');
+  is([orderBoards(D, ['Diagram'])[0].label, orderBoards(I, ['IM Sheet'])[0].label], ['Color Sequence', 'IM'], 'of the four');
+  is(orderBoards(P, ['Tracking Admin', 'Release Plan']).map((b) => b.label), ['Tracking Admin', 'Release Plan'],
+     'and so does one saved under the new');
+
+  const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
+  const links = ['Checklist', 'Browse', 'ColorTable', 'Design', 'StyleEditor', 'Matrix'].map((f) => read(`pages/${f}.jsx`)).join('\n');
+  is(/> (Sales Historical|Diagram|Checklist)<\/Link>/.test(links), false, 'no page links to another by its old name');
+  is(/label: 'Pieces per Box', icon/.test(read('pages/StyleEditor.jsx')), true, 'the section of the style is Pieces per Box');
+  is(/line\('Packaging', \(r\) => usd\(r\.pack_usd, 4\)\)/.test(read('sections/CostingSection.jsx')), true,
+     'while the packaging fee in Costing is the plastic, and keeps its name');
+  is(/title = 'Key', rows/.test(read('sections/LegendKey.jsx')), true, 'the marks are explained by a Key');
+  is(/\/> Time Recording\n/.test(read('pages/ProtoTap.jsx')), true, 'a prototype’s minutes are recorded, not tested');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

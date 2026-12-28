@@ -81,7 +81,7 @@ export default function Login({ onSignedIn }) {
         </button>
         <p className="login-note">
           A guest can browse the styles. Adding, editing and the Matrix,
-          Checklist and Report screens need an account.
+          Tracking Admin and Historical Matrix screens need an account.
         </p>
       </form>
     </main>

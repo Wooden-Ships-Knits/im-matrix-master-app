@@ -69,7 +69,7 @@ const SECTIONS = [
   { key: 'bom', label: 'BOM', icon: Box },
   { key: 'yarn', label: 'Yarn', icon: Shirt },
   { key: 'operations', label: 'Operations', icon: Timer },
-  { key: 'packaging', label: 'Packaging', icon: PackageOpen },
+  { key: 'packaging', label: 'Pieces per Box', icon: PackageOpen },
   { key: 'shipping', label: 'Shipping', icon: Truck },
   { key: 'costing', label: 'Costing', icon: Calculator },
   { key: 'pricing', label: 'Pricing', icon: BadgeDollarSign },
@@ -1009,7 +1009,7 @@ export default function StyleEditor() {
    * out was to go and find it on another screen.
    *
    * The server counts what cascaded and the toast says so: colourways,
-   * sizes, sales, checklist ticks and yarn lines all go, and afterwards
+   * sizes, sales, Tracking Admin ticks and yarn lines all go, and afterwards
    * there is nothing left to look at.
    */
   async function removeStyle() {
@@ -1424,7 +1424,7 @@ export default function StyleEditor() {
               "Add new" and a style opened from Matrix land, so it is the
               other screen she can reach. The routes are untouched.
           <Link to="/browse" className="band-link"><Search size={18} /> Browse / Edit</Link>
-          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
+          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Tracking Admin</Link>
           <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <Link to="/design" className="band-link"><Palette size={18} /> Design</Link> */}
@@ -1972,9 +1972,9 @@ export default function StyleEditor() {
                   )}
                   {imSheetHref && (
                     <button type="button" className="btn-chip photo-matrix-link"
-                      title="Open this season's IM Sheet at this style"
+                      title="Open this season's IM at this style"
                       onClick={goToImSheet}>
-                      <Sheet size={15} /> Show in IM Sheet
+                      <Sheet size={15} /> Show in IM
                     </button>
                   )}
                   {/* Only for a style that exists: a new one has no past. */}
@@ -2522,7 +2522,7 @@ export default function StyleEditor() {
         open={confirmGone}
         danger
         title={`Delete ${form.name || 'this style'}?`}
-        message={'Its colourways, sizes, sales, checklist ticks and yarn'
+        message={'Its colourways, sizes, sales, Tracking Admin ticks and yarn'
           + ' lines go with it. This cannot be undone.'}
         confirmLabel="Delete it"
         cancelLabel="Keep it"
