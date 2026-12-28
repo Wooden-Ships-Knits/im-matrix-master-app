@@ -14,7 +14,7 @@ import Wordmark from '../components/Wordmark.jsx';
 import AttrFilter from '../components/AttrFilter.jsx';
 import { passesFilters, valuesFor } from '../attrs.js';
 import WarehousePill from '../components/WarehousePill.jsx';
-import { warehouseKept } from '../channel.js';
+import { allColorways, warehouseKept } from '../channel.js';
 import BodyTypePill from '../components/BodyTypePill.jsx';
 import { bodyKept } from '../bodytype.js';
 // The same card the Matrix draws and the printer prints, so the figures
@@ -92,6 +92,7 @@ export default function Report() {
   const [query, setQuery] = useState('');
   // Which warehouses, the same pill as on the Matrix.
   const [warehouses, setWarehouses] = useState([]);
+  const [whsByColor, setWhsByColor] = useState(false);
   const [bodies, setBodies] = useState([]);
   // One period, not one per channel: the Sales Report service takes a
   // single start_date/end_date and returns both sides of it. Salesforce
@@ -218,16 +219,16 @@ export default function Report() {
     `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));
   const kept = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return bodyKept(warehouseKept(sheetRows, warehouses), bodies).filter(
+    return bodyKept(warehouseKept(sheetRows, warehouses, whsByColor), bodies).filter(
       (r) => passesFilters(r, colFilters) && (!q || matches(r, q)));
-  }, [sheetRows, colFilters, query, warehouses, bodies]);
+  }, [sheetRows, colFilters, query, warehouses, whsByColor, bodies]);
   const filterCount = Object.values(colFilters).filter(Boolean).length;
   const colOptions = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const searched = bodyKept(warehouseKept(sheetRows, warehouses), bodies)
+    const searched = bodyKept(warehouseKept(sheetRows, warehouses, whsByColor), bodies)
       .filter((r) => !q || matches(r, q));
     return valuesFor(searched, columns, colFilters);
-  }, [sheetRows, columns, colFilters, query, warehouses, bodies]);   // eslint-disable-line
+  }, [sheetRows, columns, colFilters, query, warehouses, whsByColor, bodies]);   // eslint-disable-line
 
   // One collection per block, in server order. No hand order here — that
   // is the printed sheet's, and this page is the question, not the
@@ -248,10 +249,15 @@ export default function Report() {
   // highlight behind the name is WHS 000. The same rule the printed
   // sheet marks with, from the same function, so a card cannot be green
   // here and plain on paper.
+  //
+  // On everything the style sold, hidden colours too: whether it should
+  // repeat does not change with what the page is showing. The card's own
+  // TOTAL is of the colours above it.
+  const soldAll = (r, channel) => sum({ ...r, colorways: allColorways(r) }, channel);
   const syMark = (r) => (r.next_season_loaded
-    ? repeatVerdict(r.repeats_next, sum(r, 'sy'), sales.threshold) : null);
+    ? repeatVerdict(r.repeats_next, soldAll(r, 'sy'), sales.threshold) : null);
   const whsMark = (r) => (r.next_season_loaded
-    ? repeatVerdict(r.repeats_next, sum(r, 'whs_000'), sales.whsThreshold) : null);
+    ? repeatVerdict(r.repeats_next, soldAll(r, 'whs_000'), sales.whsThreshold) : null);
 
   async function run(e) {
     e.preventDefault();
@@ -389,7 +395,8 @@ export default function Report() {
         <div className="band-row mx-bar-line">
           {sheetRows?.length > 0 && (
             <div className="mx-bar-filter">
-              <WarehousePill picked={warehouses} onPick={setWarehouses} />
+              <WarehousePill picked={warehouses} onPick={setWarehouses}
+                byColor={whsByColor} onByColor={setWhsByColor} />
               <BodyTypePill picked={bodies} onPick={setBodies} />
               <AttrFilter
                 columns={columns}
@@ -417,6 +424,8 @@ export default function Report() {
                   {query.trim() || filterCount || warehouses.length || bodies.length
                     ? `${kept.length} of ${sheetRows.length}`
                     : `${sheetRows.length} styles`}
+                  {whsByColor && warehouses.length > 0
+                    && ` · ${kept.reduce((n, r) => n + r.colorways.length, 0)} colors`}
                 </span>
               </span>
             )}

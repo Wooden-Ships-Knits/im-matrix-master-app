@@ -1099,7 +1099,7 @@ is(/jsonb_object_agg\(cw\.ws_tag_color, cw\.needs_photo\)\s*\n\s*FILTER \(WHERE 
 // The same split the editor makes. If the sheet read the colour's own flag
 // for the first colour it would always be false — the editor writes the
 // style's — and the garment's own photo could never be shown as wanted.
-is(/const firstColour = c === \(r\.colorways \|\| \[\]\)\[0\];/.test(npMx), true,
+is(/const firstColour = c === allColorways\(r\)\[0\];/.test(npMx), true,
    'the first colour is named once, for the photo and the flag alike');
 is(/const wantsShot = firstColour\s*\n\s*\? !!r\.needs_photo\s*\n\s*: !!r\.colorway_needs_photo\?\.\[c\];/
    .test(npMx), true,
@@ -1999,10 +1999,13 @@ for (const [what, prop] of [['the pen', 'onMarkColour'],
                             ['remove', 'onDeleteColour'],
                             ['add', 'onAddColour'],
                             ['rename', 'onRenameColour']])
-  is(new RegExp(`${prop}=\\{blocks\\.editing \\? proxies\\.${prop} : null\\}`)
+  is(new RegExp(`${prop}=\\{editColors \\? proxies\\.${prop} : null\\}`)
      .test(barPage), true, `${what} is handed over only when Editing is on`);
-// Dragging to rearrange stays: it has nothing on screen to hide.
-is(/onArrange=\{proxies\.onArrange\}/.test(barPage), true,
+is(/const editColors = blocks\.editing && !someColors;/.test(barPage), true,
+   'and only while the card holds all its colours');
+// Dragging to rearrange stays: it has nothing on screen to hide. Not on a
+// card with hidden colours, which would send its list without them.
+is(/onArrange=\{someColors \? null : proxies\.onArrange\}/.test(barPage), true,
    'and the cards can still be rearranged either way');
 
 // Only on Layout: the Attributes tab IS the details, and a switch to
@@ -2116,7 +2119,7 @@ is(['WILD LILAC 10', 'WILD LILAC 2', 'WILD LILAC', 'BLACK', 'ALMOND BUTTER']
 // reached the stored list would move which colour that is.
 is(/filter\(\(c\) => \(/.test(avSort) && /\)\)\n\s*\/\/ Alphabetical down the column/
    .test(avSort), true, 'sorting the copy filter() made, not the style’s list');
-is(/c === \(r\.colorways \|\| \[\]\)\[0\], r\.image_path\)/.test(avSort), true,
+is(/c === allColorways\(r\)\[0\], r\.image_path\)/.test(avSort), true,
    'so the style photo still belongs to the style’s first colour');
 
 // ---- the AV sheets count their own columns ----
@@ -2934,7 +2937,7 @@ is(/\} else if \(f\) \{\n\s*setPendingImage\(f\);/.test(phEd), true,
 // colourway is 000-only the colour at the top of that sheet is the second
 // one — which the main photo is not of.
 const phMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
-is(/c === \(r\.colorways \|\| \[\]\)\[0\]/.test(phMx), true,
+is(/c === allColorways\(r\)\[0\]/.test(phMx), true,
    'the sheet asks the style\u2019s own list, not its filtered column');
 // And the button says what it does to the COLOUR, not what is on screen:
 // the first colour shows the garment and still has none of its own.
@@ -3285,7 +3288,7 @@ is(/const shoot = av === 'all';/.test(syMx), true,
 // photo.
 is(/checked=\{shootLeft\} onChange=\{setShootLeft\}/.test(syMx), true,
    'which opens on the colours still to shoot');
-is(/!shoot \|\| !shootLeft\n\s*\|\| !colorwayPhoto\(r\.colorway_photos\?\.\[c\],\n\s*c === \(r\.colorways \|\| \[\]\)\[0\], r\.image_path\)\)\)/
+is(/!shoot \|\| !shootLeft\n\s*\|\| !colorwayPhoto\(r\.colorway_photos\?\.\[c\],\n\s*c === allColorways\(r\)\[0\], r\.image_path\)\)\)/
    .test(syMx), true,
    'by the same rule the frame itself draws by, and only when ticked');
 // The tab that was commented out on 26 Nov is back.
@@ -4005,7 +4008,7 @@ is(/export const repeatVerdict = /.test(cardSrc), true,
    'the repeat colouring lives with the card');
 is(/repeatVerdict/.test(sheetSrc) && !/^const verdict = /m.test(sheetSrc), true,
    'and the printed sheet marks with that one, not a copy');
-is(/repeatVerdict\(r\.repeats_next, sum\(r, 'sy'\), sales\.threshold\)/
+is(/repeatVerdict\(r\.repeats_next, soldAll\(r, 'sy'\), sales\.threshold\)/
    .test(repSrc), true, 'as does the screen, from the same thresholds');
 // Every filter the sheet applies is on the page. The scope is seeded
 // from the last run, so a report filed against AMERICANA was filtering
@@ -4857,9 +4860,9 @@ is(/const placed = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => !r\.matrix_par
    .test(yarnMx), true, 'the chips narrow the sheet');
 is(/const waiting = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => r\.matrix_parked\), yarns\);/
    .test(yarnMx), true, 'and the tray beside it, which is the same season');
-is(/\}, \[rows, query, yarns, whsAsked, bodies\]\);/.test(yarnMx), true,
+is(/\}, \[rows, query, yarns, whsAsked, whsByColor, bodies\]\);/.test(yarnMx), true,
    'both recomputed when a chip is pressed');
-is((yarnMx.match(/\}, \[rows, query, yarns, whsAsked, bodies\]\);/g) || []).length, 2,
+is((yarnMx.match(/\}, \[rows, query, yarns, whsAsked, whsByColor, bodies\]\);/g) || []).length, 2,
    'the sheet and the tray, and nothing else reading rows this way');
 is(/<TickPill label="Yarn kind" picked=\{yarns\} onPick=\{setYarns\}/.test(yarnMx), true,
    'each yarn is a tick of its own, any number at once');
@@ -13302,14 +13305,40 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
   // Color Sequence & Diagram has it as well, over rows that have to carry
   // the column or every tick would empty the page.
   const dsWhs = fs.readFileSync('frontend/src/pages/Design.jsx', 'utf8');
-  is(/<WarehousePill picked=\{warehouses\}/.test(dsWhs) && /warehouseKept\(rows, warehouses\)/.test(dsWhs), true,
+  is(/<WarehousePill picked=\{warehouses\}/.test(dsWhs) && /warehouseKept\(rows, warehouses, whsByColor\)/.test(dsWhs), true,
      'and on Color Sequence & Diagram');
   is(/"whs_channel": r\["whs_channel"\]/.test(cut(chanSrc, 'def design_rows(', 'def _sales_index(')), true,
      'whose rows say which warehouse they sell from');
   is(/<WarehouseName channel=\{s\.whs_channel\} \/>/.test(dsWhs), true, 'and each sheet says it, by its name');
   is([...chips.matchAll(/tone: '([^']+)'/g)].map((m) => m[1]), ['is-sy', 'is-000', 'is-both'],
      'red, pink and black, as everywhere else');
-  is(/inOrder\(warehouseKept\(rows, warehouses\), 'name'\)/.test(dsWhs), true, 'and the sheets run A to Z');
+  is(/inOrder\(warehouseKept\(rows, warehouses, whsByColor\), 'name'\)/.test(dsWhs), true, 'and the sheets run A to Z');
+
+  // By colour: a style stays for the colours that match, with those alone.
+  const { allColorways } = await import('../src/channel.js');
+  const byCol = [
+    { id: 1, whs_channel: 'BOTH', colorways: ['OLIVE', 'BRICK', 'BLACK', 'NEW'],
+      colorway_channels: { OLIVE: '000 ONLY', BRICK: 'BOTH', BLACK: 'SY ONLY' } },
+    { id: 2, whs_channel: 'SY ONLY', colorways: ['RED', 'PINK'], colorway_channels: {} },
+    { id: 3, whs_channel: '000 ONLY', colorways: [], colorway_channels: {} },
+    { id: 4, whs_channel: null, colorways: ['GREY'] },
+  ];
+  const colorsFor = (kinds) => warehouseKept(byCol, kinds, true).map((r) => [r.id, r.colorways]);
+  is(colorsFor(['000 ONLY']), [[1, ['OLIVE']]], 'by colour, a style on BOTH answers 000 ONLY with its 000 colour');
+  is(colorsFor(['SY ONLY']), [[1, ['BLACK']], [2, ['RED', 'PINK']]],
+     'and a blank colour of a one-warehouse style sells where the style does');
+  is(colorsFor(['SY ONLY', 'BOTH']), [[1, ['BRICK', 'BLACK']], [2, ['RED', 'PINK']]], 'two ticks are either, in the order stored');
+  is(warehouseKept(byCol, [], true) === byCol, true, 'nothing ticked hides no colour, the unrecorded ones too');
+  is([warehouseKept(byCol, ['SY ONLY'], true)[1] === byCol[1], byCol[0].colorways.length], [true, 4],
+     'a style with nothing hidden is the same row, and the sheet’s own rows are not touched');
+  is(allColorways(warehouseKept(byCol, ['SY ONLY'], true)[0])[0], 'OLIVE',
+     'the first colour is still the garment’s, so its photo is not put on another');
+  is([mxSrc, repSrc, dsWhs].map((x) => /byColor=\{whsByColor\} onByColor=\{setWhsByColor\}/.test(x)), [true, true, true],
+     'the choice is on all three pages');
+  is(/const someColors = whsByColor && whsAsked\?\.length > 0;/.test(mxSrc), true,
+     'and the Matrix knows when a card is missing some');
+  is(/st\["colorway_channels"\]\[cw\] = r\["cw_channel"\]/.test(cut(chanSrc, 'def design_rows(', 'def _sales_index(')), true,
+     'Color Sequence is told each colour’s warehouse');
 
   // Two collections, and a filter hiding 2 and 4 of the first.
   const season = [1, 2, 3, 4, 5].map((id) => ({ id, collection: 'A' }))

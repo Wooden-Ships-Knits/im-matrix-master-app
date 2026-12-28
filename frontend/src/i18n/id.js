@@ -238,6 +238,9 @@ export default {
   // pages/BaseBodies.jsx
   '1 style': '1 style',
   '{0} styles': '{0} style',
+  '· {0} colors': '· {0} warna',
+  'Colors cannot be changed on the cards while some of them are hidden.':
+    'Warna di kartu tidak bisa diubah selama ada warna yang disembunyikan.',
   'Wholesale price, lowest to highest': 'Harga wholesale, terendah sampai tertinggi',
   'Also written: {0}': 'Ditulis juga: {0}',
   'No photo': 'Tidak ada foto',
@@ -688,6 +691,12 @@ export default {
   'Styles sold on Shopify (SY) and nowhere else': 'Style yang hanya dijual di Shopify (SY)',
   'Styles sold from warehouse 000 and nowhere else': 'Style yang hanya dijual dari warehouse 000',
   'Styles sold on Shopify and from warehouse 000': 'Style yang dijual di Shopify dan dari warehouse 000',
+  'Warehouse by color': 'Warehouse per warna',
+  'Filter by': 'Filter menurut',
+  'Style & color': 'Style & warna',
+  'Styles by their own warehouse, with all their colors': 'Menurut warehouse style, dengan semua warnanya',
+  'Each color by its own warehouse. The other colors are hidden.':
+    'Menurut warehouse tiap warna. Warna lain disembunyikan.',
   '{0} of {1}': '{0} dari {1}',
   'e.g. CHRISTMAS COTTON': 'mis. CHRISTMAS COTTON',
   'New collection name': 'Nama koleksi baru',

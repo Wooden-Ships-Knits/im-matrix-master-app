@@ -7,7 +7,7 @@ import { CheckBox, CheckBoxMenu, ConfirmDialog, Field, useToast }
 import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
 import { commaDecimal, roundFixed } from '../format.js';
-import { channelCrossings, effectiveChannel, warehouseKept } from '../channel.js';
+import { allColorways, channelCrossings, effectiveChannel, warehouseKept } from '../channel.js';
 // ⌘Z. The stack is the app's, not this page's — see undo.js. This board was
 // where it started, and it still records the most steps.
 import { forget, record, snapshot, subscribe, undoLast } from '../undo.js';
@@ -364,6 +364,11 @@ export default function Matrix() {
   // a filter that cannot be seen must not be narrowing the sheet.
   const [warehouses, setWarehouses] = useState([]);
   const whsAsked = channelSheet ? null : warehouses;
+  // By colour, a card holds only some of its colours. What changes the
+  // colours is switched off then: the card sends its whole list when one is
+  // moved, and the hidden ones would not be in it.
+  const [whsByColor, setWhsByColor] = useState(false);
+  const someColors = whsByColor && whsAsked?.length > 0;
   // And which garments: cardigans, crewnecks, V-necks. On every sheet.
   const [bodies, setBodies] = useState([]);
   // One file input for the whole sheet, and the cell that opened it.
@@ -538,9 +543,9 @@ export default function Matrix() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const placed = yarnKept((rows || []).filter((r) => !r.matrix_parked), yarns);
-    const here = bodyKept(warehouseKept(placed, whsAsked), bodies);
+    const here = bodyKept(warehouseKept(placed, whsAsked, whsByColor), bodies);
     return q ? here.filter((r) => matches(r, q)) : here;
-  }, [rows, query, yarns, whsAsked, bodies]);
+  }, [rows, query, yarns, whsAsked, whsByColor, bodies]);
 
   // The tray narrows with the sheet. A yarn filter that emptied the
   // grid and left forty cotton styles waiting beside it would be the
@@ -548,9 +553,9 @@ export default function Matrix() {
   const parked = useMemo(() => {
     const q = query.trim().toLowerCase();
     const waiting = yarnKept((rows || []).filter((r) => r.matrix_parked), yarns);
-    const here = bodyKept(warehouseKept(waiting, whsAsked), bodies);
+    const here = bodyKept(warehouseKept(waiting, whsAsked, whsByColor), bodies);
     return q ? here.filter((r) => matches(r, q)) : here;
-  }, [rows, query, yarns, whsAsked, bodies]);
+  }, [rows, query, yarns, whsAsked, whsByColor, bodies]);
 
   const columns = useMemo(
     () => [
@@ -1395,6 +1400,7 @@ export default function Matrix() {
     readOnlyRef.current.onProto = proxyRef.current.onProto;
   }
   const proxies = mayArrange ? proxyRef.current : readOnlyRef.current;
+  const editColors = blocks.editing && !someColors;
   // Ticking is not arranging: the checklist is everybody's who can write
   // (auth.WRITERS — the API's own rule for a tick), so an editor who may
   // not move a card may still say the spec is done.
@@ -1713,7 +1719,9 @@ export default function Matrix() {
                   }[kind] || `Styles with ${YARN_LABEL[kind]} in the name`,
                 }))} />
               {!channelSheet && (
-                <WarehousePill picked={warehouses} onPick={setWarehouses} />
+                <WarehousePill picked={warehouses} onPick={setWarehouses}
+                  byColor={whsByColor} onByColor={setWhsByColor}
+                  note="Colors cannot be changed on the cards while some of them are hidden." />
               )}
               <BodyTypePill picked={bodies} onPick={setBodies} />
               <AttrFilter
@@ -1741,6 +1749,7 @@ export default function Matrix() {
                   {query.trim() || filterCount || yarns.length || whsAsked?.length || bodies.length
                     ? `${kept.length} of ${rows.length}`
                     : `${rows.length} styles`}
+                  {someColors && ` · ${kept.reduce((n, r) => n + r.colorways.length, 0)} colors`}
                 </span>
               </span>
             )}
@@ -2000,13 +2009,13 @@ export default function Matrix() {
                   // thing to call; handed nothing, it draws the colour
                   // and no handles. Dragging to rearrange stays — it
                   // has nothing on screen to hide.
-                  onMarkColour={blocks.editing ? proxies.onMarkColour : null}
-                  onHighlightColour={blocks.editing ? proxies.onHighlightColour : null}
-                  onArrange={proxies.onArrange}
+                  onMarkColour={editColors ? proxies.onMarkColour : null}
+                  onHighlightColour={editColors ? proxies.onHighlightColour : null}
+                  onArrange={someColors ? null : proxies.onArrange}
                   minMainRows={bandRows[i]}
-                  onRenameColour={blocks.editing ? proxies.onRenameColour : null}
-                  onAddColour={blocks.editing ? proxies.onAddColour : null}
-                  onDeleteColour={blocks.editing ? proxies.onDeleteColour : null}
+                  onRenameColour={editColors ? proxies.onRenameColour : null}
+                  onAddColour={editColors ? proxies.onAddColour : null}
+                  onDeleteColour={editColors ? proxies.onDeleteColour : null}
                   onPhoto={proxies.onPhoto}
                   onOpen={proxies.onOpen}
                   focused={focused === r.id}
@@ -2161,7 +2170,7 @@ export default function Matrix() {
                 // listed is exactly what comes up empty.
                 && (!shoot || !shootLeft
                 || !colorwayPhoto(r.colorway_photos?.[c],
-                  c === (r.colorways || [])[0], r.image_path))))
+                  c === allColorways(r)[0], r.image_path))))
                 // Alphabetical down the column: ALMOND BUTTER above BLACK.
                 //
                 // Stored order is the CARD's — the sample colour first,
@@ -2177,7 +2186,7 @@ export default function Matrix() {
                 //
                 // filter() already returned a new array, so sorting it
                 // cannot reorder the style's own colourways — which the
-                // photo rule below still reads, by `r.colorways[0]`.
+                // photo rule below still reads, by allColorways.
                 .sort((a, b) => compare(a, b)),
             }))
             .filter((c) => c.colours.length > 0);
@@ -2299,8 +2308,9 @@ export default function Matrix() {
                               // The style's own photo is the FIRST colour's
                               // photo — see colorwayPhoto. First in the style's
                               // list, not first on this sheet: the SY filter can
-                              // drop the real first colour off the top.
-                              const firstColour = c === (r.colorways || [])[0];
+                              // drop the real first colour off the top,
+                              // and so can the Warehouse filter by colour.
+                              const firstColour = c === allColorways(r)[0];
                               const src = colorwayPhoto(
                                 r.colorway_photos?.[c], firstColour,
                                 r.image_path);
