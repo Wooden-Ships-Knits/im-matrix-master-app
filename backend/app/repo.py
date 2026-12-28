@@ -3277,6 +3277,7 @@ def design_rows(season=None, collection=None, style_id: int | None = None) -> li
                       se.style_letter, s.style_number) AS style_code,
                s.matrix_order, s.colorway_tag, s.design_marks, s.whs_channel,
                cw.id AS cw_id, cw.ws_tag_color AS colorway, cw.sort_order,
+               cw.whs_channel AS cw_channel,
                cy.slot, cy.ends, cy.percent, yc.name AS yarn
           FROM styles s
           LEFT JOIN seasons se ON se.id = s.season_id
@@ -3303,6 +3304,9 @@ def design_rows(season=None, collection=None, style_id: int | None = None) -> li
                         "colorway_tag": r["colorway_tag"],
                         # What the page's Warehouse filter reads.
                         "whs_channel": r["whs_channel"],
+                        # And each colour's own, for the same filter by
+                        # colour. A blank one is absent, as in matrix_rows.
+                        "colorway_channels": {},
                         # Where each slot's marker sits on the photo, as
                         # fractions. A slot missing from here is unplaced.
                         "design_marks": r["design_marks"] or {},
@@ -3314,6 +3318,8 @@ def design_rows(season=None, collection=None, style_id: int | None = None) -> li
                 # filled this in", where a missing one says nothing.
                 if cw and cw not in st["colorways"]:
                     st["colorways"].append(cw)
+                    if r["cw_channel"]:
+                        st["colorway_channels"][cw] = r["cw_channel"]
                 if r["slot"] is None or not cw:
                     continue
                 slot = int(r["slot"])

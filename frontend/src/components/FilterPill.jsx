@@ -117,9 +117,10 @@ const LONG = 10;
  * `onPick` is handed the next list. `words` and `onWords` add the other way
  * of asking — every value with these letters in it, or without them — and
  * only an attribute has it. They are { has, not }: see wordsOf in attrs.js.
+ * `head` is drawn above the ticks.
  */
 export default function TickPill({ label, items = [], picked = [], onPick,
-  words = { has: null, not: [] }, onWords, startOpen, onToggle, title }) {
+  words = { has: null, not: [] }, onWords, startOpen, onToggle, title, head = null }) {
   const [find, setFind] = useState('');
   const { has, not } = words;
   const text = find.trim();
@@ -140,6 +141,7 @@ export default function TickPill({ label, items = [], picked = [], onPick,
       onToggle={(is) => { if (!is) setFind(''); onToggle?.(is); }}>
       {() => (
         <>
+          {head}
           {onWords
             ? <PanelFind value={find} onChange={setFind} placeholder="Search, or type a word" />
             : items.length > LONG && (

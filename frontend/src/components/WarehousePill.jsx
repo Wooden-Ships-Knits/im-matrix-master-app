@@ -19,8 +19,29 @@ const WAREHOUSES = [
   { key: 'BOTH', tone: 'is-both', label: 'BOTH', title: 'Styles sold on Shopify and from warehouse 000' },
 ];
 
-export default function WarehousePill({ picked, onPick }) {
-  return <TickPill label="Warehouse" items={WAREHOUSES} picked={picked} onPick={onPick} />;
+/**
+ * `byColor` is whose warehouse is asked: the style's, or each colour's. By
+ * colour, a card keeps only the colours that match. `note` is said under
+ * the choice while it is by colour.
+ */
+export default function WarehousePill({ picked, onPick, byColor = false, onByColor, note }) {
+  return (
+    <TickPill label={byColor ? 'Warehouse by color' : 'Warehouse'}
+      items={WAREHOUSES} picked={picked} onPick={onPick}
+      head={(
+        <>
+          <div className="fpill-seg" role="radiogroup" aria-label="Filter by">
+            <button type="button" role="radio" aria-checked={!byColor}
+              title="Styles by their own warehouse, with all their colors"
+              onClick={() => onByColor(false)}>Style</button>
+            <button type="button" role="radio" aria-checked={byColor}
+              title="Each color by its own warehouse. The other colors are hidden."
+              onClick={() => onByColor(true)}>Style & color</button>
+          </div>
+          {byColor && note && <p className="fpill-note">{note}</p>}
+        </>
+      )} />
+  );
 }
 
 /**

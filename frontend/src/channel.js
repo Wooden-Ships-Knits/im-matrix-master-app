@@ -75,9 +75,30 @@ export const sellsOn000 = (channel) => channel === '000 ONLY' || channel === 'BO
  * The STYLE's channel, not its colours': a garment on BOTH with one colour
  * that only goes to Shopify is not a Shopify-only garment. Nothing picked
  * is everything, blank channels included, like yarnKept.
+ *
+ * `byColor` asks the colours instead: a style stays for the colours that
+ * match and is handed on with those alone, so that garment on BOTH is in
+ * the Shopify-only answer with its one colour. A blank colour of a
+ * one-channel style sells where the style does (effectiveChannel).
  */
-export const warehouseKept = (items, kinds) => (
-  kinds?.length ? (items || []).filter((r) => kinds.includes(r?.whs_channel)) : items || []);
+export const warehouseKept = (items, kinds, byColor = false) => {
+  if (!kinds?.length) return items || [];
+  if (!byColor) return (items || []).filter((r) => kinds.includes(r?.whs_channel));
+  return (items || []).flatMap((r) => {
+    const all = r?.colorways || [];
+    const colorways = all.filter((c) => kinds.includes(
+      effectiveChannel(r.colorway_channels?.[c], r.whs_channel)));
+    if (!colorways.length) return [];
+    // Nothing left out is the same row, so its card is not drawn again.
+    return [colorways.length === all.length ? r : { ...r, colorways, all_colorways: all }];
+  });
+};
+
+/**
+ * Every colour of a row, the ones the filter above left out too. For what
+ * is a fact about the garment: which colour is its first, how much it sold.
+ */
+export const allColorways = (row) => row?.all_colorways || row?.colorways || [];
 
 /**
  * What a colour becomes when it is dragged OUT of the SY band and the
