@@ -1260,10 +1260,8 @@ _IMPORT_SKIP = {
     # Where it sits on SY-AV, 000-AV and Placement, when it has been placed
     # there at all. Null is the usual state and means "follow matrix_order",
     # which is exactly what a fresh copy should do.
-    "syav_order", "av000_order","placement_order",
+    "syav_order", "av000_order", "placement_order",
     "past_sy_mark", "past_000_mark", "needs_photo", "photo_tbd",
-    
-    
     # Said about the garment this season, by somebody, about this season.
     "notes", "status",
     # Prices are renegotiated every season. Carrying them over would make
