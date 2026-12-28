@@ -1279,6 +1279,8 @@ const PAGE_ROUTE = {
   'ProtoTap.jsx': '/prototap',
   // An address with nothing at it (28 Dec): no route of its own to point at.
   'NoSuchPage.jsx': null,
+  // The places kept for matrices not built yet (28 Dec): two routes, one page.
+  'ComingSoon.jsx': null,
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1311,6 +1313,7 @@ const BARE_BAND = {
   'ProtoTap.jsx': [],
   // One way on, and it is the button on the page.
   'NoSuchPage.jsx': [],
+  'ComingSoon.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -2823,7 +2826,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 18, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 19, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3641,15 +3644,15 @@ is(/const hrefFor = \(\{ sheet, page \}\) => \(\n\s*page \|\| \(`\/matrix\?seaso
 // "Matrix" with the sheets hidden behind it — the name of the cabinet
 // instead of what is in it was the objection to the old dashboard.
 const boardsSrc = fs.readFileSync('frontend/src/boards.js', 'utf8');
-// Read with the commented-out boards taken out: Shoot is hidden, not gone.
+// Read with the commented-out boards taken out: Spec & Pola is hidden, not gone.
 const boardsLive = boardsSrc.replace(/^\s*\/\/.*$/gm, '');
 const HOME_SHEETS = [...boardsLive.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
   .map((m) => [m[1], m[2]]);
 is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['pricing', 'Pricing'],
                  ['000av', 'Rep Color Matrix'], ['rep', 'Placement']],
    'the front door lists every sheet the Matrix shows, Placement in Shoot\'s place');
-is(/\n\s*\/\/ \{ art: 'shoot', sheet: 'shoot', label: 'Shoot',/.test(boardsSrc), true,
-   'Shoot is commented out, not deleted');
+is(/\{ art: 'shoot', page: '\/shoot-matrix', label: 'Shoot Matrix', soon: true,/.test(boardsLive), true,
+   'Shoot has its place kept, and does not open the hidden sheet');
 // Which only works while those ids are the ones the Matrix answers to.
 is(HOME_SHEETS.map(([id]) => id || 'master')
    .filter((id) => !new RegExp(`'${id}'`).test(syMx.match(/const SHEETS = \[[^\]]+\]/)[0])),
@@ -3743,7 +3746,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // button is commented out since 22 Dec 2026 ("hide the button ... just dont
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
 is(hits(''), ['Master', 'SY-AV', 'Pricing', 'Rep Color Matrix', 'Placement',
-              'Historical Matrix', 'Playground',
+              'Line Sheet', 'Shoot Matrix', 'Historical Matrix', 'Playground',
               'Color Board', 'Base Bodies', 'Color Sequence', 'Time Test', 'ProtoTap', 'Release Plan', 'Tracking Admin',
               'Browse', 'Margins', 'Salesforce Sync', 'IM', 'Parameter'],
    'an empty box shows every board, in its own order');
@@ -3765,7 +3768,7 @@ is(/path="\/spec"/.test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
    'and its page is still there to come back to');
 is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
 is(hits('landed'), ['Margins'], 'as does the word the costing is built to');
-is(hits('photos'), ['SY-AV', 'Rep Color Matrix'],
+is(hits('photos'), ['SY-AV', 'Rep Color Matrix', 'Shoot Matrix'],
    'a word nobody can see on a card still finds it');
 is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
 // Both, and rightly: "sales" is inside "salesforce", and somebody typing
@@ -3925,7 +3928,7 @@ is(/<span className="thumb-frame"><SheetThumb sheet=\{art\} \/><\/span>/
 // Every card names its drawing, and every drawing named exists. A card
 // whose art is missing is a card with nothing on it.
 const HOME_ART = [...boardsLive.matchAll(/\{ art: '([a-z0-9]+)'/g)].map((m) => m[1]);
-is(HOME_ART.length, 7, 'all seven cards name a drawing');
+is(HOME_ART.length, 9, 'all nine cards name a drawing');
 // Anchored to the start of a line: a bare `name:` also matches the prose
 // in a comment above the art, which let a renamed drawing pass.
 is(HOME_ART.filter((id) => !new RegExp(`^\\s*'?${id}'?:`, 'm').test(thumbSrc)),
@@ -10608,8 +10611,9 @@ is(vsCorner.indexOf('<ViewSwitch compact />') > 0, true, 'and inside the one ele
 // Every screen, by way of the corner.
 const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.jsx'));
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
-// Eighteen since 28 Dec 2026: the one for an address with nothing at it.
-is(vsInner.length, 18, 'eighteen screens behind the door');
+// Nineteen since 28 Dec 2026: the one for an address with nothing at it, and
+// the one for a matrix not built yet.
+is(vsInner.length, 19, 'nineteen screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -13402,6 +13406,7 @@ console.log('\n-- the body type filter, and the order of the Checklist --');
 console.log('\n-- the names the team uses --');
 {
   const { MATRICES: M, DESIGN: D, PLANNING: P, INDEXES: I } = await import('../src/boards.js');
+  const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
   // The order is stored by label, in each person's own browser.
   is(orderBoards(P, ['Checklist', 'Release Plan']).map((b) => b.label), ['Tracking Admin', 'Release Plan'],
      'an order saved under the old name still holds');
@@ -13410,11 +13415,17 @@ console.log('\n-- the names the team uses --');
   is(orderBoards(M, ['000-AV', 'Master']).map((b) => b.label).slice(0, 2), ['Rep Color Matrix', 'Master'],
      'the 000 sheet among them');
   is(orderBoards(M, ['Sales Rep']).map((b) => b.label)[0], 'Placement', 'and the reps’ sheet, now Placement');
+  // "Even if you don't have shoot matrix, you should have the placeholder for it."
+  is(M.filter((b) => b.soon).map((b) => [b.label, b.page]),
+     [['Line Sheet', '/line-sheet'], ['Shoot Matrix', '/shoot-matrix']], 'two places are kept for matrices not built yet');
+  is(M.filter((b) => b.soon).every((b) => read('App.jsx').includes(`<Route path="${b.page}" element={<ComingSoon board="${b.page.slice(1)}" />} />`)), true,
+     'each at an address of its own');
+  is(/\{soon && <span className="home-soon">Not built yet<\/span>\}/.test(read('pages/Home.jsx')), true, 'and its card says so');
+  is([hits('line sheet'), hits('shoot')], [['Line Sheet'], ['Shoot Matrix']], 'and each is found by its name alone');
   is([hits('000-av'), hits('rep color')], [['Rep Color Matrix'], ['Rep Color Matrix']], 'and it is found by either name');
   is(orderBoards(P, ['Tracking Admin', 'Release Plan']).map((b) => b.label), ['Tracking Admin', 'Release Plan'],
      'and so does one saved under the new');
 
-  const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
   const links = ['Checklist', 'Browse', 'ColorTable', 'Design', 'StyleEditor', 'Matrix'].map((f) => read(`pages/${f}.jsx`)).join('\n');
   is(/> (Sales Historical|Diagram|Checklist)<\/Link>/.test(links), false, 'no page links to another by its old name');
   is(['Matrix', 'Report', 'StyleEditor', 'SalesforceSync'].map((f) => [/Rep Color Matrix/.test(read(`pages/${f}.jsx`)),

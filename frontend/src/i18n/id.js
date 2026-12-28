@@ -39,6 +39,12 @@ export default {
   'Lebar S/M': 'Lebar S/M',
   'Lebar {0} cm': 'Lebar {0} cm',
   '{0} — typed in the style editor, Pieces per Box': '{0} — diisi di editor style, Pcs per Box',
+  'Not built yet': 'Belum dibuat',
+  'This page is not built yet. It will show each style in its rep sample color, with prices and swatches, in the order arranged on Placement.':
+    'Halaman ini belum dibuat. Nanti isinya setiap style dalam warna sample rep, dengan harga dan swatch, menurut urutan yang disusun di Placement.',
+  'Open Placement': 'Buka Placement',
+  'This page is not built yet. It will list the colors to photograph for a shoot.':
+    'Halaman ini belum dibuat. Nanti isinya daftar warna yang perlu difoto saat photoshoot.',
   'There is no page here': 'Tidak ada halaman di sini',
   'The address may be old or mistyped.': 'Alamatnya mungkin sudah lama atau salah ketik.',
   'Go to the main menu': 'Ke menu utama',
@@ -2506,6 +2512,8 @@ export const KEEP = [
   'Pricing',
   'Rep Color Matrix',
   'Placement',
+  'Line Sheet',
+  'Shoot Matrix',
   'Historical Matrix',
   'Playground',
   'Margins',

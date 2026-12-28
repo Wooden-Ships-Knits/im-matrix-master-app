@@ -130,6 +130,25 @@ const SHEET_ART = {
     </>
   ),
 
+  // Line Sheet: Placement's two rows, with the price and the swatches it
+  // has and Placement does not.
+  linesheet: (
+    <>
+      {[0, 1].map((row) => [0, 1, 2, 3].map((col) => (
+        <g key={`${row}-${col}`}>
+          <rect x={14 + col * 39} y={8 + row * 50} width={33} height={26} rx={4}
+            fill="currentColor" opacity={0.26} />
+          <rect x={14 + col * 39} y={38 + row * 50} width={20} height={4} rx={2}
+            fill="currentColor" opacity={0.3} />
+          {[0, 1, 2].map((dot) => (
+            <circle key={dot} cx={17 + col * 39 + dot * 9} cy={49 + row * 50} r={3}
+              fill="currentColor" opacity={0.14 + dot * 0.1} />
+          ))}
+        </g>
+      )))}
+    </>
+  ),
+
   // The playground: loose cards at loose angles. Nothing lines up, which
   // is the whole of what it is — the one board on this row that is not a
   // sheet and has no order to be right or wrong about.

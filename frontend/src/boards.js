@@ -10,6 +10,8 @@
  * the thing it names, so adding a board means adding its words in the same
  * line rather than somewhere else.
  *
+ * `soon` is a board whose page is not built yet: a place kept for it.
+ *
  * `was` is what a board was called before. The order somebody dragged their
  * cards into is stored by label, so without it a new name sends the card to
  * the end of its row (orderBoards).
@@ -26,15 +28,20 @@ export const MATRICES = [
   // 000-AV until 28 Dec 2026; the team calls it the rep color matrix.
   { art: '000av', sheet: '000av', label: 'Rep Color Matrix', was: '000-AV',
     find: '000 000-av availability wholesale whs colours colors photos' },
-  // Hidden on 23 Dec 2026 ("let's hide shoot matrix for now"); the sheet
-  // still opens at /matrix?sheet=shoot. Take the comment off to bring it back.
-  // { art: 'shoot', sheet: 'shoot', label: 'Shoot',
-  //   find: 'photo photos photograph photography camera missing' },
   // The colours above the thin black rule on the Matrix card: what the
-  // sales reps carry, laid out for the line sheet. In Shoot's place since
-  // 23 Dec 2026, and called Sales Rep until the 28th.
+  // sales reps carry, laid out for the line sheet. Called Sales Rep
+  // until 28 Dec 2026.
   { art: 'rep', sheet: 'rep', label: 'Placement', was: 'Sales Rep',
-    find: 'sales rep reps line sheet representative representatives sample samples carry black line' },
+    find: 'sales rep reps representative representatives sample samples carry black line' },
+  // Two places kept for matrices that are not built yet (ComingSoon.jsx):
+  // "even if you don't have shoot matrix, you should have the placeholder
+  // for it". `soon` marks the card; take it off when the page is real.
+  { art: 'linesheet', page: '/line-sheet', label: 'Line Sheet', soon: true,
+    find: 'linesheet buyer buyers customer customers' },
+  // The Shoot sheet hidden on 23 Dec 2026 ("let's hide shoot matrix for
+  // now") still opens at /matrix?sheet=shoot; this card does not go there.
+  { art: 'shoot', page: '/shoot-matrix', label: 'Shoot Matrix', soon: true,
+    find: 'photo photos photograph photography photoshoot camera' },
   // Not a sheet of the Matrix page but a matrix all the same: it asks for
   // a period as well as a season, which is a form rather than a tab, so it
   // keeps the screen it already had.
