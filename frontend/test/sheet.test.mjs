@@ -3647,7 +3647,7 @@ const boardsLive = boardsSrc.replace(/^\s*\/\/.*$/gm, '');
 const HOME_SHEETS = [...boardsLive.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
   .map((m) => [m[1], m[2]]);
 is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['pricing', 'Pricing'],
-                 ['000av', '000-AV'], ['rep', 'Sales Rep']],
+                 ['000av', 'Rep Color Matrix'], ['rep', 'Sales Rep']],
    'the front door lists every sheet the Matrix shows, Sales Rep in Shoot\'s place');
 is(/\n\s*\/\/ \{ art: 'shoot', sheet: 'shoot', label: 'Shoot',/.test(boardsSrc), true,
    'Shoot is commented out, not deleted');
@@ -3743,7 +3743,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // a row about when things happen rather than what they are. Spec & Pola's
 // button is commented out since 22 Dec 2026 ("hide the button ... just dont
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
-is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Sales Rep',
+is(hits(''), ['Master', 'SY-AV', 'Pricing', 'Rep Color Matrix', 'Sales Rep',
               'Historical Matrix', 'Playground',
               'Color Board', 'Base Bodies', 'Color Sequence', 'Time Test', 'ProtoTap', 'Release Plan', 'Tracking Admin',
               'Browse', 'Margins', 'Salesforce Sync', 'IM', 'Parameter'],
@@ -3766,7 +3766,7 @@ is(/path="\/spec"/.test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
    'and its page is still there to come back to');
 is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
 is(hits('landed'), ['Margins'], 'as does the word the costing is built to');
-is(hits('photos'), ['SY-AV', '000-AV'],
+is(hits('photos'), ['SY-AV', 'Rep Color Matrix'],
    'a word nobody can see on a card still finds it');
 is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
 // Both, and rightly: "sales" is inside "salesforce", and somebody typing
@@ -3777,17 +3777,17 @@ is(hits('sales'), ['Sales Rep', 'Historical Matrix', 'Salesforce Sync'],
 is(hits('reps'), ['Sales Rep'], 'and "reps" finds the reps\' sheet');
 is(hits('historical'), ['Historical Matrix'],
    'while the word that is only one of them finds only that one');
-is(hits('000'), ['000-AV'], 'a number is a word like any other');
+is(hits('000'), ['Rep Color Matrix'], 'a number is a word like any other');
 // Colour and color: the board is spelled one way and asked for both.
 // The AV sheets answer too, and should — they are grids of colours.
-is(hits('colour'), ['SY-AV', '000-AV', 'Color Board', 'Color Sequence'],
+is(hits('colour'), ['SY-AV', 'Rep Color Matrix', 'Color Board', 'Color Sequence'],
    'colour finds the colour board and the sheets of colours');
-is(hits('COLOR'), ['SY-AV', '000-AV', 'Color Board', 'Color Sequence'],
+is(hits('COLOR'), ['SY-AV', 'Rep Color Matrix', 'Color Board', 'Color Sequence'],
    'in any case, either spelling');
 is(hits('swatches'), ['Color Board'], 'and a word only it owns finds it alone');
 // Two words narrow. Widening on the second word would make every extra
 // keystroke bring MORE back, which is the opposite of searching.
-is(hits('av wholesale'), ['000-AV'], 'a second word narrows rather than widens');
+is(hits('av wholesale'), ['Rep Color Matrix'], 'a second word narrows rather than widens');
 is(hits('zzz'), [], 'and nothing is nothing, not everything');
 is(boardHit({ label: 'Shoot' }, 'shoot'), true,
    'a board with no words of its own still answers to its name');
@@ -6234,7 +6234,7 @@ is(/\{ key: 'measurements', label: 'Index Matrix', icon: Ruler \},\n\s*\{ key: '
 
 is(/\{ key: 'master', label: 'Matrix Master' \},\n\s*\{ key: 'pricing', label: 'Pricing Matrix' \},/
    .test(smEd), true, 'the button offers the Matrix’s own five sheets');
-is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: '000-AV Matrix', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Sales Rep', rep: true \},\n\];/
+is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: 'Rep Color Matrix', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Sales Rep', rep: true \},\n\];/
    .test(smEd), true, 'and only the two availability sheets name a channel; Shoot is hidden, Sales Rep offered');
 // The Matrix decides what ?sheet= will take; an option it would refuse
 // would open the sheet the Matrix falls back to, silently.
@@ -13407,12 +13407,17 @@ console.log('\n-- the names the team uses --');
      'an order saved under the old name still holds');
   is(orderBoards(M, ['Sales Historical']).map((b) => b.label)[0], 'Historical Matrix', 'on every row');
   is([orderBoards(D, ['Diagram'])[0].label, orderBoards(I, ['IM Sheet'])[0].label], ['Color Sequence', 'IM'], 'of the four');
+  is(orderBoards(M, ['000-AV', 'Master']).map((b) => b.label).slice(0, 2), ['Rep Color Matrix', 'Master'],
+     'the 000 sheet among them');
+  is([hits('000-av'), hits('rep color')], [['Rep Color Matrix'], ['Rep Color Matrix']], 'and it is found by either name');
   is(orderBoards(P, ['Tracking Admin', 'Release Plan']).map((b) => b.label), ['Tracking Admin', 'Release Plan'],
      'and so does one saved under the new');
 
   const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
   const links = ['Checklist', 'Browse', 'ColorTable', 'Design', 'StyleEditor', 'Matrix'].map((f) => read(`pages/${f}.jsx`)).join('\n');
   is(/> (Sales Historical|Diagram|Checklist)<\/Link>/.test(links), false, 'no page links to another by its old name');
+  is(['Matrix', 'Report', 'StyleEditor', 'SalesforceSync'].map((f) => [/Rep Color Matrix/.test(read(`pages/${f}.jsx`)),
+    /(>|')000-AV/.test(read(`pages/${f}.jsx`))]), Array(4).fill([true, false]), 'the 000 sheet has one name on every screen');
   is(/label: 'Pieces per Box', icon/.test(read('pages/StyleEditor.jsx')), true, 'the section of the style is Pieces per Box');
   is(/line\('Packaging', \(r\) => usd\(r\.pack_usd, 4\)\)/.test(read('sections/CostingSection.jsx')), true,
      'while the packaging fee in Costing is the plastic, and keeps its name');

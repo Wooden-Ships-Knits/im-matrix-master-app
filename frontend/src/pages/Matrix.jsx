@@ -1560,7 +1560,7 @@ export default function Matrix() {
               onClick={() => setSheet('syav')}>SY-AV Matrix</button>
             <button type="button" role="tab" aria-selected={sheet === '000av'}
               className={`card-title tab${sheet === '000av' ? ' on' : ''}`}
-              onClick={() => setSheet('000av')}>000-AV Matrix</button>
+              onClick={() => setSheet('000av')}>Rep Color Matrix</button>
             {/* Hidden on 23 Dec 2026 ("let's hide shoot matrix for now").
                 The sheet still opens at ?sheet=shoot; take the comment off
                 to bring the tab back.

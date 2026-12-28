@@ -2504,7 +2504,7 @@ export const SERVER = {
 export const KEEP = [
   'SY-AV',
   'Pricing',
-  '000-AV',
+  'Rep Color Matrix',
   'Sales Rep',
   'Historical Matrix',
   'Playground',
@@ -2620,7 +2620,6 @@ export const KEEP = [
   'Matrix Master',
   'Pricing Matrix',
   'SY-AV Matrix',
-  '000-AV Matrix',
   'Season…',
   'NEED NEW PHOTO',
   'Line sheet: {0}',
