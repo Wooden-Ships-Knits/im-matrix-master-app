@@ -38,6 +38,12 @@ export default {
   'Lebar S/M': 'Lebar S/M',
   'Lebar {0} cm': 'Lebar {0} cm',
   '{0} — typed in the style editor, Pieces per Box': '{0} — diisi di editor style, Pcs per Box',
+  'Not built yet': 'Belum dibuat',
+  'This page is not built yet. It will show each style in its rep sample color, with prices and swatches, in the order arranged on Placement.':
+    'Halaman ini belum dibuat. Nanti isinya setiap style dalam warna sample rep, dengan harga dan swatch, menurut urutan yang disusun di Placement.',
+  'Open Placement': 'Buka Placement',
+  'This page is not built yet. It will list the colors to photograph for a shoot.':
+    'Halaman ini belum dibuat. Nanti isinya daftar warna yang perlu difoto saat photoshoot.',
   'There is no page here': 'Tidak ada halaman di sini',
   'The address may be old or mistyped.': 'Alamatnya mungkin sudah lama atau salah ketik.',
   'Go to the main menu': 'Ke menu utama',
@@ -564,8 +570,8 @@ export default {
   'Sign in': 'Masuk',
   'or': 'atau',
   '{0} Continue as guest': '{0} Lanjut sebagai tamu',
-  'A guest can browse the styles. Adding, editing and the Matrix, Tracking Admin and Historical Matrix screens need an account.':
-    'Tamu bisa melihat-lihat style. Menambah, mengubah, serta layar Matrix, Tracking Admin dan Historical Matrix memerlukan akun.',
+  'A guest can browse the styles. Adding, editing and the Matrix, Tracking Admin and Historical screens need an account.':
+    'Tamu bisa melihat-lihat style. Menambah, mengubah, serta layar Matrix, Tracking Admin dan Historical memerlukan akun.',
 
   // pages/Margins.jsx
   'Same as Excel': 'Sama dengan Excel',
@@ -660,7 +666,7 @@ export default {
   'Drag to move {0} within {1}': 'Seret untuk memindah {0} di dalam {1}',
   'the note on {0}': 'catatan pada {0}',
   'Which sheet': 'Sheet yang mana',
-  'Historical Matrix — its own screen': 'Historical Matrix — layar tersendiri',
+  'Historical — its own screen': 'Historical — layar tersendiri',
   'Which view': 'Tampilan yang mana',
   'Layout': 'Tata letak',
   'Attributes': 'Atribut',
@@ -720,10 +726,10 @@ export default {
   'Adding…': 'Menambah…',
   'Import an existing style': 'Impor style yang sudah ada',
   'Add a style{0}to {1}': 'Tambah style{0}ke {1}',
+  '{0} of {1} styles{2}': '{0} dari {1} style{2}',
   '{0} colour{1}{2} · {3} of {4} styles{5}': '{0} warna{2} · {3} dari {4} style{5}',
   'to shoot': 'belum difoto',
   'in all': 'semuanya',
-  'with the reps': 'di tangan reps',
   'on {0}': 'di {0}',
   '· arranged': '· disusun',
   'Matrix Master order': 'Urutan Matrix Master',
@@ -751,7 +757,7 @@ export default {
   'Held for SY': 'Ditahan untuk SY',
   'channel not set': 'channel belum diatur',
   'Nothing to shoot': 'Tidak ada yang perlu difoto',
-  'Nothing with the reps': 'Tidak ada di tangan reps',
+  'Nothing to place': 'Tidak ada yang perlu ditempatkan',
   'Nothing on {0}': 'Tidak ada di {0}',
   'here yet — no styles in': 'di sini — belum ada style di',
   'Nothing to price here yet — no styles in {0}{1}.':
@@ -2499,9 +2505,11 @@ export const SERVER = {
 export const KEEP = [
   'SY-AV',
   'Pricing',
-  'Rep Color Matrix',
-  'Sales Rep',
-  'Historical Matrix',
+  'Rep Color',
+  'Placement',
+  'Line Sheet',
+  'Shoot Matrix',
+  'Historical',
   'Playground',
   'Margins',
   'Salesforce Sync',
@@ -2564,7 +2572,7 @@ export const KEEP = [
   'Misc.',
   '· {0} end{1}',
   '{0} Browse',
-  '{0} Historical Matrix',
+  '{0} Historical',
   '{0} Color Table',
   'Color Sequence',
   '{0} Color Sequence',

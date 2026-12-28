@@ -29,7 +29,7 @@ import { useSeason, writeSeason, seasonName } from '../season.js';
 // season is not in them: every one of those sheets reads the app's.
 const MATRICES = [
   ['', 'Matrix Master'], ['pricing', 'Pricing Matrix'],
-  ['syav', 'SY-AV Matrix'], ['000av', 'Rep Color Matrix'], ['rep', 'Sales Rep'],
+  ['syav', 'SY-AV Matrix'], ['000av', 'Rep Color'], ['rep', 'Placement'],
 ];
 
 // The one kind this page makes and the only kind it lists. The reports
@@ -57,7 +57,7 @@ const period = (f = {}) => {
 };
 
 /**
- * The Sales Historical Matrix: what the season's styles actually sold,
+ * Historical: what the season's styles actually sold,
  * over a period, on both channels.
  *
  * This screen was the general report desk — any kind of report, named and
@@ -379,7 +379,7 @@ export default function Report() {
               <Link key={label} className="card-title tab"
                 to={`/matrix${sheet ? `?sheet=${sheet}` : ''}`}>{label}</Link>
             ))}
-            <span className="card-title tab on">Historical Matrix</span>
+            <span className="card-title tab on">Historical</span>
           </div>
           <BandRight />
         </div>

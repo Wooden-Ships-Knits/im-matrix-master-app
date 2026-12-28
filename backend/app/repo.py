@@ -1257,11 +1257,13 @@ _IMPORT_SKIP = {
     # placed by the slot that created it and has been marked up by nobody.
     "matrix_order", "matrix_parked", "matrix_highlight", "matrix_band",
     "matrix_split",
-    # Where it sits on the two availability sheets, when it has been placed
+    # Where it sits on SY-AV, 000-AV and Placement, when it has been placed
     # there at all. Null is the usual state and means "follow matrix_order",
     # which is exactly what a fresh copy should do.
-    "syav_order", "av000_order",
+    "syav_order", "av000_order","placement_order",
     "past_sy_mark", "past_000_mark", "needs_photo", "photo_tbd",
+    
+    
     # Said about the garment this season, by somebody, about this season.
     "notes", "status",
     # Prices are renegotiated every season. Carrying them over would make
@@ -2994,13 +2996,13 @@ def matrix_rows(season=None, collection=None, q=None,
                s.similar_style_past, s.yarn_type, s.matrix_parked,
                -- Drawn as two cards, one per reps' colour (0056).
                s.matrix_split,
-               -- Where the card sits on SY-AV and on 000-AV, or null for
-               -- "follow the Matrix Master". The sheets sort on these
-               -- themselves rather than asking the server for a third
-               -- ORDER BY: both availability sheets are built out of the
+               -- Where the card sits on SY-AV, 000-AV and Placement, or null
+               -- for "follow the Matrix Master". The sheets sort on these
+               -- themselves rather than asking the server for another
+               -- ORDER BY: all of these sheets are built out of the
                -- SAME fetch as the Matrix, and one query cannot come back
                -- in two orders at once.
-               s.syav_order, s.av000_order,
+               s.syav_order, s.av000_order, s.placement_order,
                -- The pricing block. Read by the Pricing Matrix view, which
                -- draws the same styles in the same order as the layout sheet
                -- but shows what each one costs instead of what it is made of.
@@ -4321,18 +4323,20 @@ def clear_matrix_order(style_ids: list[int]) -> int:
             return cur.rowcount
 
 
-# Which column holds each availability sheet's own running order. A dict,
-# not a format string built from whatever arrived: the sheet name comes off
-# the wire, and the only names that can reach a SQL statement are these two.
+# Which column holds each sheet's own running order. A dict, not a format
+# string built from whatever arrived: the sheet name comes off the wire, and
+# the only names that can reach a SQL statement are these three. 'rep' is
+# Placement, which the line sheet is laid out from (0059).
 #
 # 'shoot' is deliberately absent. It keeps the Matrix Master numbering —
 # those numbers are what the photographer calls out, and a sheet that
 # renumbered them would be giving two names to one garment.
-AV_ORDER_COLUMN = {"syav": "syav_order", "000av": "av000_order"}
+AV_ORDER_COLUMN = {"syav": "syav_order", "000av": "av000_order",
+                   "rep": "placement_order"}
 
 
 def _av_column(sheet: str) -> str:
-    """The order column for a sheet name, or a ValueError naming the two."""
+    """The order column for a sheet name, or a ValueError naming them."""
     try:
         return AV_ORDER_COLUMN[sheet]
     except KeyError:
@@ -4342,7 +4346,7 @@ def _av_column(sheet: str) -> str:
 
 
 def set_av_order(sheet: str, style_ids: list[int]) -> int:
-    """Place these styles on one availability sheet, first to last.
+    """Place these styles on one of those sheets, first to last.
 
     The whole block is sent, as with set_matrix_order, so the server never
     has to work out what the screen meant by "third" — and so a block is

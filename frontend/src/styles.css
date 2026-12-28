@@ -711,6 +711,10 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   font-family: var(--display);
   font-size: 1.65rem; font-weight: 600; color: var(--tan); letter-spacing: 0.01em;
 }
+/* A matrix that is not built yet: the same door, drawn as a place kept. */
+.home-card.is-soon { border-style: dashed; border-color: var(--border-strong); box-shadow: none; }
+.home-card.is-soon .thumb-frame { opacity: 0.55; box-shadow: none; }
+.home-soon { margin-top: -8px; font-size: 0.85rem; color: var(--muted); }
 /* ---- The season panel ----
    Gone, 1 Dec 2026. It was the first thing on the front door and about
    280px of it: an eyebrow, the season in 2.6rem type, and the picker.
@@ -5192,6 +5196,10 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 }
 .sy-num[draggable="true"]:hover .sy-grip { opacity: 1; }
 .sy-group.dragging { opacity: 0.4; }
+/* Placement: the whole box is the handle, with a Matrix card's grip in its
+   corner (.sheet-drag). */
+.sy-group[draggable="true"] { position: relative; cursor: grab; }
+.sy-group[draggable="true"].dragging { cursor: grabbing; }
 .sy-group.dragging .sy-num { cursor: grabbing; }
 /* The style the drop would land on. An outline, like the Home boards:
    nothing in the row shifts a pixel as the pointer crosses it, which on a

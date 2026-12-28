@@ -111,12 +111,12 @@ const MATRIX_SHEETS = [
   // open on a style that has no row there. The other three carry every
   // style, so they have no channel and are always offered.
   { key: 'syav', label: 'SY-AV Matrix', av: 'sy' },
-  { key: '000av', label: 'Rep Color Matrix', av: '000' },
+  { key: '000av', label: 'Rep Color', av: '000' },
   // Hidden with its tab on 23 Dec 2026.
   // { key: 'shoot', label: 'Shoot' },
   // Offered when the style has a colour above the black rule: the sheet
   // carries only those, so it would open on nothing of this style.
-  { key: 'rep', label: 'Sales Rep', rep: true },
+  { key: 'rep', label: 'Placement', rep: true },
 ];
 
 // Yarn colours are named, never given a value: "YCA BREAKER WHITE - 658" says
