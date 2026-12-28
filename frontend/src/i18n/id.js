@@ -69,6 +69,11 @@ export default {
   // components/FilterPill.jsx
   'Yarn kind': 'Jenis benang',
   'Contains “{0}”': 'Berisi “{0}”',
+  'Does not contain “{0}”': 'Tidak berisi “{0}”',
+  'not “{0}”': 'bukan “{0}”',
+  'Search, or type a word': 'Cari, atau ketik kata',
+  'Leave out every value with this in it': 'Sembunyikan semua nilai yang berisi teks ini',
+  'Cells without “{0}”': 'Sel yang tidak berisi “{0}”',
   'Every value with this in it, the ones added later too':
     'Semua nilai yang berisi teks ini, termasuk yang ditambahkan nanti',
 

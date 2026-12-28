@@ -14,7 +14,7 @@ import { forget, record, snapshot, subscribe, undoLast } from '../undo.js';
 // What a cell says, how two cells order, and which rows a set of
 // answers keeps. Out of this page since the bar went on all six
 // sheets and Sales Historical started asking the same questions.
-import { cellText, compare, holds, passesFilters, valuesFor } from '../attrs.js';
+import { cellText, compare, passesFilters, valuesFor, wordsOf } from '../attrs.js';
 import { readSeason, writeSeason, useSeason, seasonName } from '../season.js';
 import { colorwayPhoto } from '../photo.js';
 // How one style's colours are shared out down short columns, so a
@@ -596,7 +596,8 @@ export default function Matrix() {
         // Ticks can only draw a list of values. A CONTAINS filter from
         // the bar is named in the panel instead — see ColumnFilter.
         selected={Array.isArray(f) ? f : null}
-        contains={holds(f) ? f.has : null}
+        contains={wordsOf(f).has}
+        without={wordsOf(f).not}
         onContains={() => setColumnFilter(c.key, null)}
         onChange={(kept) => setColumnFilter(c.key, kept)}
         sort={colSort?.key === c.key ? colSort.dir : null}

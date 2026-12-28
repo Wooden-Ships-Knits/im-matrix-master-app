@@ -1909,7 +1909,7 @@ console.log('\n-- the Attributes grid sorts the way a spreadsheet does --');
 // which is the point — a toFixed() stub once rounded 0.2435 down to
 // 0,243, the very thing roundFixed was written to get right, so a pin
 // built on the stub asserted the bug.
-const { compare, cellText, passesFilters, valuesFor, contains, holds } =
+const { compare, cellText, passesFilters, valuesFor, contains, holds, wordsOf, fromWords } =
   await import('../src/attrs.js');
 
 // "3GG" before "12GG": these columns hold numbers written inside words, and
@@ -2445,7 +2445,7 @@ is(/const pills = order\.filter\(\(k\) => filters\[k\] \|\| k === openKey\);/.te
    'a pill stands while it is answered, or while it is open');
 // An attribute already being asked about is not offered again: two
 // pills on one column would fight, the second winning silently.
-is(/c\.key !== 'name' && !pills\.includes\(c\.key\)/.test(attrBar),
+is(/named\.filter\(\(c\) => !pills\.includes\(c\.key\)\)/.test(attrBar),
    true, 'the same attribute cannot be filtered twice');
 // The count beside the search says what is ON SCREEN — which, since the
 // yarn chips went on the bar beside them, is what survived
@@ -2497,14 +2497,15 @@ is(valuesFor([ply1, ply2], cols, {}).gg, ['7GG', ''],
 // COTTON and RIB COTTON and COTTON SLUB in one tick rather than three.
 const pill = fs.readFileSync('frontend/src/components/FilterPill.jsx', 'utf8');
 is(/picked=\{Array\.isArray\(f\) \? f : \[\]\}/.test(attrBar)
-   && /like=\{holds\(f\) \? f\.has : null\}/.test(attrBar),
+   && /words=\{wordsOf\(f\)\}/.test(attrBar),
    true, 'the bar can ask either way');
 // One filter per column in one shape or the other, so asking the second
 // way replaces the first.
-is(/onLike=\{\(text\) => answer\(key, text \? contains\(text\) : null\)\}/.test(attrBar), true,
+is(/onWords=\{\(words\) => answer\(key, fromWords\(words\)\)\}/.test(attrBar), true,
    'and an emptied fragment takes the filter off');
-is(/\{onLike && text && text !== like && \(/.test(pill), true,
-   'what is typed over the list is offered as a fragment');
+is(/\{onWords && text && text !== has && \(/.test(pill)
+   && /\{onWords && text && !not\.includes\(text\) && \(/.test(pill), true,
+   'what is typed over the list is offered both ways, to keep and to leave out');
 is(/items\.filter\(\(i\) => i\.label\.toLowerCase\(\)\.includes\(text\.toLowerCase\(\)\)\)/.test(pill), true,
    'and narrows the list to the values it would catch');
 // The panel is ticks, and real ones: a keyboard and a screen reader get
@@ -2553,12 +2554,35 @@ is(valuesFor([yarn, { yarn_type: 'WOOL' }], [{ key: 'yarn_type' }],
              { yarn_type: contains('zz') }), { yarn_type: ['JERSEY COTTON', 'WOOL'] },
    'and it still leaves its own column every value to choose from');
 
+// ---- without ----
+// 28 Dec 2026, from Paola: the Fair Isles without the cardigans. One
+// column, asked both ways at once.
+const book26 = ['JAXON FAIR ISLE CARDI CHUNKY', 'JAXON FAIR ISLE RAGLAN CHUNKY',
+  'JAXON FAIR ISLE ZIP VEST CHUNKY', 'JANE BUTTON CARDI CHUNKY', ''].map((name) => ({ name }));
+const names26 = (f) => book26.filter((r) => passesFilters(r, { name: f })).map((r) => r.name.slice(0, 20));
+is(names26({ has: 'fair isle', not: ['cardi'] }), ['JAXON FAIR ISLE RAGL', 'JAXON FAIR ISLE ZIP '],
+   'one word asked for and one left out');
+is(names26({ has: 'fair isle', not: ['cardi', 'Vest'] }), ['JAXON FAIR ISLE RAGL'],
+   'any number can be left out, whichever way they are typed');
+is(names26({ not: ['cardi'] }), ['JAXON FAIR ISLE RAGL', 'JAXON FAIR ISLE ZIP ', ''],
+   'or left out on its own, and a blank has nothing in it to leave out');
+is([wordsOf(null), wordsOf(['x']), wordsOf(contains('x')), wordsOf({ not: ['y'] })],
+   [{ has: null, not: [] }, { has: null, not: [] }, { has: 'x', not: [] }, { has: null, not: ['y'] }],
+   'a filter says which words it asks with');
+is([fromWords({ has: 'x', not: [] }), fromWords({ has: 'x', not: ['y'] }), fromWords({ has: null, not: [] }),
+    fromWords({ has: '', not: [] })],
+   [contains('x'), { has: 'x', not: ['y'] }, null, null], 'and no words at all is no filter');
+is(holds({ not: ['y'] }), false, 'a word left out is not a word asked for');
+is(valuesFor(book26, [{ key: 'name' }], { name: { not: ['cardi'] } }).name.length, 5,
+   'and the column still offers every value it has');
+is(/label: 'Style name'/.test(attrBar), true, 'the name can be asked about too, or no word could be left out of it');
+
 // Ticks cannot draw "every yarn with cotton in it" — it is a question,
 // not a set — so the column funnel names it instead. A funnel that
 // looked clean while the grid was short would be the filter nobody
 // can find.
 const colf = fs.readFileSync('frontend/src/components/ColumnFilter.jsx', 'utf8');
-is(/const filtered = selected !== null \|\| contains !== null;/.test(colf), true,
+is(/const filtered = selected !== null \|\| contains !== null \|\| without\.length > 0;/.test(colf), true,
    'a column held by a fragment reads as filtered');
 is(/Cells containing &ldquo;\{contains\}&rdquo;/.test(colf), true,
    'and the panel says which fragment');
@@ -2570,7 +2594,7 @@ is(/\.colf-held \{\n\s*display: flex;/.test(cssSrcEarly), true,
 // iterate the other shape.
 is(/selected=\{Array\.isArray\(f\) \? f : null\}/.test(barPage), true,
    'the ticks are only ever handed a list of values');
-is(/contains=\{holds\(f\) \? f\.has : null\}/.test(barPage), true,
+is(/contains=\{wordsOf\(f\)\.has\}\n\s*without=\{wordsOf\(f\)\.not\}/.test(barPage), true,
    'and the fragment goes to the line that can say it');
 
 // ---- the bar is on every sheet, not Matrix Master alone ----
@@ -13274,6 +13298,14 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
   is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\)\}/.test(mxSrc)
      && /const clearFilters = \(\) => \{ clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); \};/.test(mxSrc), true,
      'and the X clears the yarns and the warehouses with the attributes');
+
+  // Color Sequence & Diagram has it as well, over rows that have to carry
+  // the column or every tick would empty the page.
+  const dsWhs = fs.readFileSync('frontend/src/pages/Design.jsx', 'utf8');
+  is(/<WarehousePill picked=\{warehouses\}/.test(dsWhs) && /warehouseKept\(rows, warehouses\)/.test(dsWhs), true,
+     'and on Color Sequence & Diagram');
+  is(/"whs_channel": r\["whs_channel"\]/.test(cut(chanSrc, 'def design_rows(', 'def _sales_index(')), true,
+     'whose rows say which warehouse they sell from');
 
   // Two collections, and a filter hiding 2 and 4 of the first.
   const season = [1, 2, 3, 4, 5].map((id) => ({ id, collection: 'A' }))

@@ -3305,8 +3305,15 @@ button.sheet-shoot.is-on:hover { background: #9c1f14; color: #fff; }
    Light once it is answered, in the season's own accent, so a glance at
    the bar says whether the sheet is showing everything. */
 .fpill { position: relative; display: inline-flex; }
+/* On a white card, beside the page's own fields and as tall as they are. */
+.fpill-btn {
+  min-height: 44px; padding: 4px 10px 4px 14px; border-radius: var(--radius-sm);
+  background: #fff; border: 1.5px solid var(--border); color: var(--text);
+}
+.fpill-btn:hover { border-color: var(--border-strong); }
+.fpill-btn.on { background: rgba(var(--accent-rgb), 0.14); border-color: rgba(var(--accent-rgb), 0.4); color: var(--green-deep); }
 .mx-bar .fpill-btn { padding: 4px 9px 4px 12px; border-radius: 8px; font-weight: 600; }
-.fpill-word { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpill-word { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-bar .fpill-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.26); }
 .mx-bar .fpill-btn.on, .mx-bar .fpill-btn.on:hover {
   background: linear-gradient(rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.16)) #fff;
@@ -4826,6 +4833,7 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   border-radius: 7px; background: var(--inset);
   font-size: 0.78rem; color: var(--text);
 }
+.colf-held-words { display: grid; gap: 3px; min-width: 0; }
 .colf-held span { overflow: hidden; text-overflow: ellipsis; }
 .colf-held .colf-link { margin-left: auto; white-space: nowrap; }
 .colf-sorts { display: flex; gap: 5px; }
