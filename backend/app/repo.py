@@ -51,6 +51,10 @@ FLAT = [
     "length_category", "yarn_type", "ply",
     # cost inputs: admin % and the knit minutes the labour cost is built from
     "admin_pct", "knit_minutes_dev", "knit_minutes_prod",
+    # The panels knit_minutes_dev is the sum of, once one of them is entered.
+    # The database adds them up (migration 0058); nothing here has to.
+    "knit_left_sleeve_min", "knit_right_sleeve_min",
+    "knit_front_min", "knit_back_min", "knit_collar_min",
     # What a home finisher is paid per piece, on a style finished at home
     # (FAH). The costing's FAH line uses it in place of the FINISHING minutes.
     "finishing_home_price_idr",
@@ -295,6 +299,8 @@ BOX = {"box_length_cm": 48, "box_depth_cm": 41, "box_height_cm": 39}
 
 NUMERIC = {
     "admin_pct", "knit_minutes_dev", "finishing_home_price_idr",
+    "knit_left_sleeve_min", "knit_right_sleeve_min",
+    "knit_front_min", "knit_back_min", "knit_collar_min",
     "whls_line_price_usd",
     "whls_retail_price_usd", "sy_retail_price_usd", "final_sale_price_usd",
     "price_000", "final_sample_price_usd",
@@ -1323,6 +1329,8 @@ _IMPORT_PART_COLUMNS = {
     "operations": {
         # _dev was the Yarn part's until its box moved here (28 Dec 2026).
         "knit_minutes_dev", "knit_minutes_prod", "knit_minutes_breakdown", "knit_minutes_basis",
+        "knit_left_sleeve_min", "knit_right_sleeve_min",
+        "knit_front_min", "knit_back_min", "knit_collar_min",
         "finishing_home_minutes", "finishing_location",
         "final_finishing_category", "embroidery_minutes",
         "embroidery_price_idr",

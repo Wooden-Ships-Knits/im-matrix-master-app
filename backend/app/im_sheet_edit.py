@@ -187,6 +187,15 @@ def _set_style(cur, style: dict, key: str, value, label: str) -> None:
     if key in STYLE_CELLS:
         column, kind = STYLE_CELLS[key]
         sets[column] = _typed(value, kind, label)
+        if key == "min_dev":
+            # A sum, once a panel is entered (migration 0058). Said here
+            # rather than let the database put the sum back without a word.
+            cur.execute("SELECT num_nonnulls(knit_left_sleeve_min, knit_right_sleeve_min,"
+                        " knit_front_min, knit_back_min, knit_collar_min) AS n"
+                        " FROM styles WHERE id = %s", (style_id,))
+            if cur.fetchone()["n"]:
+                raise ValueError(f"{label} is the sum of this style's panels."
+                                 " Change them under Operations in the style editor")
     elif key == "content":
         # The content code is a row of content_codes, learned as it is
         # typed and kept in upper case — repo.write_style's rule, and its

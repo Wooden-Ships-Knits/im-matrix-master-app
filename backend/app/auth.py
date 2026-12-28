@@ -408,6 +408,8 @@ SECTION_FIELDS = frozenset({
     "logo_label", "material", "total_ends",
     # Operations
     "operations", "knit_minutes_dev",
+    "knit_left_sleeve_min", "knit_right_sleeve_min",
+    "knit_front_min", "knit_back_min", "knit_collar_min",
     # Packaging: nothing. How it is packed and the box are not typed (repo.FIXED
     # and repo.BOX, 14 Dec 2026), and pieces per box ride inside `sizes`.
     # Shipping: the note alone. The rest is set automatically and no save

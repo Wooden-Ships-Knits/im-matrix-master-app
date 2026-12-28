@@ -1,6 +1,7 @@
 import { Combo, NumberInput } from '../components/ui.jsx';
 import { offPcs, offRatio, regradePcs, regradeSizes } from '../grading.js';
 import { dutyOf } from '../customs.js';
+import { knitSummed } from '../ops.js';
 import { usd, idr, num, pct, band, BAND_LABEL, marginAt, basisText } from '../costing.js';
 
 /**
@@ -82,6 +83,11 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
   const factor = factorFromEst ? estFactor : Number(form.xs_weight_factor) || 0.92;
   const basis = chain.style?.knit_minutes_basis || season.knit_minutes_basis || 'DEV';
   const knitKey = basis === 'PROD' ? 'knit_minutes_prod' : 'knit_minutes_dev';
+  // The sum of the panels under Operations, once one is entered.
+  const knitSum = knitKey === 'knit_minutes_dev' && knitSummed(form);
+  // Typed here, it is also what an emptied panel gives back (ops.js).
+  const setKnit = (v) => update({ [knitKey]: v,
+    ...(knitKey === 'knit_minutes_dev' ? { knit_minutes_typed: v } : {}) });
 
   // A style with no sizes yet gets the sizes its costing already shows
   // (from the estimate), or the usual four, the moment S/M is typed.
@@ -211,9 +217,17 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
 
       <Line label="Knitting minutes" hint={basis === 'PROD' ? 'PROD line, this season' : 'DEV'}
         note={blank(form[knitKey]) ? <EstNote e={knit} /> : null}>
-        <NumberInput value={form[knitKey] ?? ''} min="0" placeholder={knit ? num(knit.value) : 'e.g. 72.25'}
-          onChange={(v) => update({ [knitKey]: v })} />
-        {blank(form[knitKey]) && <Use value={knit?.value} what="minutes" onUse={() => update({ [knitKey]: knit.value })} />}
+        {knitSum ? (
+          <>
+            <input className="input" readOnly tabIndex={-1} value={form[knitKey] ?? ''}
+              aria-label="Knitting minutes" title="Worked out from the panels, not typed" />
+            <button type="button" className="ci-link" onClick={() => onSection('operations')}>Change</button>
+          </>
+        ) : (
+          <NumberInput value={form[knitKey] ?? ''} min="0" placeholder={knit ? num(knit.value) : 'e.g. 72.25'}
+            onChange={setKnit} />
+        )}
+        {blank(form[knitKey]) && <Use value={knit?.value} what="minutes" onUse={() => setKnit(knit.value)} />}
       </Line>
 
       <Line label="Operations" hint="minutes"

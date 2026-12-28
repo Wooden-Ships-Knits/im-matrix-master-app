@@ -390,7 +390,8 @@ markets change between seasons.
 | `based_body` | text | DT | `Palomina Crew` |
 | `material_id` | FK | the `$FA$n` pointer | yarn price used for raw material |
 | `box_type_id` | FK | DP/DQ/DR | |
-| `knit_minutes_dev` | numeric(8,2) | CO | |
+| `knit_minutes_dev` | numeric(8,2) | CO | the sum of the five panels below once one is entered (trigger, 0058); typed before that |
+| `knit_left_sleeve_min` · `knit_right_sleeve_min` · `knit_front_min` · `knit_back_min` · `knit_collar_min` | numeric(8,2) | app only | minutes per knitted panel |
 | `knit_minutes_breakdown` | text | CO formula | e.g. `(9*2)+2+(44+8+2.5)+(19+1)+(3+0.5)` — kept for traceability |
 | `admin_pct` | numeric(6,4) | `ADMIN %` FX | 6 distinct values |
 | `finishing_home_price_idr` | numeric(14,2) | EJ | |

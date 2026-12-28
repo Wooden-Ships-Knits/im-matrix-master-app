@@ -7725,6 +7725,13 @@ select.ims-cell { padding: 0 5px; }
 
 /* ---- Operations: the knitting minutes, over the grid of the others ---- */
 .ops-knit { margin-bottom: 22px; }
+/* The total and its five panels on one row, where the page has the width. */
+@media (min-width: 1100px) { .ops-knit { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* The total is worked out. Empty, it is the panels beside it that ask. */
+.ops-knit .ops-knit-sum { background: var(--inset); font-weight: 700; cursor: default; }
+.ops-knit .field.marked.is-wanted .ops-knit-sum:placeholder-shown {
+  background: var(--inset); border-color: var(--border);
+}
 
 /* ---- A question with more than two answers (CardChange.jsx) ---- */
 .pick-one { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 22px; }

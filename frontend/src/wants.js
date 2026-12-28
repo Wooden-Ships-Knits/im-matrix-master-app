@@ -35,7 +35,7 @@
  */
 import { canEditSections, canNameColorways, cellState } from './session.js';
 import { gradedSizes } from './grading.js';
-import { actualState } from './ops.js';
+import { KNIT_PANELS, actualState, panelMissing } from './ops.js';
 
 // 0 is an answer. The same reading as `ask`: a box weighing 0 kg has
 // been filled in.
@@ -144,9 +144,11 @@ const MORE = {
     (cw) => blank(cw.name) || (!!cw.sub_to && blank(cw.sub_reason))
       || bomState(cw, session, marks) === 'wanted'),
   // An operation's Actual minutes: empty on an operation the style uses,
-  // or entered and not yet checked by the account that checks.
+  // or entered and not yet checked by the account that checks. And a panel
+  // the knitting minutes are still short of.
   operations: (form, session, marks) => (form.operations || []).some(
-    (o) => actualState(o, session, marks) === 'wanted'),
+    (o) => actualState(o, session, marks) === 'wanted')
+    || KNIT_PANELS.some(([key]) => panelMissing(form, key)),
   // The dimensions and the weight, and pieces per box, a box per size.
   packaging: (form) => unmeasured(form)
     || (form.sizes || []).some((x) => blank(x.pcs_per_box)),

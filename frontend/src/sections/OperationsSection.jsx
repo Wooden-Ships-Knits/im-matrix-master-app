@@ -1,7 +1,8 @@
 import { ShieldCheck } from 'lucide-react';
-import { MarkedField, NumberInput } from '../components/ui.jsx';
+import { Field, MarkedField, NumberInput, ask } from '../components/ui.jsx';
 import {
-  OPS_COLUMNS, actualGap, actualState, actualValue, opsTotals, targetChanged,
+  KNIT_PANELS, OPS_COLUMNS, actualGap, actualState, actualValue, knitPatch, knitSummed,
+  opsTotals, panelMissing, targetChanged,
 } from '../ops.js';
 
 /**
@@ -32,6 +33,10 @@ import {
  * operations"; they were the first box on Yarn). A box of their own and not
  * a row: they are one figure with no Target and no season standard, and they
  * are costed on the machine's rate, not the operators'.
+ *
+ * Later the same day the figure stopped being typed: it is the sum of the
+ * five panels beside it, and a style that had one before keeps it until its
+ * first panel is entered (ops.js, KNIT_PANELS).
  */
 export default function OperationsSection({
   form, update, marks = null, session = null, onConfirm = null,
@@ -45,6 +50,7 @@ export default function OperationsSection({
 
   const { target, actual, timed, due } = opsTotals(rows);
   const knit = Number(form.knit_minutes_dev || 0);
+  const summed = knitSummed(form);
 
   /* Enter goes on to the next operation's box OF THE SAME KIND.
      The two columns are filled at different times — every target first, the
@@ -70,10 +76,19 @@ export default function OperationsSection({
     <div className="form-grid ops-knit">
       <MarkedField section="yarn" field="knit_minutes_dev" value={form.knit_minutes_dev}
         marks={marks} session={session} onConfirm={onConfirm}
-        label="Knit minutes / pc" hint="Drives the knitting cost">
-        <NumberInput value={form.knit_minutes_dev} min="0"
-          onChange={(v) => update({ knit_minutes_dev: v })} placeholder="e.g. 72.25" />
+        label="Knit minutes / pc"
+        hint={summed || !knit ? 'The panels added up' : 'Entered before the panels'}>
+        <input className="input ops-knit-sum" readOnly tabIndex={-1}
+          value={form.knit_minutes_dev ?? ''} placeholder="0"
+          title="Worked out from the panels, not typed. Drives the knitting cost" />
       </MarkedField>
+      {KNIT_PANELS.map(([key, label]) => (
+        <Field key={key} label={label}
+          wanted={panelMissing(form, key) && ask(form[key], 'Minutes to knit it. 0 if the garment has none')}>
+          <NumberInput value={form[key]} min="0" aria-label={label}
+            onChange={(v) => update(knitPatch(form, key, v))} />
+        </Field>
+      ))}
     </div>
   );
 

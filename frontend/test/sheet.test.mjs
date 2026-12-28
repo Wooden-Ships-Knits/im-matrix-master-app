@@ -7155,7 +7155,8 @@ const sectionFields = (cut(authPy, 'SECTION_FIELDS = frozenset({', '})')
 // construction, tension, the packing and the box left too, being set
 // automatically. 33 since 25 Dec 2026: ship via, the special instructions,
 // the duty category and the HS code are set automatically as well.
-is(sectionFields.length, 33, "the eight sections own 33 keys between them");
+// 38 since 28 Dec 2026: the five knitted panels the knitting minutes are the sum of.
+is(sectionFields.length, 38, "the eight sections own 38 keys between them");
 is(sectionFields.includes('content_code'), true,
    'the content part of the code among them');
 is(sectionFields.includes('gauge_code'), true, 'and the gauge part');
@@ -10042,6 +10043,28 @@ is(efWants.MARKED.operations, ['knit_minutes_dev'], 'the knitting minutes are as
 is(efYellow(efWith({ knit_minutes_dev: '' }), 'editor'), ['operations'], 'and light that button alone');
 is(/<MarkedField section="yarn" field="knit_minutes_dev" value=\{form\.knit_minutes_dev\}/
   .test(efSrc('OperationsSection')), true, 'filed under the word they were first checked by');
+// Later on 28 Dec 2026: five panels beside the total, and the total "cant be
+// entered but rather a sum". "For what is already written there let it be."
+{
+  const kn = await import('../src/ops.js');
+  const [left, right] = kn.KNIT_PANELS.map(([key]) => key);
+  is(kn.KNIT_PANELS.length, 5, 'five knitted panels');
+  is(kn.knitSummed(efFull()), false, 'a total typed before has no panels');
+  is(efYellow(efWith({}), 'editor'), [], 'and is left alone: its panels are not asked for');
+  const one = { ...efFull(), knit_minutes_typed: 70, ...kn.knitPatch(efFull(), left, '9.1') };
+  is(one.knit_minutes_dev, 9.1, 'the first panel entered takes the total over');
+  is(efYellow(one, 'editor'), ['operations'], 'and the other four are asked for until they are in');
+  const two = { ...one, ...kn.knitPatch(one, right, '9.2') };
+  is(two.knit_minutes_dev, 18.3, 'the panels are added up, to two places');
+  const all = kn.KNIT_PANELS.reduce((f, [key]) => ({ ...f, ...kn.knitPatch(f, key, 0) }), one);
+  is([all.knit_minutes_dev, efYellow(all, 'editor')], [0, []], '0 is an answer for a panel');
+  is(kn.knitPatch(one, left, '').knit_minutes_dev, 70, 'emptying the last panel gives the old total back');
+  const mig = fs.readFileSync('backend/migrations/versions/0058_knit_panel_minutes.py', 'utf8');
+  const flat = fs.readFileSync('backend/app/repo.py', 'utf8');
+  is(kn.KNIT_PANELS.filter(([key]) => !mig.includes(`"${key}"`) || !flat.includes(`"${key}"`)), [],
+     'the screen, the save and the database name the same five');
+  is(/className="input ops-knit-sum" readOnly/.test(efSrc('OperationsSection')), true, 'nobody types the total');
+}
 const efMeas = (drop) => efFull().measurements.filter((m) => !drop(m));
 is(efYellow(efWith({ measurements: efMeas((m) => m.size === 'M/L' && m.pom === efWants.POMS[1]) }), 'editor'),
    ['packaging'], 'one size not measured at one point lights it');
@@ -10129,7 +10152,7 @@ is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), fal
 // teach wants.js the new box, not to change the number.
 const efAsks = {
   MeasurementsSection: 5, BomSection: 2, PackagingSection: 3, ShippingSection: 0,
-  PricingSection: 3, YarnSection: 0, OperationsSection: 0, CostingSection: 0,
+  PricingSection: 3, YarnSection: 0, OperationsSection: 1, CostingSection: 0,
   CostingInput: 0, SalesforceSyncSection: 0, Blueprint: 0,
 };
 for (const [name, n] of Object.entries(efAsks)) {
@@ -10892,7 +10915,8 @@ is(atOps.OPS_COLUMNS, 4, 'the grid is four columns at its widest');
 
 // -- the section --
 // The import grew on 11 Dec 2026, when the Actual began to be checked.
-is(/import \{\n\s*OPS_COLUMNS, actualGap, actualState, actualValue, opsTotals, targetChanged,\n\} from '\.\.\/ops\.js';/.test(atSec), true,
+// And on 28 Dec 2026, with the knitted panels.
+is(/import \{\n\s*KNIT_PANELS, OPS_COLUMNS, actualGap, actualState, actualValue, knitPatch, knitSummed,\n\s*opsTotals, panelMissing, targetChanged,\n\} from '\.\.\/ops\.js';/.test(atSec), true,
    'the section draws from ops.js rather than from a copy of it');
 is(/\{Array\.from\(\{ length: OPS_COLUMNS \}, \(_, k\) => \(\n\s*<div className="ops-row ops-head" key=\{`head-\$\{k\}`\} aria-hidden="true">\n\s*<span className="ops-name" \/>\n\s*<span className="ops-col">Actual<\/span>\n\s*<span className="ops-col">Target<\/span>\n\s*<\/div>\n\s*\)\)\}/
   .test(atSec), true, 'one caption row per column, named as asked: Actual, then Target');
@@ -11079,7 +11103,7 @@ is(efYellow(acForm([acRow('SOSOK', '', ''), acRow('STEAM', 0, '', 5)]), 'editor'
    'operations not used light nothing');
 is(efYellow(acForm([acRow('LINK', 26, '')]), 'operator'), [], 'the operator never sees it lit: the section is shut to it');
 const acWantsSrc = fs.readFileSync('frontend/src/wants.js', 'utf8');
-is(/operations: \(form, session, marks\) => \(form\.operations \|\| \[\]\)\.some\(\n\s*\(o\) => actualState\(o, session, marks\) === 'wanted'\),/
+is(/operations: \(form, session, marks\) => \(form\.operations \|\| \[\]\)\.some\(\n\s*\(o\) => actualState\(o, session, marks\) === 'wanted'\)\n\s*\|\| KNIT_PANELS\.some\(\(\[key\]\) => panelMissing\(form, key\)\),/
   .test(acWantsSrc), true, 'the button reads the very function the boxes are drawn from');
 
 // -- how far from the target --

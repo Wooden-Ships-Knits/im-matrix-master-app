@@ -1983,7 +1983,17 @@ export default {
 
   // sections/YarnSection.jsx
   'Knit minutes / pc': 'Menit rajut / pcs',
-  'Drives the knitting cost': 'Menentukan biaya rajut',
+  'The panels added up': 'Jumlah dari semua panel',
+  'Entered before the panels': 'Diisi sebelum ada panel',
+  'Worked out from the panels, not typed. Drives the knitting cost':
+    'Dihitung dari panel, tidak diketik. Menentukan biaya rajut',
+  'Worked out from the panels, not typed': 'Dihitung dari panel, tidak diketik',
+  'Minutes to knit it. 0 if the garment has none': 'Menit untuk merajutnya. 0 jika garmen ini tidak punya',
+  'Left sleeve panel': 'Panel tangan kiri',
+  'Right sleeve panel': 'Panel tangan kanan',
+  'Front panel': 'Panel depan',
+  'Back panel': 'Panel belakang',
+  'Collar placket': 'Plaket kerah',
   'Material (yarn price)': 'Material (harga benang)',
   'Sets the raw-material cost, and with it landed cost and margin':
     'Menentukan biaya bahan baku, lalu biaya landed dan margin',

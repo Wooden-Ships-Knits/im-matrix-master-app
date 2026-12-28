@@ -36,6 +36,7 @@ import OperationsSection from '../sections/OperationsSection.jsx';
 import PastSeasons from '../sections/PastSeasons.jsx';
 import { BOX } from '../fixed.js';
 import { dutyBasis } from '../customs.js';
+import { knitSummed } from '../ops.js';
 import { isTbd } from '../tbd.js';
 import { applyPacking, restorePacking } from '../packing.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
@@ -204,6 +205,9 @@ const writeFold = (shut) => {
 const emptyForm = (season = '') => ({
   name: '', sku_code: '', status: 'active', content_code: '', style_number: '',
   gauge_code: '', material: '', admin_pct: '', knit_minutes_dev: '',
+  // The panels it is the sum of (ops.js, KNIT_PANELS).
+  knit_left_sleeve_min: '', knit_right_sleeve_min: '', knit_front_min: '',
+  knit_back_min: '', knit_collar_min: '',
   // The other cost inputs the Costing input card types: the PROD-line
   // minutes (S25 is costed on them), and the take-home price of a style
   // finished at home.
@@ -260,6 +264,9 @@ function toForm(s) {
   // The standard box is for a style not made yet. One that was saved with
   // none has none: its freight is costed on an estimate, not on ours.
   for (const k of Object.keys(BOX)) f[k] = s[k] ?? '';
+  // A total typed before there were panels: what comes back when a panel
+  // typed by mistake is emptied again (ops.js, knitPatch). Never stored.
+  f.knit_minutes_typed = knitSummed(f) ? '' : f.knit_minutes_dev;
   f.duty_basis = dutyBasis(f);
   f.status = s.status || 'active';
   f.sell_sy = !!s.sell_sy;
