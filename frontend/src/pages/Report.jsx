@@ -29,7 +29,7 @@ import { useSeason, writeSeason, seasonName } from '../season.js';
 // season is not in them: every one of those sheets reads the app's.
 const MATRICES = [
   ['', 'Matrix Master'], ['pricing', 'Pricing Matrix'],
-  ['syav', 'SY-AV Matrix'], ['000av', 'Rep Color Matrix'], ['rep', 'Sales Rep'],
+  ['syav', 'SY-AV Matrix'], ['000av', 'Rep Color Matrix'], ['rep', 'Placement'],
 ];
 
 // The one kind this page makes and the only kind it lists. The reports

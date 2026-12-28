@@ -144,7 +144,7 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming,
 // The sheets this page can show. 'master' is the default and is left out of
 // the URL; the others name themselves in it, so a sheet can be linked to.
 // Shoot's tab is hidden since 23 Dec 2026 ("let's hide shoot matrix for
-// now"), but the sheet still opens from its address. Sales Rep took its
+// now"), but the sheet still opens from its address. Placement took its
 // place in the tabs the same day.
 const SHEETS = ['master', 'pricing', 'syav', '000av', 'shoot', 'rep'];
 
@@ -153,9 +153,11 @@ const SHEETS = ['master', 'pricing', 'syav', '000av', 'shoot', 'rep'];
 // colour whoever it is going to be sold to — and is about which of them
 // still has no photograph. Same body for all three.
 //
-// Sales Rep (23 Dec 2026) is a fourth of the same body: the colours above
-// the thin black rule on the Matrix card, the ones the reps carry. It asks
-// no channel either, and reads the bands the card draws (byZone).
+// Placement ('rep', and Sales Rep until 28 Dec 2026) is a fourth of the same
+// body: the colours above the thin black rule on the Matrix card, the ones the
+// reps carry. It asks no channel either, and reads the bands the card draws
+// (byZone). It is what Paola lays the line sheet out from, "just an image and
+// a name", so nothing else is drawn on it.
 const AV_OF = { syav: 'sy', '000av': '000', shoot: 'all', rep: 'rep' };
 const AV_LABEL = { sy: 'SY', '000': '000' };
 
@@ -333,11 +335,11 @@ export default function Matrix() {
   const shoot = av === 'all';
   const rep = av === 'rep';
   // The two sheets that ask about a channel, SY-AV and 000-AV. Shoot and
-  // Sales Rep carry every channel's colours.
+  // Placement carry every channel's colours.
   const channelSheet = av === 'sy' || av === '000';
   // The row field this sheet arranges by, or null where the sheet has no
   // order of its own (Master, Pricing, Shoot). Having it as a key rather
-  // than a flag is what lets one sort and one mover serve both AV sheets.
+  // than a flag is what lets one sort and one mover serve all three.
   const avKey = AV_ORDER_KEY[sheet] || null;
   // The shoot sheet is a list of work, so it opens on what is left: the
   // colours with no photograph. Untick to see the whole season.
@@ -1569,7 +1571,7 @@ export default function Matrix() {
               onClick={() => setSheet('shoot')}>Shoot</button> */}
             <button type="button" role="tab" aria-selected={sheet === 'rep'}
               className={`card-title tab${sheet === 'rep' ? ' on' : ''}`}
-              onClick={() => setSheet('rep')}>Sales Rep</button>
+              onClick={() => setSheet('rep')}>Placement</button>
             {/* The sixth matrix, and the only one that is somewhere else:
                 it asks for a period as well as a season, which is a form
                 rather than a sheet. A link, not a tab — it goes to its own
@@ -2161,7 +2163,7 @@ export default function Matrix() {
               // this is the row's colours as they come. The only cut
               // left is the shoot sheet's, which is about photos.
               colours: (r.colorways || []).filter((c) => (
-                // On Sales Rep, the colours above the thin black rule: the
+                // On Placement, the colours above the thin black rule: the
                 // band the card draws them in, so a colour of an SY-only
                 // style (whose card draws no sample band) is not here.
                 (!rep || byZone(r).sample.includes(c))
@@ -2195,14 +2197,19 @@ export default function Matrix() {
             <section className="card mx-sheet" key={g.name}>
               <div className="mx-layout-head">
                 <h3 className="card-title">{g.name}</h3>
+                {rep ? (
+                  <span className="result-count">
+                    {cols.length} of {g.items.length} styles{placed && ' · arranged'}
+                  </span>
+                ) : (
                 <span className="result-count">
                   {total} colour{total === 1 ? '' : 's'}
                   {shoot ? (shootLeft ? ' to shoot' : ' in all')
-                    : rep ? ' with the reps'
-                      : ` on ${AV_LABEL[av]}`}
+                    : ` on ${AV_LABEL[av]}`}
                   {' · '}{cols.length} of {g.items.length} styles
                   {placed && ' · arranged'}
                 </span>
+                )}
                 {/* Only once there is something to go back FROM. A block
                     that has never been dragged is already following the
                     Master, and a button that undoes nothing is a button
@@ -2248,7 +2255,8 @@ export default function Matrix() {
                     // over the first, so a style that runs on is read as
                     // one thing and not as two numbered the same.
                     const lanes = spread(colours);
-                    // Arrangeable on the two availability sheets, not on
+                    // Arrangeable on the two availability sheets and on
+                    // Placement, not on
                     // Shoot: Shoot shows the Master's numbers, and dragging
                     // a card into a place its number denies would be the
                     // sheet contradicting itself.
@@ -2258,6 +2266,11 @@ export default function Matrix() {
                     // photo and a double-click that opens the style; a
                     // draggable frame would start a drag out of both, and
                     // the picture itself would become the drag image.
+                    //
+                    // Placement has no number, and moving the boxes is what
+                    // it is for: the whole box drags, as a Matrix card does,
+                    // by the same grip. Its pictures are not draggable, so
+                    // what moves under the pointer is the box.
                     const drag = avKey ? dragFor(g.name, r) : null;
                     // What it is knitted in and how heavy, both read off
                     // the name — see yarn.js. Worked out once for the
@@ -2281,15 +2294,24 @@ export default function Matrix() {
                       // style yourself.
                       data-style-id={r.id}
                       style={{ '--lanes': lanes.length }}
+                      draggable={rep && drag ? true : undefined}
+                      onDragStart={rep ? drag?.handlers.onDragStart : undefined}
+                      onDragEnd={rep ? drag?.handlers.onDragEnd : undefined}
                       onDragOver={drag?.handlers.onDragOver}
                       onDragLeave={drag?.handlers.onDragLeave}
                       onDrop={drag?.handlers.onDrop}>
+                      {rep && drag && (
+                        <span className="sheet-drag" aria-hidden="true" title={drag.title}>
+                          <GripVertical size={13} />
+                        </span>
+                      )}
+                      {!rep && (
                       <div className="sy-num"
                         title={drag ? drag.title : r.name}
                         draggable={drag ? true : undefined}
                         onDragStart={drag?.handlers.onDragStart}
                         onDragEnd={drag?.handlers.onDragEnd}>
-                        {shoot || rep ? g.numbers[r.id] : at + 1}
+                        {shoot ? g.numbers[r.id] : at + 1}
                         {/* An affordance, not a target: the whole number
                             strip is the handle, and the grip only says so. */}
                         {drag && (
@@ -2297,6 +2319,7 @@ export default function Matrix() {
                             aria-hidden="true" />
                         )}
                       </div>
+                      )}
                       <div className="sy-lanes">
                         {lanes.map((lane) => (
                           // The first colour of the column names it:
@@ -2361,7 +2384,8 @@ export default function Matrix() {
                                       () => proxies.onOpen(r))}>
                                     {src
                                       ? <img src={src} alt={`${r.name} in ${c}`}
-                                          loading="lazy" decoding="async" />
+                                          loading="lazy" decoding="async"
+                                          draggable={rep ? false : undefined} />
                                       : (
                                         <span className="sy-empty">
                                           <Shirt size={28} strokeWidth={1.3} />
@@ -2377,7 +2401,7 @@ export default function Matrix() {
                                         colours with no photograph at all,
                                         so a band saying one is wanted is
                                         the sheet repeating itself. */}
-                                    {!shoot && wantsShot && (
+                                    {!shoot && !rep && wantsShot && (
                                       <span className="sy-wanted">
                                         NEED NEW PHOTO
                                       </span>
@@ -2387,7 +2411,7 @@ export default function Matrix() {
                                         them. Not down in the caption: the
                                         caption is read, and these are
                                         scanned across a row of forty. */}
-                                    {(yarnWord || plyWord) && (
+                                    {!rep && (yarnWord || plyWord) && (
                                       <span className="sy-badges">
                                         {yarnWord && (
                                           <span className="sy-badge yarn">
@@ -2402,6 +2426,7 @@ export default function Matrix() {
                                         )}
                                       </span>
                                     )}
+                                    {!rep && (
                                     <button type="button" className="sy-add"
                                       title={ownShot
                                         ? `Replace the photo of ${r.name} in ${c}`
@@ -2419,6 +2444,7 @@ export default function Matrix() {
                                           its own. */}
                                       {ownShot ? 'Replace' : 'Add photo'}
                                     </button>
+                                    )}
                                   </div>
                                   <figcaption>
                                     {/* Opens the style, like the frame above
@@ -2447,6 +2473,7 @@ export default function Matrix() {
                                         called TBD is a decision somebody
                                         still owes, and on a sheet of forty
                                         names in grey it is invisible. */}
+                                    {!rep && (
                                     <span className={`sy-color${
                                       isTbd(c) ? ' tbd' : ''}${
                                       stopPen ? ` pen-${stopPen}` : ''}`}
@@ -2454,6 +2481,7 @@ export default function Matrix() {
                                         ? 'Discontinued for SY'
                                         : (stopPen === 'red'
                                           ? 'Held for SY' : undefined)}>{c}</span>
+                                    )}
                                     {/* Said so, or merely not ruled out. The
                                         sheet never passes the second off as the
                                         first. */}
@@ -2497,7 +2525,7 @@ export default function Matrix() {
           <section className="card card-pad">
             <p className="card-sub">
               {shoot ? 'Nothing to shoot'
-                : rep ? 'Nothing with the reps' : `Nothing on ${AV_LABEL[av]}`}
+                : rep ? 'Nothing to place' : `Nothing on ${AV_LABEL[av]}`}
               {' here yet — no styles in '}{season}
               {collection ? ` · ${collection}` : ''}.
             </p>

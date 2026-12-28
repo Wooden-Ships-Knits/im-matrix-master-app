@@ -115,22 +115,18 @@ const SHEET_ART = {
     </>
   ),
 
-  // Sales Rep: a row of frames over the thin black rule, with the rest of
-  // each card faded below it. The sheet is what sits above the line.
+  // Placement: two rows of pictures, a name under each and nothing else,
+  // the way the line sheet is laid out.
   rep: (
     <>
-      {[0, 1, 2].map((col) => (
-        <g key={col}>
-          <rect x={13 + col * 54} y={14} width={46} height={40} rx={5}
-            fill="currentColor" opacity={0.3} />
-          <rect x={13 + col * 54} y={70} width={46} height={8} rx={2.5}
-            fill="currentColor" opacity={0.08} />
-          <rect x={13 + col * 54} y={84} width={34} height={8} rx={2.5}
-            fill="currentColor" opacity={0.08} />
+      {[0, 1].map((row) => [0, 1, 2, 3].map((col) => (
+        <g key={`${row}-${col}`}>
+          <rect x={14 + col * 39} y={9 + row * 50} width={33} height={32} rx={4}
+            fill="currentColor" opacity={0.26} />
+          <rect x={18 + col * 39} y={45 + row * 50} width={25} height={5} rx={2}
+            fill="currentColor" opacity={0.14} />
         </g>
-      ))}
-      <rect x={11} y={61} width={158} height={2.5} rx={1.25}
-        fill="currentColor" opacity={0.85} />
+      )))}
     </>
   ),
 
