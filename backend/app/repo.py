@@ -3420,6 +3420,8 @@ def import_sales(season, start_date, end_date, channel, rows) -> dict:
     """
     if channel not in ("WHS_000", "SY"):
         raise ValueError("channel must be WHS_000 or SY")
+    # Here and not at the top: the package brings the Salesforce client with it.
+    from .sales.text import sales_colour
 
     matched = unmatched = 0
     with transaction() as conn:
@@ -3448,7 +3450,9 @@ def import_sales(season, start_date, end_date, channel, rows) -> dict:
                 except (TypeError, ValueError):
                     continue
                 colours = index.get(style)
-                hit = colours.get(colour) if colours else None
+                # A substitute (OAT HEATHER 2) sells as the colour it stands
+                # in for; sales/text.py says why.
+                hit = sales_colour(colours, colour) if colours else None
                 if hit:
                     matched += 1
                     totals[hit] = totals.get(hit, 0) + qty
