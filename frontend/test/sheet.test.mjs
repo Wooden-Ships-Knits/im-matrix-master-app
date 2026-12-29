@@ -771,7 +771,7 @@ is(/ADD COLUMN finishing_000 text[\s\S]*ADD COLUMN finishing_sy\s+text[\s\S]*ADD
 // value is a message, not a 500.
 is(/if key in \("finishing_000", "finishing_sy"\):[\s\S]{0,400}?FINISHING_SIDES/.test(pxSave),
    true, 'a FAF / FAH value is validated on the way in');
-is(/if key in \("needs_photo", "photo_tbd", "no_xl", "matrix_split"\):/.test(pxSave), true,
+is(/if key in \("needs_photo", "photo_tbd", "photo_extend", "no_xl", "matrix_split"\):/.test(pxSave), true,
    'and NO X/L is read as words, so "false" is not true');
 
 // FAF is finishing AT FACTORY and FAH is finishing AT HOME — the words the
@@ -1279,6 +1279,8 @@ const PAGE_ROUTE = {
   'ProtoTap.jsx': '/prototap',
   // An address with nothing at it (28 Dec): no route of its own to point at.
   'NoSuchPage.jsx': null,
+  // Master Data (29 Dec): the season's styles with their length and width.
+  'MasterList.jsx': '/master-data',
   // The places kept for matrices not built yet (28 Dec): two routes, one page.
   'ComingSoon.jsx': null,
 };
@@ -1313,6 +1315,7 @@ const BARE_BAND = {
   'ProtoTap.jsx': [],
   // One way on, and it is the button on the page.
   'NoSuchPage.jsx': [],
+  'MasterList.jsx': [],
   'ComingSoon.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
@@ -2054,7 +2057,7 @@ is(/\.sy-grid \{\n\s*display: grid;\n\s*grid-template-columns: repeat\(auto-fill
    .test(lnCss), true, 'the grid wraps to the next row, in real rows');
 is(/\.sy-group \{\n\s*grid-column: span var\(--lanes, 1\);/.test(lnCss), true,
    'a style spans as many tracks as it has columns');
-is(/style=\{\{ '--lanes': lanes\.length \}\}/
+is(/: \{ '--lanes': lanes\.length \}\}/
    .test(fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8')), true,
    'and tells the grid how many that is');
 // The rule itself — thin, under every row including the last.
@@ -2073,7 +2076,7 @@ const lnMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 // Whitespace collapsed, because the group grew drag props and the last
 // pin here broke on the reindentation rather than on anything changing.
 const lnFlat = lnMx.replace(/\s+/g, ' ');
-is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\}[^>]*style=\{\{ '--lanes': lanes\.length \}\}/
+is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\}[^>]*style=\{rep \? \{ gridRow: [^}]*\} : \{ '--lanes': lanes\.length \}\}/
    .test(lnFlat), true, 'drawn as one group per style');
 is(/const lanes = spread\(colours\);/.test(lnMx), true,
    'whose colours are shared out down columns');
@@ -2150,7 +2153,7 @@ is(/\{shoot \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
    'and numbered 1, 2, 3 — not by what the Master called them');
 // `cols` is what SURVIVED the channel filter, so counting it is the
 // whole point: counting g.items would reproduce the holes.
-is(/\.filter\(\(c\) => c\.colours\.length > 0\);\n\s*const total = cols\.reduce/
+is(/\.filter\(\(c\) => c\.colours\.length > 0\)\n[\s\S]{0,1800}?const total = cols\.reduce/
    .test(avNum), true, 'over the columns that have a colour to show');
 // Plain integers. The Master runs a second sequence, S1 S2 …, for the
 // web-only styles beside the ordinary ones; on SY-AV every style is on
@@ -2835,7 +2838,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 19, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 20, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3258,7 +3261,7 @@ is(/sheet === 'master' \? '' : sheet/.test(syMx), true,
    'master stays out of the URL, so the other three can be linked to');
 // One body for the two availability sheets. Written twice, they drift:
 // a fix to the photo frame lands on one sheet and not the other.
-is((syMx.match(/className="sy-grid"/g) || []).length, 1,
+is((syMx.match(/className=\{rep \? 'sy-grid pl-grid' : 'sy-grid'\}/g) || []).length, 1,
    'and the two AV sheets are one body, not two');
 is(/const av = AV_OF\[sheet\] \|\| null;/.test(syMx), true,
    'which knows which channel it is being asked about');
@@ -3368,6 +3371,10 @@ is(rowMainRows(block, 99), [9, 9, 9, 9, 9],
 // the one frame before the measurement lands.
 is(rowMainRows(block, 0), [2, 9, 1, 3, 4], 'unmeasured pads nothing');
 is(rowMainRows([], 3), [], 'and an empty block is not an error');
+// An extended card takes two places, and one that does not fit starts a row.
+is(rowMainRows(block, 3, [true]), [9, 9, 4, 4, 4], 'a wide card and one more fill a row of three');
+is(rowMainRows(block, 2, [false, true]), [2, 9, 3, 3, 4], 'a wide card that does not fit goes to the next row');
+is(rowMainRows(block, 1, [true, true]), [2, 9, 1, 3, 4], 'one across, a wide card is a row like any other');
 
 const mxSrc = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 is(/mainRows:/.test(mxSrc), false,
@@ -4496,11 +4503,12 @@ const row = (id, n) => (n === undefined ? { id } : { id, [K]: n });
 // One key per AV sheet, and Shoot deliberately without one: its numbers
 // are the Master's, because the photographer carries them back to the
 // Master card to find the garment.
-is(Object.keys(AV_ORDER_KEY).sort(), ['000av', 'rep', 'syav'],
-   'the two availability sheets and Placement arrange themselves, and only those');
+// Placement's is the Master's too since 29 Dec 2026 (placement.js).
+is(Object.keys(AV_ORDER_KEY).sort(), ['000av', 'syav'],
+   'the two availability sheets arrange themselves, and only those');
 is(AV_ORDER_KEY.shoot, undefined, 'Shoot keeps the Matrix Master numbering');
-is([AV_ORDER_KEY.syav, AV_ORDER_KEY['000av'], AV_ORDER_KEY.rep],
-   ['syav_order', 'av000_order', 'placement_order'],
+is([AV_ORDER_KEY.syav, AV_ORDER_KEY['000av']],
+   ['syav_order', 'av000_order'],
    'each reading its own column, so one sheet cannot move the other');
 
 // THE DEFAULT. Nothing placed means the list comes back exactly as the
@@ -4586,7 +4594,7 @@ is(/Null means it has not been\b/.test(avMig), true,
    'with null spelled out as "follow matrix_order"');
 
 const avRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
-is(/AV_ORDER_COLUMN = \{"syav": "syav_order", "000av": "av000_order",\s+"rep": "placement_order"\}/
+is(/AV_ORDER_COLUMN = \{"syav": "syav_order", "000av": "av000_order"\}/
    .test(avRepo), true, 'the sheet name reaches SQL only through a dict');
 is(/"shoot"/.test(cut(avRepo, 'AV_ORDER_COLUMN = {', 'def _av_column')), false,
    'and Shoot is not in it');
@@ -4609,7 +4617,7 @@ is(/\{col\} = NULL/.test(cut(avRepo, 'def clear_av_order', 'def yarn_codes')),
    true, 'and the way back is null, not a copy of today’s Master numbers');
 // Both columns travel to the sheet, and neither is carried into a copy:
 // a fresh import has been arranged by nobody.
-is(/s\.syav_order, s\.av000_order, s\.placement_order,/.test(avRepo), true,
+is(/s\.syav_order, s\.av000_order,\n/.test(avRepo), true,
    'both are selected for the sheet');
 is(/"syav_order", "av000_order", "placement_order",/.test(
      cut(avRepo, '_IMPORT_SKIP = {', 'def _import_columns')), true,
@@ -4648,8 +4656,8 @@ is(/const cols = avOrdered\(g\.items, avKey\)/.test(avMx), true,
 // The drag handle is the number strip and only the number strip. The
 // cells below open a photo on a click and the style on a double-click;
 // a draggable frame would start a drag out of both.
-is(/const drag = avKey \? dragFor\(g\.name, r\) : null;/.test(avMx), true,
-   'the two AV sheets are arrangeable and Shoot is not');
+is(/const drag = avKey \|\| rep \? dragFor\(g\.name, r\) : null;/.test(avMx), true,
+   'the two AV sheets and Placement are arrangeable and Shoot is not');
 is(/<div className="sy-num" title=\{drag \? drag\.title : r\.name\} draggable=\{drag \? true : undefined\}/
    .test(avFlat), true, 'the number is the handle');
 is(/<div className=\{`sy-group[\s\S]{0,700}?onDragOver=\{drag\?\.handlers\.onDragOver\} onDragLeave=\{drag\?\.handlers\.onDragLeave\} onDrop=\{drag\?\.handlers\.onDrop\}>/
@@ -5512,7 +5520,7 @@ is(/<Link to=\{`\/edit\/\$\{r\.id\}`\}>\{r\.name\}<\/Link>/.test(gridRow), true,
 for (const call of ["onEdit(s, 'matrix_band'", "onEdit(s, 'matrix_highlight'",
                     // One question with two boxes since 28 Dec 2026: TBD and
                     // Need New Photo, opened as they stand.
-                    "onEdit(s, 'photo_status', { photo_tbd: !!s.photo_tbd, needs_photo: !!s.needs_photo })",
+                    "onEdit(s, 'photo_status', {",
                     "onEdit(s, 'notes', note)",
                     "onEdit(s, 'colorway_tag', next)"]) {
   is(card.includes(call), true, `the card still writes ${call}`);
@@ -6025,14 +6033,15 @@ is(/if \(keys === null\) next\.delete\('rows'\); else next\.set\('rows', keys\.j
    .test(amPrint), true, 'all of them clears the parameter rather than writing it out');
 // The whole point of narrowing is a shorter card. A page that still
 // budgets for ten prints half the rows of cards it could have held.
-is(/const \{ checklist = true, details = true, detailRows = 10 \} = blocks;/
+is(/const \{ checklist = true, details = true, detailRows = 11 \} = blocks;/
    .test(amPrint), true, 'the page-height sum knows how many rows there are');
 // Written out because cardHeightMm is lifted out of the file and run on
 // its own above, without the import. This is what keeps the two in step.
 // Twelve on 28 Dec 2026: Tinggi and Lebar at S/M. Ten the day after, when
 // Weight and Printed came off.
-is(ATTRIBUTES_COUNT, 10,
-   'and ten is still how many attribute rows the card has');
+// Eleven with the similar styles, later that day.
+is(ATTRIBUTES_COUNT, 11,
+   'and eleven is still how many attribute rows the card has');
 is(/\+ \(details \? detailRows : 0\) \* \(type\.body \* MM_PER_PT \* 1\.35\);/
    .test(amPrint), true, 'and counts those, not always ten');
 is(/\(details \? 10 : 0\)/.test(amPrint), false, 'the fixed ten is gone');
@@ -7798,7 +7807,8 @@ is(/record\(`the marks on \$\{style\.name\}`/.test(dsSrc), true,
 for (const [gone, until] of [
   ['const deleteStyle = async', 'const resetOrder = async'],
   ['const deleteColour = async', 'const deleteStyle = async'],
-  ['const addPhoto = async', 'const arrangeColours = async'],
+  // A crop is: the photo it was cut from is kept.
+  ['const addPhoto = async', 'const cropPhoto = async'],
 ]) {
   // Sliced to the NEXT function, not to a character count: resetOrder sits
   // under deleteStyle and records a step, and a wide enough window around
@@ -8657,7 +8667,8 @@ is(undo.ahead(), 0, 'and leaving the screen forgets both halves');
 // band. save(false) wrote "active" and save(true) wrote "draft", so leaving
 // only the draft button would have taken every style somebody saved off
 // the Matrix sheets, which filter drafts out.
-is(/onClick=\{\(\) => save\(form\.status === 'draft'\)\}/.test(foldEd), true,
+is(/onClick=\{\(\) => checkedSave\(\)\}/.test(foldEd)
+   && /const asDraft = form\.status === 'draft';/.test(foldEd), true,
    'Save keeps the status the style already has');
 // The comment above the button explains the two old calls by name, so the
 // pin has to be on a CALL rather than on the words.
@@ -9091,7 +9102,7 @@ is(/wanted=\{ask\(form\.ply,/.test(yMeas), true, 'ply asks');
 is(/wanted=\{ask\(form\.yarn_type,/.test(yMeas), true, 'and the yarn');
 // The eight attributes are a loop, so the reason rides in the list beside
 // the key — a loop with one reason for eight fields says nothing.
-is(/\{ATTRIBUTES\.map\(\(\[key, label, why\]\) => \(\n\s*<Field key=\{key\} label=\{label\} wanted=\{ask\(form\[key\], why\)\}\n/
+is(/\{ATTRIBUTES\.map\(\(\[key, label, why\]\) => \(key === 'similar_style_past' \? \([\s\S]*?\) : \(\n\s*<Field key=\{key\} label=\{label\} wanted=\{ask\(form\[key\], why\)\}\n/
   .test(yMeas), true, 'and each of the eight attributes asks in its own words');
 const yAttrs = cut(yMeas, 'const ATTRIBUTES = [', '/**');
 is((yAttrs.match(/^  \['/gm) || []).length, 8, 'there are eight of them, without Printed since 29 Dec 2026');
@@ -9221,8 +9232,8 @@ is(/if role in CONFIRMERS:\n\s*return payload\n\s*return \{k: v for k, v in payl
   .test(ppAuth), true, 'the checker keeps its own fields and nobody else does');
 is(/CHECKER_FIELDS = frozenset\(\{"style_number"\}\)/.test(ppAuth), true,
    'and the style number is the one field in it');
-is(/payload = auth\.strip_sections\(payload, role\)\n\s*payload = auth\.strip_panel\(payload, role\)\n\s*payload = auth\.strip_checker_only\(payload, role\)/
-  .test(ppStyles), true, 'all three run, in that order');
+is(/payload = auth\.strip_sections\(payload, role\)\n\s*payload = auth\.strip_panel\(payload, role\)\n\s*return auth\.strip_checker_only\(payload, role\)/
+  .test(ppStyles) && (ppStyles.match(/_own_half\(payload, /g) || []).length === 2, true, 'all three run, in that order');
 is(/if role in PANEL_WRITERS:\n\s*return payload/.test(ppAuth), true,
    'and an operator keeps all of it');
 // colorways is kept, or an editor's BOM work would go with the panel.
@@ -9257,9 +9268,10 @@ is(/who: dict = Depends\(auth\.require_panel_writer\)\)/.test(
 is(/who: dict = Depends\(auth\.require_panel_writer\)\)/.test(
      cut(ppUp, 'async def upload_colorway_image', 'The colour is named')), true,
    'and a colour’s');
-// Both, counted: a third upload route arriving without one would pass the
-// two above.
-is((ppUp.match(/Depends\(auth\.require_panel_writer\)/g) || []).length, 2,
+// Counted: another writing route arriving without one would pass the two
+// above. The crop is the third.
+is((ppUp.match(/Depends\(auth\.require_panel_writer\)/g) || []).length,
+   (ppUp.match(/@router\.post\(/g) || []).length,
    'and every route in the file has one');
 // The message names the account that DOES it, not only the one that does
 // not — the same way the sections' refusal is worded.
@@ -9369,7 +9381,7 @@ const ccRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
 
 // -- the same table the Yarn section confirms into --
 // "operations" joined on 11 Dec 2026, for an operation's Actual minutes.
-is(/MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)/.test(ccRepo), true,
+is(/MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations", "measurements"\)/.test(ccRepo), true,
    'the SKU strip may be confirmed, like the Yarn section');
 // A second table would be a second answer to "has anybody checked this".
 is(/field_marks/.test(ccRepo), true, 'into the one field_marks table');
@@ -9481,9 +9493,13 @@ is(/def require_matrix_writer\([\s\S]{0,700}?if who\["role"\] not in MATRIX_WRIT
 // Counted off the file rather than listed here: a tenth write route
 // arriving without a gate is exactly the thing this is for.
 const mxaWrites = (mxaRoute.match(/@router\.(post|put|patch|delete)\(/g) || []).length;
-is(mxaWrites, 9, 'there are nine ways to change a sheet');
-is((mxaRoute.match(/Depends\(auth\.require_matrix_writer\)/g) || []).length, mxaWrites,
-   'and every one of them is gated');
+// Two more on 29 Dec 2026, each with a gate of its own: the season lock is
+// the accounts' that lock a style, approving a repeat the checking ones'.
+is(mxaWrites, 12, 'there are twelve ways to change a sheet');
+is([/def season_lock\([\s\S]{0,120}?require_panel_writer/, /def approve_repeats\([\s\S]{0,120}?require_checker/]
+  .map((x) => x.test(mxaRoute)), [true, true], 'the season lock and the approvals have their own gates');
+is((mxaRoute.match(/Depends\(auth\.require_matrix_writer\)/g) || []).length, mxaWrites - 2,
+   'and every other one is gated as an arrangement');
 for (const [what, fn] of [
   ['a note in the legend', 'def write_mark_note'],
   ['a card’s own fields', 'def update'],
@@ -9754,7 +9770,7 @@ is(tvFree, [], 'not one of them can apply outside Tablet View');
 // its 52px boxes stay what they were.
 const tvInputs = tvSelectors.filter((s) => /\.input\b/.test(s));
 is(tvInputs.length > 8, true, 'the boxes are restyled');
-const tvPlace = /\.section-card|\.style-strip-input|\.home-bar|\.ed-band|\.strip-cell|\.page:not\(\.page-editor\)|\.dialog|\.mx-bar|\.band-right|\.sp-filters|\.im-from-season|\.ns-code/;
+const tvPlace = /\.section-card|\.style-strip-input|\.home-bar|\.ed-band|\.strip-cell|\.page:not\(\.page-editor\)|\.dialog|\.mx-bar|\.band-right|\.sp-filters|\.im-from-season|\.ns-code|\.rep-bar/;
 is(tvInputs.filter((s) => !tvPlace.test(s)), [], 'each in a place it names, none across the whole app');
 const tvCorner = tvSelectors.filter((s) => /\.band-undo-btn|\.band-out|\.acct-/.test(s));
 is(tvCorner.filter((s) => !/\.home-bar|\.ed-band|\.band-right|\.sheet-bar/.test(s)), [],
@@ -9893,9 +9909,9 @@ is(tvFold.indexOf('=== null') < tvFold.indexOf("=== '1'"), true,
 // The band: one line, one Save.
 is(/<header className="band ed-band">/.test(tvEd), true,
    'the editor band has a name the view can find it by');
-is(/\{!tablet && \(\n\s*<button type="button" className=\{`btn-ghost ed-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => save\(form\.status === 'draft'\)\}>/
+is(/\{!tablet && \(\n\s*<button type="button" className=\{`btn-ghost ed-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => checkedSave\(\)\}>/
   .test(tvEd), true, 'the band’s Save is not drawn in Tablet View');
-is((tvEd.match(/onClick=\{\(\) => save\(form\.status === 'draft'\)\}/g) || []).length, 2,
+is((tvEd.match(/onClick=\{\(\) => checkedSave\(\)\}/g) || []).length, 2,
    'there are two Saves in the file');
 is(/\{tablet && !loading && \(\n\s*<nav className="dock" aria-label="Sections and save">/
   .test(tvEd), true, 'and the other is drawn ONLY in Tablet View, so there is one on screen');
@@ -10038,7 +10054,8 @@ const efFull = () => ({
   no_xl: false, sell_000: true, sell_sy: true,
   gauge: '3G', construction: 'MACHINE KNIT', matrix_construction: 'JERSEY',
   print_placement: 'NO', based_body: 'B', bottom_type: 'T', bottom_rib: 'R',
-  similar_style_past: 'S', distressed: 'NO', sleeve_category: 'C',
+  // A dash: nothing to approve (similarWaits, tested at the end).
+  similar_style_past: '-', distressed: 'NO', sleeve_category: 'C',
   sleeve_length: 'L', length_category: 'L', ply: 2, yarn_type: 'YCA',
   sizes: ['X/S', 'S/M', 'M/L', 'X/L'].map((size) => (
     { size, weight_kg: 0.3, pcs_per_box: 20 })),
@@ -10189,7 +10206,8 @@ is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), fal
 // MarkedField added to a section trips the count here, and the fix is to
 // teach wants.js the new box, not to change the number.
 const efAsks = {
-  MeasurementsSection: 5, BomSection: 2, PackagingSection: 3, ShippingSection: 0,
+  // The similar styles have boxes of their own beside the loop's.
+  MeasurementsSection: 6, BomSection: 2, PackagingSection: 3, ShippingSection: 0,
   PricingSection: 3, YarnSection: 0, OperationsSection: 1, CostingSection: 0,
   CostingInput: 0, SalesforceSyncSection: 0, Blueprint: 0,
 };
@@ -10227,7 +10245,9 @@ for (const [name, form] of [['PackagingSection', 'wanted={ask(r.values[s],'],
   ['MeasurementsSection', 'wanted={ask(form[key], why)}'],
   ['BomSection', 'wanted={ask(cw.name,'], ['BomSection', 'wanted={ask(cw.sub_reason,'],
   ['PackagingSection', 'wanted={ask(x.pcs_per_box,']]) {
-  is(efSrc(name).split(form).length - 1, 1, `${name} still asks by ${form.slice(8, -1)}`);
+  // Twice on the Index Matrix since 29 Dec 2026: the similar styles have
+  // boxes of their own, asked for in the same words.
+  is(efSrc(name).split(form).length - 1, name === 'MeasurementsSection' ? 2 : 1, `${name} still asks by ${form.slice(8, -1)}`);
 }
 is(/\{cw\.sub_to && \(\n\s*<Field label="Reason"/.test(efSrc('BomSection')), true,
    'the reason is only drawn on a colour that was substituted');
@@ -10396,7 +10416,7 @@ is(/const confirmField = async \(field, value, track = true, section = 'yarn'\) 
    'the editor\u2019s confirm takes the section as its fourth argument');
 // The server has to take a mark for the section, or Confirm answers 400.
 const byRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
-is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)$/m.test(byRepo), true,
+is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations", "measurements"\)$/m.test(byRepo), true,
    'the server takes a mark under bom');
 // The part of the garment has to survive a reload, or a list confirmed
 // with parts on it reads as edited the next time the style is opened —
@@ -10630,7 +10650,8 @@ const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
 // Nineteen since 28 Dec 2026: the one for an address with nothing at it, and
 // the one for a matrix not built yet.
-is(vsInner.length, 19, 'nineteen screens behind the door');
+// Twenty since 29 Dec: Master Data.
+is(vsInner.length, 20, 'twenty screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -10790,13 +10811,13 @@ is(obAsk([byCw({ name: '' })], 'guest'), [], 'a guest is still asked nothing');
 is(obAsk([byCw({ name: '' })], null), [], 'nor is nobody');
 is(obAsk([byCw({ name: '' })], 'editor').includes('bom'), true,
    'the data entry account is asked as it always was');
-is(/import \{ canEditSections, canNameColorways, cellState \} from '\.\/session\.js';/
+is(/import \{ canConfirm, canEditSections, canNameColorways, cellState \} from '\.\/session\.js';/
   .test(obWantsSrc), true, 'the button asks session.js who, as the screen does');
 
 // -- the editor --
 is(/f\.colorways = \(s\.colorways \|\| \[\]\)\.map\(\(cw\) => \(\{\n\s*name: cw\.name,\n(\s*\/\/[^\n]*\n)*\s*was: cw\.name,/
   .test(obEd), true, 'a colour is loaded with the name it is stored under, beside the one in the box');
-is(/const payload = \{ \.\.\.form, status: asDraft \? 'draft' : 'active' \};/.test(obEd), true,
+is(/const payloadOf = \(asDraft\) => \(\{\n\s*\.\.\.form,\n\s*status: asDraft \? 'draft' : 'active',/.test(obEd), true,
    'and a save sends the form whole, so `was` goes with it');
 is(/const next = toForm\(saved\);/.test(obEd), true,
    'after a save the form is read back, so `was` is the new stored name');
@@ -11169,7 +11190,7 @@ is(atOps.withTypedActuals([{ code: 'LINK', actual_minutes: '28' }], [{ code: 'LI
 is(atOps.withTypedActuals([{ code: 'LINK', actual_minutes: '' }, { code: 'STEAM', actual_minutes: 2 }],
                           [{ code: 'LINK', actual_minutes: '28.00' }]),
    [{ code: 'LINK', actual_minutes: '' }, { code: 'STEAM', actual_minutes: 2 }], 'one emptied or typed here is');
-is(/payload\.operations = withTypedActuals\(/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
+is(/operations: withTypedActuals\(/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
    'and the save goes through it');
 is(atOps.knitTimed({}), null, 'no panel timed: nothing is said');
 is(atOps.knitTimed({ knit_actuals: [{ name: 'PANEL DEPAN', minutes: '16.50' }, { name: 'KANTONG', minutes: '3.25' }] }),
@@ -11205,7 +11226,7 @@ is(/\.ops-name \{ flex: 1 1 auto; min-width: 0; font-size: 0\.94rem; display: fl
    'the name stacks over its line');
 
 // -- the server --
-is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)$/m.test(atRepo), true,
+is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations", "measurements"\)$/m.test(atRepo), true,
    'the server takes a mark under operations, or Confirm answers 400');
 
 // ---- the IM Sheet: a season the way its IM MASTER workbook is laid out ----
@@ -11555,7 +11576,8 @@ is((asUp.match(/Depends\(auth\.require_style_maker\)/g) || []).length, 0,
 // a one-time thing: the name a checker gives a style is the operator's
 // to change from then on.
 const asUpdate = cut(asStyles, 'def update_style(', 'def update_operations(');
-is(/payload = auth\.strip_panel\(payload, role\)/.test(asUpdate), true,
+is(/payload = _own_half\(payload, role\)/.test(asUpdate)
+   && /payload = auth\.strip_panel\(payload, role\)/.test(asStyles.split('def _own_half(')[1].split('@router')[0]), true,
    'a save after that still loses the panel for a checker');
 is(/strip_panel/.test(cut(asStyles, 'def create_style(', 'def update_style(')
   .replace(/^\s*#.*$/gm, '')), false,
@@ -12559,7 +12581,7 @@ is(/onStep=\{onStep\}/.test(tkMx), true, 'and the Matrix card is handed it');
 is(/await api\.setStep\(row\.id, code, on, who\)/.test(tkMx)
    && /put\(was\);/.test(tkMx), true,
    'the tick is the Checklist page\u2019s write, and a refusal puts it back');
-is(/if \(stepBusy\.current\.has\(key\)\) return;/.test(tkMx), true,
+is(/if \(stepBusy\.current\.has\(key\)\) return undefined;/.test(tkMx), true,
    'and a second press while the first is out is dropped');
 
 
@@ -12628,7 +12650,7 @@ console.log('\n-- the style lock --');
   is(/repo\.set_style_lock\(style_id, locked, who\["username"\]\)/.test(lkRoutes), true,
      'and the name on it comes from the token');
   const lkRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
-  is(/"locked_at", "locked_by",\n\}/.test(lkRepo), true, 'a copy into another season starts open');
+  is(/"locked_at", "locked_by",\n/.test(lkRepo.split('\n_IMPORT_SKIP = {')[1].split('\n}')[0]), true, 'a copy into another season starts open');
   is(/"locked_at": s\["locked_at"\], "locked_by": s\["locked_by"\]/.test(lkRepo), true,
      'the style arrives with its lock');
   is(/s\.locked_at IS NOT NULL AS locked,/.test(lkRepo), true, 'and so does each Matrix card');
@@ -13002,8 +13024,7 @@ console.log('\n-- Pieces per box from similar styles --');
 console.log('\n-- ProtoTap --');
 {
   const read = (f) => fs.readFileSync(f, 'utf8');
-  const pt = await import(
-    'data:text/javascript,' + encodeURIComponent(read('frontend/src/prototap.js')));
+  const pt = await import('../src/prototap.js');
   const M = ['1.5GG', '2GG', '3BP', '3B', '6B', '3GP', '3GG', '5GG', '7GG'];
 
   is([...pt.missing(pt.blankForm())], ['season', 'temporary_name', 'collection'],
@@ -13072,8 +13093,8 @@ console.log('\n-- ProtoTap --');
   is(['Lebar / Width', 'Tinggi / Length'].every((p) => py.split(`"${p}"`).length === 3
        && read('frontend/src/wants.js').includes(`'${p}'`)), true,
      'Lebar and Tinggi are the style editor’s own two points of measure');
-  is(/PROTO_TEMPORARY = \("based_body", "similar_style_past", "lebar_cm", "tinggi_cm"\)/.test(py), true,
-     'the four that come in as temporary, beside the name');
+  is(/PROTO_TEMPORARY = \("based_body", "lebar_cm", "tinggi_cm"\)/.test(py), true,
+     'the three that come in as temporary, beside the name');
   is(/className=\{held\(key, form\[key\]\)\}/.test(read('frontend/src/sections/MeasurementsSection.jsx')), true,
      'which the Index Matrix keeps yellow until they are replaced');
 
@@ -13081,7 +13102,7 @@ console.log('\n-- ProtoTap --');
   is(/\(minutes\)|opts\.(steps|panels)/.test(page), false, 'no minutes are asked: a prototype is not a time test');
   is([/panel_g/.test(page), /finished_g/.test(page)], [false, false], 'no weight of the garment is asked: the finished one left on 26 Dec 2026');
   is(/before_g|after_g|usedGrams/.test(page + read('frontend/src/prototap.js')), false, 'nor of a yarn, before and after');
-  is(/similar_style|Similar style/.test(page), false, 'the similar style is not asked: it is reviewed at the end');
+  is(/<SimilarBoxes value=\{form\.similar_style_past\}/.test(page), true, 'the similar styles are asked since 29 Dec 2026, several of them');
   is(['Base body', 'Sleeve category', 'Lebar', 'Tinggi']
        .filter((w) => !page.includes(w)), [], 'and all of them are on the form');
   is(/MACHINES|'3GG'|PANEL TANGAN/.test(page + read('frontend/src/prototap.js')), false,
@@ -13134,9 +13155,9 @@ console.log('\n-- ProtoTap --');
      'which is the data entry account, the checker and the superadmin');
   is(/EXECUTE FUNCTION style_child_lock_guard\('style_id'\)/.test(
        read('backend/migrations/versions/0056_prototap.py')), true, 'a locked style’s prototype is locked too');
-  is(/s\.name_temporary && !nameMark[\s\S]{0,200}?<span className="is-temporary-name">\{s\.name\}/.test(read('frontend/src/sections/SheetCard.jsx'))
-     && /r\.style\.name_temporary \?/.test(read('frontend/src/pages/ImSheet.jsx')), true,
-     'a temporary name is yellow on the Matrix and in the IM Sheet');
+  is(/\(s\.name_temporary \|\| s\.repeat_pending\) && !nameMark[\s\S]{0,400}?<span className="is-temporary-name"[\s\S]{0,120}?>\{s\.name\}/.test(read('frontend/src/sections/SheetCard.jsx'))
+     && /r\.style\.name_temporary \|\| r\.style\.repeat_pending \?/.test(read('frontend/src/pages/ImSheet.jsx')), true,
+     'a temporary name is yellow on the Matrix and in the IM Sheet, and so is a repeat');
 }
 
 // ---- A Matrix card split in two, one per reps' colour (23 Dec 2026) ----
@@ -13231,7 +13252,7 @@ console.log('\n-- ProtoTap wired in --');
   const ch = read('frontend/src/sections/CardChange.jsx');
   const st = read('frontend/src/styles.css');
   // 1. NEED NEW PHOTO is on the picture, and the circles are always there.
-  const above = cut(c, '<div className="sheet-next"', 'className={`sheet-photo${frameMark');
+  const above = cut(c, 'export function RepeatDots(', '\nfunction SheetCard(');
   is(/needs_photo|<button/.test(above), false, 'the circles’ row is the circles’ alone');
   is(c.indexOf('sheet-shoot') > c.indexOf('className={`sheet-photo${frameMark')
      && c.indexOf('sheet-shoot') < c.indexOf('className="sheet-photo-add"'), true,
@@ -13339,7 +13360,7 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
   const ids = (list) => list.map((r) => r.id);
   // The team's four terms, 29 Dec 2026. BOTH is under each "available".
   is(WAREHOUSE_FILTERS.map((w) => w.label),
-     ['SHOPIFY ONLY', 'WAREHOUSE 000 ONLY', 'SHOPIFY AVAILABLE', 'WAREHOUSE 000 AVAILABLE'], 'four choices, and Both is not one');
+     ['SY - Only', '000 - Only', 'SY - AV', '000 - AV'], 'four choices, and Both is not one');
   is(WAREHOUSE_FILTERS.map((w) => ids(warehouseKept(whsBook, [w.key]))), [[1, 5], [2], [1, 3, 5], [2, 3]],
      'only is that warehouse alone, available is that one and both');
   is(ids(warehouseKept(whsBook, ['sy-only', '000-only'])), [1, 2, 5], 'two ticks are either');
@@ -13476,8 +13497,8 @@ console.log('\n-- the names the team uses --');
   is(/\{soon && <span className="home-soon">Not built yet<\/span>\}/.test(read('pages/Home.jsx')), true, 'and its card says so');
   is([hits('line sheet'), hits('shoot')], [['Line Sheet'], ['Shoot Matrix']], 'and each is found by its name alone');
   is([hits('000-av'), hits('rep color')], [['Rep Color'], ['Rep Color']], 'and it is found by either name');
-  is(I.filter((b) => b.soon).map((b) => b.page), ['/master-data'], 'and one for Master Data');
-  is(read('App.jsx').includes('<Route path="/master-data" element={<ComingSoon board="master-data" />} />'), true, 'with its page');
+  is(I.filter((b) => b.soon), [], 'Master Data has its page now');
+  is(read('App.jsx').includes('<Route path="/master-data" element={<MasterList />} />'), true, 'the season’s master list');
 
   const links = ['Checklist', 'Browse', 'ColorTable', 'Design', 'StyleEditor', 'Matrix'].map((f) => read(`pages/${f}.jsx`)).join('\n');
   is(/> (Sales Historical|Diagram|Checklist)<\/Link>/.test(links), false, 'no page links to another by its old name');
@@ -13497,12 +13518,151 @@ console.log('\n-- the names the team uses --');
   const placeMig = fs.readFileSync('backend/migrations/versions/0059_placement_order.py', 'utf8');
   is(/ADD COLUMN placement_order integer/.test(placeMig) && /DROP COLUMN placement_order/.test(placeMig)
      && /FREE_0056 \+ \["placement_order"\]/.test(placeMig), true,
-     'its order is a column of its own, free under the style lock');
+     'it had an order of its own for a day, which is still in the database');
   is(/label: 'Pieces per Box', icon/.test(read('pages/StyleEditor.jsx')), true, 'the section of the style is Pieces per Box');
   is(/line\('Packaging', \(r\) => usd\(r\.pack_usd, 4\)\)/.test(read('sections/CostingSection.jsx')), true,
      'while the packaging fee in Costing is the plastic, and keeps its name');
   is(/title = 'Key', rows/.test(read('sections/LegendKey.jsx')), true, 'the marks are explained by a Key');
   is(/\/> Time Recording\n/.test(read('pages/ProtoTap.jsx')), true, 'a prototype’s minutes are recorded, not tested');
+}
+
+// ---- the rest of the 29 Dec 2026 checklist ----
+console.log('\n-- save check, repeats, similar styles, Master Data --');
+{
+  const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
+  const sim = await import('../src/similarlist.js');
+  is(sim.similarNames(' F26 - A \n\nf26 - a\nB'), ['F26 - A', 'B'], 'similar styles are one to a line, no blank and none twice');
+  is(sim.addSimilar('A', 'B'), 'A\nB', 'Use adds to them');
+  is(sim.addSimilar('1\n2\n3\n4\n5\n6', '7'), '1\n2\n3\n4\n5\n6', 'up to six');
+  is([sim.similarShort('A\nB\nC'), sim.similarShort('A'), sim.similarShort(null)], ['A +2', 'A', ''], 'a card has one line for them');
+  is(['-', 'n', '?', '', 'A'].map(sim.similarAnswered), [false, false, false, false, true], 'a dash has nothing to approve');
+  is(Number(/SIMILAR_MAX = (\d+)/.exec(fs.readFileSync('backend/app/repo.py', 'utf8'))[1]), sim.SIMILAR_MAX, 'the server takes as many');
+
+  const { similarWaits, sectionWants } = await import('../src/wants.js');
+  const mark = (value) => [{ section: 'measurements', field: 'similar_style_past', value }];
+  is([similarWaits({ similar_style_past: 'A' }, []), similarWaits({ similar_style_past: 'A' }, mark('A')),
+    similarWaits({ similar_style_past: 'A\nB' }, mark('A'))], [true, false, true], 'yellow until approved, and again once changed');
+  is(typeof sectionWants, 'function', 'and the section’s button reads it');
+
+  const pt = await import('../src/prototap.js');
+  is(pt.changes({ ...pt.blankForm(), similar_style_past: 'A\nB\n' }, pt.blankForm()), { similar_style_past: ['A', 'B'] },
+     'ProtoTap sends them as a list, an open empty box left out');
+
+  const { nextOf, sorted } = await import('../src/repeats.js');
+  const three = [{ id: 1 }, { id: 2, locked: true }, { id: 3 }];
+  const by = (what, there) => { const x = sorted(three, what, there); return [x.go, x.already, x.locked].map((l) => l.map((r) => r.id)); };
+  is(by('repeat', new Set([3])), [[1, 2], [3], []], 'a locked style can be repeated, one that is there already cannot');
+  is([by('move', new Set([2, 3])), by('delete', null)], [[[1], [3], [2]], [[1, 3], [], [2]]], 'and a locked one is neither moved nor deleted');
+  const be = read('sections/BulkEdit.jsx');
+  is([/onClick=\{\(\) => open\(k\)\}/.test(be), (be.match(/onClick=\{go\}/g) || []).length, /filter\(\(\[k\]\) => k === 'repeat' \|\| mayMove\)/.test(be)],
+     [true, 1, true], 'every bulk edit asks first, and moving and deleting are for who may delete');
+  is([nextOf('F26', ['F27', 'F26']), nextOf('S27', ['F27']), nextOf('', ['F27'])], ['F27', '', ''],
+     'a repeat opens on the same half of the next year, if there is one');
+
+  const ml = await import('../src/masterlist.js');
+  const rows = [{ name: 'B', length_sm: '51.50', width_sm: 40 }, { name: 'a', collection: 'KNITS', length_sm: null, width_sm: 0 }];
+  is(ml.listRows(rows).map((r) => r.name), ['a', 'B'], 'the master list is A to Z');
+  is(ml.listRows(rows, { onlyMissing: true }).map((r) => r.name), ['a'], 'or only the ones missing a figure');
+  is(ml.fileRows(rows), [['B', '', '', '51.5', '40'], ['a', 'KNITS', '', '', '0']], 'and its file says what the page says');
+
+  const ed = read('pages/StyleEditor.jsx');
+  is([(ed.match(/onClick=\{\(\) => checkedSave\(\)\}/g) || []).length, /onClick=\{\(\) => save\(/.test(ed)], [2, false],
+     'both Save buttons list the changes first');
+  is(/api\.previewChanges\(id, payloadOf\(asDraft\)\)/.test(ed) && /const payload = payloadOf\(asDraft\)/.test(ed), true,
+     'and the list is made from what the save sends');
+  is(/await checkedSave\(to\)/.test(ed), true, 'and so does saving on the way out');
+
+  const mx = read('pages/Matrix.jsx');
+  is(/if \(tablet\) setStepAsk\(\{ row, code, on \}\); else tickStep\(row, code, on\);/.test(mx), true, 'a tick asks first on the tablet, and only there');
+  is(/if \(tablet && !step\.auto\) setAsking/.test(read('pages/Checklist.jsx')), true, 'on the Tracking Admin page too');
+  is(/drag=\{picks \? null : dragFor/.test(mx), true, 'a card is not dragged while cards are being picked');
+  is(/const mayApprove = canConfirm\(/.test(mx) && /canEditPanel\(readSession\(\)\) && <SeasonLock/.test(mx), true,
+     'approving is the checking accounts’, the season lock the accounts’ that lock a style');
+  is(/const repText = av === '000' && asText;/.test(mx), true, 'text or images is Rep Color’s choice alone');
+  is(/yarn(Badge|Word)|plyBadge/.test(read('sections/RepText.jsx')), false, 'and the text has no yarn on it');
+  const sc = read('sections/SheetCard.jsx');
+  is(Number(/detailRows = (\d+)/.exec(read('pages/PrintSheet.jsx'))[1]),
+     (sc.slice(sc.indexOf('export const ATTRIBUTES = ['), sc.indexOf('const blank =')).match(/^  \{ key:/gm) || []).length, 'the printed sheet makes room for every attribute row');
+}
+
+{
+  // "dont use number like this, instead show the dd - full name month - yyyy" (29 Dec 2026)
+  const ui = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+  is(/toLocaleDateString\('en-GB', \{ month: 'long' \}\)/.test(ui)
+     && /\)\.padStart\(2, '0'\)\} - \$\{month\} - \$\{y\}`/.test(ui), true, 'a date is written 01 - July - 2026');
+  is((ui.match(/type="date"/g) || []).length, 1, 'and every date box is the one that writes it so');
+}
+
+{
+  // "in placement show the circle" of a repeated style (29 Dec 2026)
+  const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  const sc = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+  is(/\{rep && <RepeatDots s=\{r\} \/>\}/.test(mx), true, 'Placement draws the repeat circles');
+  is(/<RepeatDots s=\{s\} peekAt=\{peekAt\} \/>/.test(sc)
+     && (sc.match(/className="sheet-next"/g) || []).length === 1, true, 'the same ones the Matrix card draws');
+}
+
+{
+  // "the first row can be 8 but the second row can be 7 and the third row can
+  // be 6 ... the matrix master position should follow" (29 Dec 2026)
+  console.log('\n-- Placement rows --');
+  const pl = await import('../src/placement.js');
+  const ids = Array.from({ length: 30 }, (_, i) => i + 1);
+  const len = (list, s) => pl.rowsOf(list, s).map((r) => r.length);
+  is(len(ids, null), [8, 8, 8, 6], 'eight to a row until somebody says otherwise');
+  is(len(ids, [8, 7, 6, 8]), [8, 7, 6, 8, 1], 'each row as many as it was given');
+  is(pl.rowsOf(ids, [8, 7, 6]).flat(), ids, 'and the order is the same one, read row by row');
+  is(len(ids, [12, 0]), [8, 8, 8, 6], 'never more than eight, and a row of none is no row');
+  is([pl.resized(ids, null, 1, 7), pl.resized(ids, [8, 7], 1, 8)], [[8, 7], null], 'back at eight everywhere is nothing to keep');
+  const a = pl.putInRow(ids, [8, 7, 6], 3, 1);
+  is([len(a.ids, a.sizes), pl.rowsOf(a.ids, a.sizes)[1]], [[7, 8, 6, 8, 1], [9, 10, 11, 12, 13, 14, 15, 3]], 'a style put in another row changes those two rows only');
+  is(pl.putInRow(ids, null, 9, 0), null, 'a full row takes no more');
+  const b = pl.putInRow([1, 2, 3], [1, 2], 1, 1);
+  is([b.ids, len(b.ids, b.sizes)], [[2, 3, 1], [3]], 'and a row left empty is gone');
+  const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  is(/const all = reseated\(block, ids\)\.map\(\(r\) => r\.id\);/.test(mx), true, 'styles Placement does not draw keep their places on the Matrix');
+  const rp = fs.readFileSync('backend/app/repo.py', 'utf8');
+  const w = rp.split('def set_placement(')[1].split('\ndef ')[0];
+  is(/SET placement_rows = /.test(w) && /SET matrix_order = pos\.ord/.test(w) && (w.match(/transaction\(\)/g) || []).length === 1, true,
+     'the rows and the Matrix Master order are saved together');
+}
+
+{
+  // "add a button here to save the picture crop" (29 Dec 2026)
+  console.log('\n-- a photo cropped by hand --');
+  const c = await import('../src/crop.js');
+  const near = (x, y) => Object.keys(y).every((k) => Math.abs(x[k] - y[k]) < 1e-9);
+  is(near(c.boxOf(c.WHOLE, c.FRAME), { x: 0, y: 0, w: 1, h: 1 }), true, 'a photo of the frame\u2019s own shape is all of it');
+  const wide = c.boxOf(c.WHOLE, 2);
+  is([wide.w, wide.h > 1, wide.y < 0], [1, true, true], 'a wide one is whole across, with white above and below');
+  const v = { zoom: 2.4, cx: 0.4, cy: 0.61 };
+  is([0.7, c.FRAME, 2].map((s) => near(c.viewOf(c.boxOf(v, s), s), v)), [true, true, true], 'a saved crop opens where it was left');
+  is([0.7, 2].map((s) => { const b = c.boxOf(v, s); return Math.abs((b.w * s) / b.h - c.FRAME) < 1e-9; }), [true, true], 'and is always the shape of the frame');
+  const z = c.zoomed(v, 0.7, 3.5, 0.2, 0.8);
+  const at = (view) => { const b = c.boxOf(view, 0.7); return { x: b.x + 0.2 * b.w, y: b.y + 0.8 * b.h }; };
+  is(near(at(z), at(v)), true, 'a zoom holds the point under the pointer');
+  is([c.zoomed(v, 1, 99).zoom, c.zoomed(v, 1, 0).zoom, c.pulled(v, 1, -99, 99).cx], [6, 0.5, 1], 'and nothing goes out of reach');
+  const vw = fs.readFileSync('frontend/src/components/PhotoViewer.jsx', 'utf8');
+  is(/\{crop && \(\n\s*<button type="button" className="pv-crop"/.test(vw), true, 'only who may change the photo gets the button');
+  const up = fs.readFileSync('backend/app/routers/uploads.py', 'utf8').split('def crop_photo(')[1];
+  is([/require_panel_writer/, /refuse_if_locked/, /photo_of\(style_id, colour\) != photo/, /photos\.get\(original/].map((x) => x.test(up)),
+     Array(4).fill(true), 'the server asks who, whether it is locked, whether it is still that photo, and cuts the original');
+}
+
+{
+  // "add an option Checkbox Extend in here" (29 Dec 2026)
+  console.log('\n-- an extended photo --');
+  const read = (p) => fs.readFileSync(p, 'utf8');
+  const c = await import('../src/crop.js');
+  const v = { zoom: 1.7, cx: 0.45, cy: 0.5 };
+  is([0.7, 1.6, 3].map((s) => { const b = c.boxOf(v, s, c.WIDE_FRAME); return Math.abs((b.w * s) / b.h - 6 / 3.4) < 1e-9; }),
+     [true, true, true], 'its crop is the shape of the wide frame');
+  const old = c.boxOf(v, 1.6);
+  const now = c.boxOf(c.viewOf(old, 1.6, c.WIDE_FRAME), 1.6, c.WIDE_FRAME);
+  is([now.w >= old.w - 1e-9, now.h >= old.h - 1e-9], [true, true], 'a crop made before Extend opens with all of it in view');
+  is(/for \(const key of \['photo_tbd', 'needs_photo', 'photo_extend'\]\)/.test(read('frontend/src/pages/Matrix.jsx')), true, 'the third box is saved with the other two');
+  is((read('frontend/src/pages/PrintSheet.jsx').match(/isWide\((card\.style|s)\)/g) || []).length, 2, 'and paper counts it as two places');
+  is(/\.sheet-card\.is-wide \{ grid-column: span 2; \}/.test(read('frontend/src/styles.css')), true, 'the card is two columns');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

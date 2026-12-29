@@ -164,6 +164,9 @@ export const api = {
   prototypes: (season = '') =>
     request(`/api/prototap${season ? `?season=${encodeURIComponent(season)}` : ''}`),
   prototapOptions: () => request('/api/prototap/options'),
+  // Every style of the seasons before this one, as "F26 - NAME".
+  pastStyles: (season) =>
+    request(`/api/prototap/past-styles?season=${encodeURIComponent(season)}`),
   prototype: (id) => request(`/api/prototap/${id}`),
   createProto: (body) =>
     request('/api/prototap', { method: 'POST', body: JSON.stringify(body) }),
@@ -222,7 +225,21 @@ export const api = {
     request('/api/styles', { method: 'POST', body: JSON.stringify(data) }),
   updateStyle: (id, data) =>
     request(`/api/styles/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  // What a save would change, before it is made: [{ field, was, now }]. The
+  // server runs the save and rolls it back (backend/app/changes.py). And
+  // what was changed before, by whom, the latest first.
+  previewChanges: (id, data) => request(`/api/styles/${id}/changes/preview`, {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  styleChanges: (id) => request(`/api/styles/${id}/changes`),
   deleteStyle: (id) => request(`/api/styles/${id}`, { method: 'DELETE' }),
+  // Bulk edit: several styles moved to a season, or deleted, all or none.
+  moveStyles: (season, style_ids) => request('/api/styles/move', {
+    method: 'POST', body: JSON.stringify({ season, style_ids }),
+  }),
+  deleteStyles: (style_ids) => request('/api/styles/delete', {
+    method: 'POST', body: JSON.stringify({ style_ids }),
+  }),
   // The style editor's lock switch (22 Dec 2026). While on, the database
   // refuses every change to the style; answers {locked_at, locked_by}.
   setStyleLock: (id, locked) => request(`/api/styles/${id}/lock`, {
@@ -287,6 +304,16 @@ export const api = {
     request(`/api/matrix/${styleId}`, {
       method: 'PATCH', body: JSON.stringify(fields),
     }),
+  // Lock every style of a season, or open them all: { season, changed }.
+  setSeasonLock: (season, locked) =>
+    request('/api/matrix/season-lock', {
+      method: 'POST', body: JSON.stringify({ season, locked }),
+    }),
+  // Styles repeated from a past season, said yes to: { approved: [ids] }.
+  approveRepeats: (styleIds) =>
+    request('/api/matrix/repeats/approve', {
+      method: 'POST', body: JSON.stringify({ style_ids: styleIds }),
+    }),
   // The whole block is sent, first to last, so the server never has to work
   // out what the screen meant by "third".
   setMatrixOrder: (styleIds, clear = false) =>
@@ -295,8 +322,14 @@ export const api = {
     }),
 
   // The same, for a sheet with a running order of its own. `sheet` is
-  // 'syav', '000av' or 'rep' (Placement); clearing puts that sheet back to following the
+  // 'syav' or '000av'; clearing puts that sheet back to following the
   // Matrix Master, which is where every block starts.
+  // Placement: the Matrix Master's order and how many each row holds.
+  setPlacement: (season, collection, styleIds, rows) =>
+    request('/api/matrix/placement', {
+      method: 'POST',
+      body: JSON.stringify({ season, collection, style_ids: styleIds, rows }),
+    }),
   setAvOrder: (sheet, styleIds, clear = false) =>
     request('/api/matrix/av-order', {
       method: 'POST',
@@ -471,6 +504,13 @@ export const api = {
       method: 'POST', body: JSON.stringify({ season }),
     }),
 
+  // The part of a photo the sheets show (components/PhotoCrop.jsx).
+  photoCrop: (id, photo) =>
+    request(`/api/styles/${id}/photo-crop?photo=${encodeURIComponent(photo)}`),
+  cropPhoto: (id, { photo, color = null, box = null }) =>
+    request(`/api/styles/${id}/photo-crop`, {
+      method: 'POST', body: JSON.stringify({ photo, color, box }),
+    }),
   uploadImage: (id, file) => {
     const form = new FormData();
     form.append('image', file);

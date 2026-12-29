@@ -11,6 +11,8 @@
  * screens; sending every box back would undo that.
  */
 
+import { similarNames } from './similarlist.js';
+
 const text = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
 
 /** A box as a number, or null when it is empty. 0 is an answer. */
@@ -29,7 +31,7 @@ const FIGURES = ['lebar_cm', 'tinggi_cm', 'panel_g', 'finished_g'];
 
 export const blankForm = (season = '') => ({
   ...Object.fromEntries([...NAMES, ...WORDS, ...FIGURES].map((k) => [k, ''])),
-  season, gauge: [], yarns: [], knit: {}, operations: {},
+  season, similar_style_past: '', gauge: [], yarns: [], knit: {}, operations: {},
 });
 
 /** What the server sent, as boxes: a blank is '' and never null. */
@@ -38,6 +40,7 @@ export const toForm = (saved) => ({
   yarns: (saved.yarns || []).map((y) => ({
     yarn: y.yarn, ply: y.ply ?? '',
   })),
+  similar_style_past: saved.similar_style_past ?? '',
   ...Object.fromEntries(FIGURES.map((k) => [k, saved[k] ?? ''])),
 });
 
@@ -81,6 +84,9 @@ export const changes = (form, base) => {
     if (said !== text(base[k]).toUpperCase()) out[k] = said;
   }
   for (const k of WORDS) if (text(form[k]) !== text(base[k])) out[k] = text(form[k]);
+  // Up to six similar styles, sent as the list they are.
+  const similar = similarNames(form.similar_style_past);
+  if (!same(similar, similarNames(base.similar_style_past))) out.similar_style_past = similar;
   if (!same(form.gauge, base.gauge)) out.gauge = form.gauge;
   if (!same(yarnLines(form.yarns), yarnLines(base.yarns))) out.yarns = yarnLines(form.yarns);
   for (const k of FIGURES) {

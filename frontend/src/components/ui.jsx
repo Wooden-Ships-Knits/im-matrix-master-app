@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState }
   from 'react';
-import { Check, CheckCircle2, AlertCircle, ChevronDown, ShieldCheck } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, AlertCircle, ChevronDown, ShieldCheck } from 'lucide-react';
 import { cellState } from '../session.js';
 import { roundFixed } from '../format.js';
 
@@ -48,7 +48,8 @@ export function ConfirmDialog({ open, ...rest }) {
    the focus back as it closes. */
 function OpenDialog({ title, message, confirmLabel = 'Yes, continue',
   cancelLabel = 'Cancel',
-  danger = false, onConfirm, onCancel, altLabel, onAlt, busy = false, children }) {
+  danger = false, onConfirm, onCancel, altLabel, onAlt, busy = false, wide = false,
+  children }) {
   const box = useRef(null);
   const [before] = useState(() => document.activeElement);
   // Taken here and not with autoFocus: strict mode runs an effect, undoes it
@@ -87,7 +88,7 @@ function OpenDialog({ title, message, confirmLabel = 'Yes, continue',
   const hasAlt = !!(altLabel && onAlt);
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className={`dialog${hasAlt ? ' has-three' : ''}`} ref={box}
+      <div className={`dialog${hasAlt ? ' has-three' : ''}${wide ? ' is-wide' : ''}`} ref={box}
         role="alertdialog" aria-modal="true" aria-label={title}>
         <h3>{title}</h3>
         <p>{message}</p>
@@ -214,16 +215,45 @@ export function NumberInput({ value, onChange, decimals, wanted = false,
   );
 }
 
+/** "2026-07-01" as "01 - July - 2026": the month by name, never a number. */
+const longDate = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const at = new Date(2000, m - 1, 1);
+  const month = at.toLocaleDateString('en-GB', { month: 'long' });
+  return `${String(d).padStart(2, '0')} - ${month} - ${y}`;
+};
+
+/**
+ * A date, written with its month by name. The browser's own date box writes
+ * numbers and cannot be told otherwise, so it lies unseen on top of the
+ * words: it still opens the calendar and takes typing.
+ */
+export function DateInput({ value, onChange, ...rest }) {
+  const open = (e) => {
+    try { e.currentTarget.showPicker?.(); } catch { /* the browser opens it itself */ }
+  };
+  return (
+    <span className="date-box">
+      <span className="input date-text" aria-hidden="true">
+        <span>{value ? longDate(value) : ''}</span>
+        <CalendarDays size={16} />
+      </span>
+      <input type="date" {...rest} value={value || ''} onClick={open}
+        onChange={(e) => onChange(e.target.value)} />
+    </span>
+  );
+}
+
 /** A from/to pair. Sales are always asked for over a period, never a day. */
 export function DateRange({ value = {}, onChange }) {
-  const set = (k) => (e) => onChange({ ...value, [k]: e.target.value });
+  const set = (k) => (v) => onChange({ ...value, [k]: v });
   return (
     <div className="date-range">
-      <input className="input" type="date" aria-label="From"
-        value={value.from || ''} max={value.to || undefined} onChange={set('from')} />
+      <DateInput aria-label="From" value={value.from}
+        max={value.to || undefined} onChange={set('from')} />
       <span className="date-sep">to</span>
-      <input className="input" type="date" aria-label="To"
-        value={value.to || ''} min={value.from || undefined} onChange={set('to')} />
+      <DateInput aria-label="To" value={value.to}
+        min={value.from || undefined} onChange={set('to')} />
     </div>
   );
 }

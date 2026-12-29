@@ -9,8 +9,9 @@ import { useSeason } from '../season.js';
  * From the meeting with Paola: "in your main page with the matrices, even if
  * you don't have shoot matrix, you should have the placeholder for it, so
  * we're organized with the way it's going to be." Line Sheet waits the same
- * way, and Master Data since 29 Dec 2026. Each has its own address already, so the real page can take over the
- * route and nothing that points at it has to change.
+ * way. Each has its own address already, so the real page can take over the
+ * route and nothing that points at it has to change (Master Data did, as
+ * MasterList.jsx).
  */
 export default function ComingSoon({ board }) {
   const season = useSeason();
@@ -32,12 +33,6 @@ export default function ComingSoon({ board }) {
               to={`/matrix?season=${encodeURIComponent(season)}&sheet=rep`}>
               Open Placement
             </Link>
-          </section>
-        ) : board === 'master-data' ? (
-          <section className="card card-pad">
-            <h2 className="card-title">Master Data</h2>
-            <p className="card-sub">This page is not built yet.</p>
-            <Link to="/" className="btn btn-save">Go to the main menu</Link>
           </section>
         ) : (
           <section className="card card-pad">

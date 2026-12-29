@@ -1,7 +1,7 @@
 """ProtoTap: a new sweater, entered while it is being developed (app/prototap.py)."""
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
-from .. import auth, prototap
+from .. import auth, changes, prototap
 
 router = APIRouter(prefix="/api/prototap", tags=["prototap"])
 
@@ -49,8 +49,11 @@ def create_prototype(payload: dict = Body(...),
 def update_prototype(style_id: int, payload: dict = Body(...),
                      who: dict = Depends(auth.require_proto_writer)):
     """What was changed, and nothing else: a key left out stays as it is."""
-    return _answer(lambda: prototap.load(
-        prototap.save(payload, who["username"], style_id)))
+    def work():
+        with changes.recorded(style_id, who["username"], "ProtoTap"):
+            prototap.save(payload, who["username"], style_id)
+        return prototap.load(style_id)
+    return _answer(work)
 
 
 @router.post("/{style_id}/final")

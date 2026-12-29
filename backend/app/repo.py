@@ -99,12 +99,42 @@ NAME_TEMPORARY = """EXISTS (
 # style_prototypes.detail keeps what the prototype said. A value on the
 # style that still says the same is temporary; one that was changed, or any
 # of them once the prototype is Final, is not.
-PROTO_TEMPORARY = ("based_body", "similar_style_past", "lebar_cm", "tinggi_cm")
+PROTO_TEMPORARY = ("based_body", "lebar_cm", "tinggi_cm")
 _PROTO_POMS = {"lebar_cm": "Lebar / Width", "tinggi_cm": "Tinggi / Length"}
 BODY_TEMPORARY = """EXISTS (
     SELECT 1 FROM style_prototypes sp
      WHERE sp.style_id = s.id AND sp.final_at IS NULL
        AND sp.detail->'temporary'->>'based_body' = s.based_body)"""
+
+# The similar styles, one to a line of styles.similar_style_past. Several
+# since 29 Dec 2026: a repeat, a neckline variant, a swapped base body. They
+# are yellow on every screen until a checking account approves them, and
+# again when they are changed: the approval is a field_mark, which is taken
+# at a value. A box somebody filled with a dash has nothing to approve.
+SIMILAR_MAX = 6
+SIMILAR_PENDING = """(btrim(coalesce(s.similar_style_past, '')) NOT IN ('', '-', 'N', '?')
+    AND NOT EXISTS (
+        SELECT 1 FROM field_marks fm
+         WHERE fm.style_id = s.id AND fm.section = 'measurements'
+           AND fm.field = 'similar_style_past'
+           AND fm.value = s.similar_style_past))"""
+
+
+def similar_list(value) -> str | None:
+    """The similar styles as they are stored: one to a line, none twice."""
+    lines = value if isinstance(value, (list, tuple)) else str(value or "").split("\n")
+    out, seen = [], set()
+    for line in lines:
+        name = " ".join(str(line or "").split())
+        if name and name.upper() not in seen:
+            seen.add(name.upper())
+            out.append(name)
+    if len(out) > SIMILAR_MAX:
+        raise ValueError(f"A style takes up to {SIMILAR_MAX} similar styles")
+    if any(len(name) > 200 for name in out):
+        raise ValueError("The similar style is too long")
+    return "\n".join(out) or None
+
 
 # Did the style begin in ProtoTap? On a loaded style, {"final": bool} or
 # NULL; on a Matrix card, true while it is a ProtoTap not yet Final. Both
@@ -461,6 +491,59 @@ def refuse_if_locked(*style_ids) -> None:
             f"{row[0]} is locked. Unlock it in the style editor to change it.")
 
 
+def set_season_lock(season: str, locked: bool, who: str | None) -> dict:
+    """Lock every style of a season, or open them all.
+
+    From the 29 Dec 2026 checklist: a season that is final is locked, and a
+    change in the middle of it unlocks the one style it is about. The same
+    lock as a style's own switch, so one opened on its own stays open until
+    it, or the season, is locked again. Drafts are left alone: they are not
+    on the sheet the season was finalised from.
+    """
+    code = (_clean(season) or "").upper()
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT id FROM seasons WHERE code = %s", (code,))
+            row = cur.fetchone()
+            if not row:
+                raise LookupError(f"There is no season {code}")
+            cur.execute("""
+                UPDATE styles
+                   SET locked_at = CASE WHEN %(on)s THEN now() END,
+                       locked_by = CASE WHEN %(on)s THEN %(who)s END
+                 WHERE season_id = %(season)s AND status <> 'draft'
+                   AND (locked_at IS NULL) = %(on)s
+             RETURNING id, style_name""",
+                        {"on": locked, "who": who, "season": row["id"]})
+            changed = cur.fetchall()
+            # In the history like a style's own switch, in one statement.
+            if changed:
+                cur.execute("""
+                    INSERT INTO style_changes (style_id, style_name, season, by, place, changes)
+                    SELECT id, style_name, %s, %s, 'Season lock', %s
+                      FROM styles WHERE id = ANY(%s)""",
+                            (code, who, Jsonb([{
+                                "field": "Locked", "was": "" if locked else "Yes",
+                                "now": "Yes" if locked else ""}]),
+                             [r["id"] for r in changed]))
+    return {"season": code, "locked": locked, "changed": len(changed)}
+
+
+def approve_repeats(style_ids, who: str) -> list[int]:
+    """Approve repeats, so they stop being yellow. The ids that were waiting."""
+    if not isinstance(style_ids, list) or not style_ids:
+        raise ValueError("Pick at least one style to approve")
+    ids = [int(i) for i in style_ids]
+    refuse_if_locked(*ids)
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE styles SET repeat_pending = false, repeat_approved_by = %s,
+                                  repeat_approved_at = now()
+                 WHERE id = ANY(%s) AND repeat_pending RETURNING id""", (who, ids))
+            return [r[0] for r in cur.fetchall()]
+
+
 def set_style_lock(style_id: int, locked: bool, who: str | None) -> dict:
     """Lock a style, or open it again. Answers with the lock as it now is.
 
@@ -544,6 +627,8 @@ def load_style(style_id: int) -> dict | None:
                    "locked_at": s["locked_at"], "locked_by": s["locked_by"],
                    # Still under its ProtoTap name (NAME_TEMPORARY).
                    "name_temporary": s["name_temporary"],
+                   # A repeat nobody has approved yet (approve_repeats).
+                   "repeat_pending": s["repeat_pending"],
                    # Began in ProtoTap: {"final": bool}, or None. The style
                    # editor offers a way back to its form from this.
                    "prototap": s["prototap"]}
@@ -1126,7 +1211,8 @@ def set_colorway_link(style_id: int, colorway: str, other_style_id: int,
 # `value` the minutes as text (frontend/src/ops.js, actualValue). The
 # Target is not marked: it is the season's standard or the team's own
 # figure, and the labour cost is built from it, not checked off it.
-MARKABLE_SECTIONS = ("yarn", "sku", "bom", "operations")
+# "measurements" is the similar styles alone (SIMILAR_PENDING, 29 Dec 2026).
+MARKABLE_SECTIONS = ("yarn", "sku", "bom", "operations", "measurements")
 
 
 def field_marks(style_id: int) -> list[dict]:
@@ -1283,6 +1369,8 @@ _IMPORT_SKIP = {
     # A copy starts open. The lock is a decision about THIS season's style
     # (migration 0055), and a copy that arrived locked could not be finished.
     "locked_at", "locked_by",
+    # Whether THIS copy was approved (0065). Every copy starts waiting.
+    "repeat_pending", "repeat_approved_by", "repeat_approved_at",
 }
 
 
@@ -1668,6 +1756,9 @@ def _import_into(cur, source_id: int, season: str, collection, name, want) -> di
     # drafts out, so a style imported onto a page would vanish from
     # the page that imported it. Same reasoning as addStyle.
     values["status"] = "active"
+    # Yellow on the Matrix and the IM until somebody approves the repeat
+    # (29 Dec 2026, approve_repeats).
+    values["repeat_pending"] = True
     # A new style, so the standard box, not last season's.
     values.update(BOX)
 
@@ -2244,6 +2335,8 @@ def write_style(cur, payload: dict, style_id: int | None = None,
             # NOT NULL with a default: a blank from a form is "no
             # note", and the string "false" must not read as true.
             values[col] = _flag(raw)
+        elif col == "similar_style_past":
+            values[col] = similar_list(raw)
         else:
             values[col] = _clean(raw)
     # The content code decides the duty category, and with it every
@@ -2768,39 +2861,159 @@ def delete_style(style_id: int, by: str | None = None) -> dict | None:
     """
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT s.style_name, s.photo_url, se.code AS season,"
-                        "       c.name AS collection"
-                        "  FROM styles s JOIN seasons se ON se.id = s.season_id"
-                        "  LEFT JOIN collections c ON c.id = s.collection_id"
-                        " WHERE s.id = %s FOR UPDATE OF s", (style_id,))
-            row = cur.fetchone()
-            if not row:
-                return None
+            return _delete_into_cxl(cur, style_id, by)
 
-            # Counted first: afterwards there is nothing left to count.
-            removed = {}
-            for label, sql in _STYLE_CHILDREN:
-                cur.execute(sql, (style_id,))
-                n = cur.fetchone()["count"]
-                if n:
-                    removed[label] = n
 
-            # In the same transaction: a delete that is refused, a locked
-            # style's, leaves nothing in CXL.
-            cur.execute(
-                "INSERT INTO deleted_styles (style_id, season, collection,"
-                " style_name, photo_url, deleted_by, data)"
-                " VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                (style_id, row["season"], row["collection"], row["style_name"],
-                 row["photo_url"], by, Jsonb(_style_snapshot(cur, style_id))))
-            cur.execute("DELETE FROM styles WHERE id = %s", (style_id,))
-            return {"name": row["style_name"], "removed": removed}
+def _delete_into_cxl(cur, style_id: int, by: str | None) -> dict | None:
+    """delete_style's work, inside a transaction somebody else opened."""
+    cur.execute("SELECT s.style_name, s.photo_url, se.code AS season,"
+                "       c.name AS collection"
+                "  FROM styles s JOIN seasons se ON se.id = s.season_id"
+                "  LEFT JOIN collections c ON c.id = s.collection_id"
+                " WHERE s.id = %s FOR UPDATE OF s", (style_id,))
+    row = cur.fetchone()
+    if not row:
+        return None
+
+    # Counted first: afterwards there is nothing left to count.
+    removed = {}
+    for label, sql in _STYLE_CHILDREN:
+        cur.execute(sql, (style_id,))
+        n = cur.fetchone()["count"]
+        if n:
+            removed[label] = n
+
+    # In the same transaction: a delete that is refused, a locked
+    # style's, leaves nothing in CXL.
+    cur.execute(
+        "INSERT INTO deleted_styles (style_id, season, collection,"
+        " style_name, photo_url, deleted_by, data)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s)",
+        (style_id, row["season"], row["collection"], row["style_name"],
+         row["photo_url"], by, Jsonb(_style_snapshot(cur, style_id))))
+    cur.execute("DELETE FROM styles WHERE id = %s", (style_id,))
+    return {"name": row["style_name"], "removed": removed}
+
+
+def picked_ids(style_ids) -> list[int]:
+    """The styles a bulk edit was asked for, checked before anything is written."""
+    if not isinstance(style_ids, list) or not style_ids:
+        raise ValueError("Pick at least one style")
+    if len(style_ids) > IMPORT_MANY_MAX:
+        raise ValueError(f"At most {IMPORT_MANY_MAX} styles at once; {len(style_ids)} were picked")
+    try:
+        return list(dict.fromkeys(int(i) for i in style_ids))
+    except (TypeError, ValueError):
+        raise ValueError("The styles are a list of ids") from None
+
+
+def delete_styles(style_ids, by: str | None) -> list[int]:
+    """Delete several styles into CXL, all of them or none of them."""
+    ids = picked_ids(style_ids)
+    refuse_if_locked(*ids)
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            for sid in ids:
+                if _delete_into_cxl(cur, sid, by) is None:
+                    raise LookupError("One of those styles is gone already. Nothing was deleted.")
+    return ids
+
+
+def move_styles(style_ids, season: str) -> list[int]:
+    """Move several styles to another season, all of them or none of them.
+
+    Asked for on 29 Dec 2026, beside the repeat. The style itself goes, with
+    everything on it, where a repeat leaves it and makes a copy. What belongs
+    to the season it leaves is found again in the new one: its collection by
+    name, its yarn at that season's price, and a place at the end of the
+    sheet. It comes off the old season's release plan, which would go on
+    drawing it.
+
+    Refused when the season has the same garment, which would put it on the
+    sheet twice, and never makes a season.
+    """
+    ids = picked_ids(style_ids)
+    refuse_if_locked(*ids)
+    code = (_clean(season) or "").upper()
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT id FROM seasons WHERE code = %s", (code,))
+            to = cur.fetchone()
+            if not to:
+                raise LookupError(f"There is no season {code}")
+            cur.execute("""
+                SELECT s.id, s.style_name AS name, s.season_id, s.product_id,
+                       c.name AS collection, m.name AS material
+                  FROM styles s
+                  LEFT JOIN collections c ON c.id = s.collection_id
+                  LEFT JOIN materials m ON m.id = s.material_id
+                 WHERE s.id = ANY(%s) FOR UPDATE OF s""", (ids,))
+            found = {r["id"]: r for r in cur.fetchall()}
+            if len(found) < len(ids):
+                raise LookupError("One of those styles is gone already. Nothing was moved.")
+            for sid in ids:
+                was = found[sid]
+                cur.execute("SELECT 1 FROM styles WHERE season_id = %s"
+                            " AND (id = %s OR product_id = %s) LIMIT 1",
+                            (to["id"], sid, was["product_id"]))
+                if cur.fetchone():
+                    raise ValueError(f"{was['name']} is in {code} already. Nothing was moved.")
+                basis = duty_basis(cur, sid)
+                collection_id = get_or_create(
+                    cur, "collections", "name", was["collection"],
+                    scope={"season_id": to["id"]}) if was["collection"] else None
+                cur.execute("""
+                    UPDATE styles
+                       SET season_id = %s, collection_id = %s, material_id = %s,
+                           matrix_order = NULL, placement_order = NULL,
+                           syav_order = NULL, av000_order = NULL, updated_at = now()
+                     WHERE id = %s""",
+                            (to["id"], collection_id,
+                             _material_id(cur, was["material"], to["id"]), sid))
+                follow_duty(cur, sid, basis)
+                _append_to_matrix_order(cur, sid)
+                cur.execute("DELETE FROM release_plan_assignments"
+                            " WHERE style_id = %s AND season_id = %s", (sid, was["season_id"]))
+                # A sales line of the new season finds it by this.
+                if was["product_id"]:
+                    cur.execute(
+                        "INSERT INTO product_identifiers (product_id, kind, value, season_id)"
+                        " VALUES (%s, 'style_name', %s, %s) ON CONFLICT DO NOTHING",
+                        (was["product_id"], was["name"], to["id"]))
+    return ids
 
 
 def set_photo(style_id: int, path: str) -> None:
     with transaction() as conn:
         with conn.cursor() as cur:
             cur.execute("UPDATE styles SET photo_url = %s WHERE id = %s", (path, style_id))
+
+
+def photo_of(style_id: int, colour: str | None) -> str | None:
+    """The path of a style's photo, or of one colour's own."""
+    with pool.connection() as conn, conn.cursor() as cur:
+        if colour:
+            cur.execute("SELECT photo_url FROM style_colorways"
+                        " WHERE style_id = %s AND ws_tag_color = %s", (style_id, colour))
+        else:
+            cur.execute("SELECT photo_url FROM styles WHERE id = %s", (style_id,))
+        row = cur.fetchone()
+        return row[0] if row else None
+
+
+def photo_crop(path: str) -> dict:
+    """`{original, box}`: what a photo was cut from, or itself with no box."""
+    with pool.connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT original, box FROM photo_crops WHERE path = %s", (path,))
+        row = cur.fetchone()
+        return {"original": row[0], "box": row[1]} if row else {"original": path, "box": None}
+
+
+def add_photo_crop(path: str, original: str, box: dict, who: str) -> None:
+    with transaction() as conn, conn.cursor() as cur:
+        cur.execute("INSERT INTO photo_crops (path, original, box, by)"
+                    " VALUES (%s, %s, %s::jsonb, %s)",
+                    (path, original, json.dumps(box), who))
 
 
 def set_colorway_photo(style_id: int, colour: str, path: str) -> bool:
@@ -3062,6 +3275,7 @@ def matrix_rows(season=None, collection=None, q=None,
                -- only ever concatenated never reaches the sheet.
                s.matrix_highlight,
                s.matrix_band, s.needs_photo, s.photo_tbd, s.notes,
+               s.photo_extend,
                -- The colourway naming scheme, printed under the repeat
                -- line: it says what the names below it are naming.
                s.colorway_tag,
@@ -3073,13 +3287,15 @@ def matrix_rows(season=None, collection=None, q=None,
                s.similar_style_past, s.yarn_type, s.matrix_parked,
                -- Drawn as two cards, one per reps' colour (0056).
                s.matrix_split,
-               -- Where the card sits on SY-AV, 000-AV and Placement, or null
+               -- Where the card sits on SY-AV and 000-AV, or null
                -- for "follow the Matrix Master". The sheets sort on these
                -- themselves rather than asking the server for another
                -- ORDER BY: all of these sheets are built out of the
                -- SAME fetch as the Matrix, and one query cannot come back
                -- in two orders at once.
-               s.syav_order, s.av000_order, s.placement_order,
+               s.syav_order, s.av000_order,
+               -- How many styles each row of Placement holds (0066).
+               col.placement_rows,
                -- The pricing block. Read by the Pricing Matrix view, which
                -- draws the same styles in the same order as the layout sheet
                -- but shows what each one costs instead of what it is made of.
@@ -3111,6 +3327,9 @@ def matrix_rows(season=None, collection=None, q=None,
                -- A prototype's temporary name, drawn yellow on the card.
                {NAME_TEMPORARY} AS name_temporary,
                {BODY_TEMPORARY} AS body_temporary,
+               -- Yellow until approved: a repeat, and the similar styles.
+               s.repeat_pending,
+               {SIMILAR_PENDING} AS similar_pending,
                -- Still a ProtoTap, not yet Final: the card wears a flask
                -- that opens its form.
                {PROTOTAP_OPEN} AS prototap_open,
@@ -3231,6 +3450,7 @@ def matrix_rows(season=None, collection=None, q=None,
     """.replace("{STEPS_DONE}", _STEPS_DONE) \
         .replace("{NAME_TEMPORARY}", NAME_TEMPORARY) \
         .replace("{BODY_TEMPORARY}", BODY_TEMPORARY) \
+        .replace("{SIMILAR_PENDING}", SIMILAR_PENDING) \
         .replace("{PROTOTAP_OPEN}", PROTOTAP_OPEN) \
         .replace("{COLOUR_FILTER}",
                  _colour_filter(channel, with_unset, with_stopped))
@@ -4171,7 +4391,7 @@ _MATRIX_MONEY = {
 
 _MATRIX_KEYS = ({f["key"] for f in MATRIX_FIELDS}
                 | {"matrix_highlight", "matrix_band", "needs_photo", "photo_tbd", "notes"}
-                | {"matrix_split"}
+                | {"matrix_split", "photo_extend"}
                 | {"whs_channel", "colorway_tag"}
                 | _MATRIX_MONEY | {"finishing_location", "style_number"}
                 | {"finishing_000", "finishing_sy", "no_xl"})
@@ -4261,7 +4481,7 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
             # and the same scheme written two ways reads as two schemes — so
             # the case is settled here rather than left to whoever types it.
             text = text.upper()
-        if key in ("needs_photo", "photo_tbd", "no_xl", "matrix_split"):
+        if key in ("needs_photo", "photo_tbd", "photo_extend", "no_xl", "matrix_split"):
             # It arrives over JSON as a string, and "false" is a true one, so
             # the words are read rather than left to Python's truthiness.
             sets.append(f"{key} = %s")
@@ -4390,6 +4610,39 @@ def set_matrix_order(style_ids: list[int]) -> int:
             return cur.rowcount
 
 
+PLACEMENT_MAX = 8
+
+
+def set_placement(season: str, collection: str, style_ids: list[int],
+                  rows: list[int] | None) -> dict:
+    """One collection's order and Placement's row sizes, saved together.
+
+    Together because a style moved into another row changes both, and half of
+    that is a layout nobody made. The order is the Matrix Master's own.
+    """
+    sizes = [int(n) for n in rows or []]
+    if any(n < 1 or n > PLACEMENT_MAX for n in sizes):
+        raise ValueError(f"A row holds 1 to {PLACEMENT_MAX} styles")
+    ids = [int(i) for i in style_ids]
+    with transaction() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE collections c SET placement_rows = %s::smallint[]
+                  FROM seasons se
+                 WHERE se.id = c.season_id AND se.code = %s AND c.name = %s
+                RETURNING c.id
+            """, (sizes or None, season, collection))
+            found = cur.fetchone()
+            if not found:
+                raise LookupError(f"No collection {collection} in {season}")
+            cur.execute("""
+                UPDATE styles s SET matrix_order = pos.ord
+                  FROM unnest(%s::bigint[]) WITH ORDINALITY AS pos(id, ord)
+                 WHERE s.id = pos.id AND s.collection_id = %s
+            """, (ids, found[0]))
+            return {"placed": cur.rowcount, "rows": sizes or None}
+
+
 def clear_matrix_order(style_ids: list[int]) -> int:
     """Back to name order for these styles."""
     ids = [int(i) for i in style_ids]
@@ -4405,14 +4658,14 @@ def clear_matrix_order(style_ids: list[int]) -> int:
 
 # Which column holds each sheet's own running order. A dict, not a format
 # string built from whatever arrived: the sheet name comes off the wire, and
-# the only names that can reach a SQL statement are these three. 'rep' is
-# Placement, which the line sheet is laid out from (0059).
+# the only names that can reach a SQL statement are these two. Placement
+# had one until 29 Dec 2026 and is now the Matrix Master's order
+# (set_placement).
 #
 # 'shoot' is deliberately absent. It keeps the Matrix Master numbering —
 # those numbers are what the photographer calls out, and a sheet that
 # renumbered them would be giving two names to one garment.
-AV_ORDER_COLUMN = {"syav": "syav_order", "000av": "av000_order",
-                   "rep": "placement_order"}
+AV_ORDER_COLUMN = {"syav": "syav_order", "000av": "av000_order"}
 
 
 def _av_column(sheet: str) -> str:

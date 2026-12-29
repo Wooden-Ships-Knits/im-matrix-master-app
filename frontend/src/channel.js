@@ -69,19 +69,20 @@ export const sellsOnSy = (channel) => channel === 'SY ONLY' || channel === 'BOTH
 export const sellsOn000 = (channel) => channel === '000 ONLY' || channel === 'BOTH';
 
 /**
- * What the Warehouse filter offers, in the team's own four terms (29 Dec
- * 2026). "Available" is that warehouse whether or not the garment sells on
- * the other one too, so BOTH is an answer to two of them and never a choice
- * of its own. `keeps` is the stored words each one lets through.
+ * What the Warehouse filter offers: the team's own four terms, in the short
+ * form they asked for (29 Dec 2026). "AV", available, is that warehouse
+ * whether or not the garment sells on the other one too, so BOTH is an
+ * answer to two of them and never a choice of its own. `keeps` is the
+ * stored words each one lets through.
  */
 export const WAREHOUSE_FILTERS = [
-  { key: 'sy-only', label: 'SHOPIFY ONLY', keeps: ['SY ONLY'],
+  { key: 'sy-only', label: 'SY - Only', keeps: ['SY ONLY'],
     title: 'Styles sold on Shopify (SY) and nowhere else' },
-  { key: '000-only', label: 'WAREHOUSE 000 ONLY', keeps: ['000 ONLY'],
+  { key: '000-only', label: '000 - Only', keeps: ['000 ONLY'],
     title: 'Styles sold from warehouse 000 and nowhere else' },
-  { key: 'sy', label: 'SHOPIFY AVAILABLE', keeps: ['SY ONLY', 'BOTH'],
+  { key: 'sy', label: 'SY - AV', keeps: ['SY ONLY', 'BOTH'],
     title: 'Every style sold on Shopify (SY), also when warehouse 000 sells it too' },
-  { key: '000', label: 'WAREHOUSE 000 AVAILABLE', keeps: ['000 ONLY', 'BOTH'],
+  { key: '000', label: '000 - AV', keeps: ['000 ONLY', 'BOTH'],
     title: 'Every style sold from warehouse 000, also when Shopify sells it too' },
 ];
 

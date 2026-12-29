@@ -12,6 +12,7 @@ import { YARN_CODE, YARN_LABEL } from '../yarn.js';
 import Wordmark from '../components/Wordmark.jsx';
 import { useLeaveGuard } from '../leaveGuard.js';
 import BandRight from '../components/BandRight.jsx';
+import SimilarBoxes from '../sections/SimilarBoxes.jsx';
 import {
   CheckBox, Combo, ConfirmDialog, Field, NumberInput, useToast,
 } from '../components/ui.jsx';
@@ -35,9 +36,11 @@ import {
  * is the style's S/M weight, typed under Packaging. The server still takes
  * both, and a save from here never touches one already stored. A yarn is not
  * weighed before and after either (off the same day): its share is typed in
- * the BOM, and one already there stays with its yarn. Nor is the
- * similar style: it changes while the style is developed and is reviewed at
- * the end, so it is typed in the style editor, under Index Matrix.
+ * the BOM, and one already there stays with its yarn.
+ *
+ * The similar styles are asked again since 29 Dec 2026, several of them now:
+ * a repeat, a neckline variant, a swapped base body. They stay yellow until
+ * a checking account approves them in the style editor, under Index Matrix.
  *
  * One screen, no scrolling (26 Dec 2026: "so everything is compacted in one
  * screen. it doesnt have to be in row like this"), with Final and Input in the
@@ -392,6 +395,11 @@ function ProtoTapForm({ id }) {
             </Field>
             {cm('lebar_cm', 'Lebar')}
             {cm('tinggi_cm', 'Tinggi')}
+            <Field label="Similar styles" className={`pt-similar${
+              saved?.similar_pending && !('similar_style_past' in changed) ? ' is-temporary' : ''}`}>
+              <SimilarBoxes value={form.similar_style_past} season={form.season}
+                onChange={(v) => set({ similar_style_past: v })} />
+            </Field>
           </div>
         </section>
         </div>

@@ -75,6 +75,16 @@ def put(name: str, data: bytes, content_type: str = "image/jpeg") -> None:
     out.write_bytes(data)
 
 
+def get(name: str) -> bytes | None:
+    """One photo's own bytes, or None when there is no such file."""
+    if on_gcs():
+        blob = _bucket().blob(f"{PREFIX}/{name}")
+        return blob.download_as_bytes() if blob.exists() else None
+    root = Path(settings.upload_dir).resolve()
+    path = (root / name).resolve()
+    return path.read_bytes() if path.is_relative_to(root) and path.is_file() else None
+
+
 def names(folder: str) -> list[str]:
     """Every photo directly under a folder — 's27/colours/' — as the names
     /uploads/<name> serves. From the bucket when there is one, otherwise

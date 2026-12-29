@@ -66,6 +66,7 @@ const ImSheet = lazyPage(() => import('./pages/ImSheet.jsx'));
 const Parameter = lazyPage(() => import('./pages/Parameter.jsx'));
 const BaseBodies = lazyPage(() => import('./pages/BaseBodies.jsx'));
 const ProtoTap = lazyPage(() => import('./pages/ProtoTap.jsx'));
+const MasterList = lazyPage(() => import('./pages/MasterList.jsx'));
 const ComingSoon = lazyPage(() => import('./pages/ComingSoon.jsx'));
 
 /**
@@ -198,7 +199,7 @@ export default function App() {
             <Route path="/prototap/:id" element={<ProtoTap />} />
             <Route path="/line-sheet" element={<ComingSoon board="line-sheet" />} />
             <Route path="/shoot-matrix" element={<ComingSoon board="shoot-matrix" />} />
-            <Route path="/master-data" element={<ComingSoon board="master-data" />} />
+            <Route path="/master-data" element={<MasterList />} />
             <Route path="/spec/style/:styleId" element={<Spec />} />
             <Route path="/spec/sheet/:sheetId" element={<Spec />} />
             <Route path="*" element={<NoSuchPage />} />

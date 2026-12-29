@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CirclePlus, ClipboardList, TextSearch, Check, Palette, SwatchBook } from 'lucide-react';
-import { Field, useToast } from '../components/ui.jsx';
+import { ConfirmDialog, Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { serverText } from '../i18n/index.js';
+import { useView } from '../view.js';
 import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useSeason } from '../season.js';
@@ -103,9 +104,9 @@ export default function Checklist() {
   }, [shown, steps]);
 
   const toggle = async (row, code, auto) => {
-    if (auto) return;                    // worked out from the data
+    if (auto) return undefined;          // worked out from the data
     const key = `${row.id}:${code}`;
-    if (busy.has(key)) return;
+    if (busy.has(key)) return undefined;
     const next = !done(row, code);
     setBusy((b) => new Set(b).add(key));
     // Shown as ticked straight away: the operator is working down a column
@@ -129,6 +130,7 @@ export default function Checklist() {
         setRows((prev) => prev.map(
           (r) => (r.id === row.id ? { ...r, steps: updated.steps } : r)));
       }
+      return true;
     } catch (err) {
       // Put it back the way it was, and say so — a tick that silently did
       // not save is worse than no tick.
@@ -139,8 +141,27 @@ export default function Checklist() {
         return { ...r, steps: s };
       }));
       toast?.(err.message || 'Could not save that tick', 'error');
+      return false;
     } finally {
       setBusy((b) => { const n = new Set(b); n.delete(key); return n; });
+    }
+  };
+
+  // On the tablet a tick asks first and says what was saved, as the chips on
+  // the Matrix do (29 Dec 2026).
+  const tablet = useView() === 'tablet';
+  const [asking, setAsking] = useState(null);
+  const press = (row, step) => {
+    if (tablet && !step.auto) setAsking({ row, step, on: !done(row, step.code) });
+    else toggle(row, step.code, step.auto);
+  };
+  const sayYes = async () => {
+    const { row, step, on } = asking;
+    setAsking(null);
+    const label = serverText(step.label);
+    if (await toggle(row, step.code, step.auto)) {
+      toast?.(on ? `Saved: ${label} is done on ${row.name}`
+        : `Saved: ${label} is not done on ${row.name}`, 'success');
     }
   };
 
@@ -163,6 +184,12 @@ export default function Checklist() {
         </div>
       </header>
 
+      <ConfirmDialog open={!!asking}
+        title={!asking ? '' : asking.on
+          ? `Are you sure ${serverText(asking.step.label)} is done?`
+          : `Are you sure ${serverText(asking.step.label)} is not done?`}
+        message={asking?.row.name || ''} confirmLabel="Yes" cancelLabel="No"
+        onConfirm={sayYes} onCancel={() => setAsking(null)} />
       <main className="page">
         <section className="card card-pad">
           <h2 className="card-title">Tracking Admin</h2>
@@ -290,7 +317,7 @@ export default function Checklist() {
                               aria-disabled={s.auto || undefined}
                               aria-label={`${serverText(s.label)} — ${r.name}`}
                               title={title}
-                              onClick={() => toggle(r, s.code, s.auto)}
+                              onClick={() => press(r, s)}
                             >
                               {on && <Check size={13} strokeWidth={3} />}
                             </button>

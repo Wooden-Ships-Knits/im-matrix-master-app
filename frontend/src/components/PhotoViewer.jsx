@@ -17,10 +17,15 @@
  *
  * NOTHING IS CROPPED in either stage. The sheet crops nothing now either, but
  * a 160px frame is not where you settle an argument about a colour.
+ *
+ * Unless somebody asks for it: the button at the photo's corner (29 Dec
+ * 2026) opens PhotoCrop. `crop` is { styleId, wide, onSave } where the photo is
+ * the caller's to change, and null where it is only to look at.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Crop, X, ZoomIn, ZoomOut } from 'lucide-react';
+import PhotoCrop from './PhotoCrop.jsx';
 
 // How far in the full-screen stage will go. 1 is the whole photo on the
 // glass; 6 is as close as the files reward — the imported shots are around
@@ -35,7 +40,8 @@ const DRAG_SLOP = 4;
 // Same hook, no noise — as Design.jsx does for the same reason.
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-export default function PhotoViewer({ src, label = '', onClose }) {
+export default function PhotoViewer({ src, label = '', onClose, crop = null }) {
+  const [cropping, setCropping] = useState(false);
   const [full, setFull] = useState(false);
   const [zoom, setZoom] = useState(1);
   const boxRef = useRef(null);
@@ -53,11 +59,12 @@ export default function PhotoViewer({ src, label = '', onClose }) {
   useEffect(() => {
     const key = (e) => {
       if (e.key !== 'Escape') return;
+      if (cropping) { setCropping(false); return; }
       if (full) { setFull(false); setZoom(1); } else onClose();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [full, onClose]);
+  }, [full, onClose, cropping]);
 
   // The sheet behind must hold still while the screen is covered, or the
   // wheel scrolls a page nobody can see and the photo is somewhere else
@@ -160,7 +167,13 @@ export default function PhotoViewer({ src, label = '', onClose }) {
     }
   };
 
-  const view = full ? (
+  const view = cropping ? (
+    <div className="pv-back">
+      <PhotoCrop styleId={crop.styleId} src={src} label={label}
+        wide={crop.wide} onSave={crop.onSave}
+        onDone={(saved) => { if (saved) onClose(); else setCropping(false); }} />
+    </div>
+  ) : full ? (
     <div className="pv-full">
       <div
         className={`pv-stage${zoom > 1 ? ' is-zoomed' : ''}`
@@ -209,9 +222,17 @@ export default function PhotoViewer({ src, label = '', onClose }) {
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <figure className="pv-box" role="dialog" aria-modal="true"
         aria-label={label || 'Photo'}>
-        <img className="pv-shot" src={src} alt={label}
-          title="Click to fill the screen"
-          onClick={() => setFull(true)} />
+        <div className="pv-hold">
+          <img className="pv-shot" src={src} alt={label}
+            title="Click to fill the screen"
+            onClick={() => setFull(true)} />
+          {crop && (
+            <button type="button" className="pv-crop" title="Zoom or move the photo on the card"
+              onClick={() => setCropping(true)}>
+              <Crop size={16} /> Crop
+            </button>
+          )}
+        </div>
         {label && <figcaption>{label}</figcaption>}
         <button type="button" className="pv-close" title="Close"
           aria-label="Close" onClick={onClose}>

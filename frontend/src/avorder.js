@@ -22,16 +22,15 @@
  * the person would expect of something that arrived after the arranging.
  */
 
-// Placement ('rep') has one too since 28 Dec 2026, and for a better reason
-// than either: the line sheet is laid out on it, by moving the pictures
-// around until they look right side by side.
+// Placement ('rep') had one for a day. Since 29 Dec 2026 it IS the Matrix
+// Master's order, cut into rows of its own (placement.js).
 //
 // Which row field each sheet arranges by. Mirrors repo.AV_ORDER_COLUMN,
 // which is the half of this that writes. Shoot is absent on purpose: its
 // numbers are the Master's, because the photographer carries them back to
 // the Master card to find the garment.
 export const AV_ORDER_KEY = {
-  syav: 'syav_order', '000av': 'av000_order', rep: 'placement_order',
+  syav: 'syav_order', '000av': 'av000_order',
 };
 
 /**

@@ -1650,9 +1650,19 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
 
 /* A from/to pair, side by side until the screen is too narrow. */
 .date-range { display: flex; align-items: center; gap: 8px; }
-/* Wide enough for a whole date plus the browser's own calendar button, which
-   is what was clipping "08/01/2026" to "08/01/2". */
-.date-range .input { flex: 1 1 0; min-width: 150px; }
+/* Wide enough for the longest date, "27 - September - 2026", and its icon. */
+.date-box { position: relative; display: block; flex: 1 1 0; min-width: 222px; }
+.date-text {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  white-space: nowrap;
+}
+.date-text svg { flex: none; }
+/* The real date box, unseen over the words (DateInput, ui.jsx). */
+.date-box input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; opacity: 0; cursor: pointer;
+}
+.date-box:focus-within .date-text { border-color: var(--green-deep); box-shadow: var(--focus); }
 .date-sep { font-size: 0.82rem; color: var(--muted); flex: 0 0 auto; }
 @media (max-width: 560px) {
   .date-range { flex-wrap: wrap; }
@@ -1985,7 +1995,6 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
    into one. Pagination counts it as two places. */
 .sheet-card.is-wide { grid-column: span 2; }
 .sheet-card.is-wide .sheet-photo { aspect-ratio: 6 / 3.4; }
-.sheet-card.is-wide .sheet-steps { grid-template-columns: 2fr 3fr 2fr 2fr 9fr; }
 
 /* ---- One row per page, the way the workbook lays it out ----
    The column count comes from the page size, so the cards are only as wide as
@@ -1999,6 +2008,7 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
    the column count: eight across has room that twenty does not, and there is
    no reason to print eight at the size twenty forces. */
 .sheet-grid.one-row .sheet-photo { aspect-ratio: 3 / 3.6; }
+.sheet-grid.one-row .sheet-card.is-wide .sheet-photo { aspect-ratio: 6 / 3.6; }
 .sheet-grid.one-row .sheet-name {
   font-size: var(--name-pt, 5.5pt);
   min-height: 4.8em;                      /* four lines at whatever size */
@@ -2092,6 +2102,8 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 18px 14px;
 }
+/* A phone fits one card across, so an extended one stays in its column. */
+@media (max-width: 420px) { .mx-sheet .sheet-card.is-wide { grid-column: auto; } }
 .mx-sheet .sheet-name { font-size: 0.82rem; min-height: 2.4em; }
 .mx-sheet .sheet-colours li { font-size: 0.72rem; }
 .mx-sheet .sheet-step { font-size: 0.56rem; padding: 2px 0; }
@@ -5207,6 +5219,30 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   outline-offset: 3px;
 }
 @media print { .sy-grip { display: none; } }
+/* Placement: at most eight to a row, and each row ends where the person
+   laying it out says (placement.js). The ninth column is the row's size. */
+.pl-grid { grid-template-columns: repeat(8, minmax(0, 1fr)) 34px; }
+.pl-grid .sy-group { grid-column: span 1; min-width: 0; }
+.pl-grid .sy-col { flex: 1 1 0; }
+.pl-slot {
+  display: grid; place-items: center; min-height: 150px; margin-bottom: 16px;
+  border: 2px dashed rgba(var(--accent-rgb), 0.45); border-radius: 8px;
+  color: var(--muted); font-size: 0.8rem; text-align: center;
+}
+.pl-slot.is-over { border-color: rgba(var(--accent-rgb), 1); background: rgba(var(--accent-rgb), 0.08); }
+.pl-size {
+  grid-column: 9; align-self: center;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.pl-size button {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: pointer;
+}
+.pl-size button:disabled { opacity: 0.35; cursor: default; }
+@media print { .pl-size, .pl-slot { display: none; } }
+@media (max-width: 760px) {
+  .pl-grid { grid-template-columns: repeat(8, 112px) 34px; overflow-x: auto; }
+}
 .sy-cell { margin: 0; display: flex; flex-direction: column; gap: 3px; }
 /* A button, not a figure with a button in it: the whole frame is the hit
    target, because an empty one is mostly empty space and a 20px camera in
@@ -5420,6 +5456,41 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   box-shadow: 0 30px 80px rgba(16, 14, 10, 0.45);
   cursor: zoom-in;
 }
+/* The crop button, at the corner of the photo itself. */
+.pv-hold { position: relative; display: flex; max-width: 100%; }
+.pv-crop {
+  position: absolute; right: 10px; bottom: 10px;
+  display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px;
+  background: rgba(24, 22, 18, 0.88); color: #fff; cursor: pointer;
+  font: inherit; font-size: 0.82rem; font-weight: 700;
+}
+.pv-crop:hover { background: #1b1b1b; }
+
+/* Choosing the crop (PhotoCrop.jsx). The frame has the card's own shape. */
+.pc { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pc-frame {
+  position: relative; overflow: hidden; background: #fff;
+  height: min(62vh, 96vw); aspect-ratio: 3 / 3.4;
+  outline: 2px solid #fff; outline-offset: 3px;
+  cursor: grab; touch-action: none; user-select: none;
+}
+/* An extended card's. */
+.pc-frame.is-wide { height: min(62vh, 52vw); aspect-ratio: 6 / 3.4; }
+.pc-frame:active { cursor: grabbing; }
+.pc-frame:focus-visible { outline-color: rgba(var(--accent-rgb), 1); }
+.pc-frame img { position: absolute; max-width: none; pointer-events: none; }
+.pc-say { margin: 0; color: #fff; font-size: 0.86rem; text-align: center; }
+.pc-bar {
+  display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px;
+  border-radius: 999px; background: rgba(24, 22, 18, 0.88); color: #fff;
+}
+.pc-bar input { width: min(240px, 40vw); accent-color: #fff; }
+.pc-at { min-width: 3.2em; text-align: right; font-size: 0.82rem; }
+.pc-do { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.pc-do .btn:not(.btn-save) { background: #fff; color: #1b1b1b; }
+.pc-do .btn:disabled { opacity: 0.5; cursor: default; }
+
 .pv-box figcaption {
   color: #fff; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.04em;
   text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -7823,6 +7894,8 @@ select.ims-cell { padding: 0 5px; }
 .pick-box:hover { border-color: #8a8a8a; }
 .pick-box:has(input:checked) { border-color: #1b1b1b; box-shadow: inset 0 0 0 1px #1b1b1b; }
 .pick-box input { width: 18px; height: 18px; margin: 0; accent-color: #1b1b1b; cursor: pointer; }
+.pick-box-say { display: grid; gap: 1px; }
+.pick-box-say small { color: var(--muted); font-size: 0.8rem; }
 .pick-box .shoot-tag { min-height: 24px; padding: 2px 9px; font-size: 0.84rem; font-weight: 800; }
 .pick-one-btn.is-000-only > i { background: var(--chan-000); border-color: #a63cb0; }
 .pick-one-btn.is-sy-only > i { background: var(--chan-sy); border-color: #9c1f14; }
@@ -7875,6 +7948,115 @@ select.ims-cell { padding: 0 5px; }
   }
   .band .band-row:first-child { padding-right: 0; gap: 8px 10px; }
 }
+
+/* ================= The 29 Dec 2026 checklist =================
+   The list of changes before a save and in the edit history, the similar
+   styles, repeats, the season lock, Rep Color as text, and Master Data. */
+.dialog.is-wide { max-width: 620px; }
+.dialog.is-wide > p { margin-bottom: 12px; }
+.chg-list { list-style: none; margin: 0; padding: 0; }
+.dialog .chg-list {
+  margin: 0 0 22px; max-height: min(46vh, 420px); overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 10px; padding: 0 14px;
+}
+.chg-list li {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 14px;
+  padding: 9px 0; font-size: 0.9rem; line-height: 1.35;
+}
+.chg-list li + li { border-top: 1px solid var(--border); }
+.chg-field { font-weight: 700; overflow-wrap: anywhere; }
+.chg-said { display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.chg-said > * { min-width: 0; overflow-wrap: anywhere; }
+.chg-was { color: var(--muted); text-decoration: line-through; }
+.chg-now { font-weight: 700; }
+.chg-was.is-empty, .chg-now.is-empty { text-decoration: none; font-style: italic; font-weight: 400; color: var(--muted); }
+
+.eh-item { border-top: 1px solid var(--border); padding: 7px 0; font-size: 0.78rem; }
+.eh-item summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 1px 8px; }
+.eh-item summary > * { color: var(--muted); }
+.eh-item summary > b { color: var(--text); }
+.eh-item .chg-list li { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 5px 0; font-size: 0.76rem; }
+
+.sim-boxes { display: grid; gap: 8px; }
+.sim-box { display: flex; gap: 8px; align-items: center; }
+.sim-box .combo { flex: 1 1 auto; min-width: 0; }
+.sim-box-drop { flex: none; }
+.sim-box-add { justify-self: start; }
+.btn-chip.sim-approve { min-height: 0; padding: 2px 10px; font-size: 0.76rem; }
+.pt-grid > .field.pt-similar { grid-column: 1 / -1; }
+
+.mx-many { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.rep-bar {
+  position: sticky; top: 104px; z-index: 40;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  margin: 14px 0; padding: 10px 16px; background: #fff;
+  border: 1.5px solid var(--green-deep); border-radius: 12px; box-shadow: var(--shadow);
+}
+.rep-does { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+.rep-into { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-weight: 600; }
+.rep-into .input { width: auto; min-width: 110px; }
+.rep-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.sheet-pick {
+  position: absolute; inset: 0; z-index: 5; padding: 0; cursor: pointer;
+  background: transparent; border: 2px solid transparent; border-radius: 4px;
+}
+.sheet-pick:hover { border-color: var(--border-strong); }
+.sheet-pick.on { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.12); }
+.sheet-pick:focus-visible { outline: 3px solid var(--green-deep); outline-offset: -3px; }
+.sheet-pick-box {
+  position: absolute; top: 30px; left: 6px; width: 26px; height: 26px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; border: 2px solid var(--green-deep); color: #fff;
+}
+.sheet-pick.on .sheet-pick-box { background: var(--green-deep); }
+.rep-list {
+  list-style: none; margin: 0 0 16px; padding: 0 12px; max-height: 34vh; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 10px;
+}
+.rep-list li { padding: 7px 0; font-size: 0.9rem; }
+.rep-list li + li { border-top: 1px solid var(--border); }
+.rep-list li span { color: var(--muted); }
+.rep-list.is-there { color: var(--muted); }
+.dialog p.rep-there { margin-bottom: 6px; }
+.dialog.rep-dialog { max-width: 560px; }
+.pick-boxes.rep-approve { max-height: 44vh; overflow-y: auto; }
+.sum-list { list-style: none; margin: -8px 0 22px; padding: 0; display: grid; gap: 6px; }
+.sum-list li { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.sum-list li.is-due { background: #FFFF00; color: #1b1b1b; border-radius: 6px; padding: 4px 8px; }
+@media print { .mx-many, .rep-bar { display: none; } }
+
+.mx-bar-as { display: inline-flex; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px; overflow: hidden; }
+.mx-bar-as button {
+  border: 0; background: transparent; color: rgba(240, 243, 238, 0.72);
+  padding: 5px 12px; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+}
+.mx-bar-as button.on { background: rgba(255, 255, 255, 0.94); color: var(--band-dark); }
+.mx-bar-as button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.rt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 20px 16px; }
+.rt-style { min-width: 0; break-inside: avoid; }
+.rt-photo {
+  aspect-ratio: 3 / 3.4; border: 1px solid #ccc; border-radius: 2px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; color: #bbb; cursor: pointer;
+}
+.rt-photo img { width: 100%; height: 100%; object-fit: contain; }
+.rt-name { margin: 7px 0 2px; font-size: 0.84rem; font-weight: 800; line-height: 1.25; }
+.rt-tag { margin: 0 0 5px; font-size: 0.78rem; font-weight: 700; }
+.rt-tag.is-empty { color: var(--muted); font-weight: 400; }
+.rt-colors { list-style: none; margin: 0; padding: 5px 0 0; border-top: 1px solid var(--border); font-size: 0.8rem; line-height: 1.5; }
+
+.ml-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 14px; }
+.ml-bar .card-title { margin: 0; }
+.ml-bar .input { width: 240px; }
+.ml-files { display: inline-flex; gap: 8px; margin-left: auto; }
+.ml-card { overflow-x: auto; }
+.ml-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.ml-table th, .ml-table td { padding: 9px 16px; text-align: left; border-top: 1px solid var(--border); }
+.ml-table tbody th { color: #1f1f1f; }
+.ml-table thead th { border-top: 0; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.ml-table th a { color: inherit; text-decoration: none; }
+.ml-table th a:hover { text-decoration: underline; }
+.ml-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ml-table td.is-missing { background: #FFFF00; }
 
 /* ================= Tablet View =================
    Asked for on 10 Dec 2026: "currently is good for windows… not optimized
@@ -8309,6 +8491,10 @@ select.ims-cell { padding: 0 5px; }
 /* ---- SY-AV, 000-AV, Shoot ---- */
 :root[data-view="tablet"] .sy-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
 :root[data-view="tablet"] .sy-col { flex: 1 1 132px; }
+:root[data-view="tablet"] .pl-grid { grid-template-columns: repeat(8, minmax(0, 1fr)) 48px; }
+:root[data-view="tablet"] .pl-size button { width: 44px; height: 44px; }
+:root[data-view="tablet"] .pl-grid .sheet-next { justify-content: flex-start; gap: 5px; }
+:root[data-view="tablet"] .pl-grid .sheet-next-dot { width: 17px; height: 17px; }
 :root[data-view="tablet"] .sy-num { min-height: 34px; }
 :root[data-view="tablet"] .sy-style,
 :root[data-view="tablet"] .sy-color { font-size: 0.78rem; overflow-wrap: anywhere; }
@@ -8875,3 +9061,11 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .sheet-shoot.is-read { height: auto; }
 :root[data-view="tablet"] .sheet-photo:has(.sheet-shoot) .sheet-photo-add { bottom: 48px; }
 :root[data-view="tablet"] .sheet-photo.has-shoot-tag .sy-badges { bottom: 50px; }
+
+/* The 29 Dec 2026 checklist's own buttons. */
+:root[data-view="tablet"] .mx-many .btn-chip,
+:root[data-view="tablet"] .rep-bar .btn,
+:root[data-view="tablet"] .rep-bar .btn-ghost,
+:root[data-view="tablet"] .dialog .rep-into .input,
+:root[data-view="tablet"] .mx-bar-as button,
+:root[data-view="tablet"] .sim-box-add { min-height: 46px; }

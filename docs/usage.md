@@ -303,9 +303,9 @@ The same bar on every sheet. Left to right along the second line:
 - **Yarn** — `COTTON` `MERCER` `GRASSY` `POODLE`; in a fall season `GRASSY`
   `COTTON` `POODLE` `MERCER`. Nothing ticked means all of them. Read off the
   style's **name** — see §7.
-- **Warehouse** — *Shopify only*, *Warehouse 000 only*, *Shopify available*,
-  *Warehouse 000 available*. *Only* is that warehouse and no other;
-  *available* also has the styles both of them sell. It asks about the
+- **Warehouse** — *SY - Only*, *000 - Only*, *SY - AV*, *000 - AV*.
+  *Only* is that warehouse and no other;
+  *AV* (available) also has the styles both of them sell. It asks about the
   style, not its colours.
 - **Categories** — cardigans, crewnecks, V-necks, button, full zip and so
   on, read off the style's name. **Collars is red because it is not accurate
@@ -473,6 +473,79 @@ is asked for. Or **Import an existing style** — use this for a repeat.
 Typing a repeat's name out again makes a *new* garment that happens to share
 a name, and loses the link the sales report reads.
 
+**To change several styles at once**, press **Bulk edit** and press the cards
+you want. Then choose what to do. Each choice lists the styles by name and
+asks before anything happens.
+
+- **Repeat** copies them into another season. Prices, ticks and notes are
+  not copied. A repeated style is yellow on the Matrix and on the IM until
+  somebody approves it.
+- **Move to season** takes the styles themselves to another season, with
+  everything on them. They keep their collection, go to the end of it, and
+  come off the old season's release plan.
+- **Delete** takes them off every sheet and keeps a copy in CXL.
+
+A style the other season has already is left alone, and so is a locked one
+when you move or delete. Moving and deleting are for the accounts that may
+delete a style.
+
+**To lock a whole season**, press **Season lock**. It says how many styles
+are locked and how many have no Tag yet. Nothing locks by itself, and a
+locked style opens again on its card.
+
+### Cropping a photo
+
+Click a photo to open it, then press **Crop** at its bottom right corner.
+The frame has the shape of the card, so what you see in it is what the card
+will show.
+
+- **Drag** the photo to move it. **Zoom** with the slider, the mouse wheel
+  or two fingers. Zooming out leaves white around the garment.
+- **Save crop** changes the photo everywhere the style shows it.
+- **The original is kept.** Open Crop again to adjust it, or press **Whole
+  photo** and save to take the crop off. **Undo** works too.
+
+It is for the accounts that may add a photo, and a locked style has no Crop
+button. A colour with a photo of its own is cropped on its own.
+
+### A wider frame for a front and back photo
+
+Press the camera at the bottom right of a photo on Matrix Master and tick
+**Extend**. The card becomes two columns wide, on the screen and on the
+printed sheet. **Crop** then uses the wide frame too, so the two garments
+can be made to fill it. Untick it to go back.
+
+A wide card that does not fit at the end of a row starts the next one. The
+other sheets keep their own frame, and show the whole photo inside it.
+
+### Placement
+
+One picture per style, for arranging the line sheet by dragging the boxes.
+A style with two reps' colours gets a second picture only when the second
+colour has a photo of its own.
+
+**It is the Matrix Master's order.** Moving a style here moves it there too.
+Read the rows from left to right and top to bottom and you have the order
+of the Matrix.
+
+**Each row holds up to eight, and you choose how many.** Press **+** or
+**−** at the end of a row. The styles that no longer fit go on to the next
+row. The Matrix Master does not follow the row sizes, only the order.
+
+- **Drop a style on another one** and it takes that place. The rows keep
+  their sizes.
+- **Drop it on "Put it here"** at the end of a shorter row and that row gets
+  one more, while the row it came from gets one less.
+
+The row sizes are per collection, everybody sees the same ones, and **Undo**
+takes the last change back. They are hidden while a search or a filter is
+on.
+
+**The two circles above a picture mark a repeat**, the same ones as on the
+Matrix card: the left one is SY, the right one is 000, and a filled one
+means it sold there in the same season a year before. No circles means it
+did not run then. A Fall style that comes from Spring has none.
+
 ### Pricing Matrix
 
 The same styles, the same blocks, the same numbers as the layout sheet,
@@ -574,6 +647,11 @@ said sell here. Every imported colourway is in that state until the
 channels are filled in, so a sheet that looks empty is usually unfilled
 rather than broken.
 
+**Rep Color has two views, Images and Text.** Images shows a photo of every
+colour. Text shows one photo of the style, its name, its Tag and its colour
+names from A to Z, with no yarn on it. Both read the same data, so neither
+has to be updated by hand.
+
 ### Shoot
 
 The same layout, listing the colours with **no photograph of their own**.
@@ -591,6 +669,15 @@ wholesale threshold** and your name, and press **Run**. Past runs are filed
 below, each with print, export and delete.
 
 ---
+
+Dates are written with the month by name, such as 01 - July - 2026. Press
+one to open the calendar, or type over it.
+
+### Master Data
+
+Every style of the season from A to Z, with its length and width. Tick
+**Only the ones missing a figure** to see what still has to be filled in.
+**Excel** and **CSV** download the list as it is on the screen.
 
 ## 4. Browse
 
@@ -1135,6 +1222,20 @@ not, which the page says at the top and the Send button says on hover. It
 is here so the list can be argued about before anything can write to
 Salesforce. A style with no SKU is told why its variants have no names.
 
+### Before a style is saved
+
+**Save shows what will change**: each figure as it was and as it will be.
+Press **Yes, save** to save or **Go back** to keep editing. When nothing
+changed, it does not ask. **Edit history** on the style lists every change
+with who made it and when.
+
+### Similar styles
+
+A style can name up to six similar styles from earlier seasons, in ProtoTap
+or under Index Matrix. They show on the Matrix card (switch the row on under
+Attributes) and on the IM. They are yellow until a checker presses
+**Approve**.
+
 ### In Tablet View
 
 Press **Tablet View** — on the front door, or the tablet picture in the
@@ -1170,6 +1271,9 @@ right corner, or the switch on the front door — and the editor is exactly
 as it was.
 
 ---
+
+**Ticking a step on a tablet asks first**, such as "Are you sure Discuss is
+done?", and then says what was saved.
 
 ## 6. What lives somewhere else
 

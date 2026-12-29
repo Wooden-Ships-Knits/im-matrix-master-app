@@ -10,6 +10,8 @@ const PHOTO_BOXES = [
   { key: 'photo_tbd', label: 'TBD', cls: 'is-tbd' },
   { key: 'needs_photo', label: 'Need New Photo', cls: 'is-new' },
 ];
+/** And the one about its frame, twice as wide for a front and a back. */
+const EXTEND = 'photo_extend';
 
 /**
  * "Are you sure?" for the boxes on a Matrix card.
@@ -25,8 +27,9 @@ const PHOTO_BOXES = [
  * opened on the one the click meant.
  *
  * The photo's status is two boxes and not one answer (asked for the same day):
- * a picture can be TBD and need a new photo at once. Its `value` is both of
- * them, { photo_tbd, needs_photo }, and the page saves the ones that changed.
+ * a picture can be TBD and need a new photo at once. Extend joined them on
+ * 29 Dec. Its `value` is all of them, { photo_tbd, needs_photo, photo_extend },
+ * and the page saves the ones that changed.
  *
  * `ask` is { row, key, value }, or null for nothing being asked.
  */
@@ -55,7 +58,7 @@ export default function CardChange({ ask, onPick, onConfirm, onCancel }) {
     },
     photo_status: {
       title: `Photo status of ${row.name}`,
-      message: 'What is ticked shows on the picture.',
+      message: 'TBD and Need New Photo show on the picture.',
       confirmLabel: 'Save',
     },
   }[key];
@@ -92,6 +95,14 @@ export default function CardChange({ ask, onPick, onConfirm, onCancel }) {
               <span className={`shoot-tag ${cls}`}>{label}</span>
             </label>
           ))}
+          <label className="pick-box">
+            <input type="checkbox" checked={value[EXTEND]}
+              onChange={(e) => onPick({ ...value, [EXTEND]: e.target.checked })} />
+            <span className="pick-box-say">
+              <b>Extend</b>
+              <small>A wider frame, for a front and back photo</small>
+            </span>
+          </label>
         </div>
       )}
     </ConfirmDialog>

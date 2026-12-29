@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
+import { SIMILAR_MAX, addSimilar, similarNames } from '../similarlist.js';
 
 /**
  * Every earlier style this one is like, so a new style can be priced
@@ -111,6 +112,8 @@ export default function SimilarStyles({ styleId, stamp, current, changed, onUse 
 
   const me = data.style;
   const list = all ? shown : shown.slice(0, FIRST);
+  // What the boxes above hold already. Use adds to them, up to six.
+  const named = similarNames(current).map((n) => n.toUpperCase());
   const missing = [];
   if (!me.based_body) missing.push('base body');
   if (!me.matrix_construction) missing.push('construction');
@@ -172,8 +175,8 @@ export default function SimilarStyles({ styleId, stamp, current, changed, onUse 
       <ul className="sim-list">
         {list.map((m) => {
           const label = similarLabel(m);
-          const inField = String(current || '').trim().toUpperCase() === label.toUpperCase()
-            || String(current || '').trim().toUpperCase() === String(m.name).toUpperCase();
+          const inField = named.includes(label.toUpperCase())
+            || named.includes(String(m.name).toUpperCase());
           return (
             <li key={m.id} className={`sim-row${inField ? ' is-current' : ''}`}>
               <div className="sim-photo">
@@ -186,7 +189,7 @@ export default function SimilarStyles({ styleId, stamp, current, changed, onUse 
                   <Link to={`/edit/${m.id}`}>{m.name}</Link>
                   <span className="sim-season">{m.season}{m.collection ? ` · ${m.collection}` : ''}</span>
                   {m.same_style && <span className="sim-tag">Same style, ran before</span>}
-                  {inField && <span className="sim-tag is-current">In the box above</span>}
+                  {inField && <span className="sim-tag is-current">In the boxes above</span>}
                 </div>
                 <div className="sim-spec">
                   {m.based_body || 'No base body'} · {m.matrix_construction || 'No construction'}
@@ -213,18 +216,18 @@ export default function SimilarStyles({ styleId, stamp, current, changed, onUse 
               {onUse && (
                 <div className="sim-actions">
                   <button type="button" className="btn-ghost sim-use"
-                    disabled={inField}
-                    title={`Put "${label}" in Similar style from past season`}
+                    disabled={inField || named.length >= SIMILAR_MAX}
+                    title={`Add "${label}" to the similar styles`}
                     onClick={() => {
                       setLast({ id: m.id, before: current ?? '' });
-                      onUse(label);
+                      onUse(addSimilar(current, label));
                     }}>
                     {inField ? 'In use' : 'Use'}
                   </button>
                   {last?.id === m.id && inField && (
                     <button type="button" className="btn-ghost sim-undo"
                       title={last.before
-                        ? `Put back "${last.before}"`
+                        ? 'Take it out again'
                         : 'Empty the box again'}
                       onClick={() => { onUse(last.before); setLast(null); }}>
                       Undo

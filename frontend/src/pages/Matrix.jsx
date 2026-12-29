@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2 } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2, Minus } from 'lucide-react';
 import { CheckBox, CheckBoxMenu, ConfirmDialog, Field, useToast }
   from '../components/ui.jsx';
 import { api } from '../api.js';
@@ -20,6 +20,7 @@ import { colorwayPhoto } from '../photo.js';
 // style with nine of them is not one tall column beside a row of
 // stubs with a sideways scrollbar under the lot.
 import { spread } from '../lanes.js';
+import { MAX_PER_ROW, putInRow, resized, rowsOf, sizeAt } from '../placement.js';
 import { AV_ORDER_KEY, avOrdered, avPlaced, moved, reseated } from '../avorder.js';
 // Mercer, cotton or grassy, and chunky or 1 ply — all four read off
 // the style's name, which is the only place any of them is written.
@@ -30,7 +31,7 @@ import { isTbd } from '../tbd.js';
 // Deleting a style is the style panel's job, and the panel is the
 // operator's since 9 Dec 2026. The Attributes grid is the second place a
 // style can be removed from, so it asks the same question.
-import { canEditMatrix, canEditPanel, canWrite, readSession } from '../session.js';
+import { canAddStyle, canConfirm, canEditMatrix, canEditPanel, canWrite, readSession } from '../session.js';
 // The two pens that take a colour off SY — kept in step with
 // SY_STOPPED_PENS in backend/app/repo.py, which is what drops them
 // from the sheet in the first place.
@@ -38,14 +39,20 @@ import { stoppedForSy } from '../systop.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
 import CardChange, { ASKED_FIRST } from '../sections/CardChange.jsx';
-import SheetCard, { ATTRIBUTES, DEFAULT_ROWS, COLORWAY_ZONES, MARK_KEYS, byZone, cardsOf, nameOn,
-  numberCards, partNumber, rowMainRows, zoneOf } from '../sections/SheetCard.jsx';
+import SheetCard, { ATTRIBUTES, DEFAULT_ROWS, COLORWAY_ZONES, MARK_KEYS, RepeatDots, byZone, cardsOf,
+  isSplit, nameOn, numberCards, partNumber, rowMainRows, zoneOf } from '../sections/SheetCard.jsx';
 import AddStyle from '../sections/AddStyle.jsx';
 import ImportStyle from '../sections/ImportStyle.jsx';
 import PriceCard from '../sections/PriceCard.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import TbdTray from '../sections/TbdTray.jsx';
 import CxlBlock from '../sections/CxlBlock.jsx';
+import BulkEdit from '../sections/BulkEdit.jsx';
+import ApproveRepeats from '../sections/ApproveRepeats.jsx';
+import SeasonLock from '../sections/SeasonLock.jsx';
+import RepText from '../sections/RepText.jsx';
+import { useView } from '../view.js';
+import { serverText } from '../i18n/index.js';
 import LegendKey, { markFill, markRing, MARK_LOOKUP }
   from '../sections/LegendKey.jsx';
 // The scratch board moved to the front door on 7 Dec 2026. It is not a
@@ -333,6 +340,9 @@ export default function Matrix() {
   // The two sheets that ask about a channel, SY-AV and 000-AV. Shoot and
   // Placement carry every channel's colours.
   const channelSheet = av === 'sy' || av === '000';
+  // Rep Color as photos or as text (29 Dec 2026), kept in the address.
+  const [asText, setAsText] = useState(() => params.get('view') === 'text');
+  const repText = av === '000' && asText;
   // The row field this sheet arranges by, or null where the sheet has no
   // order of its own (Master, Pricing, Shoot). Having it as a key rather
   // than a flag is what lets one sort and one mover serve all three.
@@ -440,11 +450,12 @@ export default function Matrix() {
                                 // the address carries what is not the
                                 // default, or a reload would undo it.
                                 ['tab', tab === 'grid' ? 'grid' : ''],
-                                ['sheet', sheet === 'master' ? '' : sheet]]) {
+                                ['sheet', sheet === 'master' ? '' : sheet],
+                                ['view', repText ? 'text' : '']]) {
       if (value) next.set(key, value); else next.delete(key);
     }
     if (next.toString() !== params.toString()) setParams(next, { replace: true });
-  }, [season, collection, tab, sheet]);
+  }, [season, collection, tab, sheet, repText]);
 
   // Which load is the current one. A slow response for the season you just
   // left must not paint over the one you are looking at — out-of-order
@@ -677,7 +688,8 @@ export default function Matrix() {
       // been put back on screen, so there is nothing to take back.
       if (track) {
         const named = columns.find((c) => c.key === key)?.label
-          || { matrix_split: 'Split', needs_photo: 'NEED NEW PHOTO', photo_tbd: 'TBD' }[key] || key;
+          || { matrix_split: 'Split', needs_photo: 'NEED NEW PHOTO', photo_tbd: 'TBD',
+            photo_extend: 'Extend' }[key] || key;
         record(`${row.name} · ${named}`,
           () => save({ id: row.id, name: row.name, [key]: value }, key, before, false),
           null, null,
@@ -836,6 +848,39 @@ export default function Matrix() {
     await writeAv(block.map((r) => r.id), false, 'Could not clear the order');
   };
 
+  /**
+   * Write one block of Placement: the Matrix Master's order, and how many
+   * each row holds. On screen first, like the other orders. One writer for
+   * the change and for taking it back.
+   */
+  const writePlacement = async (name, ids, sizes) => {
+    setRows((prev) => reseated(prev, ids).map((r) => (
+      r.collection === name ? { ...r, placement_rows: sizes } : r)));
+    try {
+      await api.setPlacement(season, name, ids, sizes);
+    } catch (err) {
+      toast?.(err.message || 'Could not save the order', 'error');
+      refresh();
+    }
+  };
+
+  // The styles of a block that Placement draws, whatever the filters hide:
+  // a row is full or not by what is in it, not by what is being looked at.
+  const placedOf = (name) => blockOf(name)
+    .filter((r) => byZone(r).sample.length > 0).map((r) => r.id);
+
+  const changePlacement = (name, ids, sizes) => {
+    const block = blockOf(name);
+    const was = block.map((r) => r.id);
+    const wasSizes = block[0]?.placement_rows || null;
+    // `ids` are the ones Placement draws. The rest of the block keeps its
+    // places on the Matrix Master, between the ones that moved.
+    const all = reseated(block, ids).map((r) => r.id);
+    record(`the move in ${name}`, () => writePlacement(name, was, wasSizes),
+      { collection: name }, null, () => writePlacement(name, all, sizes));
+    writePlacement(name, all, sizes);
+  };
+
   /** The button beside the block head. ⌘Z runs the same step. */
   const undoAv = async () => {
     const label = await undoLast();
@@ -960,6 +1005,31 @@ export default function Matrix() {
     }
   };
 
+  /**
+   * Show this part of a photo: the style's, or one colour's own. `was` is
+   * the crop before it, null being the whole photo. Every save is a new
+   * file, so taking it back has to name the newest one.
+   */
+  const cropPhoto = async (style, colour, photo, box, was) => {
+    let now = photo;
+    const put = async (b) => {
+      const { image_path: path } = await api.cropPhoto(style.id, { photo: now, color: colour, box: b });
+      now = path;
+      patchRow(style.id, (r) => (colour
+        ? { ...r, colorway_photos: { ...(r.colorway_photos || {}), [colour]: path } }
+        : { ...r, image_path: path }));
+    };
+    try {
+      await put(box);
+      record(`the crop of ${style.name}`, () => put(was), null, null, () => put(box));
+      toast?.(box ? `Crop saved for ${style.name}` : `${style.name} shows the whole photo`);
+      return true;
+    } catch (err) {
+      toast?.(err.message || 'Could not save that crop', 'error');
+      return false;
+    }
+  };
+
   // Moving a colourway between the bands, or within one. Shown straight away
   // and confirmed after — the row is rebuilt from what was dropped, so the
   // card does not blink while the server agrees.
@@ -1062,9 +1132,9 @@ export default function Matrix() {
   const stepBusy = useRef(new Set());
   const tickStep = async (row, code, on, track = true) => {
     const key = `${row.id}:${code}`;
-    if (stepBusy.current.has(key)) return;
+    if (stepBusy.current.has(key)) return undefined;
     const was = row.steps?.[code] || null;
-    if (Boolean(was) === on) return;
+    if (Boolean(was) === on) return undefined;
     const who = readSession()?.username || null;
     const put = (mark) => patchRow(row.id, (r) => {
       const st = { ...(r.steps || {}) };
@@ -1084,11 +1154,30 @@ export default function Matrix() {
           null, null,
           () => tickStep({ ...at, steps: on ? {} : { [code]: true } }, code, on, false));
       }
+      return true;
     } catch (err) {
       put(was);
       toast?.(err.message || 'Could not save that tick', 'error');
+      return false;
     } finally {
       stepBusy.current.delete(key);
+    }
+  };
+
+  /* On the tablet a tick asks first, and says afterwards what was saved
+     (29 Dec 2026): a thumb lands on the wrong chip, a mouse seldom does. */
+  const tablet = useView() === 'tablet';
+  const [stepAsk, setStepAsk] = useState(null);
+  const stepName = (code) => serverText(steps.find((st) => st.code === code)?.label || code);
+  const askStep = (row, code, on) => {
+    if (tablet) setStepAsk({ row, code, on }); else tickStep(row, code, on);
+  };
+  const sayStep = async () => {
+    const { row, code, on } = stepAsk;
+    setStepAsk(null);
+    if (await tickStep(row, code, on)) {
+      toast?.(on ? `Saved: ${stepName(code)} is done on ${row.name}`
+        : `Saved: ${stepName(code)} is not done on ${row.name}`, 'success');
     }
   };
 
@@ -1113,11 +1202,11 @@ export default function Matrix() {
     }
     setChangeAsk({ row, key, value });
   };
-  /* The two boxes behind the camera, those that changed. One after the other:
-     each save answers with the whole card, and of two at once the later answer
-     could still be holding the first box as it was. */
+  /* The boxes behind the camera, those that changed. One after the other:
+     each save answers with the whole card, and of several at once the later answer
+     could still be holding an earlier box as it was. */
   const savePhotoStatus = async (row, boxes) => {
-    for (const key of ['photo_tbd', 'needs_photo']) {
+    for (const key of ['photo_tbd', 'needs_photo', 'photo_extend']) {
       if (boxes[key] !== !!row[key]) await save(row, key, String(boxes[key]));
     }
   };
@@ -1342,8 +1431,8 @@ export default function Matrix() {
   const live = useRef({});
   live.current = {
     save, markColour, highlightColour, arrangeColours, renameColour, tickStep,
-    lockStyle, askChange,
-    addColour, deleteColour, addPhoto, addColorwayPhoto, move, deleteStyle, navigate,
+    lockStyle, askChange, askStep,
+    addColour, deleteColour, addPhoto, addColorwayPhoto, cropPhoto, move, deleteStyle, navigate,
     dragging, over,
     // Which list a dragged card belongs to is the SHEET's question, not the
     // card's: the same card moves within the Matrix Master on one sheet and
@@ -1365,7 +1454,7 @@ export default function Matrix() {
       // The Matrix card's own: the same save, with a question first where
       // one click is all it takes. The price cards type, and use onEdit.
       onCardEdit: (...a) => h.current.askChange(...a),
-      onStep: (s, code, on) => h.current.tickStep(s, code, on),
+      onStep: (s, code, on) => h.current.askStep(s, code, on),
       onLock: (s, on) => h.current.lockStyle(s, on),
       // The operator's (MATRIX_WRITERS), like everything else here: the
       // read-only set below turns it off for anybody else.
@@ -1380,6 +1469,7 @@ export default function Matrix() {
       onPhoto: (...a) => h.current.addPhoto(...a),
       // The B half of a split card's photo is its reps' colour's own.
       onColourPhoto: (...a) => h.current.addColorwayPhoto(...a),
+      onCrop: (...a) => h.current.cropPhoto(...a),
       // Split a style with two reps' colours into two cards, or join it.
       onSplit: (s, on) => h.current.save(s, 'matrix_split', on),
       onOpen: (s) => h.current.navigate(`/edit/${s.id}`),
@@ -1421,6 +1511,19 @@ export default function Matrix() {
   // The lock is the accounts that may delete a style (styles.py, /lock),
   // whatever the Editing switch says: a lock is not arranging the sheet.
   const onLock = canEditPanel(readSession()) ? proxyRef.current.onLock : null;
+
+  /* Picking cards for a bulk edit (BulkEdit.jsx): a Set of style ids while
+     it is going on, or null. For the accounts that may repeat a style. Another season is other cards, so it starts again there. */
+  const [picks, setPicks] = useState(null);
+  const mayRepeat = canEditPanel(readSession()) || canAddStyle(readSession());
+  const mayApprove = canConfirm(readSession());
+  const pickCard = useCallback((s) => setPicks((was) => {
+    const next = new Set(was);
+    if (next.has(s.id)) next.delete(s.id); else next.add(s.id);
+    return next;
+  }), []);
+  const stopPicking = useCallback(() => setPicks(null), []);
+  useEffect(() => { setPicks(null); }, [season, sheet, tab]);
 
   // The top of the undo stack, or null. Read once rather than per block:
   // only the collection the last move happened in offers the button.
@@ -1520,7 +1623,7 @@ export default function Matrix() {
   // The printed sheet takes the same switches in its address, so what was
   // set up on screen is what comes out of the printer rather than a sheet
   // with two blocks back on it — the chosen rows included, or the paper
-  // would carry ten rows the screen had been narrowed to three.
+  // would carry eleven rows the screen had been narrowed to three.
   const printHref = `/print?${new URLSearchParams(
     Object.entries({
       season,
@@ -1674,6 +1777,14 @@ export default function Matrix() {
               the tick lets the unanswered colours in beside it. */}
           {season && av && !rep && rows?.length > 0 && (
           <div className="mx-bar-shows">
+            {av === '000' && (
+              <span className="mx-bar-as" role="group" aria-label="Show the colors as">
+                <button type="button" aria-pressed={!asText}
+                  className={asText ? undefined : 'on'} onClick={() => setAsText(false)}>Images</button>
+                <button type="button" aria-pressed={asText}
+                  className={asText ? 'on' : undefined} onClick={() => setAsText(true)}>Text</button>
+              </span>
+            )}
             {shoot ? (
               <CheckBox label="Only the ones still to shoot"
                 checked={shootLeft} onChange={setShootLeft}
@@ -1970,6 +2081,39 @@ export default function Matrix() {
               ? saveMarkNote : null} />
         )}
 
+        {/* What is done to several styles at once (29 Dec 2026): repeat, move
+            or delete them, approve the repeats, lock the season. Each
+            for the accounts that may, and nothing drawn for the rest. */}
+        {sheet === 'master' && tab === 'layout' && season && groups.length > 0 && (
+          picks ? (
+            <BulkEdit season={season} mayMove={canEditPanel(readSession())}
+              styles={(rows || []).filter((r) => picks.has(r.id))}
+              seasons={(meta?.seasons || []).map((x) => x.code)}
+              onCancel={stopPicking}
+              onDone={(did) => {
+                stopPicking();
+                if (did === 'repeat') return;
+                refresh();
+                if (did === 'delete') setCxlAsk((n) => n + 1);
+              }} />
+          ) : (
+            <div className="mx-many">
+              {mayRepeat && (
+                <button type="button" className="btn-chip" onClick={() => setPicks(new Set())}
+                  title="Pick styles, then repeat, move or delete them">
+                  <ListChecks size={14} aria-hidden="true" /> Bulk edit
+                </button>
+              )}
+              {mayApprove && (
+                <ApproveRepeats rows={(rows || []).filter((r) => r.repeat_pending)}
+                  onApproved={(ids) => setRows((prev) => prev.map(
+                    (r) => (ids.includes(r.id) ? { ...r, repeat_pending: false } : r)))} />
+              )}
+              {canEditPanel(readSession()) && <SeasonLock season={season} onChanged={refresh} />}
+            </div>
+          )
+        )}
+
         {sheet === 'master' && tab === 'layout' && groups.map((g) => (
           <section className="card mx-sheet" key={g.name}>
             <div className="mx-layout-head">
@@ -1989,7 +2133,8 @@ export default function Matrix() {
                 // row like any other card.
                 const cards = cardsOf(g.items);
                 const bandRows = rowMainRows(
-                  cards.map(({ style, part }) => (part === 'B' ? {} : style)), columns);
+                  cards.map(({ style, part }) => (part === 'B' ? {} : style)), columns,
+                  cards.map(({ style }) => style.photo_extend));
                 return (<>
               {cards.map(({ style: r, part }, i) => (
                 <SheetCard
@@ -2024,13 +2169,17 @@ export default function Matrix() {
                   onHighlightColour={editColors ? proxies.onHighlightColour : null}
                   onArrange={proxies.onArrange}
                   minMainRows={bandRows[i]}
+                  wide={!!r.photo_extend}
                   onRenameColour={editColors ? proxies.onRenameColour : null}
                   onAddColour={editColors ? proxies.onAddColour : null}
                   onDeleteColour={editColors ? proxies.onDeleteColour : null}
                   onPhoto={proxies.onPhoto}
+                  onCrop={proxies.onCrop}
                   onOpen={proxies.onOpen}
                   focused={focused === r.id}
-                  drag={dragFor(g.name, r)}
+                  onPick={picks ? pickCard : null}
+                  isPicked={!!picks?.has(r.id)}
+                  drag={picks ? null : dragFor(g.name, r)}
                   isDragging={dragging === r.id}
                   isOver={!!(over === r.id && dragging && dragging !== r.id)}
                 />
@@ -2124,6 +2273,7 @@ export default function Matrix() {
                   // shows — so a picture added here turns up there and on
                   // the printed sheet.
                   onPhoto={proxies.onPhoto}
+                  onCrop={proxies.onCrop}
                 />
               ))}
             </div>
@@ -2167,6 +2317,10 @@ export default function Matrix() {
           // until somebody drags a card — see avorder.js. Shoot passes a
           // null key and gets g.items back untouched.
           const placed = avPlaced(g.items, avKey);
+          // Placement's rows, over the whole block (placement.js).
+          const sizes = rep ? g.items[0]?.placement_rows || null : null;
+          const plIds = rep ? placedOf(g.name) : [];
+          const plRows = rowsOf(plIds, sizes);
           const cols = avOrdered(g.items, avKey)
             .map((r) => ({
               row: r,
@@ -2202,7 +2356,25 @@ export default function Matrix() {
                 // photo rule below still reads.
                 .sort((a, b) => compare(a, b)),
             }))
-            .filter((c) => c.colours.length > 0);
+            .filter((c) => c.colours.length > 0)
+            // One box per style on Placement. A second reps' colour gets one
+            // of its own only when it has a photo: without one it was the
+            // same name under an empty frame, and read as a duplicate.
+            .map((c) => {
+              if (!rep) return c;
+              const shot = c.colours.filter((x) => c.row.colorway_photos?.[x]
+                || (x === c.row.colorways?.[0] && c.row.image_path));
+              return { ...c, colours: shot.length ? shot : c.colours.slice(0, 1) };
+            });
+          const seat = new Map();
+          const seen = new Set(cols.map((c) => c.row.id));
+          // A filter that empties a row takes the row with it.
+          const drawn = plRows.map((ids, at) => ({ at, ids: ids.filter((id) => seen.has(id)) }))
+            .filter((x) => x.ids.length);
+          drawn.forEach((x, y) => x.ids.forEach((id, i) => seat.set(id, [y + 1, i + 1])));
+          // Rows are changed with every style in view, or not at all.
+          const maySize = rep && mayArrange && g.name !== 'No collection'
+            && seen.size === plIds.length;
           const total = cols.reduce((n, c) => n + c.colours.length, 0);
           return (
             <section className="card mx-sheet" key={g.name}>
@@ -2258,8 +2430,10 @@ export default function Matrix() {
                   {channelSheet && av === 'sy' && !syStopped
                     && ' Held and discontinued colours are hidden too.'}
                 </p>
+              ) : repText ? (
+                <RepText cols={cols} onOpen={proxies.onOpen} />
               ) : (
-                <div className="sy-grid">
+                <div className={rep ? 'sy-grid pl-grid' : 'sy-grid'}>
                   {cols.map(({ row: r, colours }, at) => {
                     // One style, however many columns its colours need.
                     // The number sits over the lot of them rather than
@@ -2282,7 +2456,7 @@ export default function Matrix() {
                     // it is for: the whole box drags, as a Matrix card does,
                     // by the same grip. Its pictures are not draggable, so
                     // what moves under the pointer is the box.
-                    const drag = avKey ? dragFor(g.name, r) : null;
+                    const drag = avKey || rep ? dragFor(g.name, r) : null;
                     // What it is knitted in and how heavy, both read off
                     // the name — see yarn.js. Worked out once for the
                     // style and not once per colour: every colour of a
@@ -2304,7 +2478,9 @@ export default function Matrix() {
                       // → SY-AV" opened the sheet and left you to find the
                       // style yourself.
                       data-style-id={r.id}
-                      style={{ '--lanes': lanes.length }}
+                      style={rep
+                        ? { gridRow: seat.get(r.id)?.[0], gridColumn: seat.get(r.id)?.[1] }
+                        : { '--lanes': lanes.length }}
                       draggable={rep && drag ? true : undefined}
                       onDragStart={rep ? drag?.handlers.onDragStart : undefined}
                       onDragEnd={rep ? drag?.handlers.onDragEnd : undefined}
@@ -2316,6 +2492,8 @@ export default function Matrix() {
                           <GripVertical size={13} />
                         </span>
                       )}
+                      {/* Once per style, over its photos. */}
+                      {rep && <RepeatDots s={r} />}
                       {!rep && (
                       <div className="sy-num"
                         title={drag ? drag.title : r.name}
@@ -2390,7 +2568,8 @@ export default function Matrix() {
                                             `double-click to open ${r.name}`]
                                       .filter(Boolean).join(' · ')}
                                     {...peek.frame(
-                                      src && { src, label: `${r.name} · ${c}` },
+                                      src && { src, label: `${r.name} · ${c}`,
+                                        style: r, colour: ownShot ? c : null },
                                       () => proxies.onOpen(r))}>
                                     {src
                                       ? <img src={src} alt={`${r.name} in ${c}`}
@@ -2508,6 +2687,44 @@ export default function Matrix() {
                     </div>
                     );
                   })}
+                  {/* Room at the end of a row, while one of its block is
+                      being dragged. */}
+                  {maySize && plIds.includes(dragging) && drawn.map((x, y) => (
+                    x.ids.length < MAX_PER_ROW && !x.ids.includes(dragging) && (
+                      <div className={`pl-slot${over === `slot-${x.at}` ? ' is-over' : ''}`}
+                        key={`slot-${x.at}`}
+                        style={{ gridRow: y + 1, gridColumn: x.ids.length + 1 }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (over !== `slot-${x.at}`) setOver(`slot-${x.at}`);
+                        }}
+                        onDragLeave={() => setOver(null)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const next = putInRow(plIds, sizes, dragging, x.at);
+                          setDragging(null); setOver(null);
+                          if (next) changePlacement(g.name, next.ids, next.sizes);
+                        }}>
+                        Put it here
+                      </div>
+                    )))}
+                  {maySize && drawn.map((x, y) => {
+                    const size = sizeAt(sizes, x.at);
+                    const set = (n) => changePlacement(g.name, plIds,
+                      resized(plIds, sizes, x.at, n));
+                    return (
+                      <div className="pl-size" key={`size-${x.at}`} role="group"
+                        aria-label={`Styles in row ${x.at + 1}`}
+                        title={`Row ${x.at + 1} holds up to ${size}`}
+                        style={{ gridRow: y + 1 }}>
+                        <button type="button" aria-label="One more" disabled={size >= MAX_PER_ROW}
+                          onClick={() => set(size + 1)}><Plus size={14} /></button>
+                        <b>{size}</b>
+                        <button type="button" aria-label="One less" disabled={size <= 1}
+                          onClick={() => set(size - 1)}><Minus size={14} /></button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -2529,7 +2746,17 @@ export default function Matrix() {
         )}
 
         {/* The photo, opened — one viewer for every cell on the sheet. */}
-        {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}
+        {peek.shot && (
+          <PhotoViewer src={peek.shot.src} label={peek.shot.label} onClose={peek.close}
+            crop={mayArrange && !peek.shot.style.locked ? {
+              styleId: peek.shot.style.id,
+              // A colour's own photo is in a wide frame only on a split card.
+              wide: !!peek.shot.style.photo_extend
+                && (!peek.shot.colour || isSplit(peek.shot.style)),
+              onSave: (box, was) => cropPhoto(peek.shot.style, peek.shot.colour,
+                peek.shot.src, box, was),
+            } : null} />
+        )}
 
         {av && season && groups.length === 0 && (
           <section className="card card-pad">
@@ -2698,6 +2925,17 @@ export default function Matrix() {
             else save(row, key, value);
           }}
           onCancel={() => setChangeAsk(null)} />
+
+        <ConfirmDialog
+          open={!!stepAsk}
+          title={!stepAsk ? '' : stepAsk.on
+            ? `Are you sure ${stepName(stepAsk.code)} is done?`
+            : `Are you sure ${stepName(stepAsk.code)} is not done?`}
+          message={stepAsk?.row.name || ''}
+          confirmLabel="Yes" cancelLabel="No"
+          onConfirm={sayStep}
+          onCancel={() => setStepAsk(null)}
+        />
 
         {/* Unlocking from a card's corner asks, as the style editor does. */}
         <ConfirmDialog

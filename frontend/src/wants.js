@@ -33,8 +33,9 @@
  * until 11 Dec 2026 — an empty Target still means "use the standard" and
  * is never yellow; it is the Actual that asks.
  */
-import { canEditSections, canNameColorways, cellState } from './session.js';
+import { canConfirm, canEditSections, canNameColorways, cellState } from './session.js';
 import { gradedSizes } from './grading.js';
+import { similarAnswered, similarNames } from './similarlist.js';
 import { KNIT_PANELS, actualState, panelMissing } from './ops.js';
 
 // 0 is an answer. The same reading as `ask`: a box weighing 0 kg has
@@ -136,7 +137,18 @@ export const bomState = (cw, session, marks) => {
   return cellState(session, { filled: value !== '', confirmed });
 };
 
+/** Are its similar styles still waiting for a yes? The approval is taken at
+ *  what they say, so changing them asks for another (repo.SIMILAR_PENDING). */
+export const similarWaits = (form, marks) => {
+  if (!similarAnswered(form.similar_style_past)) return false;
+  const mark = marks?.find(
+    (m) => m.section === 'measurements' && m.field === 'similar_style_past');
+  return !mark || String(mark.value) !== similarNames(form.similar_style_past).join('\n');
+};
+
 const MORE = {
+  // Similar styles nobody has approved, for an account that approves.
+  measurements: (form, session, marks) => canConfirm(session) && similarWaits(form, marks),
   // A colour with no name, one that was substituted and does not say
   // why, or one whose yarn lines are this account's turn: none entered,
   // or entered and not yet checked by the account that checks.

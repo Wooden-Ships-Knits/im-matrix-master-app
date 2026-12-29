@@ -44,6 +44,8 @@ import StyleJump from '../sections/StyleJump.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useLeaveGuard } from '../leaveGuard.js';
 import NameHistory from '../sections/NameHistory.jsx';
+import EditHistory from '../sections/EditHistory.jsx';
+import ChangeList from '../sections/ChangeList.jsx';
 
 // In the order a cost is built: what the garment is, what it is made of,
 // how long it takes, how it is packed and shipped — then what it all costs,
@@ -901,6 +903,54 @@ export default function StyleEditor() {
 
   /* ---- actions ---- */
 
+  // What a save would change, on screen until it is answered: { rows, to }.
+  // `to` is where to go once it has saved, for a save on the way out.
+  const [askSave, setAskSave] = useState(null);
+  // Counted up by each save, so the edit history is read again.
+  const [savedTimes, setSavedTimes] = useState(0);
+
+  // What the save sends, for the save itself and for the list of what it
+  // would change.
+  const payloadOf = (asDraft) => ({
+    ...form,
+    status: asDraft ? 'draft' : 'active',
+    operations: withTypedActuals(
+      form.operations, JSON.parse(snapshot.current || '{}').operations),
+  });
+
+  /* Every save of a style on the sheets shows the exact changes first
+     (29 Dec 2026 checklist: "bank-style"). The server works them out by
+     running the save and taking it back, so the list is what will be stored
+     and not what was typed. A new style and a draft save at once: nobody
+     reads them yet. So does a save that changes nothing. */
+  async function checkedSave(to = null) {
+    const asDraft = form.status === 'draft';
+    if (!id || asDraft || !form.name.trim()) return save(asDraft);
+    setSaving(true);
+    let rows;
+    try {
+      rows = await api.previewChanges(id, payloadOf(asDraft));
+    } catch (e) {
+      showToast(e.message, 'error');
+      setSaving(false);
+      return false;
+    }
+    setSaving(false);
+    const photos = [...(pendingImage ? ['Photo'] : []),
+      ...Object.keys(pendingShots).map((colour) => `Photo of ${colour}`)];
+    rows = [...rows, ...photos.map((field) => ({ field, was: '', now: 'a new photo' }))];
+    if (!rows.length) return save(asDraft);
+    setAskSave({ rows, to });
+    return false;
+  }
+
+  async function sayYes() {
+    const { to } = askSave;
+    const ok = await save(false);
+    setAskSave(null);
+    if (ok && to != null) leave(to);
+  }
+
   // Returns whether it saved. Anything that acts on the result — leaving the
   // page, for one — has to know, and a failed save that still navigated would
   // lose exactly the work the prompt was protecting.
@@ -912,9 +962,7 @@ export default function StyleEditor() {
     }
     setSaving(true);
     try {
-      const payload = { ...form, status: asDraft ? 'draft' : 'active' };
-      payload.operations = withTypedActuals(
-        form.operations, JSON.parse(snapshot.current || '{}').operations);
+      const payload = payloadOf(asDraft);
       const saved = id
         ? await api.updateStyle(id, payload)
         : await api.createStyle(payload);
@@ -962,6 +1010,7 @@ export default function StyleEditor() {
       ];
       if (stillFlagged.length) setAskClear({ styleId: saved.id, shots: stillFlagged });
       loadNames(saved.id);
+      setSavedTimes((n) => n + 1);
       api.costing(saved.id).then(setCosting).catch(() => setCosting([]));
       api.costingStyle(saved.id).then(setChain).catch(() => setChain(null));
       // Renaming a colour is what builds the trail the repeat flag walks,
@@ -1040,12 +1089,12 @@ export default function StyleEditor() {
   // page is not a decision to publish it.
   async function saveAndLeave() {
     const to = confirmDiscard;
-    if (await save(form.status === 'draft')) {
+    if (await checkedSave(to)) {
       setConfirmDiscard(false);
       leave(to);
-    }
-    // On failure the dialog stays open with the error toast behind it, so the
-    // way back to the work is still one click away.
+    } else setConfirmDiscard(false);
+    // Not saved yet: either the changes are being asked about, which leaves
+    // for `to` on a yes, or it was refused and the toast says why.
   }
 
   function discard() {
@@ -1464,7 +1513,7 @@ export default function StyleEditor() {
             <button type="button" className={`btn-ghost ed-save${dirty ? ' is-due' : ''}`}
               disabled={saving || loading || locked}
               title={locked ? STYLE_LOCKED : undefined}
-              onClick={() => save(form.status === 'draft')}>
+              onClick={() => checkedSave()}>
               {saving ? 'Saving…' : 'Save'}
             </button>
           )}
@@ -1983,6 +2032,7 @@ export default function StyleEditor() {
                   )}
                   {/* Only for a style that exists: a new one has no past. */}
                   {id && <NameHistory rows={names} />}
+                  {id && <EditHistory styleId={id} stamp={`${savedTimes}|${locked}`} />}
                   {/* Last on the panel, below everything the style IS, and
                       only once there is a style to remove. Worded as well
                       as drawn: a bin on its own at the foot of a column of
@@ -2474,7 +2524,7 @@ export default function StyleEditor() {
           </div>
           <button type="button" className={`dock-save${dirty ? ' is-due' : ''}`}
             disabled={saving || locked}
-            onClick={() => save(form.status === 'draft')}>
+            onClick={() => checkedSave()}>
             {saving ? 'Saving…' : 'Save'}
           </button>
         </nav>
@@ -2492,6 +2542,20 @@ export default function StyleEditor() {
         onConfirm={() => { const to = confirmDiscard; setConfirmDiscard(false); leave(to); }}
         onCancel={() => setConfirmDiscard(false)}
       />
+
+      {/* The exact changes, before they are saved (29 Dec 2026). */}
+      {askSave && (
+        <ConfirmDialog open wide
+          title={`Save these changes to ${form.name}?`}
+          message={askSave.rows.length === 1 ? '1 change' : `${askSave.rows.length} changes`}
+          confirmLabel="Yes, save"
+          cancelLabel="Go back"
+          busy={saving}
+          onConfirm={sayYes}
+          onCancel={() => setAskSave(null)}>
+          <ChangeList rows={askSave.rows} />
+        </ConfirmDialog>
+      )}
 
       {/* Warehouse and finishing both ask before they change anything.
           Nothing is written until the answer comes back, so Cancel leaves

@@ -1,5 +1,9 @@
 import { ask, Field, NumberInput, Combo } from '../components/ui.jsx';
+import { Check } from 'lucide-react';
 import { heldIn } from '../held.js';
+import { similarNames } from '../similarlist.js';
+import { similarWaits } from '../wants.js';
+import SimilarBoxes from './SimilarBoxes.jsx';
 
 // Collected here, stored on the style. Free text with suggestions rather than
 // fixed lists — the workbooks never state the vocabulary, so it learns it.
@@ -41,10 +45,12 @@ const ATTRIBUTES = [
  * reads as one description of the garment rather than sending the operator
  * between screens to finish a sentence.
  */
-export default function MeasurementsSection({ form, update, meta, temporary = {} }) {
+export default function MeasurementsSection({ form, update, meta, temporary = {},
+  marks = null, onConfirm = null }) {
   const held = heldIn(temporary);
   const field = (k) => (v) => update({ [k]: v });
   const opts = meta?.options || {};
+  const waits = marks !== null && similarWaits(form, marks);
 
   return (
     <div>
@@ -73,13 +79,26 @@ export default function MeasurementsSection({ form, update, meta, temporary = {}
             options={opts.matrix_construction || []}
             placeholder="e.g. Sido Bolong" />
         </Field>
-        {ATTRIBUTES.map(([key, label, why]) => (
+        {ATTRIBUTES.map(([key, label, why]) => (key === 'similar_style_past' ? (
+          /* Several since 29 Dec 2026, yellow until a checking account
+             approves them, and again once they are changed. */
+          <Field key={key} label={label} wanted={ask(form[key], why)}
+            className={waits ? 'is-temporary' : ''}
+            aside={waits && onConfirm ? (
+              <button type="button" className="btn-chip sim-approve"
+                onClick={() => onConfirm(key, similarNames(form[key]).join('\n'), true, 'measurements')}>
+                <Check size={13} aria-hidden="true" /> Approve
+              </button>
+            ) : null}>
+            <SimilarBoxes value={form[key]} onChange={field(key)} season={form.season} />
+          </Field>
+        ) : (
           <Field key={key} label={label} wanted={ask(form[key], why)}
             className={held(key, form[key])}>
             <Combo value={form[key]} onChange={field(key)}
               options={opts[key] || []} />
           </Field>
-        ))}
+        )))}
 
         <Field label="Ply" hint="Whole number"
           wanted={ask(form.ply, 'How many ends the yarn is spun to \u2014'

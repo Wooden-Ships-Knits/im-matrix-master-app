@@ -5,6 +5,7 @@ import { commaDecimal } from '../format.js';
 import { serverText } from '../i18n/index.js';
 import { effectiveChannel } from '../channel.js';
 import { plyBadge, yarnBadge } from '../yarn.js';
+import { similarNames, similarShort } from '../similarlist.js';
 
 /**
  * One style, as the Matrix Master and Sales History sheets draw it.
@@ -15,7 +16,7 @@ import { plyBadge, yarnBadge } from '../yarn.js';
  *
  * Editing is the only difference between the two: pass onEdit and the band,
  * the highlight, the note, the colourway tag and the photo can be changed
- * from the card. The ten attribute rows cannot, in either place — they are
+ * from the card. The eleven attribute rows cannot, in either place — they are
  * typed in the style editor's Index Matrix section, which is their one home.
  * Everything else — the photo, the name, the colourways, the step chips, the
  * sales table, the repeat colouring — is the same code in both places.
@@ -367,14 +368,22 @@ export const mainRowCount = (style) => byZone(style).main.length;
  * Nothing measured yet (0, or the grid not laid out) means every card asks
  * for its own height and none is padded, which is the safe thing to draw
  * for the one frame before the measurement lands.
+ *
+ * `wide` says which cards take two columns (Extend). One that does not fit
+ * at the end of a row starts the next, as the grid places it.
  */
-export const rowMainRows = (items, columns) => {
+export const rowMainRows = (items, columns, wide = []) => {
   const own = (items || []).map(mainRowCount);
   if (!(columns > 0)) return own;
-  return own.map((_, i) => {
-    const start = Math.floor(i / columns) * columns;
-    return Math.max(...own.slice(start, start + columns));
+  let row = 0;
+  let used = 0;
+  const rows = own.map((_, i) => {
+    const takes = Math.min(wide[i] ? 2 : 1, columns);
+    if (used + takes > columns) { row += 1; used = 0; }
+    used += takes;
+    return row;
   });
+  return rows.map((at) => Math.max(...own.filter((_, i) => rows[i] === at)));
 };
 
 export const zoneIsFull = (bands, zone) => (
@@ -603,6 +612,9 @@ export const ATTRIBUTES = [
   // overrides them with a number.
   { key: 'ply', label: 'Ply', from: 'total_ends', fmt: (v) => `${v} Ply` },
   { key: 'yarn_type', label: 'Yarn', fmt: String },
+  // The first of them and how many more, so a card keeps one line for it
+  // (29 Dec 2026). All of them are in the row's title.
+  { key: 'similar_style_past', label: 'Similar styles', fmt: similarShort },
 ];
 
 const blank = (v) => v === null || v === undefined || v === '';
@@ -626,11 +638,82 @@ export const attributesOf = (s) => ATTRIBUTES.map((a) => {
   };
 });
 
+/**
+ * The two circles: which channels last season's version of this style sold
+ * through. Above the photo on the Matrix card, and on Placement since
+ * 29 Dec 2026, so a repeat is told by the same mark on both.
+ *
+ * The row was also the switch for NEED NEW PHOTO, and turned into those
+ * words when it was on, so a flagged style lost its circles. The switch is
+ * on the photo since 28 Dec 2026 ("on the right bottom on the image instead
+ * of above the image").
+ */
+export function RepeatDots({ s, peekAt = () => null }) {
+  // Whether this garment ran in the previous season at all — the circles say
+  // where it came FROM, not where it is going. Two hollow circles would read
+  // as "ran, but sold through neither channel", which is not the same as a
+  // style that is new, so a style with no past-season version gets no row.
+  const hasPast = s.prev_sells_sy != null || s.prev_sells_000 != null;
+  return (
+    <div className="sheet-next" aria-hidden="true"
+      title={hasPast
+        ? `Repeat of last season — SY: ${s.prev_sells_sy ? 'yes' : 'no'},`
+          + ` WHS 000: ${s.prev_sells_000 ? 'yes' : 'no'}`
+          + (s.past_seasons ? ` · ran in ${s.past_seasons} earlier season`
+              + `${s.past_seasons === 1 ? '' : 's'}` : '')
+        : undefined}>
+      {/* The ring is read off the season links, not clicked on. It says
+          the garment ran in BOTH of the two previous seasons, which is a
+          fact about the links — so there is nothing to set, and no way for
+          a hand-applied ring to disagree with the data under it.
+
+          ONLY ON A FILLED CIRCLE. Until 5 Dec 2026 both circles took it,
+          on the reasoning that running two seasons back is a property of
+          the garment rather than of one channel. On screen that came out
+          as an orange ring round an empty circle, which reads as a mark
+          on the thing the empty circle is saying: that the garment did
+          NOT sell on that channel. A ring round nothing looks like a
+          ring round something.
+
+          Nothing is lost by it. Of the 81 ringed styles, 39 have both
+          circles filled and 42 have one; not one has both empty, so no
+          garment loses its ring. The row's own tooltip carries the fact
+          either way.
+
+          Yellow is not drawn. It is meant to mean "ran before, but that
+          past season is not confirmed", and what makes a season confirmed
+          is still open (docs/caveats.md §10). */}
+      {hasPast && [
+        ['sy', s.prev_sells_sy, 'SY'],
+        ['whs', s.prev_sells_000, 'WHS 000'],
+      ].map(([channel, on, label]) => {
+        const ringed = !!(s.repeats_two_past && on);
+        const className = `sheet-next-dot ${channel}${on ? ' on' : ''}`
+          + (ringed ? ' ring-orange' : '');
+        // Said where the ring is drawn, and nowhere else — a tooltip
+        // describing a ring that is not there is the same mistake in
+        // words. The row above still says how many seasons it ran in.
+        const title = `Last season, ${label}: ${on ? 'yes' : 'no'}`
+          + (ringed ? ' — ran in the two previous seasons' : '');
+        // The Legend's "Above the photo" section. The ring is its own
+        // row — it says a different thing from the dot under it — so a
+        // ringed dot brings up both.
+        return (
+          <i key={channel} className={className} title={title}
+            {...peekAt(on ? (channel === 'sy' ? 'dot-sy' : 'dot-000')
+                          : 'dot-off',
+                       ringed && 'dot-ring')} />
+        );
+      })}
+    </div>
+  );
+}
+
 function SheetCard({
   style: s,
   view = 'matrix',
   steps = [],
-  // The ten attribute rows at the foot of the card. The printed sheet can
+  // The eleven attribute rows at the foot of the card. The printed sheet can
   // go without them — a sheet read for what is prepared does not need the
   // gauge and the ply — so the print toolbar turns them off. The checklist
   // above them switches off by being handed an empty `steps`.
@@ -662,6 +745,10 @@ function SheetCard({
   // arrive as their own primitive props so one drag touches two cards.
   drag = null,
   isDragging = false,
+  // Picking styles to repeat (RepeatStyles.jsx): a press anywhere on the
+  // card picks it, and nothing else on it can be pressed meanwhile.
+  onPick = null,
+  isPicked = false,
   isOver = false,
   // Present on the Matrix screen: makes the attribute rows editable.
   onEdit = null,
@@ -732,6 +819,9 @@ function SheetCard({
   // Present alongside onPhoto: a photo for one colour, onColourPhoto(style,
   // colour, file). The B half's photo is its reps' colour's.
   onColourPhoto = null,
+  // Present alongside onPhoto: onCrop(style, colour, photo, box, was), the
+  // part of the photo to show. The colour is null for the style's own.
+  onCrop = null,
 }) {
   // A half card does not rearrange colours between the bands: the bands
   // it is handed are a slice, and a rebuilt list from a slice would drop
@@ -812,12 +902,6 @@ function SheetCard({
   // garment. It shares the frame with the double-click above, which is why
   // the click waits a moment before acting (usePhotoPeek).
   const peek = usePhotoPeek();
-
-  // Whether this garment ran in the previous season at all — the circles say
-  // where it came FROM, not where it is going. Two hollow circles would read
-  // as "ran, but sold through neither channel", which is not the same as a
-  // style that is new, so a style with no past-season version gets no row.
-  const hasPast = s.prev_sells_sy != null || s.prev_sells_000 != null;
 
   // Adding a colourway happens in the list itself rather than in a dialog:
   // a card usually gains several at once, so the field stays open and clears
@@ -959,6 +1043,14 @@ function SheetCard({
         </span>
       )}
 
+      {onPick && (
+        <button type="button" className={`sheet-pick${isPicked ? ' on' : ''}`}
+          aria-pressed={isPicked} aria-label={`Pick ${s.name}`}
+          onClick={() => onPick(s)}>
+          <span className="sheet-pick-box">{isPicked && <Check size={16} strokeWidth={3} />}</span>
+        </button>
+      )}
+
       {/* The channel is read off the number rather than given a badge of its
           own: the cell is already there, and a colour on it costs no height
           on a card that has to fit A4. */}
@@ -1060,64 +1152,7 @@ function SheetCard({
       )}
       </>)}
 
-      {/* The two circles: which channels last season's version of this
-          style sold through.
-
-          The row was also the switch for NEED NEW PHOTO, and turned into
-          those words when it was on, so a flagged style lost its circles.
-          The switch is on the photo since 28 Dec 2026 ("on the right bottom
-          on the image instead of above the image"). */}
-        <div className="sheet-next" aria-hidden="true"
-          title={hasPast
-            ? `Repeat of last season — SY: ${s.prev_sells_sy ? 'yes' : 'no'},`
-              + ` WHS 000: ${s.prev_sells_000 ? 'yes' : 'no'}`
-              + (s.past_seasons ? ` · ran in ${s.past_seasons} earlier season`
-                  + `${s.past_seasons === 1 ? '' : 's'}` : '')
-            : undefined}>
-          {/* The ring is read off the season links, not clicked on. It says
-              the garment ran in BOTH of the two previous seasons, which is a
-              fact about the links — so there is nothing to set, and no way for
-              a hand-applied ring to disagree with the data under it.
-
-              ONLY ON A FILLED CIRCLE. Until 5 Dec 2026 both circles took it,
-              on the reasoning that running two seasons back is a property of
-              the garment rather than of one channel. On screen that came out
-              as an orange ring round an empty circle, which reads as a mark
-              on the thing the empty circle is saying: that the garment did
-              NOT sell on that channel. A ring round nothing looks like a
-              ring round something.
-
-              Nothing is lost by it. Of the 81 ringed styles, 39 have both
-              circles filled and 42 have one; not one has both empty, so no
-              garment loses its ring. The row's own tooltip carries the fact
-              either way.
-
-              Yellow is not drawn. It is meant to mean "ran before, but that
-              past season is not confirmed", and what makes a season confirmed
-              is still open (docs/caveats.md §10). */}
-          {hasPast && [
-            ['sy', s.prev_sells_sy, 'SY'],
-            ['whs', s.prev_sells_000, 'WHS 000'],
-          ].map(([channel, on, label]) => {
-            const ringed = !!(s.repeats_two_past && on);
-            const className = `sheet-next-dot ${channel}${on ? ' on' : ''}`
-              + (ringed ? ' ring-orange' : '');
-            // Said where the ring is drawn, and nowhere else — a tooltip
-            // describing a ring that is not there is the same mistake in
-            // words. The row above still says how many seasons it ran in.
-            const title = `Last season, ${label}: ${on ? 'yes' : 'no'}`
-              + (ringed ? ' — ran in the two previous seasons' : '');
-            // The Legend's "Above the photo" section. The ring is its own
-            // row — it says a different thing from the dot under it — so a
-            // ringed dot brings up both.
-            return (
-              <i key={channel} className={className} title={title}
-                {...peekAt(on ? (channel === 'sy' ? 'dot-sy' : 'dot-000')
-                              : 'dot-off',
-                           ringed && 'dot-ring')} />
-            );
-          })}
-        </div>
+      <RepeatDots s={s} peekAt={peekAt} />
 
       <div
         className={`sheet-photo${frameMark ? ` mark-${frameMark}` : ''}${
@@ -1205,11 +1240,13 @@ function SheetCard({
         {onEdit ? (
           <button type="button" aria-haspopup="dialog"
             className={`sheet-shoot${flagged ? ' is-on' : ''}`}
-            title="Photo status: TBD or Need New Photo"
+            title="Photo status: TBD, Need New Photo or Extend"
             aria-label={`Photo status of ${s.name}`}
             onClick={(e) => {
               e.stopPropagation();
-              onEdit(s, 'photo_status', { photo_tbd: !!s.photo_tbd, needs_photo: !!s.needs_photo });
+              onEdit(s, 'photo_status', {
+                photo_tbd: !!s.photo_tbd, needs_photo: !!s.needs_photo, photo_extend: !!s.photo_extend,
+              });
             }}
             onDoubleClick={(e) => e.stopPropagation()}>
             {flagged ? photoTags
@@ -1381,10 +1418,13 @@ function SheetCard({
               }
             }}
             onBlur={(e) => commitName(e.currentTarget.value)} />
-        ) : s.name_temporary && !nameMark
+        ) : (s.name_temporary || s.repeat_pending) && !nameMark
           // A prototype's temporary name is yellow until it has a final one
-          // (ProtoTap). A pen colour put on by hand wins over it.
-          ? <span className="is-temporary-name">{s.name}</span> : s.name}
+          // (ProtoTap), and a repeat until somebody approves it. A pen
+          // colour put on by hand wins over it.
+          ? <span className="is-temporary-name"
+              title={s.repeat_pending ? 'A repeat, waiting for approval' : undefined}>{s.name}</span>
+          : s.name}
       </div>
 
       {view === 'sales' ? (
@@ -1794,10 +1834,13 @@ function SheetCard({
             <dd key={a.key}
               className={[a.value ? '' : 'empty', a.swatchClass]
                 .filter(Boolean).join(' ') || undefined}
-              title={a.typed ? `${a.label} — typed in the style editor, Pieces per Box`
+              title={a.key === 'similar_style_past' && a.value
+                ? `${similarNames(s.similar_style_past).join(', ')}${s.similar_pending ? ' (waiting for approval)' : ''}`
+                : a.typed ? `${a.label} — typed in the style editor, Pieces per Box`
                 : `${a.label} — typed in the style editor, Index Matrix`}>
               {/* Yellow while it is still what ProtoTap brought in. */}
-              {a.key === 'based_body' && s.body_temporary
+              {(a.key === 'based_body' && s.body_temporary)
+                || (a.key === 'similar_style_past' && s.similar_pending)
                 ? <span className="is-temporary-name">{a.value}</span> : a.value}
             </dd>
           ))}
@@ -1807,7 +1850,14 @@ function SheetCard({
 
 
       {/* Written here, drawn on the body: the card clips its contents. */}
-      {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}
+      {peek.shot && (
+        <PhotoViewer {...peek.shot} onClose={peek.close}
+          crop={onCrop && !s.locked ? {
+            styleId: s.id,
+            wide: !!s.photo_extend,
+            onSave: (box, was) => onCrop(s, partColour, peek.shot.src, box, was),
+          } : null} />
+      )}
     </div>
   );
 }

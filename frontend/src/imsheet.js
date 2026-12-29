@@ -42,6 +42,7 @@
 import { ESTIMATED, idr, num, pct, usd } from './costing.js';
 import { compare, passesFilters } from './attrs.js';
 import { minutesIdr } from './parameters.js';
+import { similarNames } from './similarlist.js';
 
 /** One row per size x colour, sizes outermost, in the order they arrive. */
 export const expandRows = (styles) => {
@@ -353,6 +354,9 @@ export const buildColumns = (data) => {
       { num: true, edit: eZ('pcs_per_box', 'int') }),
     col('based_body', 'BASED BODY', 'pack', 'style', S((s) => text(s.based_body)),
       { edit: eS('based_body') }),
+    // Typed in ProtoTap and the style editor, several of them, so not here.
+    col('similar_style', 'SIMILAR STYLE', 'pack', 'style',
+      S((s) => similarNames(s.similar_style_past).join(', ')), { w: W.long }),
     col('box_wt', 'EMPTY BOX WT', 'pack', 'size', Z((z) => fKg(z.empty_box_wt)), { num: true }),
     col('gross', 'GROSS KG / FULL BOX', 'pack', 'size', Z((z) => fNum(z.gross_kg)), { num: true }),
     col('lbs', 'ACTUAL WT LBS / ITEM', 'pack', 'size', Z((z) => fKg(z.lbs_per_item)), { num: true }),

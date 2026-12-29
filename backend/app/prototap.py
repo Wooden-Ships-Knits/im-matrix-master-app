@@ -66,7 +66,10 @@ MAX_NAME = 200
 MAX_PLY = 9
 
 # Free text on the style, under the style's own column names.
-TEXTS = {"similar_style_past": "similar style", "based_body": "base body",
+# The similar styles are a list, one to a line (repo.similar_list), so they
+# are cleaned apart from the rest.
+SIMILAR = "similar_style_past"
+TEXTS = {SIMILAR: "similar style", "based_body": "base body",
          "sleeve_category": "sleeve category",
          # Grassy, cotton or mercer, as the code the Matrix's Yarn row has
          # (YST, YCA, YAC: frontend/src/yarn.js, YARN_CODE).
@@ -174,6 +177,11 @@ def used_percents(yarns: list[dict]) -> list | None:
     if not used or total <= 0:
         return None
     return [round(u * 100 / total, 4) for u in used]
+
+
+def _free(key: str, v) -> str | None:
+    """One of TEXTS, ready to store."""
+    return repo.similar_list(v) if key == SIMILAR else _words(v, TEXTS[key])
 
 
 def _words(v, what: str) -> str | None:
@@ -288,6 +296,13 @@ def _row(cur, style_id: int, lock: bool = False) -> dict:
     return row
 
 
+def similar_pending(style_id: int) -> bool:
+    """Are its similar styles still waiting to be approved?"""
+    with pool.connection() as conn:
+        return conn.execute(f"SELECT {repo.SIMILAR_PENDING} FROM styles s"
+                            " WHERE s.id = %s", (style_id,)).fetchone()[0]
+
+
 def load(style_id: int) -> dict:
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         proto = _row(cur, style_id)
@@ -299,6 +314,7 @@ def load(style_id: int) -> dict:
         "name_temporary": not named_final(style, proto),
         "final": proto["final_at"] is not None, "final_by": proto["final_by"],
         "locked": style["locked_at"] is not None,
+        "similar_pending": similar_pending(style_id),
         "updated_at": proto["updated_at"], "updated_by": proto["updated_by"],
         "form": form_of(style, proto),
     }
@@ -338,7 +354,8 @@ def past_styles(season: str) -> list[str]:
                AND se.season_number < (SELECT season_number FROM seasons WHERE code = %s)
              ORDER BY se.season_number DESC, s.style_name
         """, (season.strip().upper(),))
-        return [r["label"] for r in cur.fetchall()]
+        # A season can hold one name twice; the list offers it once.
+        return list(dict.fromkeys(r["label"] for r in cur.fetchall()))
 
 
 def options() -> dict:
@@ -460,7 +477,7 @@ def _create(cur, given: dict, by: str) -> int:
         "operations": [{"code": c, "minutes": m} for c, m in steps.items()],
         "ply": _main_ply(yarns),
         "measurements": _measurements(given, []),
-        **{k: _words(given.get(k), what) for k, what in TEXTS.items()},
+        **{k: _free(k, given.get(k)) for k in TEXTS},
     }
     if any(v is not None for v in knit.values()):
         style["knit_minutes_dev"] = _total(knit)
@@ -542,9 +559,9 @@ def _update(cur, style_id: int, style: dict, proto: dict, given: dict, by: str) 
             if style.get("ply") in (None, _main_ply(now["yarns"])):
                 out["ply"] = _main_ply(yarns)
 
-    for key, what in TEXTS.items():
+    for key in TEXTS:
         if key in given:
-            out[key] = _words(given[key], what)
+            out[key] = _free(key, given[key])
     if any(k in given for k in MEASURES):
         out["measurements"] = _measurements(given, style["measurements"])
     detail["temporary"] = _still_temporary(given, detail.get("temporary"))

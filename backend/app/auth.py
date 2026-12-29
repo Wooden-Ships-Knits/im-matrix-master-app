@@ -254,6 +254,13 @@ def require_operator(authorization: str | None = Header(default=None)) -> str:
     return who["role"]
 
 
+def require_writer(authorization: str | None = Header(default=None)) -> dict:
+    """require_operator, for a route that signs what it keeps with a name."""
+    who = _who(authorization)
+    require_operator(authorization)
+    return who
+
+
 def require_section_writer(
         authorization: str | None = Header(default=None)) -> dict:
     """For the data inside the editor's sections.

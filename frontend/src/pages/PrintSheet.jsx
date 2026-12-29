@@ -63,7 +63,7 @@ const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
   // The twelve written out rather than read off ATTRIBUTES: this function is
   // lifted out of the file and run on its own by the tests, where the
   // import does not come with it. A pin there ties the number to the card.
-  const { checklist = true, details = true, detailRows = 10 } = blocks;
+  const { checklist = true, details = true, detailRows = 11 } = blocks;
   const { colorways = true } = blocks;
   const width = cardWidthMm(columns);
   const photo = width * (oneRow ? 3.6 / 3 : 3.4 / 3);
@@ -391,6 +391,8 @@ export default function PrintSheet() {
   const overflows = rowsAsked > rowsFit;
   const [steps, setSteps] = useState([]);
   const [wide, setWide] = useState({});
+  // Wide by itself, or extended on the Matrix.
+  const isWide = (s) => Boolean(wide[s.id] || s.photo_extend);
 
   const [dragging, setDragging] = useState(null);   // {id, collection}
   const [over, setOver] = useState(null);           // id the card is above
@@ -419,7 +421,7 @@ export default function PrintSheet() {
       const cards = view === 'sales'
         ? g.items.map((style) => ({ style, part: null }))
         : cardsOf(g.items);
-      const sheets = cutPages(cards, perPage, (card) => Boolean(wide[card.style.id]));
+      const sheets = cutPages(cards, perPage, (card) => isWide(card.style));
       // Numbered over the whole collection before it is cut into pages: the
       // web-store-only styles carry their own S sequence, so a card's number
       // cannot be worked out from its position on the page.
@@ -696,7 +698,7 @@ export default function PrintSheet() {
                 steps={blocks.checklist ? steps : []}
                 details={blocks.details}
                 detailKeys={blocks.detailKeys}
-                wide={Boolean(wide[s.id])}
+                wide={isWide(s)}
                 frameMark={view === 'sales' ? syVerdict(s) : null}
                 nameMark={view === 'sales' ? whsVerdict(s) : null}
                 onOpen={(style) => navigate(`/edit/${style.id}`)}
