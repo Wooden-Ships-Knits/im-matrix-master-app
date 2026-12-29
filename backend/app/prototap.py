@@ -294,6 +294,18 @@ def form_of(style: dict, proto: dict) -> dict:
     }
 
 
+def recorded(style: dict) -> dict:
+    """What the time test recorded of it (app/time_test.py): the minutes it took
+    to make, the knitting and every step, and what it weighed at S/M. "In
+    prototype, you should have a weight and you should have the time that the
+    prototype took to make" (28 Dec 2026). None: not recorded yet."""
+    minutes = [p["minutes"] for p in style["knit_actuals"]] + [
+        o["actual_minutes"] for o in style["operations"] if o["actual_minutes"] is not None]
+    kg = next((w["weight_kg"] for w in style["weight_actuals"] if w["size"] == SIZE), None)
+    return {"minutes": _plain(sum(minutes)) if minutes else None,
+            "finished_g": None if kg is None else _plain(kg * 1000)}
+
+
 def _row(cur, style_id: int, lock: bool = False) -> dict:
     cur.execute("SELECT * FROM style_prototypes WHERE style_id = %s"
                 + (" FOR UPDATE" if lock else ""), (style_id,))
@@ -323,7 +335,7 @@ def load(style_id: int) -> dict:
         "locked": style["locked_at"] is not None,
         "similar_pending": similar_pending(style_id),
         "updated_at": proto["updated_at"], "updated_by": proto["updated_by"],
-        "form": form_of(style, proto),
+        "form": form_of(style, proto), "actual": recorded(style),
     }
 
 

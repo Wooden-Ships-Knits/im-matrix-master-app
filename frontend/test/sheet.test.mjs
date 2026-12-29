@@ -13117,8 +13117,20 @@ console.log('\n-- ProtoTap --');
 
   const page = read('frontend/src/pages/ProtoTap.jsx');
   is(/\(minutes\)|opts\.(steps|panels)/.test(page), false, 'no minutes are asked: a prototype is not a time test');
-  is([/panel_g/.test(page), /figure\('finished_g', 'Finished weight', 'g'\)/.test(page)], [false, true],
+  is([/panel_g/.test(page), /figure\('finished_g', 'Finished weight', 'g', /.test(page)], [false, true],
      'the finished weight is asked again since 28 Dec 2026, and still not Panel + BS');
+  // 28 Dec 2026: "in prototype, you should have a weight and you should have the time that the prototype took to make".
+  is(/label="Time \(min\)">\n\s*<input className="input" value=\{saved\?\.actual\.minutes \?\? ''\} disabled/.test(page)
+     && page.indexOf('label="Time (min)"') < page.indexOf("figure('finished_g'"), true,
+     'the time the tablet recorded is shown before the weight, and is not typed');
+  is(/value=\{saved\.actual\.finished_g\} unit="g" now=\{form\.finished_g\}\n\s*onUse=\{\(\) => set\(\{ finished_g: saved\.actual\.finished_g \}\)\}/.test(page), true,
+     'and what the tablet weighed goes into the box with Use');
+  const weighed = read('frontend/src/components/ActualWeight.jsx');
+  const boxes = read('frontend/src/sections/PackagingSection.jsx');
+  is([/Number\(now\) !== Number\(value\) && \(\n\s*<button type="button" className="ci-use" onClick=\{onUse\}>Use</.test(weighed),
+      /<ActualWeight value=\{Number\(weighed\)\.toFixed\(3\)\} unit="kg" now=\{smWeight\}\n\s*onUse=\{\(\) => setSmWeight\(Number\(weighed\)\)\}/.test(boxes),
+      /f\.weight_actuals = s\.weight_actuals \|\| \[\];/.test(read('frontend/src/pages/StyleEditor.jsx'))], [true, true, true],
+     'Packaging has it too, beside the weight every other size is graded from, and only while the two differ');
   is(/TIME_RECORDING = `\$\{TIME_TEST\}time-recording`/.test(read('frontend/src/boards.js')), true,
      'its Time Recording button opens that page, and not the Time Test one');
   is(/before_g|after_g|usedGrams/.test(page + read('frontend/src/prototap.js')), false, 'nor of a yarn, before and after');
@@ -13136,7 +13148,7 @@ console.log('\n-- ProtoTap --');
   // 29 Dec 2026: "so the order in filling this should be".
   const order = ['label="Temporary name"', 'label="Yarn kind"', 'label="Collection"', 'label="Test color"',
     '<h2 className="card-title">BOM</h2>', '<h2 className="card-title">Gauge</h2>',
-    '<h2 className="card-title">Body</h2>', '<h2 className="card-title">Weight</h2>'].map((w) => page.indexOf(w));
+    '<h2 className="card-title">Body</h2>', '<h2 className="card-title">Time and weight</h2>'].map((w) => page.indexOf(w));
   is(order.every((at, i) => at > (i ? order[i - 1] : 0)), true,
      'filled in as name, grassy/cotton/mercer, collection, color, BOM, gauge, body, and the weight last');
   // 29 Dec 2026: "if the data ... right now in Fall so only show the base body that is from Fall".

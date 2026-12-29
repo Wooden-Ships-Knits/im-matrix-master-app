@@ -981,6 +981,12 @@ many of the operations in use have been timed. **Enter** goes to the
 same box of the next operation, so one column can be filled without
 touching the other.
 
+**The time test weighs the garment too.** What it weighed stands as
+Actual on the line of the finished weight, under Pieces per Box and on
+ProtoTap. The style stays costed on the weight in the box until somebody
+presses **Use**, which types the Actual in; then save. ProtoTap also shows
+the time the tablet recorded, knitting and operations together.
+
 **An Actual is entered, then checked.** On an operation the style uses,
 an empty Actual is yellow. Once the data entry account types it, it is
 white for them and yellow for the checking account, which presses the

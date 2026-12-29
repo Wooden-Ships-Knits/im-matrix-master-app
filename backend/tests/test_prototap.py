@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from app import prototap, repo
+from app import prototap, repo, time_test
 from app.db import pool, transaction
 
 
@@ -43,6 +43,11 @@ def test_one_box_changed_on_a_stored_prototype_leaves_the_others():
             prototap.save(change, "test", sid)
             want |= change
             assert prototap.load(sid)["form"] == want
+        # what the tablet records of it (app/time_test.py) stands beside the form
+        assert prototap.load(sid)["actual"] == {"minutes": None, "finished_g": None}
+        time_test.save(sid, {"panels": {"penel_depan": 16.5}, "operations": {"LINK": 28.25, "EMBRO": 0}, "weights": {"S/M": 0.255}})
+        got = prototap.load(sid)
+        assert (got["actual"], got["form"]) == ({"minutes": 44.75, "finished_g": 255}, want)
     finally:
         clear()
 

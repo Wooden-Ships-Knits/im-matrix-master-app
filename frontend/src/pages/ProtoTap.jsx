@@ -9,6 +9,7 @@ import {
   baseBodies, blankForm, blankYarn, changes, missing, problems, tapMachine, toForm,
 } from '../prototap.js';
 import { YARN_CODE, YARN_LABEL } from '../yarn.js';
+import ActualWeight from '../components/ActualWeight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useLeaveGuard } from '../leaveGuard.js';
 import BandRight from '../components/BandRight.jsx';
@@ -26,19 +27,21 @@ import {
  * until it has a final one. It can be opened again and added to for as
  * long as it is not Final.
  *
- * No minutes here (24 Dec): a prototype is not a time test. They are typed
- * in the style editor: the steps under Operations, the knitting with the
- * costing. The server still takes `knit` and `operations`, and a save from
- * this screen never touches them.
+ * No minutes are typed here (24 Dec): a prototype is not a time test. They
+ * are typed in the style editor: the steps under Operations, the knitting
+ * with the costing. The server still takes `knit` and `operations`, and a
+ * save from this screen never touches them.
  *
- * The finished weight is asked again since the meeting of 28 Dec 2026: "in
- * prototype, you should have a weight … it can be the final thing", which is
- * why it comes last. It is the style's S/M weight, the one Packaging has.
- * Not Panel + BS, which nothing in the app
- * reads: the server still takes it, and a save from here never touches one
- * already stored. A yarn is not weighed before and after either (off on
- * 26 Dec): its share is typed in the BOM, and one already there stays with
- * its yarn.
+ * The time and the weight come last since the meeting of 28 Dec 2026: "in
+ * prototype, you should have a weight and you should have the time that the
+ * prototype took to make", and it is weighed when it is finished. The time is
+ * what the tablet recorded, knitting and steps together, and is only shown.
+ * The weight is the style's S/M weight, the one Packaging has; what the
+ * tablet weighed stands beside it, and Use puts it in. Not Panel + BS, which
+ * nothing in the app reads: the server still takes it, and a save from here
+ * never touches one already stored. A yarn is not weighed before and after
+ * either (off on 26 Dec): its share is typed in the BOM, and one already
+ * there stays with its yarn.
  *
  * The similar styles are asked again since 29 Dec 2026, several of them now:
  * a repeat, a neckline variant, a swapped base body. They stay yellow until
@@ -233,8 +236,8 @@ function ProtoTapForm({ id }) {
   const bad = problems(form);
   const need = (k) => (open && lacking.has(k) ? 'is-refused' : '');
   // A prototype is always S/M, so the size is not asked and not shown.
-  const figure = (key, label, unit) => (
-    <Field label={`${label} (${unit})`}>
+  const figure = (key, label, unit, aside) => (
+    <Field label={`${label} (${unit})`} aside={aside}>
       <NumberInput min="0" value={form[key]} aria-label={`${label}, ${unit}`}
         className={bad.has(key) ? 'is-refused' : ''} onChange={(v) => set({ [key]: v })} />
     </Field>
@@ -414,8 +417,16 @@ function ProtoTapForm({ id }) {
         </section>
 
         <section className="card card-pad">
-          <h2 className="card-title">Weight</h2>
-          <div className="pt-grid">{figure('finished_g', 'Finished weight', 'g')}</div>
+          <h2 className="card-title">Time and weight</h2>
+          <div className="pt-grid is-made">
+            <Field label="Time (min)">
+              <input className="input" value={saved?.actual.minutes ?? ''} disabled aria-label="Time, min" />
+            </Field>
+            {figure('finished_g', 'Finished weight', 'g', saved?.actual.finished_g != null && (
+              <ActualWeight value={saved.actual.finished_g} unit="g" now={form.finished_g}
+                onUse={() => set({ finished_g: saved.actual.finished_g })} />
+            ))}
+          </div>
         </section>
         </div>
       </fieldset>

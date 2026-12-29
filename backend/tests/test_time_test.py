@@ -61,7 +61,7 @@ def test_without_a_token_set_it_is_shut(client, monkeypatch):
 
 
 @pytest.mark.parametrize("payload", [
-    [], {"minutes": {}}, {"panels": []}, {"panels": {"sleeve": 3}}, {"panels": {"kantong": -1}},
+    [], {"minutes": {}}, {"panels": []}, {"panels": {"sleeve": 3}}, {"panels": {"kantong": -1}}, {"weights": {"S/M": "250 g"}},
     {"operations": {"LINK": "abc"}}, {"operations": {"LINK": True}}, {"operations": {"LINK": float("nan")}}])
 def test_a_wrong_shape_is_refused_before_the_database(payload):
     with pytest.raises(ValueError):
@@ -95,6 +95,10 @@ def actuals(sid):
     s = repo.load_style(sid)
     return ({p["key"]: float(p["minutes"]) for p in s["knit_actuals"]},
             {o["code"]: float(o["actual_minutes"]) for o in s["operations"] if o["actual_minutes"] is not None})
+
+
+def weights(sid):
+    return {w["size"]: float(w["weight_kg"]) for w in repo.load_style(sid)["weight_actuals"]}
 
 
 def saved_at(sid):
@@ -138,9 +142,34 @@ def test_a_save_of_the_editor_leaves_them(style):
 
 
 @db
+def test_the_weight_stands_beside_the_one_that_costs(style):
+    """28 Dec 2026: the average of the rep samples re-updates the weight, when somebody puts it there."""
+    s = repo.load_style(style)
+    s["sizes"] = [{"size": "S/M", "weight_kg": 0.24, "pcs_per_box": 40}]
+    s["operations"] = [{"code": o["code"], "minutes": o["override"]} for o in s["operations"]]
+    repo.save_style(s, style)
+    with pool.connection() as conn:
+        price = lambda: conn.execute("SELECT * FROM v_style_costing WHERE style_id = %s", (style,)).fetchall()  # noqa: E731
+        was, costed = repo.load_style(style), price()
+        assert costed and weights(style) == {}
+        assert time_test.save(style, {"weights": {"S/M": 0.25}}) == {"id": style, "changed": 1, "unknown": []}
+        at = saved_at(style)
+        assert time_test.save(style, {"weights": {"S/M": 0.25}, "panels": {}})["changed"] == 0 and saved_at(style) == at
+        assert weights(style) == {"S/M": 0.25} and price() == costed
+        assert {**repo.load_style(style), "weight_actuals": []} == was
+        s["name"] = "TIMED CREW TWO"
+        repo.save_style(s, style)                              # the editor writes its sizes anew
+        assert weights(style) == {"S/M": 0.25}
+        with pytest.raises(ValueError, match="No size is called"):
+            time_test.save(style, {"weights": {"M": 0.25}, "panels": {"kantong": 3}})
+        assert actuals(style) == ({}, {})                      # all of a request, or nothing
+        assert time_test.save(style, {"weights": {"S/M": None}})["changed"] == 1 and weights(style) == {}
+
+
+@db
 def test_a_locked_style_refuses(style):
     repo.set_style_lock(style, True, "test")
-    for part in ({"panels": {"kantong": 3}}, {"operations": {"LINK": 1}}):
+    for part in ({"panels": {"kantong": 3}}, {"operations": {"LINK": 1}}, {"weights": {"S/M": 0.25}}):
         with pytest.raises(psycopg.Error, match="is locked"):
             time_test.save(style, part)
     with pytest.raises(LookupError):

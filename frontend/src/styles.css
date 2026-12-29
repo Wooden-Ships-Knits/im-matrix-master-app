@@ -409,6 +409,9 @@ input, select, textarea { font-family: inherit; color: var(--text); }
    target. */
 .field-switch { align-self: flex-start; margin-top: 1px; }
 .field .hint { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+/* The weight the time test measured, on the line of the one that is costed. */
+.wt-actual { display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.wt-actual .ci-use { padding: 2px 9px; margin: -5px 0; }      /* the line stays as high as the label beside it */
 
 .input, select.input, textarea.input {
   width: 100%;
@@ -7734,6 +7737,8 @@ select.ims-cell { padding: 0 5px; }
   .pt-grid.is-what > .field:nth-last-child(6) ~ .field:nth-last-child(4) { grid-column: span 6; }
 }
 .pt-grid.is-what > .field.pt-kind { grid-column: 1 / -1; }
+/* Time and weight: the two boxes stay level when the line above one of them wraps. */
+.pt-grid.is-made { align-items: end; }
 .pt-kind .pt-machines { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .pt-kind .pt-machine { min-width: 0; min-height: 48px; padding: 0 6px; }
 

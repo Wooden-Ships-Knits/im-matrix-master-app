@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import ActualWeight from '../components/ActualWeight.jsx';
 import { ask, Field, NumberInput } from '../components/ui.jsx';
 import { gradedSizes, orderSizes, regradeSizes } from '../grading.js';
 import { heldIn } from '../held.js';
@@ -71,6 +72,7 @@ function Dimensions({ form, update, temporary }) {
 function Weight({ form, update, meta }) {
   const sm = form.sizes.find((x) => x.size === 'S/M');
   const smWeight = sm?.weight_kg;
+  const weighed = form.weight_actuals?.find((x) => x.size === 'S/M')?.weight_kg;
 
   // S/M drives every other size, so typing it here re-grades the rest. The
   // weight is stored on the S/M size row, so a style without S/M ticked gets
@@ -90,6 +92,10 @@ function Weight({ form, update, meta }) {
       <Field label="Weight S/M (kg)"
         hint={sm ? 'The other sizes are graded from this'
           : 'Entering it ticks S/M; the other sizes are graded from this'}
+        aside={weighed != null && (
+          <ActualWeight value={Number(weighed).toFixed(3)} unit="kg" now={smWeight}
+            onUse={() => setSmWeight(Number(weighed))} />
+        )}
         wanted={ask(smWeight,
           'Every other size is graded from this one, and the costing'
           + ' weighs the yarn on it')}>
