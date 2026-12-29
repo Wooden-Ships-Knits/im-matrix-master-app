@@ -10,6 +10,18 @@
  * and both have to mean exactly the same thing by "cotton".
  */
 
+/* The code `styles.yarn_type` holds for each kind, in the order ProtoTap
+ * asks them (29 Dec 2026: "Grassy cotton mercer"). Read out of the book the
+ * same day: YST on 492 grassy styles, YCA on 963 cottons, YAC on every
+ * mercer that has one. */
+export const YARN_CODE = { grassy: 'YST', cotton: 'YCA', mercer: 'YAC' };
+
+/** The kind a code stands for, or undefined for a blend or an empty one. */
+export const kindOfCode = (type) => {
+  const code = String(type || '').trim().toUpperCase();
+  return Object.keys(YARN_CODE).find((k) => YARN_CODE[k] === code);
+};
+
 /* Cotton is the house yarn and the name says so; grassy is what is left
  * when the name claims neither. Checked in this order — "instead" in the
  * rule means mercer wins — though on 1674 styles no name holds both.
@@ -24,8 +36,11 @@
  * `type` is `styles.yarn_type` and is optional: the badge on a card and
  * the filter on the bar both have the row, and anything calling this with
  * a name alone still gets the old three answers.
+ *
+ * `proto` is a style still under its ProtoTap name. That name leaves the
+ * yarn out, so the code picked on ProtoTap (YARN_CODE) answers instead.
  */
-export const yarnOf = (name, type = '') => {
+export const yarnOf = (name, type = '', proto = false) => {
   const n = String(name || '').toUpperCase();
   // First, so a poodle blend is poodle rather than whatever else the
   // name happens to say. None of the nine says COTTON or MERCER today,
@@ -36,7 +51,7 @@ export const yarnOf = (name, type = '') => {
   }
   if (n.includes('MERCER')) return 'mercer';
   if (n.includes('COTTON')) return 'cotton';
-  return 'grassy';
+  return (proto && kindOfCode(type)) || 'grassy';
 };
 
 // The order they are offered in on the bar: most of the book, then the
@@ -74,10 +89,12 @@ export const YARN_LABEL = {
 //
 // `proto` is a style still under its ProtoTap name (name_temporary). Such a
 // name was made up for the time being and leaves the yarn out, so it is not
-// GRASSY for want of another word: the badge waits until something says so.
+// GRASSY for want of another word: the badge waits until something says so,
+// the name or the yarn picked on ProtoTap.
 export const yarnBadge = (name, type = '', proto = false) => {
-  const kind = yarnOf(name, type);
-  if (proto && kind === 'grassy' && !String(name || '').toUpperCase().includes('GRASSY')) return null;
+  const kind = yarnOf(name, type, proto);
+  if (proto && kind === 'grassy' && kindOfCode(type) !== 'grassy'
+    && !String(name || '').toUpperCase().includes('GRASSY')) return null;
   return kind === 'cotton' ? null : YARN_LABEL[kind];
 };
 
@@ -101,5 +118,5 @@ export const plyBadge = (name, proto = false, ply = null) => {
 export const yarnKept = (items, kinds) => {
   if (!kinds?.length) return items || [];
   const want = new Set(kinds);
-  return (items || []).filter((r) => want.has(yarnOf(r?.name, r?.yarn_type)));
+  return (items || []).filter((r) => want.has(yarnOf(r?.name, r?.yarn_type, r?.name_temporary)));
 };

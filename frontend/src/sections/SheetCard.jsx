@@ -644,6 +644,10 @@ function SheetCard({
   // carry a note, the other hundred and ninety-four are paying a line of
   // card height for an empty band.
   notes = true,
+  // The TAG line and the three colour bands under it. The sheet is also
+  // read for the garments alone, and the colours are most of a card's
+  // height. Not the sales view, where the colours are the rows of numbers.
+  colorways = true,
   // Which of those rows, when the block is on. null is all of them; a
   // comma-joined list of ATTRIBUTES keys is exactly those, drawn in the
   // sheet's own order rather than the order they were ticked.
@@ -1442,6 +1446,7 @@ function SheetCard({
             band sits at one height across the block. The label only appears
             once there is something to label — a printed sheet of bare "TAG:"
             lines would be noise. */}
+        {colorways && (
         <div className={`sheet-tag${s.colorway_tag ? '' : ' empty'}`}>
           {onEdit ? (
             <>
@@ -1494,6 +1499,7 @@ function SheetCard({
             </span>
           ) : null}
         </div>
+        )}
 
         {/* Three bands, ruled apart: the sample colour, the main list, and
             a third below the red rule. The band is stored per colourway, so a
@@ -1508,7 +1514,7 @@ function SheetCard({
             SY-only card therefore opens straight onto the red rule with the
             SY-ONLY list under it and no 000 half above, struck out or
             otherwise. Its colours are in that list: byZone folded them in. */}
-        {COLORWAY_ZONES.map((zone, zi) => {
+        {colorways && COLORWAY_ZONES.map((zone, zi) => {
           if (!showsZone(s, zone)) return null;
           const colours = bands[zone];
           // The rule above this band. The first band has nothing above it.

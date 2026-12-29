@@ -64,6 +64,7 @@ const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
   // lifted out of the file and run on its own by the tests, where the
   // import does not come with it. A pin there ties the number to the card.
   const { checklist = true, details = true, detailRows = 12 } = blocks;
+  const { colorways = true } = blocks;
   const width = cardWidthMm(columns);
   const photo = width * (oneRow ? 3.6 / 3 : 3.4 / 3);
   // Nothing at all when the block is switched off — otherwise the warning
@@ -77,7 +78,7 @@ const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
     + type.body * MM_PER_PT * 1.3 + 3 * MM_PER_PX       // note line
     + type.name * MM_PER_PT * 1.2 * (oneRow ? 4 : 3)    // name
     + type.chip * MM_PER_PT * 1.2 + 3 * MM_PER_PX       // NEW / EXACT REPEAT
-    + 2 * (type.body * MM_PER_PT * 1.35 + 2 * MM_PER_PX)  // two colourways
+    + (colorways ? 2 : 0) * (type.body * MM_PER_PT * 1.35 + 2 * MM_PER_PX)  // two colourways
     + stepRows * (type.chip * MM_PER_PT * 1.35 + 2 * MM_PER_PX)
     // Only the rows actually chosen: narrowing the block to three makes
     // the card shorter, and a page that still budgets for ten prints
@@ -361,6 +362,8 @@ export default function PrintSheet() {
   const blocks = {
     checklist: params.get('checklist') !== '0',
     details: params.get('details') !== '0',
+    // The sales sheet is a table of its colours, so there it stays.
+    colorways: view === 'sales' || params.get('colorways') !== '0',
     detailKeys,
     detailRows: detailKeys === null
       ? ATTRIBUTES.length
@@ -551,6 +554,11 @@ export default function PrintSheet() {
             picked={blocks.detailKeys === null
               ? null : blocks.detailKeys.split(',').filter(Boolean)}
             onPick={pickRows} />
+          {view !== 'sales' && (
+            <CheckBox label="Colorways" checked={blocks.colorways}
+              onChange={showBlock('colorways')}
+              title="The tag and the color names on each card" />
+          )}
         </span>
         <button type="button" className="btn btn-save" onClick={() => window.print()}>
           <Printer size={16} /> Print
@@ -684,6 +692,7 @@ export default function PrintSheet() {
                 index={partNumber(p.numbers[s.id], part)}
                 view={view}
                 notes={view !== 'sales'}
+                colorways={blocks.colorways}
                 steps={blocks.checklist ? steps : []}
                 details={blocks.details}
                 detailKeys={blocks.detailKeys}

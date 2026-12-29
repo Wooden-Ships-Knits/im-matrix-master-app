@@ -2693,15 +2693,66 @@ _STYLE_CHILDREN = [
 ]
 
 
-def delete_style(style_id: int) -> dict | None:
-    """Remove a style, and say what went with it.
+def _style_snapshot(cur, style_id: int) -> dict:
+    """{table: [rows]} of a style and all that a delete takes with it.
+
+    The tables are asked of the database, not listed here: whatever cascades
+    off a style, or off one of its colourways, goes with it, and a table
+    added next month must be in the copy without anybody remembering to.
+    """
+    cur.execute("""
+        SELECT c.conrelid::regclass::text AS child, a.attname AS col,
+               c.confrelid = 'styles'::regclass AS of_style
+          FROM pg_constraint c
+          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+         WHERE c.contype = 'f' AND c.confdeltype = 'c'
+           AND c.confrelid IN ('styles'::regclass, 'style_colorways'::regclass)
+         ORDER BY 1, 2""")
+    wheres: dict = {"styles": ["t.id = %(id)s"]}
+    for r in cur.fetchall():
+        wheres.setdefault(r["child"], []).append(
+            f't."{r["col"]}" = %(id)s' if r["of_style"] else
+            f't."{r["col"]}" IN (SELECT id FROM style_colorways WHERE style_id = %(id)s)')
+    out = {}
+    for table, tests in wheres.items():
+        cur.execute(f"SELECT jsonb_agg(to_jsonb(t)) AS rows FROM {table} t"
+                    f" WHERE {' OR '.join(tests)}", {"id": style_id})
+        rows = cur.fetchone()["rows"]
+        if rows:
+            out[table] = rows
+    return out
+
+
+def deleted_styles(season: str) -> list[dict]:
+    """The styles deleted from a season, the latest first (CXL)."""
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""
+            SELECT d.id, d.style_name AS name, d.collection,
+                   d.photo_url AS image_path, d.deleted_at, d.deleted_by,
+                   ARRAY(SELECT c ->> 'ws_tag_color'
+                           FROM jsonb_array_elements(
+                                  coalesce(d.data -> 'style_colorways', '[]')) c
+                          ORDER BY (c ->> 'sort_order')::int, (c ->> 'id')::bigint
+                        ) AS colorways
+              FROM deleted_styles d
+             WHERE d.season = %s
+             ORDER BY d.deleted_at DESC, d.id DESC""", (_clean(season),))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def delete_style(style_id: int, by: str | None = None) -> dict | None:
+    """Remove a style, keep a copy of it in CXL, and say what went with it.
 
     None when there was no such style, so the route can answer 404 rather
     than reporting a delete that did not happen.
     """
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT style_name FROM styles WHERE id = %s", (style_id,))
+            cur.execute("SELECT s.style_name, s.photo_url, se.code AS season,"
+                        "       c.name AS collection"
+                        "  FROM styles s JOIN seasons se ON se.id = s.season_id"
+                        "  LEFT JOIN collections c ON c.id = s.collection_id"
+                        " WHERE s.id = %s FOR UPDATE OF s", (style_id,))
             row = cur.fetchone()
             if not row:
                 return None
@@ -2714,6 +2765,14 @@ def delete_style(style_id: int) -> dict | None:
                 if n:
                     removed[label] = n
 
+            # In the same transaction: a delete that is refused, a locked
+            # style's, leaves nothing in CXL.
+            cur.execute(
+                "INSERT INTO deleted_styles (style_id, season, collection,"
+                " style_name, photo_url, deleted_by, data)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (style_id, row["season"], row["collection"], row["style_name"],
+                 row["photo_url"], by, Jsonb(_style_snapshot(cur, style_id))))
             cur.execute("DELETE FROM styles WHERE id = %s", (style_id,))
             return {"name": row["style_name"], "removed": removed}
 

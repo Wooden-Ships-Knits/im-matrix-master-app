@@ -46,6 +46,7 @@ import ImportStyle from '../sections/ImportStyle.jsx';
 import PriceCard from '../sections/PriceCard.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import TbdTray from '../sections/TbdTray.jsx';
+import CxlBlock from '../sections/CxlBlock.jsx';
 import LegendKey, { markFill, markRing, MARK_LOOKUP }
   from '../sections/LegendKey.jsx';
 // The scratch board moved to the front door on 7 Dec 2026. It is not a
@@ -246,10 +247,12 @@ const readBlocks = () => {
           : null,
       editing: parsed?.editing !== false,
       notes: parsed?.notes !== false,
+      colorways: parsed?.colorways !== false,
     };
   } catch {
     return {
       checklist: true, details: true, detailKeys: DEFAULT_ROWS, editing: true, notes: true,
+      colorways: true,
     };
   }
 };
@@ -1252,6 +1255,22 @@ export default function Matrix() {
    * up — kept apart so the lighting cannot outlive the drag.
    */
   const [binAsk, setBinAsk] = useState(null);
+
+  // The season's deleted styles, asked again after each delete here. They
+  // answer the collection picked and the search, as the cards above do.
+  const [cxl, setCxl] = useState([]);
+  const [cxlAsk, setCxlAsk] = useState(0);
+  const showsCxl = sheet === 'master' && tab === 'layout' && !!season;
+  useEffect(() => { setCxl([]); }, [season]);
+  useEffect(() => {
+    if (!showsCxl) return undefined;
+    let live = true;
+    api.cxl(season).then((got) => { if (live) setCxl(got); })
+      .catch((e) => { if (live) toast?.(e.message || 'Could not load CXL', 'error'); });
+    return () => { live = false; };
+  }, [season, showsCxl, cxlAsk]); // eslint-disable-line
+  const cxlShown = cxl.filter((s) => (!collection || s.collection === collection)
+    && s.name.toLowerCase().includes(query.trim().toLowerCase()));
   const [binOver, setBinOver] = useState(false);
 
   // Picking a season here moves the whole app to it, not just this page:
@@ -1289,18 +1308,15 @@ export default function Matrix() {
   };
 
   // Deleting a style takes its colourways, sizes, sales, checklist ticks and
-  // yarn lines with it — eight tables cascade off styles. The server counts
-  // what went and the toast says so, because afterwards there is nothing
-  // left to look at.
+  // yarn lines with it. The server keeps a copy of all of it, which is the
+  // CXL block at the foot of the layout.
   const deleteStyle = async (style) => {
     setConfirmDelete(null);
     try {
-      const gone = await api.deleteStyle(style.id);
-      const also = Object.entries(gone?.removed || {})
-        .map(([what, n]) => `${n} ${what}`);
-      toast?.(`${style.name} removed`
-        + (also.length ? `, with ${also.join(', ')}` : ''));
+      await api.deleteStyle(style.id);
+      toast?.(`${style.name} moved to CXL`);
       setRows((prev) => prev.filter((r) => r.id !== style.id));
+      setCxlAsk((n) => n + 1);
     } catch (err) {
       toast?.(err.message || 'Could not remove that style', 'error');
       refresh();
@@ -1530,6 +1546,7 @@ export default function Matrix() {
       // Only when it is a subset. No `rows` is all of them, which is
       // also what a link made before this means.
       ...(detailKeys ? { rows: detailKeys } : {}),
+      ...(blocks.colorways ? {} : { colorways: '0' }),
     }).filter(([, v]) => v))}`;
 
   return (
@@ -1634,6 +1651,9 @@ export default function Matrix() {
               items={ATTRIBUTES}
               picked={blocks.detailKeys}
               onPick={showBlock('detailKeys')} />
+            <CheckBox label="Colorways" checked={blocks.colorways}
+              onChange={showBlock('colorways')}
+              title="The tag and the color names on each card" />
             {/* Not a block of the card but the handles ON one. Off, the
                 sheet is the sheet — which is how it is read, and how it
                 is shown to somebody who should not be changing it. */}
@@ -2004,6 +2024,7 @@ export default function Matrix() {
                   steps={blocks.checklist ? steps : []}
                   details={blocks.details}
                   notes={blocks.notes}
+                  colorways={blocks.colorways}
                   detailKeys={detailKeys}
                   onMarkPeek={showPeek}
                   onEdit={proxies.onCardEdit}
@@ -2094,6 +2115,8 @@ export default function Matrix() {
             </SheetGrid>
           </section>
         ))}
+
+        {showsCxl && rows && <CxlBlock items={cxlShown} />}
 
         {/* The Pricing Matrix. The same styles in the same order as the
             layout sheet — same blocks, same two running sequences for the
@@ -2678,8 +2701,9 @@ export default function Matrix() {
           open={!!binAsk}
           danger
           title={binAsk ? `Delete ${binAsk.name}?` : ''}
-          message={'Its colourways, sizes, sales, Tracking Admin ticks and yarn'
-            + ' lines go with it. This cannot be undone.'}
+          message={'It leaves every sheet, with its colourways, sizes, sales and'
+            + ' yarn lines, and is kept in CXL at the foot of the Matrix. It cannot'
+            + ' be put back from there.'}
           confirmLabel="Delete it"
           cancelLabel="Keep it"
           onConfirm={() => { const r = binAsk; setBinAsk(null); deleteStyle(r); }}

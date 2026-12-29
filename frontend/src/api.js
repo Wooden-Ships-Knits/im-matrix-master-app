@@ -235,6 +235,7 @@ export const api = {
   // What this season's hand-applied marks mean, in the team's own words —
   // the band, its star and the three highlighter colours. Nothing derives
   // these, so an empty answer is the ordinary one.
+  cxl: (season) => request(`/api/matrix/cxl?season=${encodeURIComponent(season)}`),
   markNotes: (season) =>
     request(`/api/matrix/mark-notes?season=${encodeURIComponent(season || '')}`),
   // One mark at a time; the answer is the season's whole set, because the

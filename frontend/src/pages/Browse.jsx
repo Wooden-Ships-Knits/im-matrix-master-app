@@ -726,8 +726,10 @@ export default function Browse({ readOnly = false }) {
       <ConfirmDialog
         open={!!toDelete}
         danger
-        title="Delete this style?"
-        message={toDelete ? `“${toDelete.name}” and all of its colorways, BOM lines and measurements will be removed. This cannot be undone.` : ''}
+        title={toDelete ? `Delete ${toDelete.name}?` : ''}
+        message={'It leaves every sheet, with its colourways, sizes, sales and'
+          + ' yarn lines, and is kept in CXL at the foot of the Matrix. It cannot'
+          + ' be put back from there.'}
         confirmLabel="Yes, delete"
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}

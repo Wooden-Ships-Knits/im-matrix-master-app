@@ -2011,6 +2011,19 @@ is(/const editColors = blocks\.editing && !someColors;/.test(barPage), true,
 is(/onArrange=\{someColors \? null : proxies\.onArrange\}/.test(barPage), true,
    'and the cards can still be rearranged either way');
 
+// 29 Dec 2026: "add check box colorways. if unticked, hide the colorways".
+is(/<CheckBox label="Colorways" checked=\{blocks\.colorways\}/.test(barPage)
+   && /colorways: parsed\?\.colorways !== false,/.test(barPage)
+   && /\n\s*colorways=\{blocks\.colorways\}/.test(barPage), true,
+   'the colours can be put away, are on by default, and the card is told');
+is(/^  colorways = true,$/m.test(card)
+   && /\{colorways && \(\n\s*<div className=\{`sheet-tag/.test(card)
+   && /\{colorways && COLORWAY_ZONES\.map/.test(card), true,
+   'which takes the tag and all three bands off it');
+is(/\.\.\.\(blocks\.colorways \? \{\} : \{ colorways: '0' \}\)/.test(barPage)
+   && /colorways: view === 'sales' \|\| params\.get\('colorways'\) !== '0'/.test(sheetSrc), true,
+   'the print follows, except the sales sheet, which is its colours');
+
 // Only on Layout: the Attributes tab IS the details, and a switch to
 // hide them there would empty the page.
 is(/\{season && sheet === 'master' && tab === 'layout' && \(\n\s*<div className="mx-bar-shows">/
@@ -3528,6 +3541,8 @@ is(cardHeightMm(12, true, t12, { checklist: false }) < whole, true,
    'dropping the checklist makes the card shorter');
 is(cardHeightMm(12, true, t12, { details: false }) < whole, true,
    'and so does dropping the attribute rows');
+is(cardHeightMm(12, true, t12, { colorways: false }) < whole, true,
+   'and the colours');
 is(rowsThatFit(5, false, typeScale(5),
                { checklist: false, details: false })
    >= rowsThatFit(5, false, typeScale(5)), true,
@@ -5577,8 +5592,7 @@ is(/useLevelRules\(ref\);/.test(auMx), true,
 
 // ---- Warehouse: the label, and the shape of the box ----
 // The team calls the two places a garment goes its warehouses, so the
-// screen where that is set says Warehouse. The boxes were circles, which
-// read as a radio button when both can be on at once.
+// screen where that is set says Warehouse.
 console.log('\n-- warehouse --');
 const whEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const whBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
@@ -5589,13 +5603,12 @@ is(/<span className="cw-chan-label">Warehouse<\/span>/.test(whBom), true,
    'and so is a colour’s own pair, because it is the same fact');
 is(/Sold through/.test(whEd) || /Sold through/.test(whBom), false,
    'the old words are gone from both, so the screen says one thing');
-// The two boxes are not exclusive: a garment can sell through both. A
-// circle is the shape the browser gives a radio button, which is one of
-// a set, so it said the opposite of what the control does.
-is(/\.check\.check-sy \.box[^\n]*border-radius: 50%/.test(css), false,
-   'the channel boxes are not circles');
+// Circles again since 29 Dec 2026, at the user's request, to match the two
+// circles on the Matrix card. Only these two: every other checkbox is square.
+is(/\.check\.check-sy \.box, \.check\.check-whs \.box \{ border-radius: 50%; \}/.test(css), true,
+   'the channel boxes are circles');
 is(/\.check \.box \{[^}]*border-radius: 7px/.test(css), true,
-   'they take the same corner as every other checkbox in the app');
+   'and every other checkbox in the app keeps its square corner');
 // Still filled in the channel's own colour, which is the whole reason
 // these two boxes are drawn differently from the rest.
 is(/\.check\.check-sy input:checked \+ \.box \{\s*\n\s*background: var\(--chan-sy\)/
@@ -5761,6 +5774,20 @@ is(/onConfirm=\{\(\) => \{ const r = binAsk; setBinAsk\(null\); deleteStyle\(r\)
 is(/onClick=\{\(\) => toast\?\.\('Drag a style onto the bin to delete it'\)\}/
    .test(tcMx), true, 'pressing the bin deletes nothing');
 is(/\.mx-bin\.is-over \{/.test(css), true, 'and it lights up under a card');
+// 29 Dec 2026: "trashbin CXL collection so we know the deleted historical".
+{
+  const rp = fs.readFileSync('backend/app/repo.py', 'utf8');
+  const del = cut(rp, 'def delete_style(', 'def set_photo(');
+  is(del.indexOf('INSERT INTO deleted_styles') > 0
+     && del.indexOf('INSERT INTO deleted_styles') < del.indexOf('DELETE FROM styles'), true,
+     'a style is copied to CXL before it goes');
+  is(/repo\.delete_style\(style_id, who\["username"\]\)/.test(
+       fs.readFileSync('backend/app/routers/styles.py', 'utf8')), true, 'with who deleted it');
+  is(/confdeltype = 'c'/.test(cut(rp, 'def _style_snapshot(', 'def deleted_styles(')), true,
+     'and every table that cascades, asked of the database');
+  is(/\{showsCxl && rows && <CxlBlock items=\{cxlShown\} \/>\}/.test(tcMx), true,
+     'and CXL is the last block of the layout');
+}
 
 // ---- The shelf: the Matrix Master layout, under the board ----
 // Until now the only way onto the board was to know a name and type it.
@@ -13033,6 +13060,17 @@ console.log('\n-- ProtoTap --');
   is(plyBadge('CABLE CHUNKY', true, 1), 'CHUNKY', 'unless the name says it');
   is([yarnBadge('CABLE SWEATER', '', true), yarnBadge('CABLE POODLE SWEATER', '', true)], [null, 'POODLE'],
      'nor is it GRASSY for want of another word');
+  // 29 Dec 2026: grassy, cotton or mercer is picked on the form, and kept as
+  // the code the style's own Yarn column has.
+  is(['YST', 'YCA', 'YAC'].map((c) => yarnOf('CABLE SWEATER', c, true)), ['grassy', 'cotton', 'mercer'],
+     'a prototype is the yarn that was picked');
+  is(['YST', 'YCA', 'YAC'].map((c) => yarnBadge('CABLE SWEATER', c, true)), ['GRASSY', null, 'MERCER'],
+     'and its card is badged with it');
+  is([yarnOf('CABLE SWEATER', 'YCA'), yarnOf('CABLE MERCER', 'YST', true)], ['grassy', 'mercer'],
+     'only a prototype, and a name that says its yarn still wins');
+  is(yarnKept([{ name: 'A', yarn_type: 'YCA', name_temporary: true }], ['cotton']).length, 1,
+     'the bar filters it the same way');
+  is(pt.changes({ ...saved, yarn_type: 'YAC' }, saved), { yarn_type: 'YAC' }, 'the kind is sent like any other box');
 
   const py = read('backend/app/prototap.py') + read('backend/app/repo.py');
   is(['Lebar / Width', 'Tinggi / Length'].every((p) => py.split(`"${p}"`).length === 3
@@ -13058,6 +13096,17 @@ console.log('\n-- ProtoTap --');
   is([(page.match(/<div className="pt-col">/g) || []).length, /className="card pt-foot"/.test(page),
       page.indexOf('className="pt-actions"') < page.indexOf('<fieldset className="pt-form"')], [2, false, true],
      'two columns of cards, with Final and Input in the bar above them');
+  // 29 Dec 2026: "so the order in filling this should be".
+  const order = ['label="Temporary name"', 'label="Yarn kind"', 'label="Collection"', 'label="Test color"',
+    '<h2 className="card-title">BOM</h2>', '<h2 className="card-title">Gauge</h2>',
+    '<h2 className="card-title">Body</h2>'].map((w) => page.indexOf(w));
+  is(order.every((at, i) => at > (i ? order[i - 1] : 0)), true,
+     'filled in as name, grassy/cotton/mercer, collection, color, BOM, gauge, body');
+  // 29 Dec 2026: "if the data ... right now in Fall so only show the base body that is from Fall".
+  is(/opts\.bodies\?\.\[form\.season\[0\]\]/.test(page) && /title="Base body"/.test(page) && /options=\{bodies\}/.test(page)
+     && /left\(se\.code, 1\) AS kind/.test(read('backend/app/prototap.py')), true,
+     'a Fall prototype is suggested the base bodies of Fall, a Spring one those of Spring');
+  is(/"yarn_type": "yarn kind"/.test(read('backend/app/prototap.py')), true, 'and the server keeps the yarn kind');
   // 26 Dec 2026: "can we just add it by click enter instead of choosing the
   // Add Color by scrolling down?"
   is(/title="Test color"\n\s*enterAdds/.test(page)

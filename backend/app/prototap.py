@@ -10,6 +10,7 @@ of the two and wins where they differ:
     body, its sleeve category, and Lebar and Tinggi ("she's going to have to
     enter some kind of Lebar Tinggi"). The reviews had left these off
   * its yarns and their ply, the colour tested, the gauge
+  * whether it is grassy, cotton or mercer (asked for on 29 Dec 2026)
   * minutes per knitted panel and per step, and its weights ("when we do a
     new prototype, we are measuring the time, the weight")
   * a final name, once it has one, and Final, once the team says so
@@ -66,7 +67,10 @@ MAX_PLY = 9
 
 # Free text on the style, under the style's own column names.
 TEXTS = {"similar_style_past": "similar style", "based_body": "base body",
-         "sleeve_category": "sleeve category"}
+         "sleeve_category": "sleeve category",
+         # Grassy, cotton or mercer, as the code the Matrix's Yarn row has
+         # (YST, YCA, YAC: frontend/src/yarn.js, YARN_CODE).
+         "yarn_type": "yarn kind"}
 # Measured across and down, at S/M. The point of measure is the wording the
 # Index Matrix has (frontend/src/wants.js, POMS).
 MEASURES = {"lebar_cm": ("Lebar / Width", "Lebar"),
@@ -338,13 +342,20 @@ def past_styles(season: str) -> list[str]:
 
 
 def options() -> dict:
-    """The boxes of the form: its machines, panels and steps, in order."""
+    """The boxes of the form: its machines, panels and steps, in order, and
+    the base bodies to suggest: {"F": [...], "S": [...]}, those of every fall
+    and of every spring (29 Dec 2026: a Fall prototype is offered Fall's)."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute("SELECT code, name, CASE WHEN applies_by_default THEN default_minutes END"
                     " AS standard FROM operations ORDER BY sort_order, code")
         steps = [{**r, "standard": _plain(r["standard"])} for r in cur.fetchall()]
+        cur.execute("SELECT left(se.code, 1) AS kind,"
+                    "       array_agg(DISTINCT s.based_body ORDER BY s.based_body) AS bodies"
+                    "  FROM styles s JOIN seasons se ON se.id = s.season_id"
+                    " WHERE btrim(s.based_body) <> '' GROUP BY 1")
+        bodies = {r["kind"]: r["bodies"] for r in cur.fetchall()}
     return {"machines": list(MACHINES), "max_ply": MAX_PLY,
-            "max_yarns": repo.BOM_SLOTS, "steps": steps,
+            "max_yarns": repo.BOM_SLOTS, "steps": steps, "bodies": bodies,
             "panels": [{"key": k, "name": n} for k, n in PANELS]}
 
 

@@ -1020,6 +1020,14 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   background: #FDF2F0; transform: scale(1.08);
 }
 
+/* CXL: the deleted styles, under the last collection. Greyed, so nobody
+   takes one for a card of the sheet. */
+.cxl .sheet-photo img { filter: grayscale(1); opacity: 0.6; }
+.cxl .sheet-name { min-height: 0; color: var(--muted); }
+.cxl-from, .cxl-when, .cxl-colours { font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+.cxl-when { font-weight: 700; }
+.cxl-colours { list-style: none; margin: 2px 0 0; padding: 0; }
+
 /* ================= Toast & dialog ================= */
 .toast-wrap {
   position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
@@ -4958,13 +4966,15 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
    it is drawn the way it will be read. The tick is dropped because it only
    ever said "on", which the label beside it already says.
 
-   The box keeps the square corner every other checkbox in the app has
-   (.check .box). It was a circle until 7 Dec 2026, which read as a radio
-   button — one of two — when both boxes can be on at once.
+   A circle, like the two repeat circles above a card's photo. It was one
+   until 7 Dec 2026, then square like every other checkbox so it would not
+   read as a radio button; the user asked for the circle back on 29 Dec
+   2026. Both can still be on at once.
 
    Written with both classes so these beat `.check input:checked + .box`
    whatever order the file ends up in; equal specificity would leave it to
    source order. The two hexes are the same --chan-* the cards use. */
+.check.check-sy .box, .check.check-whs .box { border-radius: 50%; }
 .check.check-sy:hover .box  { border-color: #9c1f14; }
 .check.check-whs:hover .box { border-color: #a63cb0; }
 .check.check-sy input:checked + .box {
@@ -7651,14 +7661,22 @@ select.ims-cell { padding: 0 5px; }
 }
 .pt-form .input { min-height: 48px; }
 .pt-form .input:disabled { background: var(--inset); color: var(--text); opacity: 1; }
-/* The names on a line, the season, collection and colour on the next; the
-   body two by two. The name has its line to itself until there is a final
-   one beside it. The collection is the longest of its three. */
+/* The names and the season on a line, the yarn kind on the next, then the
+   collection and the colour; the body two by two. */
 .pt-grid { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 12px 0; margin: 0 -7px; }
 .pt-grid > .field { grid-column: span 12; margin: 0 7px; min-width: 0; }
-.pt-grid.is-what > .field:nth-last-child(-n + 3) { grid-column: span 7; }
-.pt-grid.is-what > .field:nth-last-child(2) { grid-column: span 10; }
-.pt-grid.is-what > .field:nth-last-child(4):first-child { grid-column: 1 / -1; }
+.pt-grid.is-what > .field:first-child { grid-column: span 17; }
+.pt-grid.is-what > .field:nth-last-child(4) { grid-column: span 7; }
+/* With a final name there are three on the first line. Not on a phone,
+   where every box has its own. */
+@media (min-width: 641px) {
+  .pt-grid.is-what > .field:nth-last-child(6),
+  .pt-grid.is-what > .field:nth-last-child(6) + .field { grid-column: span 9; }
+  .pt-grid.is-what > .field:nth-last-child(6) ~ .field:nth-last-child(4) { grid-column: span 6; }
+}
+.pt-grid.is-what > .field.pt-kind { grid-column: 1 / -1; }
+.pt-kind .pt-machines { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.pt-kind .pt-machine { min-width: 0; min-height: 48px; padding: 0 6px; }
 
 /* A list as wide as its longest name: these boxes are narrower than a
    colour. The colour is at the card's edge, so its list opens leftwards. */

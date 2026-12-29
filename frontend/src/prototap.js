@@ -24,7 +24,7 @@ export const blankYarn = () => ({ yarn: '', ply: '' });
 
 // Names are written in capitals; the other words stay as they are typed.
 const NAMES = ['season', 'temporary_name', 'final_name', 'collection', 'test_color'];
-const WORDS = ['based_body', 'sleeve_category'];
+const WORDS = ['yarn_type', 'based_body', 'sleeve_category'];
 const FIGURES = ['lebar_cm', 'tinggi_cm', 'panel_g', 'finished_g'];
 
 export const blankForm = (season = '') => ({

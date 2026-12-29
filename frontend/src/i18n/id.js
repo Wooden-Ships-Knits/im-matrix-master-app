@@ -306,9 +306,6 @@ export default {
   'No colorways yet — open Edit to add them.': 'Belum ada colorway — buka Ubah style untuk menambah.',
   'Nothing entered in this column yet': 'Belum ada isi di kolom ini',
   '{0} — open this style': '{0} — buka style ini',
-  'Delete this style?': 'Hapus style ini?',
-  '“{0}” and all of its colorways, BOM lines and measurements will be removed. This cannot be undone.':
-    '“{0}” beserta semua colorway, baris BOM dan ukurannya akan dihapus. Ini tidak bisa dibatalkan.',
   'Yes, delete': 'Ya, hapus',
 
   // pages/Checklist.jsx
@@ -674,6 +671,8 @@ export default {
     'Chip langkah persiapan: P, S, C-PB, SW-S, SW-R',
   'The attribute rows at the foot of the card: weight, gauge, construction, base body, sleeve, ply, yarn':
     'Baris atribut di bagian bawah kartu: berat, gauge, konstruksi, base body, lengan, ply, benang',
+  'Colorways': 'Colorway',
+  'The tag and the color names on each card': 'Tag dan nama warna di setiap kartu',
   'Notes': 'Catatan',
   'The note strip under each photograph': 'Kolom catatan di bawah setiap foto',
   'Editing': 'Pengeditan',
@@ -767,8 +766,11 @@ export default {
   'Drop to delete': 'Lepas untuk menghapus',
   'Nobody has written what this means yet': 'Belum ada yang menulis arti tanda ini',
   'Delete {0}?': 'Hapus {0}?',
-  'Its colourways, sizes, sales, Tracking Admin ticks and yarn lines go with it. This cannot be undone.':
-    'Colorway, size, penjualan, centang Tracking Admin dan baris benangnya ikut terhapus. Ini tidak bisa dibatalkan.',
+  'It leaves every sheet, with its colourways, sizes, sales and yarn lines, and is kept in CXL at the foot of the Matrix. It cannot be put back from there.':
+    'Style ini hilang dari semua sheet, beserta colorway, size, penjualan dan baris benangnya, dan disimpan di CXL di bagian bawah Matrix. Dari sana tidak bisa dikembalikan.',
+  '{0} moved to CXL': '{0} dipindahkan ke CXL',
+  'Could not load CXL': 'CXL tidak bisa dimuat',
+  '{0} deleted': '{0} dihapus',
   'Delete it': 'Hapus',
   'Make {0} editable?': 'Buka kunci {0}?',
   'Once it is editable, anybody who can edit styles can change or delete its information again.':
@@ -2503,6 +2505,7 @@ export const SERVER = {
  * ("Lebar / Width" is what a measurement is stored under), and a few styles.
  */
 export const KEEP = [
+  'CXL',
   'SY-AV',
   'Pricing',
   'Rep Color',

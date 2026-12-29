@@ -54,6 +54,12 @@ def write_mark_note(payload: dict = Body(...),
         raise HTTPException(400, str(exc)) from exc
 
 
+@router.get("/cxl")
+def cxl(season: str = Query(...)):
+    """The styles deleted from this season, the latest first."""
+    return repo.deleted_styles(season)
+
+
 @router.get("/marks")
 def marks():
     """The hand marks a note can hang on."""

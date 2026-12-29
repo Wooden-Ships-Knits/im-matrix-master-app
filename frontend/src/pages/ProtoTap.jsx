@@ -8,6 +8,7 @@ import { canEditProto, readSession } from '../session.js';
 import {
   blankForm, blankYarn, changes, missing, problems, tapMachine, toForm,
 } from '../prototap.js';
+import { YARN_CODE, YARN_LABEL } from '../yarn.js';
 import Wordmark from '../components/Wordmark.jsx';
 import { useLeaveGuard } from '../leaveGuard.js';
 import BandRight from '../components/BandRight.jsx';
@@ -39,9 +40,12 @@ import {
  * the end, so it is typed in the style editor, under Index Matrix.
  *
  * One screen, no scrolling (26 Dec 2026: "so everything is compacted in one
- * screen. it doesnt have to be in row like this"): what it is and its body on
- * the left, how it is knitted on the right, and Final and Input in the bar at
- * the top. Yarn is last on the right, the only card that grows.
+ * screen. it doesnt have to be in row like this"), with Final and Input in the
+ * bar at the top. Filled in down the left and then down the right, in the
+ * order given on 29 Dec 2026: name, grassy/cotton/mercer, collection, test
+ * color, BOM; then gauge and body. The season comes already answered, so it
+ * sits by the name; the collections offered depend on it. The BOM is last on
+ * the left, the only card that grows.
  *
  * The screen shows names and values and explains nothing ("clean and
  * simple interfaces without clutter"). Keep the explanations here.
@@ -219,6 +223,16 @@ function ProtoTapForm({ id }) {
     </Field>
   );
   const collections = meta.collections_by_season?.[form.season] || [];
+  // Fall's base bodies on a Fall prototype, Spring's on a Spring one, from
+  // every year. Any other can still be typed. All of them until a season is
+  // chosen.
+  const bodies = form.season ? opts.bodies?.[form.season[0]] || [] : meta.options?.based_body || [];
+  // Grassy, cotton, mercer. A code typed on another screen that is none of
+  // the three, a blend, has a button of its own rather than none lit.
+  const kinds = Object.entries(YARN_CODE).map(([k, code]) => [code, YARN_LABEL[k]]);
+  if (base.yarn_type && !kinds.some(([code]) => code === base.yarn_type)) {
+    kinds.push([base.yarn_type, base.yarn_type]);
+  }
   const ready = open && !busy && lacking.size === 0 && bad.size === 0 && (dirty || !id);
 
   const input = async () => {
@@ -309,6 +323,17 @@ function ProtoTapForm({ id }) {
                 {meta.seasons.map((s) => <option key={s.code} value={s.code}>{seasonName(s.code)}</option>)}
               </select>
             </Field>
+            <Field label="Yarn kind" className="pt-kind">
+              <div className="pt-machines" role="group" aria-label="Yarn kind">
+                {kinds.map(([code, label]) => (
+                  <button type="button" key={code} aria-pressed={form.yarn_type === code}
+                    className={`pt-machine${form.yarn_type === code ? ' on' : ''}`}
+                    onClick={() => set({ yarn_type: form.yarn_type === code ? '' : code })}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </Field>
             <Field label="Collection" className={need('collection')}>
               {/* Picked, never typed, except in a season that has none yet:
                   its first has to come from somewhere. */}
@@ -325,19 +350,18 @@ function ProtoTapForm({ id }) {
         </section>
 
         <section className="card card-pad">
-          <h2 className="card-title">Body</h2>
-          <div className="pt-grid is-body">
-            <Field label="Base body">
-              <Combo value={form.based_body} options={meta.options?.based_body || []}
-                title="Base body" onChange={(v) => set({ based_body: v })} />
-            </Field>
-            <Field label="Sleeve category">
-              <Combo value={form.sleeve_category} options={meta.options?.sleeve_category || []}
-                title="Sleeve category" onChange={(v) => set({ sleeve_category: v })} />
-            </Field>
-            {cm('lebar_cm', 'Lebar')}
-            {cm('tinggi_cm', 'Tinggi')}
+          <div className="pt-head">
+            <h2 className="card-title">BOM</h2>
+            <button type="button" className="btn-chip" disabled={form.yarns.length >= opts.max_yarns}
+              onClick={() => set({ yarns: [...form.yarns, blankYarn()] })}>
+              <Plus size={16} aria-hidden="true" /> Yarn
+            </button>
           </div>
+          {form.yarns.map((y, i) => (
+            <YarnLine key={i} y={y} i={i} yarns={meta.yarns || []} maxPly={opts.max_ply} bad={bad}
+              onChange={(next) => setYarn(i, next)}
+              onRemove={() => set({ yarns: form.yarns.filter((_, n) => n !== i) })} />
+          ))}
         </section>
         </div>
 
@@ -356,18 +380,19 @@ function ProtoTapForm({ id }) {
         </section>
 
         <section className="card card-pad">
-          <div className="pt-head">
-            <h2 className="card-title">Yarn</h2>
-            <button type="button" className="btn-chip" disabled={form.yarns.length >= opts.max_yarns}
-              onClick={() => set({ yarns: [...form.yarns, blankYarn()] })}>
-              <Plus size={16} aria-hidden="true" /> Yarn
-            </button>
+          <h2 className="card-title">Body</h2>
+          <div className="pt-grid is-body">
+            <Field label="Base body">
+              <Combo value={form.based_body} options={bodies}
+                title="Base body" onChange={(v) => set({ based_body: v })} />
+            </Field>
+            <Field label="Sleeve category">
+              <Combo value={form.sleeve_category} options={meta.options?.sleeve_category || []}
+                title="Sleeve category" onChange={(v) => set({ sleeve_category: v })} />
+            </Field>
+            {cm('lebar_cm', 'Lebar')}
+            {cm('tinggi_cm', 'Tinggi')}
           </div>
-          {form.yarns.map((y, i) => (
-            <YarnLine key={i} y={y} i={i} yarns={meta.yarns || []} maxPly={opts.max_ply} bad={bad}
-              onChange={(next) => setYarn(i, next)}
-              onRemove={() => set({ yarns: form.yarns.filter((_, n) => n !== i) })} />
-          ))}
         </section>
         </div>
       </fieldset>

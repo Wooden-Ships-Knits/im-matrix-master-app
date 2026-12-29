@@ -604,9 +604,15 @@ collection, the same name search.
 The list of every style in the season, to look one up. Search by style name
 or by colourway, open it, or delete it.
 
-**Delete removes the style and all of its colourways, BOM lines and
-measurements, and cannot be undone.** It asks first, and it is the one
-thing in PDM that no undo reaches.
+**Delete takes the style off every sheet, with all of its colourways, BOM
+lines and measurements, and cannot be undone.** It asks first, and it is
+the one thing in PDM that no undo reaches.
+
+**A deleted style is kept in CXL**, the last block of its season's Matrix
+layout: its photo, name, collection and colours, the day it was deleted and
+by whom. It is there however it was deleted, from the bin, the style editor
+or this list. CXL is only to read, and it starts on 29 December 2026: what
+was deleted before that was not kept.
 
 ---
 
@@ -1188,6 +1194,11 @@ test is *mentions* poodle, so `POODLE + YST` counts too.
 Otherwise there is no field for any of this and nothing to fill in — which
 means **the way to change a badge is usually to change the name**. If a
 style is wrongly badged, its name is wrong.
+
+A style still under its **ProtoTap** name is the exception: the name was
+made up for the time being, so the badge and the chips read the **yarn
+kind** picked on ProtoTap (GRASSY, COTTON or MERCER, kept in the style's
+yarn column as `YST`, `YCA` or `YAC`). With none picked there is no badge.
 
 Cotton is not written on the card because it is about two thirds of every
 style there is, and a badge on nearly every photograph would stop the other

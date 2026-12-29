@@ -417,13 +417,13 @@ def update_operations(style_id: int, payload: dict = Body(...)):
 @router.delete("/{style_id}")
 def delete_style(style_id: int,
                  who: dict = Depends(auth.require_panel_writer)):
-    """Remove a style and everything on it.
+    """Remove a style and everything on it. A copy is kept in CXL.
 
     The button is at the foot of the style panel, and the panel is the
     operator's. Until 9 Dec 2026 any signed-in account could do this, which
     made the most destructive thing in the app the least guarded.
     """
-    gone = repo.delete_style(style_id)
+    gone = repo.delete_style(style_id, who["username"])
     if gone is None:
         raise HTTPException(status_code=404, detail="Style not found")
     # What went with it, so the page can say so rather than a bare "deleted".
