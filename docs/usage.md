@@ -1314,8 +1314,8 @@ style is wrongly badged, its name is wrong.
 
 A style still under its **ProtoTap** name is the exception: the name was
 made up for the time being, so the badge and the chips read the **yarn
-kind** picked on ProtoTap (GRASSY, COTTON or MERCER, kept in the style's
-yarn column as `YST`, `YCA` or `YAC`). With none picked there is no badge.
+kind** picked on ProtoTap (GRASSY, COTTON, MERCER or POODLE, kept in the style's
+yarn column as `YST`, `YCA`, `YAC` or `YP`). With none picked there is no badge.
 
 Cotton is not written on the card because it is about two thirds of every
 style there is, and a badge on nearly every photograph would stop the other

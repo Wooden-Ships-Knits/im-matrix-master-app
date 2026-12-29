@@ -117,6 +117,9 @@ export const COLOR_BOARD = 'https://color-board.pt-infashion.com';
  */
 export const TIME_TEST = 'https://timetest.pt-infashion.com/';
 
+/** Its page for a first sample, which ProtoTap opens: one piece, timed once. */
+export const TIME_RECORDING = `${TIME_TEST}time-recording`;
+
 /**
  * How the garment is drawn before it is made: the yarn it is knitted
  * from, and the spec and pola it is cut to.

@@ -167,6 +167,10 @@ export const api = {
   // Every style of the seasons before this one, as "F26 - NAME".
   pastStyles: (season) =>
     request(`/api/prototap/past-styles?season=${encodeURIComponent(season)}`),
+  // The styles of two years that were made on a base body, with what each is
+  // knitted in and on: prototap.js, baseBodies.
+  baseBodiesFor: (season) =>
+    request(`/api/prototap/base-bodies?season=${encodeURIComponent(season)}`),
   prototype: (id) => request(`/api/prototap/${id}`),
   createProto: (body) =>
     request('/api/prototap', { method: 'POST', body: JSON.stringify(body) }),

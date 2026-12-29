@@ -4753,7 +4753,7 @@ is(/@media print \{ \.mx-layout-head \.btn-chip \{ display: none; \} \}/
    .test(avCss), true, 'with neither of them on paper');
 
 console.log('\n-- the yarn and the weight, read off the style name --');
-const { YARN_KINDS, YARN_LABEL, yarnOf, yarnBadge, plyBadge, yarnKept } =
+const { YARN_CODE, YARN_KINDS, YARN_LABEL, yarnOf, yarnBadge, plyBadge, yarnKept } =
   await import('../src/yarn.js');
 
 // THE WHOLE RULE. A style is a mercer because its name says MERCER, a
@@ -13077,17 +13077,34 @@ console.log('\n-- ProtoTap --');
   is(plyBadge('CABLE CHUNKY', true, 1), 'CHUNKY', 'unless the name says it');
   is([yarnBadge('CABLE SWEATER', '', true), yarnBadge('CABLE POODLE SWEATER', '', true)], [null, 'POODLE'],
      'nor is it GRASSY for want of another word');
-  // 29 Dec 2026: grassy, cotton or mercer is picked on the form, and kept as
-  // the code the style's own Yarn column has.
-  is(['YST', 'YCA', 'YAC'].map((c) => yarnOf('CABLE SWEATER', c, true)), ['grassy', 'cotton', 'mercer'],
+  // 29 Dec 2026: grassy, cotton, mercer or poodle is picked on the form, and
+  // kept as the code the style's own Yarn column has.
+  is(Object.keys(YARN_CODE), ['grassy', 'cotton', 'mercer', 'poodle'], 'in the order Paola named the yarns');
+  is(['YST', 'YCA', 'YAC', 'YP'].map((c) => yarnOf('CABLE SWEATER', c, true)), ['grassy', 'cotton', 'mercer', 'poodle'],
      'a prototype is the yarn that was picked');
-  is(['YST', 'YCA', 'YAC'].map((c) => yarnBadge('CABLE SWEATER', c, true)), ['GRASSY', null, 'MERCER'],
+  is(['YST', 'YCA', 'YAC', 'YP'].map((c) => yarnBadge('CABLE SWEATER', c, true)), ['GRASSY', null, 'MERCER', 'POODLE'],
      'and its card is badged with it');
+  is(yarnOf('CABLE SWEATER', 'YP'), 'poodle', 'poodle is read off the yarn column under a final name too');
   is([yarnOf('CABLE SWEATER', 'YCA'), yarnOf('CABLE MERCER', 'YST', true)], ['grassy', 'mercer'],
      'only a prototype, and a name that says its yarn still wins');
   is(yarnKept([{ name: 'A', yarn_type: 'YCA', name_temporary: true }], ['cotton']).length, 1,
      'the bar filters it the same way');
   is(pt.changes({ ...saved, yarn_type: 'YAC' }, saved), { yarn_type: 'YAC' }, 'the kind is sent like any other box');
+
+  // 28 Dec 2026: "when you pick the yarn, then the base bodies are only of
+  // that yarn … and same with gauge".
+  const made = (body, name, gauge, yarn_type = '') => ({ body, name, gauge, yarn_type, name_temporary: false });
+  const onBody = [made('Ava', 'AVA CREW', ['3GG']), made('Ava', 'AVA CREW COTTON', ['7GG']),
+    made('Boxy', 'BOXY TEE COTTON', ['3B', '3GG']), made('Curly', 'CURLY CARDI POODLE', ['1.5GG', '3GG']),
+    made('Mock', 'MOCK NECK MERCER', []), made('Mix', 'MIXED CREW', ['3GG'], 'YTX')];
+  const bodiesFor = (yarn_type, ...gauge) => pt.baseBodies(onBody, { yarn_type, gauge });
+  is(bodiesFor(''), ['Ava', 'Boxy', 'Curly', 'Mock', 'Mix'], 'every base body once, until a yarn or a gauge is picked');
+  is([bodiesFor('YST'), bodiesFor('YCA'), bodiesFor('YAC'), bodiesFor('YP')],
+     [['Ava', 'Mix'], ['Ava', 'Boxy'], ['Mock'], ['Curly']], 'the yarn leaves those made in it');
+  is([bodiesFor('', '3GG'), bodiesFor('', '3B', '3GG'), bodiesFor('YCA', '3GG'), bodiesFor('YAC', '3GG')],
+     [['Ava', 'Boxy', 'Curly', 'Mix'], ['Boxy'], ['Boxy'], []], 'each machine makes the list shorter, with the yarn or without');
+  is([bodiesFor('YTX'), pt.baseBodies([], { yarn_type: 'YST', gauge: [] })], [['Mix'], []],
+     'a blend is offered those of its own code, and no list is an empty one');
 
   const py = read('backend/app/prototap.py') + read('backend/app/repo.py');
   is(['Lebar / Width', 'Tinggi / Length'].every((p) => py.split(`"${p}"`).length === 3
@@ -13100,7 +13117,10 @@ console.log('\n-- ProtoTap --');
 
   const page = read('frontend/src/pages/ProtoTap.jsx');
   is(/\(minutes\)|opts\.(steps|panels)/.test(page), false, 'no minutes are asked: a prototype is not a time test');
-  is([/panel_g/.test(page), /finished_g/.test(page)], [false, false], 'no weight of the garment is asked: the finished one left on 26 Dec 2026');
+  is([/panel_g/.test(page), /figure\('finished_g', 'Finished weight', 'g'\)/.test(page)], [false, true],
+     'the finished weight is asked again since 28 Dec 2026, and still not Panel + BS');
+  is(/TIME_RECORDING = `\$\{TIME_TEST\}time-recording`/.test(read('frontend/src/boards.js')), true,
+     'its Time Recording button opens that page, and not the Time Test one');
   is(/before_g|after_g|usedGrams/.test(page + read('frontend/src/prototap.js')), false, 'nor of a yarn, before and after');
   is(/<SimilarBoxes value=\{form\.similar_style_past\}/.test(page), true, 'the similar styles are asked since 29 Dec 2026, several of them');
   is(['Base body', 'Sleeve category', 'Lebar', 'Tinggi']
@@ -13116,13 +13136,18 @@ console.log('\n-- ProtoTap --');
   // 29 Dec 2026: "so the order in filling this should be".
   const order = ['label="Temporary name"', 'label="Yarn kind"', 'label="Collection"', 'label="Test color"',
     '<h2 className="card-title">BOM</h2>', '<h2 className="card-title">Gauge</h2>',
-    '<h2 className="card-title">Body</h2>'].map((w) => page.indexOf(w));
+    '<h2 className="card-title">Body</h2>', '<h2 className="card-title">Weight</h2>'].map((w) => page.indexOf(w));
   is(order.every((at, i) => at > (i ? order[i - 1] : 0)), true,
-     'filled in as name, grassy/cotton/mercer, collection, color, BOM, gauge, body');
+     'filled in as name, grassy/cotton/mercer, collection, color, BOM, gauge, body, and the weight last');
   // 29 Dec 2026: "if the data ... right now in Fall so only show the base body that is from Fall".
-  is(/opts\.bodies\?\.\[form\.season\[0\]\]/.test(page) && /title="Base body"/.test(page) && /options=\{bodies\}/.test(page)
-     && /left\(se\.code, 1\) AS kind/.test(read('backend/app/prototap.py')), true,
+  is(/api\.baseBodiesFor\(form\.season\)/.test(page) && /title="Base body"/.test(page) && /options=\{baseBodies\(bodies, form\)\}/.test(page)
+     && /left\(se\.code, 1\) = left\(me\.code, 1\)/.test(read('backend/app/prototap.py')), true,
      'a Fall prototype is suggested the base bodies of Fall, a Spring one those of Spring');
+  // 28 Dec 2026: "just make sure it's a two-year limit. And then they can always type in an old one".
+  is(/^BODY_SEASONS = 2$/m.test(read('backend/app/prototap.py'))
+     && /BETWEEN me\.season_number - %s AND me\.season_number/.test(read('backend/app/prototap.py')), true,
+     'of its own season and the same one a year earlier: two years');
+  is(read('backend/app/routers/prototap.py').indexOf('"/base-bodies"') < read('backend/app/routers/prototap.py').indexOf('"/{style_id}"'), true, 'asked by a route that is not read as an id');
   is(/"yarn_type": "yarn kind"/.test(read('backend/app/prototap.py')), true, 'and the server keeps the yarn kind');
   // 26 Dec 2026: "can we just add it by click enter instead of choosing the
   // Add Color by scrolling down?"
@@ -13239,8 +13264,8 @@ console.log('\n-- ProtoTap wired in --');
   is(/@media print \{ \.sheet-proto \{ display: none !important; \} \}/.test(read('frontend/src/styles.css')), true,
      'and is not printed');
   const page = read('frontend/src/pages/ProtoTap.jsx');
-  is(/<a className="btn-ghost pt-timetest" href=\{TIME_TEST\} target="_blank" rel="noopener noreferrer">/.test(page),
-     true, 'the ProtoTap form opens Time Test in a new tab');
+  is(/<a className="btn-ghost pt-timetest" href=\{TIME_RECORDING\} target="_blank" rel="noopener noreferrer">/.test(page),
+     true, 'the ProtoTap form opens Time Recording in a new tab');
   is(/const season = useSeason\(\);/.test(page), true, 'and its list opens on the season on top');
 }
 

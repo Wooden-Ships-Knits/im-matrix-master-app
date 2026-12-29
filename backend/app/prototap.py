@@ -10,7 +10,7 @@ of the two and wins where they differ:
     body, its sleeve category, and Lebar and Tinggi ("she's going to have to
     enter some kind of Lebar Tinggi"). The reviews had left these off
   * its yarns and their ply, the colour tested, the gauge
-  * whether it is grassy, cotton or mercer (asked for on 29 Dec 2026)
+  * whether it is grassy, cotton, mercer or poodle (28 and 29 Dec 2026)
   * minutes per knitted panel and per step, and its weights ("when we do a
     new prototype, we are measuring the time, the weight")
   * a final name, once it has one, and Final, once the team says so
@@ -32,6 +32,7 @@ style editor: a screen that sent every box back would undo them.
 """
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 
 from psycopg.rows import dict_row
@@ -58,6 +59,12 @@ PANELS = (
 )
 PANEL_KEYS = tuple(k for k, _ in PANELS)
 
+# How far back a base body is offered from, in seasons of half a year: a Fall 27
+# prototype is offered Fall 27's and Fall 26's. "Make sure it's a two-year
+# limit. And then they can always type in an old one" (28 Dec 2026), the
+# base bodies of 2025 being the ones nobody will review.
+BODY_SEASONS = 2
+
 SIZE = "S/M"
 # What the tested colour is called on the style until somebody names it. The
 # yarns hang off a colour, and Paola's rule is that no colour is needed.
@@ -71,8 +78,8 @@ MAX_PLY = 9
 SIMILAR = "similar_style_past"
 TEXTS = {SIMILAR: "similar style", "based_body": "base body",
          "sleeve_category": "sleeve category",
-         # Grassy, cotton or mercer, as the code the Matrix's Yarn row has
-         # (YST, YCA, YAC: frontend/src/yarn.js, YARN_CODE).
+         # Grassy, cotton, mercer or poodle, as the code the Matrix's Yarn row
+         # has (YST, YCA, YAC, YP: frontend/src/yarn.js, YARN_CODE).
          "yarn_type": "yarn kind"}
 # Measured across and down, at S/M. The point of measure is the wording the
 # Index Matrix has (frontend/src/wants.js, POMS).
@@ -127,7 +134,7 @@ def machines_of(text) -> list[str]:
     workbooks write the gauge in 109 ways."""
     parts = [p.strip().upper().replace(" ", "")
              for p in str(text or "").replace("&", "+").replace(",", "+").split("+")]
-    parts = [f"{p}GG" if p.replace(".", "", 1).isdigit() else p for p in parts]
+    parts = [re.sub(r"^(\d+(\.\d+)?)G?$", r"\1GG", p) for p in parts]
     return [m for m in MACHINES if m in parts]
 
 
@@ -358,21 +365,38 @@ def past_styles(season: str) -> list[str]:
         return list(dict.fromkeys(r["label"] for r in cur.fetchall()))
 
 
+def base_bodies(season: str) -> list[dict]:
+    """The base bodies a prototype of `season` can start from, one row for
+    each style made on one: its name and yarn code, which say what it is
+    knitted in (frontend/src/yarn.js, yarnOf), and its machines. The form
+    narrows them to the yarn and gauge picked (prototap.js, baseBodies).
+
+    From this season and the same one a year earlier (BODY_SEASONS): Fall's
+    on a Fall prototype, Spring's on a Spring one (29 Dec 2026)."""
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(f"""
+            SELECT DISTINCT btrim(s.based_body) AS body, s.style_name AS name,
+                   s.yarn_type, s.gauge_detail AS gauge,
+                   {repo.NAME_TEMPORARY} AS name_temporary
+              FROM styles s
+              JOIN seasons se ON se.id = s.season_id
+              JOIN seasons me ON me.code = %s
+             WHERE btrim(s.based_body) <> ''
+               AND left(se.code, 1) = left(me.code, 1)
+               AND se.season_number BETWEEN me.season_number - %s AND me.season_number
+             ORDER BY 1, 2
+        """, (season.strip().upper(), BODY_SEASONS))
+        return [{**r, "gauge": machines_of(r["gauge"])} for r in cur.fetchall()]
+
+
 def options() -> dict:
-    """The boxes of the form: its machines, panels and steps, in order, and
-    the base bodies to suggest: {"F": [...], "S": [...]}, those of every fall
-    and of every spring (29 Dec 2026: a Fall prototype is offered Fall's)."""
+    """The boxes of the form: its machines, panels and steps, in order."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute("SELECT code, name, CASE WHEN applies_by_default THEN default_minutes END"
                     " AS standard FROM operations ORDER BY sort_order, code")
         steps = [{**r, "standard": _plain(r["standard"])} for r in cur.fetchall()]
-        cur.execute("SELECT left(se.code, 1) AS kind,"
-                    "       array_agg(DISTINCT s.based_body ORDER BY s.based_body) AS bodies"
-                    "  FROM styles s JOIN seasons se ON se.id = s.season_id"
-                    " WHERE btrim(s.based_body) <> '' GROUP BY 1")
-        bodies = {r["kind"]: r["bodies"] for r in cur.fetchall()}
     return {"machines": list(MACHINES), "max_ply": MAX_PLY,
-            "max_yarns": repo.BOM_SLOTS, "steps": steps, "bodies": bodies,
+            "max_yarns": repo.BOM_SLOTS, "steps": steps,
             "panels": [{"key": k, "name": n} for k, n in PANELS]}
 
 
