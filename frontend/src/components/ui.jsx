@@ -1,5 +1,7 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { Check, CheckCircle2, AlertCircle } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState }
+  from 'react';
+import { Check, CheckCircle2, AlertCircle, ChevronDown, ShieldCheck } from 'lucide-react';
+import { cellState } from '../session.js';
 import { roundFixed } from '../format.js';
 
 /* ---------------- Toast ---------------- */
@@ -12,7 +14,10 @@ export function ToastProvider({ children }) {
   const showToast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, message, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
+    // Something that went wrong is a sentence to read and act on, so it
+    // stays about twice as long as "Saved".
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)),
+      type === 'error' ? 7000 : 3200);
   }, []);
 
   return (
@@ -34,24 +39,74 @@ export const useToast = () => useContext(ToastContext);
 
 /* ---------------- Confirm dialog ---------------- */
 
-export function ConfirmDialog({ open, title, message, confirmLabel = 'Yes, continue',
-  danger = false, onConfirm, onCancel, altLabel, onAlt, busy = false }) {
-  if (!open) return null;
+export function ConfirmDialog({ open, ...rest }) {
+  return open ? <OpenDialog {...rest} /> : null;
+}
+
+/* The dialog while it is up. Its own component so that it is made fresh
+   each time: what had the focus before is remembered as it opens and given
+   the focus back as it closes. */
+function OpenDialog({ title, message, confirmLabel = 'Yes, continue',
+  cancelLabel = 'Cancel',
+  danger = false, onConfirm, onCancel, altLabel, onAlt, busy = false, children }) {
+  const box = useRef(null);
+  const [before] = useState(() => document.activeElement);
+  // Taken here and not with autoFocus: strict mode runs an effect, undoes it
+  // and runs it again, and undoing this one hands the focus back.
+  useEffect(() => {
+    box.current?.querySelector('[data-first]')?.focus();
+    return () => { if (before?.isConnected) before.focus?.(); };
+  }, [before]);
+
+  // Escape is "no", as it is on every other panel in the app, and Tab goes
+  // round the buttons rather than off into the page behind them.
+  const live = useRef({});
+  live.current = { onCancel, busy };
+  useEffect(() => {
+    const key = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (!live.current.busy) live.current.onCancel();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const all = [...(box.current?.querySelectorAll('button:not([disabled]), input:not([disabled])') || [])];
+      if (all.length === 0) return;
+      const at = all.indexOf(document.activeElement);
+      const next = e.shiftKey ? at - 1 : at + 1;
+      e.preventDefault();
+      all[(next + all.length) % all.length].focus();
+    };
+    document.addEventListener('keydown', key, true);
+    return () => document.removeEventListener('keydown', key, true);
+  }, []);
+
   // A third way out, for when the choice is not really yes-or-no. The discard
   // prompt offered "lose the work" or "stay here", and the thing most people
   // wanted — save it and go — was not on the dialog at all.
   const hasAlt = !!(altLabel && onAlt);
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="dialog" role="alertdialog" aria-modal="true" aria-label={title}>
+      <div className={`dialog${hasAlt ? ' has-three' : ''}`} ref={box}
+        role="alertdialog" aria-modal="true" aria-label={title}>
         <h3>{title}</h3>
         <p>{message}</p>
+        {children}
         <div className="dialog-actions">
-          <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>
-            Cancel
+          {/* Named by the caller when "Cancel" would be the wrong word for
+              it. Cancelling a prompt that offers to clear a flag leaves the
+              flag up, which is a choice about the style and not a decision
+              to abandon — so the button says what it does. */}
+          {/* And it holds the focus when the other answer destroys
+              something: Enter pressed out of habit must not delete a style
+              (28 Dec 2026). */}
+          <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}
+            data-first={(danger && !hasAlt) || undefined}>
+            {cancelLabel}
           </button>
           <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-save'}`}
-            onClick={onConfirm} disabled={busy} autoFocus={!hasAlt}>
+            onClick={onConfirm} disabled={busy}
+            data-first={(!danger && !hasAlt) || undefined}>
             {confirmLabel}
           </button>
           {/* Last, so the safe action holds the rightmost slot and the focus.
@@ -72,9 +127,36 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Yes, conti
 
 /* ---------------- Field wrappers ---------------- */
 
-export function Field({ label, hint, aside, className = '', children }) {
+/**
+ * `wanted` paints the box yellow: this field is empty and something on
+ * screen has made it matter — a style that sells on SY with no SY
+ * collection, a Different SY name ticked with no name under it.
+ *
+ * The same yellow the eight sections use, and for the same reason: the
+ * thing that wants an answer is the BOX, not the question above it. Pass
+ * a string and it is the title, so hovering says WHY this one is asking
+ * rather than leaving somebody to work it out.
+ *
+ * Only where the answer is genuinely wanted. Every field in this editor is
+ * empty on most styles — finishing on all 1,675, the gauge on 1,674 — and
+ * a card painted yellow in eight places says nothing at all.
+ */
+/**
+ * `wanted` for an ordinary field: empty hands back the REASON, filled
+ * hands back false.
+ *
+ * One function because every section asks the same question of a
+ * different key, and six copies of `value === '' || value == null` is six
+ * chances to disagree about what empty means. 0 is a value, not a blank —
+ * a box weighing 0 kg has been answered.
+ */
+export const ask = (value, why) => (value === '' || value == null ? why : false);
+
+export function Field({ label, hint, aside, wanted = false, className = '', children }) {
   return (
-    <div className={`field${className ? ` ${className}` : ''}`}>
+    <div
+      className={`field${wanted ? ' is-wanted' : ''}${className ? ` ${className}` : ''}`}
+      title={typeof wanted === 'string' ? wanted : undefined}>
       {/* `aside` rides on the label's line — a switch that belongs to
           this field and nothing else. Beside the <label>, never inside
           it: a label nested in a label is a click target that fights
@@ -101,7 +183,14 @@ export function TextInput({ value, onChange, ...rest }) {
   );
 }
 
-export function NumberInput({ value, onChange, decimals, ...rest }) {
+/**
+ * `wanted` here is the Field's, on a box that has no Field around it — the
+ * Packaging measures a garment in a table, and a <td> is not a field.
+ * Same class, same colour, same meaning: this one is empty and somebody is
+ * waiting for it.
+ */
+export function NumberInput({ value, onChange, decimals, wanted = false,
+  className = '', ...rest }) {
   const [editing, setEditing] = useState(false);
 
   // `decimals` rounds what is shown, never what is stored. A yarn percentage
@@ -114,8 +203,10 @@ export function NumberInput({ value, onChange, decimals, ...rest }) {
   const shown = round ? roundFixed(value, decimals) : (value ?? '');
 
   return (
-    <input className="input" type="number" inputMode="decimal" step="any"
+    <input type="number" inputMode="decimal" step="any"
+      title={typeof wanted === 'string' ? wanted : undefined}
       {...rest}
+      className={`input${wanted ? ' is-wanted' : ''}${className ? ` ${className}` : ''}`}
       value={shown}
       onFocus={() => setEditing(true)}
       onBlur={() => setEditing(false)}
@@ -162,11 +253,12 @@ export function PriceInput({ value, onChange, ...rest }) {
  * red from pink.
  */
 export function CheckBox({ label, checked, onChange, tone = null,
-  disabled = false, title = undefined, small = false }) {
+  disabled = false, title = undefined, small = false, className = '' }) {
   return (
     <label
       className={`check${tone ? ` check-${tone}` : ''}`
-        + `${small ? ' check-sm' : ''}${disabled ? ' is-off' : ''}`}
+        + `${small ? ' check-sm' : ''}${disabled ? ' is-off' : ''}`
+        + `${className ? ` ${className}` : ''}`}
       title={title}
     >
       <input type="checkbox" checked={!!checked} disabled={disabled}
@@ -177,13 +269,90 @@ export function CheckBox({ label, checked, onChange, tone = null,
   );
 }
 
+/* ---------------- CheckBox with a list behind it ----------------
+ * A CheckBox that also carries a caret. The box is the whole block on or
+ * off, as before; the caret opens a list of the parts, so a block can be
+ * narrowed to the few rows somebody is working from instead of being all
+ * or nothing.
+ *
+ * `picked` is null for all of them and an array of keys for a subset —
+ * null rather than the full list, so a part added later is shown by
+ * default rather than hidden from everyone who ever opened this menu.
+ */
+export function CheckBoxMenu({ label, checked, onChange, title,
+  items = [], picked = null, onPick }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+
+  // mousedown, not click: a press that starts outside has already decided
+  // to leave, and waiting for the release leaves the list over whatever
+  // was aimed at.
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const key = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+
+  const all = picked === null;
+  const on = (k) => all || picked.includes(k);
+  const count = all ? items.length : picked.length;
+
+  const toggle = (k, want) => {
+    const next = items.map((i) => i.key).filter((i) => (i === k ? want : on(i)));
+    // Back to every one of them is stored as null, not as the full list.
+    onPick(next.length === items.length ? null : next);
+  };
+
+  return (
+    <span className="checkmenu" ref={box}>
+      <CheckBox label={label} checked={checked} onChange={onChange}
+        title={title} />
+      <button type="button"
+        className={`checkmenu-caret${all ? '' : ' is-some'}`}
+        aria-expanded={open}
+        aria-label={`Choose which to show under ${label}`}
+        title={all ? `Showing all ${items.length}`
+                   : `Showing ${count} of ${items.length}`}
+        onClick={() => setOpen((v) => !v)}>
+        {!all && <span className="checkmenu-count">{count}</span>}
+        <ChevronDown size={13} strokeWidth={2.6} />
+      </button>
+
+      {open && (
+        <div className="checkmenu-list" role="group" aria-label={label}>
+          <button type="button" className="checkmenu-all"
+            onClick={() => onPick(all ? [] : null)}>
+            {all ? 'None' : 'All'}
+          </button>
+          {items.map((it) => (
+            <CheckBox key={it.key} small label={it.label}
+              className="checkmenu-item"
+              checked={on(it.key)}
+              onChange={(v) => toggle(it.key, v)} />
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
 /* ---------------- Combobox ----------------
  * Dropdown-first input: staff pick from the list instead of typing.
  * Typing filters the list; when `allowNew`, an unknown value can be
  * added with one click and is saved for next time.
+ *
+ * Enter takes the first match. With `enterAdds` it takes what was typed
+ * instead, and "+ Add" heads the list to say so: for a box whose new values
+ * are often part of an old one, such as a colour (26 Dec 2026).
  */
 export function Combo({ value, onChange, options = [], placeholder,
-  allowNew = true, onSelect, disabled = false, title }) {
+  allowNew = true, enterAdds = false, onSelect, disabled = false, title, tagOf = null }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(null); // null = show saved value
   const blurTimer = useRef(null);
@@ -193,7 +362,8 @@ export function Combo({ value, onChange, options = [], placeholder,
   const filtered = query
     ? options.filter((o) => o.toLowerCase().includes(q))
     : options;
-  const exact = options.some((o) => o.toLowerCase() === q);
+  const same = options.find((o) => o.toLowerCase() === q.trim());
+  const exact = same !== undefined;
 
   const pick = (v) => {
     onChange(v);
@@ -201,6 +371,13 @@ export function Combo({ value, onChange, options = [], placeholder,
     setQuery(null);
     setOpen(false);
   };
+
+  const add = allowNew && query && query.trim() && !exact && (
+    <button type="button" className="combo-option add"
+      onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }}>
+      + Add “{query.trim()}”
+    </button>
+  );
 
   return (
     <div className="combo"
@@ -222,7 +399,8 @@ export function Combo({ value, onChange, options = [], placeholder,
           if (e.key === 'Escape') { setOpen(false); setQuery(null); }
           if (e.key === 'Enter') {
             e.preventDefault();
-            if (filtered.length > 0 && query) pick(filtered[0]);
+            if (enterAdds && allowNew && query?.trim()) pick(same ?? query.trim());
+            else if (filtered.length > 0 && query) pick(filtered[0]);
             else if (allowNew && query) pick(query.trim());
             else setOpen(false);
           }
@@ -230,24 +408,81 @@ export function Combo({ value, onChange, options = [], placeholder,
       />
       {open && !disabled && (
         <div className="combo-list" role="listbox">
+          {enterAdds && add}
           {filtered.slice(0, 80).map((o) => (
             <button type="button" key={o}
               className={`combo-option ${o === value ? 'hl' : ''}`}
               onMouseDown={(e) => { e.preventDefault(); pick(o); }}>
+              {/* A tag, never part of the value: it says which list the
+                  option comes from, and what gets stored is the name
+                  alone. */}
+              {tagOf?.(o) && <span className="combo-tag">{tagOf(o)}</span>}
               {o}
             </button>
           ))}
-          {allowNew && query && query.trim() && !exact && (
-            <button type="button" className="combo-option add"
-              onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }}>
-              + Add “{query.trim()}”
-            </button>
-          )}
+          {!enterAdds && add}
           {filtered.length === 0 && (!allowNew || !query) && (
             <div className="combo-empty">No options yet</div>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+
+/**
+ * A field that says whether anybody has checked it.
+ *
+ * Three states and one rule: yellow means it is YOUR turn. An empty box is
+ * the enterer's turn, a filled one nobody has confirmed is the checker's,
+ * and grey is everyone's "this has been checked". Operator and guest can
+ * act on neither, so they are never nagged — see cellState in session.js
+ * for the table.
+ *
+ * Confirmed means "confirmed AT THIS VALUE". `marks` carries the text that
+ * was approved; a figure edited since no longer matches it and goes back to
+ * wanting a look, without the edit having to be noticed anywhere. That is
+ * also why the confirm button sends the value it can see: whatever is on
+ * screen is what is being approved.
+ *
+ * `field` is the form key, which is also the key in field_marks. Everything
+ * else — the label, the hint, the control — is the ordinary Field.
+ */
+export function MarkedField({
+  section, field, value, marks, session, onConfirm,
+  label, hint, children,
+}) {
+  const mark = marks?.find((m) => m.section === section && m.field === field);
+  const filled = !(value === '' || value == null);
+  // The value as text, the way it was stored: a number typed as 2 and read
+  // back as "2" is the same answer, and must not read as an edit.
+  const confirmed = !!mark && String(mark.value) === String(value ?? '');
+  const state = cellState(session, { filled, confirmed });
+  const may = typeof onConfirm === 'function';
+
+  return (
+    <Field
+      className={`marked is-${state}`}
+      label={label}
+      hint={hint}
+      aside={may && filled ? (
+        <button type="button" className="mark-go"
+          title={confirmed
+            ? `Confirmed by ${mark.confirmed_by}. Press to take that off.`
+            : 'Confirm this figure is right'}
+          onClick={() => onConfirm(field, confirmed ? null : String(value ?? ''))}>
+          <ShieldCheck size={12} aria-hidden="true" />
+          {confirmed ? 'Confirmed' : 'Confirm'}
+        </button>
+      ) : (confirmed ? (
+        // Everyone else is told who checked it, and cannot undo it.
+        <span className="mark-done" title={`Confirmed by ${mark.confirmed_by}`}>
+          <ShieldCheck size={12} aria-hidden="true" /> Checked
+        </span>
+      ) : null)}
+    >
+      {children}
+    </Field>
   );
 }

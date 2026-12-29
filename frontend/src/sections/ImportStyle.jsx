@@ -16,8 +16,15 @@ import { api } from '../api.js';
  *
  * Shown as a dialog rather than inside the add card: the card is 160px wide
  * and this needs a search field and a list of results.
+ *
+ * The Matrix's, from a collection's add slot: the collection is the slot's
+ * and everything comes across. From 12 to 15 Dec 2026 the front door opened
+ * it too, with tick boxes for the parts; that door imports many styles at
+ * once now (ImportMany), with the same tick boxes.
  */
-export default function ImportStyle({ season, collection, onClose, onImported }) {
+export default function ImportStyle({
+  season, collection, onClose, onImported,
+}) {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -118,8 +125,8 @@ export default function ImportStyle({ season, collection, onClose, onImported })
               />
             </label>
 
-            {/* Said plainly, because the thing people get wrong about a copy
-                is assuming it copied more than it did. */}
+            {/* Said plainly, because the thing people get wrong about a
+                copy is assuming it copied more than it did. */}
             <ul className="import-carries">
               <li className="yes">
                 Colourways and their yarns, sizes and weights, measurements,
@@ -130,7 +137,7 @@ export default function ImportStyle({ season, collection, onClose, onImported })
                 style number
               </li>
               <li className="no">
-                Not the checklist, notes, pen marks or prices — those are
+                Not the Tracking Admin ticks, notes, pen marks or prices — those are
                 this season&rsquo;s to decide
               </li>
             </ul>

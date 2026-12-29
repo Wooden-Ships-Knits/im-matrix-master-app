@@ -1,4 +1,4 @@
-"""PDM — API.
+"""Dev Dashboard (formerly PDM) — API.
 
 Serves the endpoints the existing React client calls (frontend/src/api.js) on
 top of the v2 schema. The mapping between the client's field names and the
@@ -10,6 +10,7 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
@@ -17,10 +18,11 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import photos
+from .repo import StyleLocked
 from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import (checklist, colors, costing, matrix, meta, release_plan, reports, sales, spec,
+from .routers import (base_bodies, checklist, colors, costing, im_sheet, matrix, meta, parameters, prototap, release_plan, reports, sales, spec,
                       styles, uploads)
 from .settings import settings
 
@@ -40,7 +42,7 @@ async def lifespan(app: FastAPI):
     pool.close()
 
 
-app = FastAPI(title="PDM", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Dev Dashboard", version="0.2.0", lifespan=lifespan)
 
 # The season Matrix is 455KB of JSON raw and ~45KB gzipped, and it is fetched
 # on every visit to the page. Compression here rather than only in nginx so
@@ -60,6 +62,25 @@ app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):
     return JSONResponse(status_code=exc.status_code, content={"error": exc.detail})
+
+
+@app.exception_handler(StyleLocked)
+async def style_locked(request: Request, exc: StyleLocked):
+    """The same answer as the database's lock, asked before the write."""
+    return JSONResponse(status_code=423, content={"error": str(exc)})
+
+
+@app.exception_handler(psycopg.Error)
+async def database_error(request: Request, exc: psycopg.Error):
+    """A locked style (migration 0055) is a 423 with the database's sentence.
+
+    Raised by the database's own trigger, so every route that writes a style
+    is covered without catching it itself. Anything else is still a 500.
+    """
+    if getattr(exc, "sqlstate", None) == "SL423":
+        message = exc.diag.message_primary or "This style is locked."
+        return JSONResponse(status_code=423, content={"error": message})
+    raise exc
 
 
 @app.exception_handler(RequestValidationError)
@@ -83,6 +104,10 @@ app.include_router(uploads.router)
 app.include_router(release_plan.router)
 app.include_router(costing.router)
 app.include_router(spec.router)
+app.include_router(im_sheet.router)
+app.include_router(parameters.router)
+app.include_router(base_bodies.router)
+app.include_router(prototap.router)
 
 
 # Two ways in, and only two. Signing in cannot need a token, or there would
@@ -111,7 +136,7 @@ async def guard_api(request: Request, call_next):
     only thing anybody had been asked for, and nothing had ever asked for it
     on a read.
     """
-    from .auth import OPERATOR, WRITE_METHODS, read, reader
+    from .auth import WRITERS, WRITE_METHODS, read, reader
 
     path = request.url.path
     guarded = (path.startswith("/api/")
@@ -144,7 +169,12 @@ async def guard_api(request: Request, call_next):
                                         status_code=403)
                 return JSONResponse(
                     {"error": "This token may only read"}, status_code=403)
-        elif writing and role != OPERATOR:
+        # WRITERS, not "is it the operator". Since migration 0049 there are
+        # three signed-in roles and two of them are not called operator, so
+        # reading the name refused every write dani and wayan made. WHICH of
+        # the three may write WHAT is decided further in — see
+        # auth.strip_sections, which the style routes apply.
+        elif writing and role not in WRITERS:
             return JSONResponse(
                 {"error": "Guests can look, but not change anything"},
                 status_code=403)
@@ -178,7 +208,15 @@ if photos.on_gcs():
         if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*(/[a-z0-9][a-z0-9._+-]*)*",
                             name) or ".." in name:
             raise HTTPException(status_code=404, detail="No such photo")
-        return RedirectResponse(photos.link(name), status_code=307)
+        # no-store, said out loud. The link in this redirect dies in an
+        # hour (photos.SIGNED_FOR), so a browser that keeps the REDIRECT
+        # any longer goes on following it to a 400 from Google and shows
+        # an empty frame. frontend/nginx.conf did exactly that to it —
+        # stamped it immutable for a year along with everything else under
+        # /uploads/ (12 Dec 2026). The photo itself is still cached: that
+        # is Google's answer to the signed link, not this one.
+        return RedirectResponse(photos.link(name), status_code=307,
+                                headers={"Cache-Control": "no-store"})
 else:
     app.mount("/uploads", StaticFiles(directory=settings.upload_dir),
               name="uploads")
@@ -187,9 +225,13 @@ else:
 @app.middleware("http")
 async def _photo_cache(request: Request, call_next):
     """Photos are immutable — every upload gets a fresh random name — so the
-    browser may keep them for ever. nginx adds this in production; adding it
-    here too makes the dev stack cache the same way, which matters when the
-    Matrix layout shows 300 photos per season."""
+    browser may keep them for ever, which matters when the Matrix layout
+    shows 300 photos per season.
+
+    Only a 200, which is a file off the uploads volume. A 307 to the bucket
+    is NOT immutable — its link expires — and says no-store for itself
+    above. This is the one place that header is set: nginx used to add its
+    own to everything under /uploads/, the redirects included."""
     response = await call_next(request)
     if request.url.path.startswith("/uploads/") and response.status_code == 200:
         response.headers["Cache-Control"] = "public, immutable, max-age=31536000"

@@ -1,8 +1,10 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
-import { GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote } from 'lucide-react';
+import { Camera, GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen, FlaskConical } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
-import { commaDecimal, pointDecimal, roundFixed } from '../format.js';
+import { commaDecimal, roundFixed } from '../format.js';
+import { serverText } from '../i18n/index.js';
 import { effectiveChannel } from '../channel.js';
+import { plyBadge, yarnBadge } from '../yarn.js';
 
 /**
  * One style, as the Matrix Master and Sales History sheets draw it.
@@ -11,10 +13,12 @@ import { effectiveChannel } from '../channel.js';
  * arranges is the thing that comes out of the printer. Two layouts of the
  * same card would drift within a week.
  *
- * Editing is the only difference between the two: pass onEdit and the
- * attribute rows become inputs. Everything else — the photo, the name, the
- * colourways, the step chips, the sales table, the repeat colouring — is the
- * same code in both places.
+ * Editing is the only difference between the two: pass onEdit and the band,
+ * the highlight, the note, the colourway tag and the photo can be changed
+ * from the card. The ten attribute rows cannot, in either place — they are
+ * typed in the style editor's Index Matrix section, which is their one home.
+ * Everything else — the photo, the name, the colourways, the step chips, the
+ * sales table, the repeat colouring — is the same code in both places.
  */
 
 /**
@@ -136,6 +140,45 @@ export const HIGHLIGHTS = ['green', 'amber', 'blue'];
 // line of CSS rather than a change of shape.
 export const BAND_COLOURS = ['purple'];
 
+/**
+ * The hand-applied marks a season can record a meaning for.
+ *
+ * These are the marks nothing derives. Everything else the card draws — the
+ * number's channel colour, the repeat circles, a colourway's pen — is read
+ * off the data, so its meaning is fixed and written in LegendKey.jsx. These
+ * mean whatever the team decided this season, and until somebody writes it
+ * down the sheet is only readable by whoever marked it up.
+ *
+ * Kept in step with MARK_KEYS in backend/app/repo.py.
+ */
+/**
+ * The pens whose legend row does not depend on which band they are in.
+ *
+ * The four Misc pens say one particular thing about one colour, and the
+ * 000-only pair names its channel outright; none of them reads differently
+ * above or below a rule. Green and black do — in the SY-only band green is
+ * "New colour", everywhere else "New colour — 000 + SY" — so those two are
+ * keyed with their band and are not on this list.
+ */
+export const ONE_KEY_PENS = ['red', 'purple', 'blue', 'magenta', 'lightpink'];
+
+export const MARK_KEYS = [
+  ...BAND_COLOURS.map((c) => `band-${c}`),
+  'band-star',
+  ...HIGHLIGHTS.map((c) => `hl-${c}`),
+];
+
+// What to call each one when its meaning is shown. Not the key, which is a
+// colour and a bar nobody says out loud, and not the meaning, which is the
+// thing being looked up.
+export const MARK_LABEL = {
+  'band-star': 'Star on the band',
+  ...Object.fromEntries(BAND_COLOURS.map(
+    (c) => [`band-${c}`, `${c[0].toUpperCase()}${c.slice(1)} band`])),
+  ...Object.fromEntries(HIGHLIGHTS.map(
+    (c) => [`hl-${c}`, `${c[0].toUpperCase()}${c.slice(1)} highlight`])),
+};
+
 export const nextBand = (current) => {
   const at = BAND_COLOURS.indexOf(current);
   return at === BAND_COLOURS.length - 1 ? '' : BAND_COLOURS[at + 1];
@@ -175,6 +218,33 @@ export const nextColorwayHighlight = (current) => (
 // means "this colour is new this season", which the app works out from the
 // earlier seasons of the same garment, so it is not something to choose.
 // Black — no pen at all — means the colour was carried over.
+/**
+ * The name to print on a card, for the sheet it is being printed on.
+ *
+ * A garment can be listed on the web store under a name of its own — the
+ * store writes for a shopper and the line sheet for a buyer — and the
+ * editor asks for it with a tick box, so a style either has one or has
+ * nothing (migration 0035). On SY-AV, where the sheet is the store's own
+ * window, the store's name is the right one to show.
+ *
+ * Everywhere else `style_name` stands. It is the key that sales matching,
+ * season links and the SKU all read, and a sheet showing one name while
+ * the system matched on another would be two answers to "which garment is
+ * this". For the same reason the API sends both and swaps neither: this is
+ * the one place the choice is made, and anything else reading the endpoint
+ * makes it the same way.
+ *
+ * `channel` is the AV sheet's own — 'sy', '000', or 'all' for Shoot — and
+ * null on Matrix Master and Pricing. Only 'sy' swaps.
+ *
+ * Lives here with the card's other worked-out facts, but the card itself
+ * does not call it: the three AV sheets are drawn by Matrix.jsx's own
+ * `.sy-cell` layout, not by SheetCard, and SheetCard only ever draws
+ * Matrix Master and Pricing — both of which are the line sheet.
+ */
+export const nameOn = (style, channel = null) => (
+  channel === 'sy' && style?.name_sy ? style.name_sy : style?.name);
+
 // The three bands of the colourway list, top to bottom. Matches
 // COLORWAY_ZONES in backend/app/repo.py.
 export const COLORWAY_ZONES = ['sample', 'main', 'extra'];
@@ -238,9 +308,40 @@ export const showsZone = (style, zone) => (
 export const standsInFor = (style) => (
   style?.whs_channel === 'SY ONLY' ? 'extra' : 'main');
 
-// The sample band holds one colour: the one the garment is shown in. A
-// second would not be a sample of anything.
-export const ZONE_LIMIT = { sample: 1 };
+// The sample band holds the reps' colours, above the black rule: up to two
+// since 23 Dec 2026 ("the Reps color ... actually can be added up to 2
+// colorways"). It was one, the colour the garment is shown in. With one in
+// it the band shows the colour AND its add bar; with two, the add bar goes.
+export const ZONE_LIMIT = { sample: 2 };
+
+/**
+ * A card split in two, one per reps' colour (23 Dec 2026, migration 0056).
+ *
+ * A style whose two reps' colours each want a card of their own is drawn
+ * twice side by side: "20-A" with the first reps' colour and everything
+ * below the black rule, "20-B" with the second reps' colour alone. It is
+ * one style: the split is how the sheet draws it. Saved (matrix_split) so
+ * everybody sees the same sheet and it prints the same way.
+ *
+ * Only while the style HAS two reps' colours. With one, the flag waits and
+ * the style is one card.
+ */
+export const isSplit = (style) => (
+  Boolean(style?.matrix_split) && byZone(style).sample.length === 2);
+
+/** What one half of a split card draws: its reps' colour, and on A the rest. */
+export const splitBands = (bands, part) => (part === 'B'
+  ? { sample: bands.sample.slice(1, 2), main: [], extra: [] }
+  : { ...bands, sample: bands.sample.slice(0, 1) });
+
+/** The cards a list of styles is drawn as, in order: two for a split style. */
+export const cardsOf = (items) => (items || []).flatMap((style) => (isSplit(style)
+  ? [{ style, part: 'A' }, { style, part: 'B' }]
+  : [{ style, part: null }]));
+
+/** A card's number: "20", or "20-A" and "20-B" for the halves of a split. */
+export const partNumber = (number, part) => (
+  part && number != null ? `${number}-${part}` : number);
 
 // How many rows a style's main band needs. The page asks every card in a
 // block and passes the largest back down as `minMainRows`, so the red rule
@@ -338,30 +439,46 @@ export const byZone = (style) => {
 export const COLORWAY_MARKS = ['red', 'purple', 'magenta', 'blue'];
 
 /**
- * Which pens a band offers, in the order a click walks through them.
+ * The pens a colour can be given by hand, in the order a click walks
+ * through them.
  *
- * These three are the pens that say one particular thing about one colour —
- * hold for SY, year round, discontinued for SY — and nothing in the data
- * answers any of them, so they are applied by hand. Red and blue are about
- * SY, which is the band under the red rule; purple sits between the rules.
+ * TWO, and both say the same KIND of thing: this colour is not to be sold
+ * on SY. Red holds it, blue discontinues it, and either takes the colour
+ * off the SY-AV sheet — see systop.js, and repo.py, which is what actually
+ * drops it. The mark stays on the Master card, which is the point: the
+ * sheet of what is for sale stops showing it, and the sheet the team works
+ * on says why.
  *
- * MAGENTA CAME OUT OF THIS on 2 Dec 2026. It means "new colour, 000 only",
- * which is two facts the data now holds — so it is read off the channel in
- * penOf below rather than chosen. Offering it by hand as well would be a
- * second source for one fact, and the two would disagree within a week. It
- * stays in COLORWAY_MARKS because the server still accepts a row carrying
- * it; no row does (every one of the 4,601 colourways has no hand pen).
+ * In EVERY band, since 9 Dec 2026. They used to depend on the band — red
+ * and blue below the red rule, purple between the rules — which left the
+ * middle band unable to say "do not sell this on SY" at all, about colours
+ * that sell on SY like any other.
  *
- * The base underneath is not in here either: green/black and the 000 pair
- * are read off the data — see penOf.
+ * TWO PENS HAVE COME OUT OF THIS, and for the same reason both times: a
+ * fact the data already holds must not also be a thing somebody paints on.
+ *
+ *   MAGENTA, 2 Dec 2026 — "new colour, 000 only" is two facts the data
+ *   holds, so penOf reads it off the channel.
+ *   PURPLE, 9 Dec 2026 — "year round colour" follows from the rollover
+ *   rule, so it is not painted by hand either.
+ *
+ * Both stay in COLORWAY_MARKS because the server still accepts a row
+ * carrying them, and a mark already written is still drawn where its band
+ * allows it. One row in the whole book carries a hand pen at all, and it
+ * is blue.
+ *
+ * The base underneath is not in here: green/black and the 000 pair are
+ * read off the data — see penOf.
  */
+export const HAND_PENS = ['red', 'blue'];
+
 export const ZONE_PENS = {
-  sample: ['red', 'purple', 'blue'],
-  main: ['purple'],
-  extra: ['red', 'blue'],
+  sample: HAND_PENS,
+  main: HAND_PENS,
+  extra: HAND_PENS,
 };
 
-export const pensFor = (zone) => ZONE_PENS[zone] || COLORWAY_MARKS;
+export const pensFor = (zone) => ZONE_PENS[zone] || HAND_PENS;
 
 /**
  * The pen a colourway's name is written in — TWO FACTS CROSSED.
@@ -444,34 +561,41 @@ export const numberCards = (items) => {
  * constant height — so the step chips above it line up across the page
  * however much of this is filled in.
  *
- * Weight is the S/M figure with three other sizes graded from it. It is
- * edited here all the same: the server grades the others when it is saved,
- * with the same ratios as the style editor, so the two cannot disagree.
+ * Weight is the S/M figure with three other sizes graded from it.
+ *
+ * Read only, here and on the Attributes grid. All ten are typed in the style
+ * editor's Index Matrix section and nowhere else: the sheet is for arranging
+ * and reading, and while the same ten fields had two editable homes two
+ * people filled in whichever one they happened to be looking at.
  */
 export const ATTRIBUTES = [
-  // Written with a decimal comma. `shown` is what the field holds while it is
-  // edited and `parse` turns it back into the point the server stores.
+  // Written with a decimal comma, which is how the workbook writes it.
   { key: 'weight_sm', label: 'Weight S/M',
-    fmt: (v) => `${commaDecimal(roundFixed(v, 3))} kg`,
-    shown: (v) => commaDecimal(roundFixed(v, 3)), parse: pointDecimal,
-    suffix: 'kg', field: true, inputMode: 'decimal' },
+    fmt: (v) => `${commaDecimal(roundFixed(v, 3))} kg` },
   // gauge_detail, not gauge: gauge is the character inside the style code.
   // The values already read "3GG", "3B + 3GG", "3GP", so nothing is
   // appended to them.
-  { key: 'gauge_detail', label: 'GG (machine)', fmt: String, field: true },
+  { key: 'gauge_detail', label: 'GG (machine)', fmt: String },
   // The Matrix construction — a stitch pattern like "Sido Bolong" — not
   // the knit construction on the Yarn screen, which is MACHINE KNIT on
   // nearly every style and says nothing about this one.
-  { key: 'matrix_construction', label: 'Construction', fmt: String, field: true },
-  { key: 'print_placement', label: 'Printed', fmt: String, field: true },
-  { key: 'based_body', label: 'Base body', fmt: String, field: true },
-  { key: 'sleeve_category', label: 'Sleeve category', fmt: String, field: true },
-  { key: 'sleeve_length', label: 'Sleeve length', fmt: String, field: true },
-  // Four values, each with a colour of its own on the sheet. A closed list,
-  // so this is a select rather than a suggestion — and the colour shows when
-  // printed too, not only while it is being chosen.
-  { key: 'length_category', label: 'Length category', fmt: String, field: true,
-    choices: ['Cropped', 'Super Cropped', 'Biasa', 'Long'], swatch: true },
+  { key: 'matrix_construction', label: 'Construction', fmt: String },
+  { key: 'print_placement', label: 'Printed', fmt: String },
+  { key: 'based_body', label: 'Base body', fmt: String },
+  { key: 'sleeve_category', label: 'Sleeve category', fmt: String },
+  { key: 'sleeve_length', label: 'Sleeve length', fmt: String },
+  // The two dimensions at S/M (28 Dec 2026). Each says which it is, since
+  // two figures in centimetres under each other do not. `typed` marks the
+  // two that are entered under Packaging.
+  { key: 'length_sm', label: 'Tinggi S/M', typed: true,
+    fmt: (v) => `Tinggi ${commaDecimal(Number(v))} cm` },
+  { key: 'width_sm', label: 'Lebar S/M', typed: true,
+    fmt: (v) => `Lebar ${commaDecimal(Number(v))} cm` },
+  // Four values — Cropped, Super Cropped, Biasa, Long — each with a colour
+  // of its own on the sheet. The colour is on the row rather than on a chip
+  // inside it, so it prints as well as showing on screen.
+  { key: 'length_category', label: 'Length category', fmt: String,
+    swatch: true },
   // Seeded from the ends count and changeable. `from` is the fallback: left
   // empty the sheet shows total_ends, and clearing the field puts it back to
   // that rather than to nothing — so the two cannot quietly disagree while
@@ -480,14 +604,15 @@ export const ATTRIBUTES = [
   // total_ends is text and carries things like "1+2" on 45 styles, which the
   // smallint ply column cannot hold. Those show as they stand until someone
   // overrides them with a number.
-  { key: 'ply', label: 'Ply', from: 'total_ends', fmt: (v) => `${v} Ply`,
-    // The word stays put while the number is edited: it is part of the row's
-    // meaning, not something anyone should have to retype or be able to lose.
-    suffix: 'Ply', field: true, numeric: true },
-  { key: 'yarn_type', label: 'Yarn', fmt: String, field: true, options: 'yarn_codes' },
+  { key: 'ply', label: 'Ply', from: 'total_ends', fmt: (v) => `${v} Ply` },
+  { key: 'yarn_type', label: 'Yarn', fmt: String },
 ];
 
 const blank = (v) => v === null || v === undefined || v === '';
+
+/** The rows the Matrix opens with, until somebody picks others: asked for on
+ *  28 Dec 2026. The rest are a tick away, under Attributes. */
+export const DEFAULT_ROWS = ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'];
 
 export const slug = (value) => String(value ?? '')
   .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -498,11 +623,7 @@ export const attributesOf = (s) => ATTRIBUTES.map((a) => {
   const raw = blank(own) && a.from ? s[a.from] : own;
   return {
     ...a,
-    raw: blank(raw) ? '' : raw,
     value: blank(raw) ? '' : a.fmt(raw),
-    // True when nothing is stored on the field itself, so the editor can say
-    // where the number on screen came from.
-    inherited: blank(own) && !blank(raw),
     // The colour a value carries, for the fields that have one.
     swatchClass: a.swatch && !blank(raw) ? `swatch-${slug(raw)}` : '',
   };
@@ -517,12 +638,20 @@ function SheetCard({
   // gauge and the ply — so the print toolbar turns them off. The checklist
   // above them switches off by being handed an empty `steps`.
   details = true,
+  // The note strip under the photo. Always drawn, blank when there is
+  // nothing to say, so the names line up across a row — which is exactly
+  // why it wants a switch: on a sheet where six styles in two hundred
+  // carry a note, the other hundred and ninety-four are paying a line of
+  // card height for an empty band.
+  notes = true,
+  // Which of those rows, when the block is on. null is all of them; a
+  // comma-joined list of ATTRIBUTES keys is exactly those, drawn in the
+  // sheet's own order rather than the order they were ticked.
+  //
+  // A string rather than an array because 300 of these are memoised on a
+  // shallow compare — a fresh array every render would re-render the lot.
+  detailKeys = null,
   wide = false,
-  // { yarn_codes: [...] } — suggestions for the fields that have a known
-  // vocabulary. Offered, never enforced: a new yarn is used before its
-  // colours are entered, and a list that refuses it would send the operator
-  // back to the spreadsheet.
-  options = {},
   // Repeat colouring, worked out by the caller: the frame is SY, the name
   // highlight is WHS 000.
   frameMark = null,
@@ -535,6 +664,21 @@ function SheetCard({
   isOver = false,
   // Present on the Matrix screen: makes the attribute rows editable.
   onEdit = null,
+  // Present on the Matrix screen for anybody who may tick: the checklist
+  // chips become buttons, onStep(style, code, done). Yellow while a step
+  // is waiting, grey once it is done (asked for on 22 Dec 2026). Absent —
+  // on paper, on the report, for a guest — they stay the plain chips.
+  onStep = null,
+  // Present for the operator: a click on the name turns it into a box to
+  // retype it in, onRename(style, newName) (asked for on 22 Dec 2026). The
+  // same name the style editor and the IM sheet show — one database.
+  onRename = null,
+  // The style lock (22 Dec 2026), in the photo's top-right corner: "SHOW the
+  // lock switch in matrix as well". showLock draws it — the Matrix screen
+  // does, paper does not — and onLock(style, on) makes it a switch, for the
+  // accounts that may lock. Without onLock it only says the style is locked.
+  showLock = false,
+  onLock = null,
   // Present alongside onEdit: clicking a colourway cycles its pen colour.
   onMarkColour = null,
   // Present alongside onEdit: the swatch at the row's right edge cycles the
@@ -559,6 +703,13 @@ function SheetCard({
   // cell is coloured by. The colour was only ever a readout of whs_channel, so
   // the cell that shows it is the natural place to change it.
   onChannel = null,
+  // Hovering a hand-applied mark. Given the mark's key and the element it
+  // was drawn in, or null on the way out; the caller owns the popup, because
+  // .sheet-card clips its contents and 300 cards cannot each carry one.
+  //
+  // Only fired where there IS a mark: an empty bar means nothing was marked,
+  // which needs no explaining.
+  onMarkPeek = null,
   // Called on double-click, to open the style in its editor.
   onOpen = null,
   // Briefly marked when a link has brought the page to this style.
@@ -567,7 +718,26 @@ function SheetCard({
   // the workbook numbers its columns the same way, and it is how a garment
   // gets referred to in the room: "number seven".
   index = null,
+  // One half of a split card, 'A' or 'B', or null for a whole one (see
+  // isSplit). B draws only the second reps' colour, on that colour's own
+  // photo when it has one.
+  part = null,
+  // Present where the sheet is being arranged: the Split / Join button on
+  // the photo, onSplit(style, on). Offered on a style with two reps' colours.
+  onSplit = null,
+  // Opens the ProtoTap form of a style still in ProtoTap (not yet Final):
+  // a flask beside the lock. The Matrix passes it; paper does not.
+  onProto = null,
+  // Present alongside onPhoto: a photo for one colour, onColourPhoto(style,
+  // colour, file). The B half's photo is its reps' colour's.
+  onColourPhoto = null,
 }) {
+  // A half card does not rearrange colours between the bands: the bands
+  // it is handed are a slice, and a rebuilt list from a slice would drop
+  // the colours on the other half. Join the card to move them.
+  if (part) onArrange = null;
+  // Only the A half adds colours: B has no bands below the rule.
+  if (part === 'B') onAddColour = null;
   // The note is written in a panel beside the card rather than in the card:
   // at 160px there is no room for a usable text area, and the note is often
   // longer than anything else on the card.
@@ -579,6 +749,27 @@ function SheetCard({
   // times the height of the photo above them, on a sheet whose whole
   // job is to put garments next to each other.
   const longNote = (s.notes || '').trim().length > LONG_NOTE;
+  // The yarn and the weight, read off the name the same way the availability
+  // sheets read them, so one badge means one thing on every sheet. COTTON
+  // gets no yarn badge and MERCER no weight badge — see yarn.js.
+  // The two handlers every hoverable mark needs, in one place. Given no
+  // keys — a bar with nothing on it, a card on paper — it hands back
+  // nothing, so the element keeps no listeners it would never use.
+  const peekAt = (...keys) => {
+    const want = keys.filter(Boolean);
+    if (!onMarkPeek || !want.length) return null;
+    return {
+      onMouseEnter: (e) => onMarkPeek(want, e.currentTarget),
+      onMouseLeave: () => onMarkPeek(null),
+    };
+  };
+
+  const wantAttrs = detailKeys === null ? null : new Set(detailKeys.split(','));
+  const attrs = details
+    ? attributesOf(s).filter((a) => !wantAttrs || wantAttrs.has(a.key))
+    : [];
+  const yarnWord = yarnBadge(s.name, s.yarn_type, s.name_temporary);
+  const plyWord = plyBadge(s.name, s.name_temporary, s.ply);
   const [noteShown, setNoteShown] = useState(false);
   // Which side the panel opens on. It sits to the RIGHT of the card,
   // which is off the glass for the last column of a full-width grid —
@@ -599,6 +790,9 @@ function SheetCard({
   if (isDragging || drag?.isDragging) classes.push('dragging');
   if (isOver || drag?.isOver) classes.push('drop-here');
   if (onEdit) classes.push('is-editable');
+  // Grey all over while it is locked (28 Dec 2026), on the sheet that shows
+  // the lock: what is settled is told from what is not across a whole row.
+  if (showLock && s.locked) classes.push('is-locked');
   // The card clips its content so long names cannot escape their column; the
   // note panel has to escape, so the clipping lifts while it is open.
   if (noteOpen || noteShown) classes.push('note-open');
@@ -617,7 +811,6 @@ function SheetCard({
   // garment. It shares the frame with the double-click above, which is why
   // the click waits a moment before acting (usePhotoPeek).
   const peek = usePhotoPeek();
-  const shot = s.image_path ? { src: s.image_path, label: s.name } : null;
 
   // Whether this garment ran in the previous season at all — the circles say
   // where it came FROM, not where it is going. Two hollow circles would read
@@ -641,7 +834,29 @@ function SheetCard({
 
   // Bands as the card draws them: on a one-channel style the hidden band's
   // colours are already folded into the one that is left.
-  const bands = byZone(s);
+  // The whole of them, and what this card draws: the same thing unless the
+  // card is half of a split one. Whether a band is full is asked of the
+  // whole, so the A half offers no third reps' colour.
+  const allBands = byZone(s);
+  const bands = part ? splitBands(allBands, part) : allBands;
+
+  // The B half of a split card shows its reps' colour's own photo, and
+  // only that. Falling back to the style's photo put the FIRST colour on
+  // the second colour's card (BLACK on the SNOW MARL card, 23 Dec 2026),
+  // so with no photo of its own the frame is empty and says so, and Add
+  // photo there gives that colour one.
+  const partColour = part === 'B' ? bands.sample[0] : null;
+  const photo = partColour ? (s.colorway_photos?.[partColour] || null) : s.image_path;
+  const photoLabel = partColour ? `${s.name} in ${partColour}` : s.name;
+  const shot = photo ? { src: photo, label: photoLabel } : null;
+  // What is ticked behind the camera on the photo, as the photo shows it.
+  const flagged = !!(s.photo_tbd || s.needs_photo);
+  const photoTags = (
+    <>
+      {s.photo_tbd && <span className="shoot-tag is-tbd">TBD</span>}
+      {s.needs_photo && <span className="shoot-tag is-new">NEED NEW PHOTO</span>}
+    </>
+  );
 
   /**
    * Drop the colour being dragged into `zone`.
@@ -662,7 +877,7 @@ function SheetCard({
     // A full band refuses the drop. Dropping the colour already in it back
     // onto itself is not a second one, so it is allowed through to the
     // no-op check below.
-    if (zoneIsFull(bands, zone) && !bands[zone].includes(moving)) return;
+    if (zoneIsFull(allBands, zone) && !bands[zone].includes(moving)) return;
     // And a band this style does not sell through refuses it too — dragging
     // is the other way in, and a button that says no while a drag says yes
     // would be worse than either.
@@ -700,19 +915,43 @@ function SheetCard({
     await onAddColour?.(s, name, adding || 'main');
   };
 
+  // The name being retyped. While it is, the card stops being draggable:
+  // the box sits inside the card, and a press to select some of the name
+  // would otherwise pick the whole card up.
+  const [renaming, setRenaming] = useState(false);
+  const nameRef = useRef(null);
+  useEffect(() => {
+    if (!renaming) return;
+    nameRef.current?.focus();
+    nameRef.current?.select();
+  }, [renaming]);
+  const commitName = (raw) => {
+    setRenaming(false);
+    const next = String(raw || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    // Emptied is not a name: put back what was there rather than ask the
+    // server to refuse it.
+    if (!next || next === s.name) return;
+    onRename?.(s, next);
+  };
+
   const fileId = useId();
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
 
+  // Where a dropped or picked photo goes: the style's, or on the B half
+  // the reps' colour's own.
+  const putPhoto = partColour
+    ? (onColourPhoto ? (st, file) => onColourPhoto(st, partColour, file) : null)
+    : onPhoto;
   const takeFile = async (file) => {
-    if (!file || !onPhoto || busy) return;
+    if (!file || !putPhoto || busy) return;
     setBusy(true);
-    try { await onPhoto(s, file); } finally { setBusy(false); }
+    try { await putPhoto(s, file); } finally { setBusy(false); }
   };
 
   return (
     <div ref={cardRef} className={classes.join(' ')} data-style-id={s.id}
-      {...(drag?.handlers || {})}>
+      {...(drag && !renaming ? drag.handlers : {})}>
       {drag && (
         <span className="sheet-drag" aria-hidden="true" title={drag.title}>
           <GripVertical size={13} />
@@ -727,11 +966,19 @@ function SheetCard({
         const className = `sheet-index${tone ? ` idx-${tone}` : ''}`;
         // On paper, and on the sales sheet, it is a number. Only where the
         // Matrix is being set up does it also set the channel.
-        if (!onChannel) return <div className={className}>{index}</div>;
+        // The Legend's "The number" section, under the pointer. White is
+        // both channels AND nothing recorded — one key covers the two,
+        // because the cell draws them the same.
+        const peek = peekAt(tone === 'whs' ? 'chan-000'
+          : tone === 'sy' ? 'chan-sy' : 'chan-both');
+        if (!onChannel) {
+          return <div className={className} {...peek}>{index}</div>;
+        }
         return (
           <button type="button" className={`${className} idx-click`}
             title={`Sells through ${s.whs_channel || 'nothing recorded'}`
                    + ` — click for ${nextChannel(s.whs_channel)}`}
+            {...peek}
             onClick={() => onChannel(s, nextChannel(s.whs_channel))}>
             {index}
             <span className="sr-only">
@@ -757,7 +1004,12 @@ function SheetCard({
           stay level. The star is a separate mark on the same bar, not a
           state of it — a style can carry either, or both. */}
       <div className={`sheet-band${s.matrix_band ? ` band-${s.matrix_band}` : ''}`}
-        title={s.matrix_band ? 'Banded' : undefined}>
+        title={s.matrix_band ? 'Banded' : undefined}
+        // The star rides on the band, so one hover covers both: at 9pt the
+        // star is too small to aim at, and a reader who wants one wants the
+        // other. The caller draws whichever notes exist.
+        {...peekAt(s.matrix_band && `band-${s.matrix_band}`,
+                   s.matrix_band && 'band-star')}>
         {onEdit && (
           <button type="button" className="sheet-band-hit"
             title={s.matrix_band ? 'Click to clear this band' : 'Click to band this style'}
@@ -791,6 +1043,7 @@ function SheetCard({
               ? `Highlighted ${s.matrix_highlight} — click for the next colour`
               : 'Click to highlight'}
             aria-label={`Highlight ${s.name}`}
+            {...peekAt(s.matrix_highlight && `hl-${s.matrix_highlight}`)}
             onClick={(e) => {
               e.stopPropagation();
               onEdit(s, 'matrix_highlight', nextHighlight(s.matrix_highlight || ''));
@@ -800,54 +1053,43 @@ function SheetCard({
           <div
             className={`sheet-mark${s.matrix_highlight ? ` hl-${s.matrix_highlight}` : ''}`}
             aria-hidden="true"
+            {...peekAt(s.matrix_highlight && `hl-${s.matrix_highlight}`)}
           />
         )
       )}
       </>)}
 
-      {/* One row, two things it can say.
+      {/* The two circles: which channels last season's version of this
+          style sold through.
 
-          Normally the two circles: which channels the next season's version
-          of this style is set to sell through. Flagged, the whole row becomes
-          NEED NEW PHOTO — because a style whose picture has to be reshot is
-          being handed to the photographer, and where it sells next season is
-          not the question being asked at that moment.
-
-          Clicking the row switches between them; clicking a circle rings it,
-          which is why the row's own target sits behind them. */}
-      {s.needs_photo ? (
-        <div className="sheet-next needs-photo">
-          {onEdit && (
-            <button type="button" className="sheet-next-hit"
-              title="Click to clear NEED NEW PHOTO"
-              aria-label={`Clear need new photo for ${s.name}`}
-              onClick={(e) => { e.stopPropagation(); onEdit(s, 'needs_photo', 'false'); }}
-              onDoubleClick={(e) => e.stopPropagation()} />
-          )}
-          <span className="sheet-next-label">NEED NEW PHOTO</span>
-        </div>
-      ) : (
-        <div className="sheet-next" aria-hidden={onEdit ? undefined : "true"}
+          The row was also the switch for NEED NEW PHOTO, and turned into
+          those words when it was on, so a flagged style lost its circles.
+          The switch is on the photo since 28 Dec 2026 ("on the right bottom
+          on the image instead of above the image"). */}
+        <div className="sheet-next" aria-hidden="true"
           title={hasPast
             ? `Repeat of last season — SY: ${s.prev_sells_sy ? 'yes' : 'no'},`
               + ` WHS 000: ${s.prev_sells_000 ? 'yes' : 'no'}`
               + (s.past_seasons ? ` · ran in ${s.past_seasons} earlier season`
                   + `${s.past_seasons === 1 ? '' : 's'}` : '')
             : undefined}>
-          {onEdit && (
-            <button type="button" className="sheet-next-hit"
-              title="Click to flag NEED NEW PHOTO"
-              aria-label={`Flag ${s.name} as needing a new photo`}
-              onClick={(e) => { e.stopPropagation(); onEdit(s, 'needs_photo', 'true'); }}
-              onDoubleClick={(e) => e.stopPropagation()} />
-          )}
           {/* The ring is read off the season links, not clicked on. It says
               the garment ran in BOTH of the two previous seasons, which is a
               fact about the links — so there is nothing to set, and no way for
               a hand-applied ring to disagree with the data under it.
 
-              Both circles take the same ring: running two seasons back is a
-              property of the garment, not of one channel.
+              ONLY ON A FILLED CIRCLE. Until 5 Dec 2026 both circles took it,
+              on the reasoning that running two seasons back is a property of
+              the garment rather than of one channel. On screen that came out
+              as an orange ring round an empty circle, which reads as a mark
+              on the thing the empty circle is saying: that the garment did
+              NOT sell on that channel. A ring round nothing looks like a
+              ring round something.
+
+              Nothing is lost by it. Of the 81 ringed styles, 39 have both
+              circles filled and 42 have one; not one has both empty, so no
+              garment loses its ring. The row's own tooltip carries the fact
+              either way.
 
               Yellow is not drawn. It is meant to mean "ran before, but that
               past season is not confirmed", and what makes a season confirmed
@@ -856,38 +1098,63 @@ function SheetCard({
             ['sy', s.prev_sells_sy, 'SY'],
             ['whs', s.prev_sells_000, 'WHS 000'],
           ].map(([channel, on, label]) => {
+            const ringed = !!(s.repeats_two_past && on);
             const className = `sheet-next-dot ${channel}${on ? ' on' : ''}`
-              + (s.repeats_two_past ? ' ring-orange' : '');
+              + (ringed ? ' ring-orange' : '');
+            // Said where the ring is drawn, and nowhere else — a tooltip
+            // describing a ring that is not there is the same mistake in
+            // words. The row above still says how many seasons it ran in.
             const title = `Last season, ${label}: ${on ? 'yes' : 'no'}`
-              + (s.repeats_two_past ? ' — ran in the two previous seasons' : '');
-            return <i key={channel} className={className} title={title} />;
+              + (ringed ? ' — ran in the two previous seasons' : '');
+            // The Legend's "Above the photo" section. The ring is its own
+            // row — it says a different thing from the dot under it — so a
+            // ringed dot brings up both.
+            return (
+              <i key={channel} className={className} title={title}
+                {...peekAt(on ? (channel === 'sy' ? 'dot-sy' : 'dot-000')
+                              : 'dot-off',
+                           ringed && 'dot-ring')} />
+            );
           })}
         </div>
-      )}
 
       <div
         className={`sheet-photo${frameMark ? ` mark-${frameMark}` : ''}${
-          shot || open ? ' can-open' : ''}`}
+          shot || open ? ' can-open' : ''}${flagged ? ' has-shoot-tag' : ''}`}
         {...peek.frame(shot, open)}
         title={[shot && 'Click to see the photo',
                 open && `double-click to open ${s.name}`]
           .filter(Boolean).join(' · ') || undefined}
         // Dropping a file anywhere on the frame is the quickest way through a
         // collection: no dialog, no editor, one drag per style.
-        onDragOver={onPhoto ? (e) => {
+        onDragOver={putPhoto ? (e) => {
           if (!e.dataTransfer.types.includes('Files')) return;   // not a card
           e.preventDefault();
           e.stopPropagation();
         } : undefined}
-        onDrop={onPhoto ? (e) => {
+        onDrop={putPhoto ? (e) => {
           if (!e.dataTransfer.files?.length) return;
           e.preventDefault();
           e.stopPropagation();
           takeFile(e.dataTransfer.files[0]);
         } : undefined}>
-        {s.image_path
-          ? <img src={s.image_path} alt={s.name} loading="lazy" decoding="async" />
+        {photo
+          ? <img src={photo} alt={photoLabel} loading="lazy" decoding="async" />
           : <Shirt size={38} strokeWidth={1.3} />}
+
+        {(yarnWord || plyWord) && (
+          <span className="sy-badges">
+            {yarnWord && (<span className="sy-badge yarn">{yarnWord}</span>)}
+            {plyWord && (
+              <span className={`sy-badge ${plyWord === 'CHUNKY' ? 'chunky' : 'ply'}`}>
+                {plyWord}
+              </span>
+            )}
+          </span>
+        )}
+        {partColour && !photo && (
+          <span className="sheet-photo-missing">No {partColour} photo yet</span>
+        )}
 
         {onEdit && (
           <>
@@ -904,7 +1171,69 @@ function SheetCard({
           </>
         )}
 
-        {onPhoto && (
+        {showLock && (onLock || s.locked) && (
+          <button type="button" role="switch" aria-checked={!!s.locked}
+            className={`sheet-lock${s.locked ? ' is-locked' : ''}`}
+            disabled={!onLock}
+            aria-label={`${s.locked ? 'Unlock' : 'Lock'} ${s.name}`}
+            title={s.locked
+              ? `${s.name} is locked${onLock ? '. Press to make it editable again.' : '.'}`
+              : `Lock ${s.name} so nothing on it can be changed or deleted`}
+            onClick={(e) => { e.stopPropagation(); onLock?.(s, !s.locked); }}
+            onDoubleClick={(e) => e.stopPropagation()}>
+            {s.locked ? <Lock size={11} strokeWidth={2.4} />
+              : <LockOpen size={11} strokeWidth={2.2} />}
+          </button>
+        )}
+
+        {onProto && s.prototap_open && (
+          <button type="button" className="sheet-proto"
+            aria-label={`Open the ProtoTap of ${s.name}`}
+            title={`${s.name} is still in ProtoTap. Open its form.`}
+            onClick={(e) => { e.stopPropagation(); onProto(s); }}
+            onDoubleClick={(e) => e.stopPropagation()}>
+            <FlaskConical size={11} strokeWidth={2.2} />
+          </button>
+        )}
+
+        {/* What the picture is waiting for, at its foot on the right: about
+            the picture, so on the picture. A quiet camera while there is
+            nothing to say; TBD in yellow and NEED NEW PHOTO in red once they
+            are ticked. A click asks with both boxes (CardChange.jsx). Paper
+            and an account that may not change it get the words alone. */}
+        {onEdit ? (
+          <button type="button" aria-haspopup="dialog"
+            className={`sheet-shoot${flagged ? ' is-on' : ''}`}
+            title="Photo status: TBD or Need New Photo"
+            aria-label={`Photo status of ${s.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(s, 'photo_status', { photo_tbd: !!s.photo_tbd, needs_photo: !!s.needs_photo });
+            }}
+            onDoubleClick={(e) => e.stopPropagation()}>
+            {flagged ? photoTags
+              : <Camera size={11} strokeWidth={2.2} aria-hidden="true" />}
+          </button>
+        ) : flagged && (
+          <span className="sheet-shoot is-on is-read">{photoTags}</span>
+        )}
+
+        {/* Split / Join, at the photo's foot on the left (asked for on 23
+            Dec 2026). Offered on a style with two reps' colours; on a split
+            card both halves carry Join. */}
+        {onSplit && (part || allBands.sample.length === 2) && (
+          <button type="button"
+            className={`sheet-split${part ? ' is-split' : ''}`}
+            title={part
+              ? `Join ${s.name} back into one card`
+              : `Split ${s.name} into two cards, one for each reps' colour`}
+            onClick={(e) => { e.stopPropagation(); onSplit(s, !part); }}
+            onDoubleClick={(e) => e.stopPropagation()}>
+            {part ? 'Join' : 'Split'}
+          </button>
+        )}
+
+        {putPhoto && (
           <>
             {/* `hidden` as well as the class — see PriceCard. Without the
                 attribute this renders as a native "No file chosen" across
@@ -925,15 +1254,15 @@ function SheetCard({
               type="button"
               className="sheet-photo-add"
               disabled={busy}
-              title={s.image_path ? `Replace the photo for ${s.name}`
-                                  : `Add a photo for ${s.name}`}
+              title={photo ? `Replace the photo for ${photoLabel}`
+                           : `Add a photo for ${photoLabel}`}
               onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
               // The frame opens the style on double-click; two quick clicks on
               // this button must not do that as well.
               onDoubleClick={(e) => e.stopPropagation()}
             >
               <ImagePlus size={15} />
-              {busy ? 'Uploading…' : s.image_path ? 'Replace' : 'Add photo'}
+              {busy ? 'Uploading…' : photo ? 'Replace' : 'Add photo'}
             </button>
           </>
         )}
@@ -978,6 +1307,7 @@ function SheetCard({
           Always rendered, blank when there is nothing to say, so a card with
           a note and one without keep their names on the same line. The empty
           one shows no yellow — it holds the space and nothing else. */}
+      {notes && (
       <div className={`sheet-note${s.notes ? '' : ' empty'}`
         + `${longNote ? ' is-long' : ''}`}>
         {longNote ? (
@@ -993,6 +1323,7 @@ function SheetCard({
           </>
         ) : (s.notes || '')}
       </div>
+      )}
 
       {/* The whole note, beside the card — the same place the editor's
           own note panel opens, and for the same reason: there is no
@@ -1014,11 +1345,45 @@ function SheetCard({
           nothing else to do — everything between carries a control — and
           the name is the thing somebody is reading when they decide to go
           and look at the style. */}
+      {/* For the operator a single click renames instead (22 Dec 2026),
+          and the photo is the way in. */}
       <div className={`sheet-name${nameMark ? ` mark-${nameMark}` : ''}${
-          open ? ' can-open' : ''}`}
-        onDoubleClick={open}
-        title={open ? `Double-click to open ${s.name}` : undefined}>
-        {s.name}
+          onRename ? ' can-rename' : open ? ' can-open' : ''}${
+          renaming ? ' is-renaming' : ''}`}
+        onClick={onRename && !renaming
+          ? (e) => { e.stopPropagation(); setRenaming(true); } : undefined}
+        onDoubleClick={renaming || onRename
+          ? (e) => e.stopPropagation() : open}
+        title={renaming ? undefined
+          : onRename ? `Click to rename ${s.name}`
+          : open ? `Double-click to open ${s.name}` : undefined}>
+        {renaming ? (
+          <textarea ref={nameRef} className="sheet-name-input"
+            defaultValue={s.name} rows={2} spellCheck={false}
+            aria-label={`New name for ${s.name}`}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onInput={(e) => {
+              // Upper-cased as it is typed, like the colourway names, so the
+              // box shows what will be stored. The caret stays put.
+              const el = e.currentTarget;
+              const at = el.selectionStart;
+              el.value = el.value.toUpperCase();
+              el.setSelectionRange(at, at);
+            }}
+            onKeyDown={(e) => {
+              // Enter saves — a name is one line, however it wraps.
+              if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+              if (e.key === 'Escape') {
+                e.currentTarget.value = s.name;
+                e.currentTarget.blur();
+              }
+            }}
+            onBlur={(e) => commitName(e.currentTarget.value)} />
+        ) : s.name_temporary && !nameMark
+          // A prototype's temporary name is yellow until it has a final one
+          // (ProtoTap). A pen colour put on by hand wins over it.
+          ? <span className="is-temporary-name">{s.name}</span> : s.name}
       </div>
 
       {view === 'sales' ? (
@@ -1169,7 +1534,7 @@ function SheetCard({
                   if (!dragColour) return;
                   // A full band does not light up — it would be offering a
                   // drop it is about to refuse.
-                  if (zoneIsFull(bands, zone) && !bands[zone].includes(dragColour)) return;
+                  if (zoneIsFull(allBands, zone) && !bands[zone].includes(dragColour)) return;
                   if (!allowsZone(s, zone)) return;   // nothing to light up
                   e.preventDefault();
                   e.stopPropagation();
@@ -1198,8 +1563,27 @@ function SheetCard({
                     // belonging where it sits.
                     !allowsZone(s, zone) && 'off-channel']
                     .filter(Boolean).join(' ');
+                  // Two of the Legend's sections meet on this row: the pen
+                  // the name is written in, and the background it sits on.
+                  // Both at once, because the row shows both at once.
+                  //
+                  // Black is the pen when penOf returns nothing, and the
+                  // third band writes its own two keys — green there means
+                  // "New colour", not "New colour — 000 + SY".
+                  //
+                  // The five that say one thing wherever they appear keep
+                  // one key. Green and black are the grid, and the grid
+                  // reads differently in the SY-only band, so those two
+                  // carry the band in their key.
+                  const penKey = ONE_KEY_PENS.includes(pen)
+                    ? `pen-${pen}`
+                    : `pen-${pen || 'black'}-${zone === 'extra' ? 'sy' : 'both'}`;
                   return (
                     <li key={c} className={className}
+                      // Grey is every row until somebody marks it, so its
+                      // line would be on every hover saying nothing. Only
+                      // the hand-applied yellow is worth a line.
+                      {...peekAt(penKey, lit === 'yellow' && 'lit-yellow')}
                       draggable={onArrange ? true : undefined}
                       onDragStart={onArrange ? (e) => {
                         // Stops the CARD being dragged instead of the row:
@@ -1227,6 +1611,7 @@ function SheetCard({
                   <input
                     className="sheet-colour-name"
                     defaultValue={c}
+                    title={c}
                     aria-label={`Colourway of ${s.name}`}
                     onClick={(e) => e.stopPropagation()}
                     onInput={(e) => {
@@ -1315,7 +1700,7 @@ function SheetCard({
                 {/* One add bar under every band, each adding into the band
                     it sits under — including the sample band, above the black
                     rule. */}
-                {onAddColour && !zoneIsFull(bands, zone) && (
+                {onAddColour && !zoneIsFull(allBands, zone) && (
                 <li className={`sheet-colour-add ${zone}`}>
                   {adding === zone ? (
               <input
@@ -1372,94 +1757,51 @@ function SheetCard({
             greys a row in. */}
         {steps.length > 0 && (
           <div className="sheet-steps">
-            {steps.map((st) => (
-              <span key={st.code}
-                className={`sheet-step${s.steps?.[st.code] ? ' done' : ''}`}
-                title={st.label}>
-                {st.code}
-              </span>
-            ))}
+            {steps.map((st) => {
+              const mark = s.steps?.[st.code];
+              if (!onStep) {
+                return (
+                  <span key={st.code}
+                    className={`sheet-step${mark ? ' done' : ''}`}
+                    title={serverText(st.label)}>
+                    {st.code}
+                  </span>
+                );
+              }
+              return (
+                <button key={st.code} type="button"
+                  className={`sheet-step is-tick${mark ? ' done' : ' is-wanted'}`}
+                  aria-pressed={Boolean(mark)}
+                  aria-label={`${serverText(st.label)} — ${s.name}`}
+                  title={mark
+                    ? `${serverText(st.label)} — done${mark.by ? ` by ${mark.by}` : ''}. Press to undo it.`
+                    : `${serverText(st.label)} — not done yet. Press when it is.`}
+                  onClick={(e) => { e.stopPropagation(); onStep(s, st.code, !mark); }}
+                  onDoubleClick={(e) => e.stopPropagation()}>
+                  {st.code}
+                </button>
+              );
+            })}
           </div>
         )}
 
-        {details && (
+        {attrs.length > 0 && (
         <dl className="sheet-attrs">
-          {attributesOf(s).map((a) => {
-            if (!onEdit || !a.field) {
-              return (
-                <dd key={a.key}
-                  className={[a.value ? '' : 'empty', a.swatchClass]
-                    .filter(Boolean).join(' ') || undefined}
-                  title={a.label}>
-                  {a.value}
-                </dd>
-              );
-            }
-            if (a.choices) {
-              return (
-                <dd key={a.key}
-                  className={`editing ${a.swatchClass}`.trim()}
-                  title={a.label}>
-                  <select
-                    className="sheet-attr-input"
-                    value={a.raw || ''}
-                    aria-label={`${a.label} — ${s.name}`}
-                    onChange={(e) => onEdit(s, a.key, e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {/* Anything already stored that is not on the list is
-                        offered too, so opening the field cannot silently
-                        drop a value somebody meant. */}
-                    {(a.choices.includes(a.raw)
-                      ? a.choices
-                      : [...a.choices, a.raw].filter(Boolean)
-                    ).map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </dd>
-              );
-            }
-            const shown = a.shown ? a.shown(a.raw) : a.raw;
-            return (
-              <dd key={a.key}
-                className={`editing${a.suffix ? ' has-suffix' : ''}`}
-                title={a.label}>
-                <input
-                  className={`sheet-attr-input${a.inherited ? ' inherited' : ''}`}
-                  defaultValue={shown}
-                  inputMode={a.inputMode || (a.numeric ? 'numeric' : undefined)}
-                  list={a.options ? `${a.options}-list` : undefined}
-                  aria-label={`${a.label} — ${s.name}`}
-                  placeholder={a.suffix ? '' : a.label}
-                  title={a.inherited
-                    ? `${a.label} — from the ends count. Type here to override it.`
-                    : a.label}
-                  // Saved on blur rather than per keystroke: a cell is a
-                  // thought, not a stream, and a request per character would
-                  // race itself. An untouched inherited value is not saved,
-                  // which would turn a fallback into a stored override just
-                  // by tabbing past it.
-                  onBlur={(e) => {
-                    if (e.target.value === String(shown)) return;
-                    onEdit(s, a.key, a.parse ? a.parse(e.target.value) : e.target.value);
-                  }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
-                />
-                {a.suffix && (
-                  <span className="sheet-attr-suffix" aria-hidden="true">
-                    {a.suffix}
-                  </span>
-                )}
-              </dd>
-            );
-          })}
+          {attrs.map((a) => (
+            <dd key={a.key}
+              className={[a.value ? '' : 'empty', a.swatchClass]
+                .filter(Boolean).join(' ') || undefined}
+              title={a.typed ? `${a.label} — typed in the style editor, Pieces per Box`
+                : `${a.label} — typed in the style editor, Index Matrix`}>
+              {/* Yellow while it is still what ProtoTap brought in. */}
+              {a.key === 'based_body' && s.body_temporary
+                ? <span className="is-temporary-name">{a.value}</span> : a.value}
+            </dd>
+          ))}
         </dl>
         )}
       </>)}
 
-      {/* The datalists these inputs name live once at page level
-          (Matrix.jsx renders them beside the grid): 313 cards each carrying
-          a full copy of the yarn list was thousands of duplicate <option>
-          nodes. */}
 
       {/* Written here, drawn on the body: the card clips its contents. */}
       {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}

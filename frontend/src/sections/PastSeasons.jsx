@@ -10,26 +10,39 @@ import { api } from '../api.js';
  * This is what a sales report merges on (identity.md), and it is the reason
  * a wrong link matters: it would merge two garments' sales silently.
  */
-export default function PastSeasons({ styleId, styleName, onOpen, onToast }) {
+export default function PastSeasons({
+  styleId, styleName, onOpen, onToast, onRows = null,
+}) {
   const [rows, setRows] = useState(null);
+  // Past this many the list is folded. A garment that ran six seasons
+  // pushed everything under it off the screen, and the seasons are the
+  // least often the reason somebody opened this page. Asked for at the
+  // 5 Dec review: long season lists belong in something compact.
+  const SHOWN = 3;
+  const [allShown, setAllShown] = useState(false);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState([]);
   const timer = useRef(null);
 
+  // The editor draws the repeat flag off these, so they are handed up
+  // rather than fetched twice: two fetches could disagree, and the flag
+  // and the list disagreeing is the one thing neither may do.
+  const keep = (got) => { setRows(got); onRows?.(got); };
+
   const reload = () => {
-    if (!styleId) { setRows([]); return Promise.resolve(); }
+    if (!styleId) { keep([]); return Promise.resolve(); }
     return api.related(styleId)
-      .then(setRows)
-      .catch(() => setRows([]));
+      .then(keep)
+      .catch(() => keep([]));
   };
 
   useEffect(() => {
-    if (!styleId) { setRows([]); return undefined; }
+    if (!styleId) { keep([]); return undefined; }
     let live = true;
     api.related(styleId)
-      .then((r) => { if (live) setRows(r); })
-      .catch(() => { if (live) setRows([]); });
+      .then((r) => { if (live) keep(r); })
+      .catch(() => { if (live) keep([]); });
     return () => { live = false; };
   }, [styleId]);
 
@@ -51,7 +64,7 @@ export default function PastSeasons({ styleId, styleName, onOpen, onToast }) {
 
   const link = async (otherId) => {
     try {
-      setRows(await api.linkStyle(styleId, otherId));
+      keep(await api.linkStyle(styleId, otherId));
       setAdding(false); setQuery(''); setHits([]);
       onToast?.('Linked — these are now one product');
     } catch (e) { onToast?.(e.message, 'error'); }
@@ -81,7 +94,7 @@ export default function PastSeasons({ styleId, styleName, onOpen, onToast }) {
   // one says whose link it is breaking.
   const unlinkSelf = async () => {
     try {
-      setRows(await api.unlinkStyle(styleId));
+      keep(await api.unlinkStyle(styleId));
       onToast?.('This style is its own product now — the others stay linked');
     } catch (e) { onToast?.(e.message, 'error'); }
   };
@@ -107,7 +120,7 @@ export default function PastSeasons({ styleId, styleName, onOpen, onToast }) {
         </p>
       )}
 
-      {rows?.map((r) => (
+      {(allShown ? rows : rows?.slice(0, SHOWN))?.map((r) => (
         <div className="past-row-wrap" key={r.id}>
         <button type="button" className="past-row"
           onClick={() => onOpen(r.id)}
@@ -130,6 +143,15 @@ export default function PastSeasons({ styleId, styleName, onOpen, onToast }) {
         </button>
         </div>
       ))}
+
+      {rows?.length > SHOWN && (
+        <button type="button" className="past-more"
+          aria-expanded={allShown}
+          onClick={() => setAllShown((was) => !was)}>
+          {allShown ? 'Show fewer' : `${rows.length - SHOWN} more season${
+            rows.length - SHOWN === 1 ? '' : 's'}`}
+        </button>
+      )}
 
       {!adding ? (
         <div className="past-actions">

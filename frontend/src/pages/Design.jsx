@@ -1,10 +1,16 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CirclePlus, ClipboardList, TextSearch, Ruler, Shirt, Printer, ListChecks, ZoomIn, ZoomOut, SwatchBook } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, Shirt, Printer, ListChecks, ZoomIn, ZoomOut, SwatchBook } from 'lucide-react';
 import { Field } from '../components/ui.jsx';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
+// ⌘Z. A marker put on a garment by accident is one keystroke back.
+import { record } from '../undo.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
+import WarehousePill, { WarehouseName } from '../components/WarehousePill.jsx';
+import { inOrder } from '../checklistorder.js';
+import { warehouseKept } from '../channel.js';
 import { readSeason, writeSeason, useSeason } from '../season.js';
 
 /**
@@ -378,6 +384,9 @@ export function DesignSheet({ style: s, onMarks = null }) {
       <h3 className="design-title">
         {s.style_code ? <span className="design-code">{s.style_code}</span> : null}
         {s.style_code ? ' — ' : ''}{s.name}
+        {/* One name can have a sheet for Shopify and another for 000, with
+            the yarns in a different order. */}
+        <WarehouseName channel={s.whs_channel} />
         <Link className="btn-chip ghost design-open" to={`/edit/${s.id}`}>
           Open
         </Link>
@@ -538,6 +547,9 @@ export default function Design() {
   const season = useSeason();
   const [collection, setCollection] = useState(params.get('collection') || '');
   const [query, setQuery] = useState('');
+  // The Matrix's own filter — see WarehousePill.
+  const [warehouses, setWarehouses] = useState([]);
+  const [whsByColor, setWhsByColor] = useState(false);
 
   useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
 
@@ -574,9 +586,20 @@ export default function Design() {
 
   // The sheet draws from what it was given, so the saved arrangement has to
   // land back in `rows` or the markers would snap back on the next render.
-  const setMarks = useCallback((style, marks) => {
+  const setMarks = useCallback((style, marks, track = true) => {
+    const was = style.design_marks;
     setRows((prev) => (prev || []).map(
       (r) => (r.id === style.id ? { ...r, design_marks: marks } : r)));
+    // The whole set, not the one marker that changed: the sheet writes the
+    // set, so putting the set back is the one call that undoes it.
+    if (track) {
+      record(`the marks on ${style.name}`,
+        () => setMarks({ id: style.id, name: style.name, design_marks: marks },
+          was, false),
+        null, null,
+        () => setMarks({ id: style.id, name: style.name, design_marks: was },
+          marks, false));
+    }
     return api.setDesignMarks(style.id, marks).catch((err) => {
       // Handed back so the sheet can restore what it had. Nothing else on
       // the page changes, so there is nothing else to undo.
@@ -591,22 +614,25 @@ export default function Design() {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows || [];
-    return (rows || []).filter(
+    // A to Z, which is how a sheet is looked for here. The Matrix's own
+    // running order opened the season on its Christmas styles.
+    const here = inOrder(warehouseKept(rows, warehouses, whsByColor), 'name');
+    if (!q) return here;
+    return here.filter(
       (r) => `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));
-  }, [rows, query]);
+  }, [rows, query, warehouses, whsByColor]);
 
   return (
     <>
       <header className="band">
         <div className="band-row">
           <Wordmark />
-          <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
+          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Tracking Admin</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <SeasonTag />
+          <BandRight />
         </div>
       </header>
 
@@ -631,6 +657,10 @@ export default function Design() {
                 {collections.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
+            {rows?.length > 0 && (
+              <WarehousePill picked={warehouses} onPick={setWarehouses}
+                byColor={whsByColor} onByColor={setWhsByColor} />
+            )}
             {rows?.length > 0 && (
               <Field label="Find a style">
                 <input className="input" type="search" value={query}

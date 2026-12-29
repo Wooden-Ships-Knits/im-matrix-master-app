@@ -22,11 +22,17 @@
  * the person would expect of something that arrived after the arranging.
  */
 
+// Placement ('rep') has one too since 28 Dec 2026, and for a better reason
+// than either: the line sheet is laid out on it, by moving the pictures
+// around until they look right side by side.
+//
 // Which row field each sheet arranges by. Mirrors repo.AV_ORDER_COLUMN,
 // which is the half of this that writes. Shoot is absent on purpose: its
 // numbers are the Master's, because the photographer carries them back to
 // the Master card to find the garment.
-export const AV_ORDER_KEY = { syav: 'syav_order', '000av': 'av000_order' };
+export const AV_ORDER_KEY = {
+  syav: 'syav_order', '000av': 'av000_order', rep: 'placement_order',
+};
 
 /**
  * `items` arranged for one AV sheet: placed cards in their placed order,
@@ -55,6 +61,22 @@ export const avOrdered = (items, key) => {
  *  offers a way back to the Matrix Master order. */
 export const avPlaced = (items, key) => (
   !!key && (items || []).some((r) => typeof r?.[key] === 'number'));
+
+/**
+ * `rows` with the styles in `ids` put in that order, in the places those
+ * styles already held. Every other row stays where it was.
+ *
+ * What the screen shows between a drag and the server's answer. It is given
+ * the whole block, so a card the filter is hiding is still there when the
+ * filter comes off.
+ */
+export const reseated = (rows, ids) => {
+  const byId = new Map((rows || []).map((r) => [r.id, r]));
+  const next = ids.filter((id) => byId.has(id));
+  const placed = new Set(next);
+  let i = 0;
+  return (rows || []).map((r) => (placed.has(r.id) ? byId.get(next[i++]) : r));
+};
 
 /**
  * `ids` with `from` lifted out and dropped where `to` sits.

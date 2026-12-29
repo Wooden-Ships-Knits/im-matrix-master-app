@@ -1,8 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import i18n from './i18n/plugin.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  // i18n marks the words on the screens so they can be shown in Bahasa
+  // Indonesia (i18n/plugin.mjs).
+  plugins: [react({ babel: { plugins: [i18n] } })],
   server: {
     port: 5173,
     // Vite refuses requests for hostnames it does not know, so a

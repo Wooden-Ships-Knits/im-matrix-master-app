@@ -115,6 +115,54 @@ const SHEET_ART = {
     </>
   ),
 
+  // Placement: two rows of pictures, a name under each and nothing else,
+  // the way the line sheet is laid out.
+  rep: (
+    <>
+      {[0, 1].map((row) => [0, 1, 2, 3].map((col) => (
+        <g key={`${row}-${col}`}>
+          <rect x={14 + col * 39} y={9 + row * 50} width={33} height={32} rx={4}
+            fill="currentColor" opacity={0.26} />
+          <rect x={18 + col * 39} y={45 + row * 50} width={25} height={5} rx={2}
+            fill="currentColor" opacity={0.14} />
+        </g>
+      )))}
+    </>
+  ),
+
+  // Line Sheet: Placement's two rows, with the price and the swatches it
+  // has and Placement does not.
+  linesheet: (
+    <>
+      {[0, 1].map((row) => [0, 1, 2, 3].map((col) => (
+        <g key={`${row}-${col}`}>
+          <rect x={14 + col * 39} y={8 + row * 50} width={33} height={26} rx={4}
+            fill="currentColor" opacity={0.26} />
+          <rect x={14 + col * 39} y={38 + row * 50} width={20} height={4} rx={2}
+            fill="currentColor" opacity={0.3} />
+          {[0, 1, 2].map((dot) => (
+            <circle key={dot} cx={17 + col * 39 + dot * 9} cy={49 + row * 50} r={3}
+              fill="currentColor" opacity={0.14 + dot * 0.1} />
+          ))}
+        </g>
+      )))}
+    </>
+  ),
+
+  // The playground: loose cards at loose angles. Nothing lines up, which
+  // is the whole of what it is — the one board on this row that is not a
+  // sheet and has no order to be right or wrong about.
+  playground: (
+    <>
+      {[[18, 20, -7], [74, 14, 4], [124, 26, -3],
+        [30, 60, 5], [88, 56, -5]].map(([x, y, turn]) => (
+          <rect key={`${x}-${y}`} x={x} y={y} width={38} height={30} rx={4}
+            fill="currentColor" opacity={0.22}
+            transform={`rotate(${turn} ${x + 19} ${y + 15})`} />
+        ))}
+    </>
+  ),
+
   pricing: (
     <>
       <rect x={11} y={13} width={52} height={86} rx={5}

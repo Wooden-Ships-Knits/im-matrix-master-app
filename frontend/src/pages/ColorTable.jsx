@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CirclePlus, Ruler, TextSearch, ListChecks, ClipboardList, Palette, ChevronDown, TriangleAlert, ArrowLeftRight, Download, LayoutGrid, X } from 'lucide-react';
+import { CirclePlus, TextSearch, ListChecks, ClipboardList, Palette, ChevronDown, TriangleAlert, ArrowLeftRight, Download, LayoutGrid, X } from 'lucide-react';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import CsatBoard from '../sections/CsatBoard.jsx';
 
@@ -633,11 +634,11 @@ export default function ColorTable() {
       <header className="band">
         <div className="band-row">
           <Wordmark />
-          <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
-          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
+          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Tracking Admin</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical</Link>
+          <Link to="/design" className="band-link"><Palette size={18} /> Color Sequence</Link>
+          <BandRight />
         </div>
       </header>
 

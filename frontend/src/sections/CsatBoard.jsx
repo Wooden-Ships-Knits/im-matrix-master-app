@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
+import { inEnglish } from '../i18n/index.js';
 
 /**
  * CSAT — the Color Sequence Adjustment Table.
@@ -135,7 +136,7 @@ export default function CsatBoard({ colors, fmt, onClose }) {
     const taken = new Set(pages.map((p) => p.name));
     let n = 2;
     while (taken.has(`page-${n}`)) n += 1;
-    api.saveCsat(`page-${n}`, { items: [], title: `Page ${n}` })
+    api.saveCsat(`page-${n}`, { items: [], title: inEnglish(() => `Page ${n}`) })
       .then(() => loadPages())
       .then(() => setName(`page-${n}`))
       .catch((e) => setErr(e.message || 'Could not add a page'));

@@ -16,10 +16,10 @@ already small enough: re-saving a JPEG costs quality for nothing.
 import io
 import secrets
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .. import photos, repo
+from .. import auth, photos, repo
 from ..settings import settings
 
 router = APIRouter(prefix="/api/styles", tags=["styles"])
@@ -110,9 +110,12 @@ async def _store(style_id: int, image: UploadFile) -> str:
 
 
 @router.post("/{style_id}/image")
-async def upload_image(style_id: int, image: UploadFile = File(...)):
+async def upload_image(style_id: int, image: UploadFile = File(...),
+                       who: dict = Depends(auth.require_panel_writer)):
+    """The garment's photograph. Panel work: it is on the style card."""
     if not repo.load_style(style_id):
         raise HTTPException(status_code=404, detail="Style not found")
+    repo.refuse_if_locked(style_id)
     path = await _store(style_id, image)
     repo.set_photo(style_id, path)
     return {"image_path": path}
@@ -120,7 +123,8 @@ async def upload_image(style_id: int, image: UploadFile = File(...)):
 
 @router.post("/{style_id}/colorway-image")
 async def upload_colorway_image(style_id: int, color: str,
-                                image: UploadFile = File(...)):
+                                image: UploadFile = File(...),
+                                who: dict = Depends(auth.require_panel_writer)):
     """A photo of one COLOUR of a garment, for the SY-AV sheet.
 
     The colour is named rather than numbered because save_style deletes and
@@ -145,6 +149,7 @@ async def upload_colorway_image(style_id: int, color: str,
         raise HTTPException(
             status_code=404,
             detail=f"{color!r} is not a colourway of this style")
+    repo.refuse_if_locked(style_id)
 
     path = await _store(style_id, image)
     repo.set_colorway_photo(style_id, wanted, path)
