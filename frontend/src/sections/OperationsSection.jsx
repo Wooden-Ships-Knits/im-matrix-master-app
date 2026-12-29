@@ -1,7 +1,7 @@
 import { ShieldCheck } from 'lucide-react';
 import { Field, MarkedField, NumberInput, ask } from '../components/ui.jsx';
 import {
-  KNIT_PANELS, OPS_COLUMNS, actualGap, actualState, actualValue, knitPatch, knitSummed,
+  KNIT_PANELS, OPS_COLUMNS, actualGap, actualState, actualValue, knitPatch, knitSummed, knitTimed,
   opsTotals, panelMissing, targetChanged,
 } from '../ops.js';
 
@@ -51,6 +51,7 @@ export default function OperationsSection({
   const { target, actual, timed, due } = opsTotals(rows);
   const knit = Number(form.knit_minutes_dev || 0);
   const summed = knitSummed(form);
+  const timedKnit = knitTimed(form);
 
   /* Enter goes on to the next operation's box OF THE SAME KIND.
      The two columns are filled at different times — every target first, the
@@ -71,8 +72,10 @@ export default function OperationsSection({
   };
 
   /* Filed under "yarn", where it was first checked: the mark is kept by that
-     word, and every check already made would be lost under a new one. */
-  const knitting = (
+     word, and every check already made would be lost under a new one.
+     Under the boxes, what the time test timed of the knitting: the paper
+     form's ten panels, sent by the time test and typed nowhere. */
+  const knitting = (<>
     <div className="form-grid ops-knit">
       <MarkedField section="yarn" field="knit_minutes_dev" value={form.knit_minutes_dev}
         marks={marks} session={session} onConfirm={onConfirm}
@@ -90,7 +93,10 @@ export default function OperationsSection({
         </Field>
       ))}
     </div>
-  );
+    {timedKnit && (
+      <p className="calc-note" style={{ margin: '0 0 14px' }}>Actual {timedKnit.minutes} min knitting: {timedKnit.panels}</p>
+    )}
+  </>);
 
   if (rows.length === 0) {
     return (

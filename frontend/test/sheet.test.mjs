@@ -10940,8 +10940,8 @@ is(atOps.OPS_COLUMNS, 4, 'the grid is four columns at its widest');
 
 // -- the section --
 // The import grew on 11 Dec 2026, when the Actual began to be checked.
-// And on 28 Dec 2026, with the knitted panels.
-is(/import \{\n\s*KNIT_PANELS, OPS_COLUMNS, actualGap, actualState, actualValue, knitPatch, knitSummed,\n\s*opsTotals, panelMissing, targetChanged,\n\} from '\.\.\/ops\.js';/.test(atSec), true,
+// And on 28 Dec 2026, with the knitted panels; the day after with their timed minutes.
+is(/import \{\n\s*KNIT_PANELS, OPS_COLUMNS, actualGap, actualState, actualValue, knitPatch, knitSummed, knitTimed,\n\s*opsTotals, panelMissing, targetChanged,\n\} from '\.\.\/ops\.js';/.test(atSec), true,
    'the section draws from ops.js rather than from a copy of it');
 is(/\{Array\.from\(\{ length: OPS_COLUMNS \}, \(_, k\) => \(\n\s*<div className="ops-row ops-head" key=\{`head-\$\{k\}`\} aria-hidden="true">\n\s*<span className="ops-name" \/>\n\s*<span className="ops-col">Actual<\/span>\n\s*<span className="ops-col">Target<\/span>\n\s*<\/div>\n\s*\)\)\}/
   .test(atSec), true, 'one caption row per column, named as asked: Actual, then Target');
@@ -11147,6 +11147,19 @@ is(/const state = actualState\(o, session, marks\);/.test(atSec), true, 'each ro
 is(/className=\{`ops-actual-box is-\$\{state\}`\}/.test(atSec), true, 'and the Actual box wears it');
 is(/["` ]ops-actual[ "`]/.test(atSec.replace('ops-total ops-actual"', '')), false,
    'under its own name: ops-actual is the line of the actual’s total');
+// The time test writes Actuals while an editor stands open (29 Dec 2026).
+is(atOps.withTypedActuals([{ code: 'LINK', minutes: 30, actual_minutes: '' }], [{ code: 'LINK', actual_minutes: '' }]),
+   [{ code: 'LINK', minutes: 30 }], 'an Actual not touched on this screen is not sent, so the stored one stays');
+is(atOps.withTypedActuals([{ code: 'LINK', actual_minutes: '28' }], [{ code: 'LINK', actual_minutes: '28.00' }]),
+   [{ code: 'LINK' }], 'nor one that is only spelt otherwise');
+is(atOps.withTypedActuals([{ code: 'LINK', actual_minutes: '' }, { code: 'STEAM', actual_minutes: 2 }],
+                          [{ code: 'LINK', actual_minutes: '28.00' }]),
+   [{ code: 'LINK', actual_minutes: '' }, { code: 'STEAM', actual_minutes: 2 }], 'one emptied or typed here is');
+is(/payload\.operations = withTypedActuals\(/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
+   'and the save goes through it');
+is(atOps.knitTimed({}), null, 'no panel timed: nothing is said');
+is(atOps.knitTimed({ knit_actuals: [{ name: 'PANEL DEPAN', minutes: '16.50' }, { name: 'KANTONG', minutes: '3.25' }] }),
+   { minutes: '19.75', panels: 'PANEL DEPAN 16.5, KANTONG 3.25' }, 'the panels the time test timed, added up');
 is(atCount(atSec, 'is-${state}'), 1, 'the Actual alone: the Target is never marked');
 is(/\{gap > 0\n\s*\? `\$\{gap\} min over\$\{state === 'confirmed' \? '' : ', review'\}`\n\s*: `\$\{-gap\} min faster`\}/
   .test(atSec), true, 'over says review until it is confirmed; faster says faster');
