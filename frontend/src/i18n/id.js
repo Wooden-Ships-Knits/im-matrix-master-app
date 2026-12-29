@@ -1636,6 +1636,7 @@ export default {
   'Target {0} min of operations{1}': 'Target {0} menit operasi{1}',
   '+ {0} min knitting': '+ {0} menit rajut',
   '{0} min total': 'total {0} menit',
+  'Actual {0} min knitting: {1}': 'Aktual {0} menit rajut: {1}',
   'Actual {0} min of operations, {1} of {2} timed':
     'Aktual {0} menit operasi, {1} dari {2} sudah diukur',
   'An empty Target uses the season standard shown in grey. 0 means the operation is not used on this style. The labour cost on the Pricing screen follows Target.':

@@ -656,6 +656,9 @@ def load_style(style_id: int) -> dict | None:
                 ORDER BY o.sort_order, o.code
                 """, (style_id, style_id))
             out["operations"] = [dict(r) for r in cur.fetchall()]
+            # What the time test timed of the knitting. Shown, never typed.
+            from . import time_test  # prototap reads this module
+            out["knit_actuals"] = time_test.panels_of(cur, style_id)
 
             cur.execute(
                 """

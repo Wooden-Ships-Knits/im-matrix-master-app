@@ -36,7 +36,7 @@ import OperationsSection from '../sections/OperationsSection.jsx';
 import PastSeasons from '../sections/PastSeasons.jsx';
 import { BOX } from '../fixed.js';
 import { dutyBasis } from '../customs.js';
-import { knitSummed } from '../ops.js';
+import { knitSummed, withTypedActuals } from '../ops.js';
 import { isTbd } from '../tbd.js';
 import { applyPacking, restorePacking } from '../packing.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
@@ -321,11 +321,13 @@ function toForm(s) {
     code: o.code, name: o.name, default_minutes: o.default_minutes,
     applies_by_default: !!o.applies_by_default,
     minutes: o.minutes ?? '',
-    // What the operation took when it was timed (11 Dec 2026). Always sent
-    // back, blank or not: the server reads a row WITHOUT this key as a
-    // screen that does not know the column, and leaves the stored figure.
+    // What the operation took when it was timed (11 Dec 2026). Sent back
+    // only when it was changed here (ops.js, withTypedActuals): the server
+    // leaves the stored figure of a row WITHOUT this key.
     actual_minutes: o.actual_minutes ?? '',
   }));
+  // What the time test timed of the knitting: shown under Operations.
+  f.knit_actuals = s.knit_actuals || [];
   f.measurements = (s.measurements || []).map((m) => ({
     pom: m.pom, size: m.size ?? '', value_cm: m.value_cm ?? '',
   }));
@@ -911,6 +913,8 @@ export default function StyleEditor() {
     setSaving(true);
     try {
       const payload = { ...form, status: asDraft ? 'draft' : 'active' };
+      payload.operations = withTypedActuals(
+        form.operations, JSON.parse(snapshot.current || '{}').operations);
       const saved = id
         ? await api.updateStyle(id, payload)
         : await api.createStyle(payload);
