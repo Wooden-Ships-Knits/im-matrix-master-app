@@ -8,6 +8,9 @@ import BandRight from '../components/BandRight.jsx';
 import { record } from '../undo.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
+import WarehousePill, { WarehouseName } from '../components/WarehousePill.jsx';
+import { inOrder } from '../checklistorder.js';
+import { warehouseKept } from '../channel.js';
 import { readSeason, writeSeason, useSeason } from '../season.js';
 
 /**
@@ -381,6 +384,9 @@ export function DesignSheet({ style: s, onMarks = null }) {
       <h3 className="design-title">
         {s.style_code ? <span className="design-code">{s.style_code}</span> : null}
         {s.style_code ? ' — ' : ''}{s.name}
+        {/* One name can have a sheet for Shopify and another for 000, with
+            the yarns in a different order. */}
+        <WarehouseName channel={s.whs_channel} />
         <Link className="btn-chip ghost design-open" to={`/edit/${s.id}`}>
           Open
         </Link>
@@ -541,6 +547,8 @@ export default function Design() {
   const season = useSeason();
   const [collection, setCollection] = useState(params.get('collection') || '');
   const [query, setQuery] = useState('');
+  // The Matrix's own filter — see WarehousePill.
+  const [warehouses, setWarehouses] = useState([]);
 
   useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
 
@@ -605,10 +613,13 @@ export default function Design() {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows || [];
-    return (rows || []).filter(
+    // A to Z, which is how a sheet is looked for here. The Matrix's own
+    // running order opened the season on its Christmas styles.
+    const here = inOrder(warehouseKept(rows, warehouses), 'name');
+    if (!q) return here;
+    return here.filter(
       (r) => `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));
-  }, [rows, query]);
+  }, [rows, query, warehouses]);
 
   return (
     <>
@@ -616,8 +627,8 @@ export default function Design() {
         <div className="band-row">
           <Wordmark />
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
+          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Tracking Admin</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <SeasonTag />
           <BandRight />
@@ -645,6 +656,9 @@ export default function Design() {
                 {collections.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
+            {rows?.length > 0 && (
+              <WarehousePill picked={warehouses} onPick={setWarehouses} />
+            )}
             {rows?.length > 0 && (
               <Field label="Find a style">
                 <input className="input" type="search" value={query}

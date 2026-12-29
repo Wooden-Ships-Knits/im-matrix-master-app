@@ -96,7 +96,7 @@ export const valueOf = (style, row) => {
 };
 
 function PriceCard({
-  style: s, index = null, onEdit = null, onOpen = null, onPhoto = null,
+  style: s, index = null, onEdit = null, onOpen = null, onPhoto = null, onCrop = null,
   rows = PRICING_ROWS,
 }) {
   const open = onOpen ? () => onOpen(s) : undefined;
@@ -171,7 +171,14 @@ function PriceCard({
         )}
       </div>
 
-      {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}
+      {peek.shot && (
+        <PhotoViewer {...peek.shot} onClose={peek.close}
+          crop={onCrop && !s.locked ? {
+            styleId: s.id,
+            wide: !!s.photo_extend,
+            onSave: (box, was) => onCrop(s, null, peek.shot.src, box, was),
+          } : null} />
+      )}
 
       {/* Opens the style, like the frame above it. */}
       <div className={`pmx-name${open ? ' can-open' : ''}`}

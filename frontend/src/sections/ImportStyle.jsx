@@ -137,7 +137,7 @@ export default function ImportStyle({
                 style number
               </li>
               <li className="no">
-                Not the checklist, notes, pen marks or prices — those are
+                Not the Tracking Admin ticks, notes, pen marks or prices — those are
                 this season&rsquo;s to decide
               </li>
             </ul>

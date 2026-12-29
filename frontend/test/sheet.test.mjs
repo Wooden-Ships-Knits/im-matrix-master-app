@@ -771,7 +771,7 @@ is(/ADD COLUMN finishing_000 text[\s\S]*ADD COLUMN finishing_sy\s+text[\s\S]*ADD
 // value is a message, not a 500.
 is(/if key in \("finishing_000", "finishing_sy"\):[\s\S]{0,400}?FINISHING_SIDES/.test(pxSave),
    true, 'a FAF / FAH value is validated on the way in');
-is(/if key in \("needs_photo", "no_xl", "matrix_split"\):/.test(pxSave), true,
+is(/if key in \("needs_photo", "photo_tbd", "photo_extend", "no_xl", "matrix_split"\):/.test(pxSave), true,
    'and NO X/L is read as words, so "false" is not true');
 
 // FAF is finishing AT FACTORY and FAH is finishing AT HOME — the words the
@@ -1099,13 +1099,13 @@ is(/jsonb_object_agg\(cw\.ws_tag_color, cw\.needs_photo\)\s*\n\s*FILTER \(WHERE 
 // The same split the editor makes. If the sheet read the colour's own flag
 // for the first colour it would always be false — the editor writes the
 // style's — and the garment's own photo could never be shown as wanted.
-is(/const firstColour = c === \(r\.colorways \|\| \[\]\)\[0\];/.test(npMx), true,
+is(/const firstColour = c === r\.colorways\?\.\[0\];/.test(npMx), true,
    'the first colour is named once, for the photo and the flag alike');
 is(/const wantsShot = firstColour\s*\n\s*\? !!r\.needs_photo\s*\n\s*: !!r\.colorway_needs_photo\?\.\[c\];/
    .test(npMx), true,
    'the first colour reads the style\u2019s flag, every other its own');
-is(/\{!shoot && wantsShot && \(/.test(npMx), true,
-   'drawn on the two availability sheets and not on Shoot, which is '
+is(/\{!shoot && !rep && wantsShot && \(/.test(npMx), true,
+   'drawn on the two availability sheets and not on Placement or on Shoot, which is '
    + 'already the list of colours with no photograph');
 is(npMx.indexOf('sy-wanted') < npMx.indexOf('className="sy-badges"'), true,
    'above the yarn and weight badges in the markup');
@@ -1275,6 +1275,14 @@ const PAGE_ROUTE = {
   'Parameter.jsx': '/parameters',
   // Base Bodies (23 Dec): every style grouped by the body it is cut on.
   'BaseBodies.jsx': '/base-bodies',
+  // ProtoTap (24 Dec): the prototypes, and the form one is entered on.
+  'ProtoTap.jsx': '/prototap',
+  // An address with nothing at it (28 Dec): no route of its own to point at.
+  'NoSuchPage.jsx': null,
+  // Master Data (29 Dec): the season's styles with their length and width.
+  'MasterList.jsx': '/master-data',
+  // The places kept for matrices not built yet (28 Dec): two routes, one page.
+  'ComingSoon.jsx': null,
 };
 const banded = fs.readdirSync('frontend/src/pages')
   .filter((f) => fs.readFileSync(`frontend/src/pages/${f}`, 'utf8')
@@ -1304,6 +1312,11 @@ const BARE_BAND = {
   'ImSheet.jsx': [],
   'Parameter.jsx': [],
   'BaseBodies.jsx': [],
+  'ProtoTap.jsx': [],
+  // One way on, and it is the button on the page.
+  'NoSuchPage.jsx': [],
+  'MasterList.jsx': [],
+  'ComingSoon.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
   const src = fs.readFileSync(`frontend/src/pages/${page}`, 'utf8');
@@ -1902,7 +1915,7 @@ console.log('\n-- the Attributes grid sorts the way a spreadsheet does --');
 // which is the point — a toFixed() stub once rounded 0.2435 down to
 // 0,243, the very thing roundFixed was written to get right, so a pin
 // built on the stub asserted the bug.
-const { compare, cellText, passesFilters, valuesFor, contains, holds } =
+const { compare, cellText, passesFilters, valuesFor, contains, holds, wordsOf, fromWords } =
   await import('../src/attrs.js');
 
 // "3GG" before "12GG": these columns hold numbers written inside words, and
@@ -1967,7 +1980,7 @@ is(/<main className="page page-wide">/.test(barPage), true,
 // screen is read the same way and had none, so the Layout tab drew
 // every chip and every empty attribute row of 36 cards whatever the
 // job was.
-is(/<CheckBox label="Checklist" checked=\{blocks\.checklist\}/.test(barPage),
+is(/<CheckBox label="Tracking Admin" checked=\{blocks\.checklist\}/.test(barPage),
    true, 'the Layout tab can put the checklist away');
 is(/<CheckBoxMenu label="Attributes" checked=\{blocks\.details\}/.test(barPage),
    true, 'and the attribute rows with it \u2014 all of them, or the few picked');
@@ -1992,11 +2005,25 @@ for (const [what, prop] of [['the pen', 'onMarkColour'],
                             ['remove', 'onDeleteColour'],
                             ['add', 'onAddColour'],
                             ['rename', 'onRenameColour']])
-  is(new RegExp(`${prop}=\\{blocks\\.editing \\? proxies\\.${prop} : null\\}`)
+  is(new RegExp(`${prop}=\\{editColors \\? proxies\\.${prop} : null\\}`)
      .test(barPage), true, `${what} is handed over only when Editing is on`);
+is(/const editColors = blocks\.editing;/.test(barPage), true, 'which is the one switch for all of them');
 // Dragging to rearrange stays: it has nothing on screen to hide.
 is(/onArrange=\{proxies\.onArrange\}/.test(barPage), true,
    'and the cards can still be rearranged either way');
+
+// 29 Dec 2026: "add check box colorways. if unticked, hide the colorways".
+is(/<CheckBox label="Colorways" checked=\{blocks\.colorways\}/.test(barPage)
+   && /colorways: parsed\?\.colorways !== false,/.test(barPage)
+   && /\n\s*colorways=\{blocks\.colorways\}/.test(barPage), true,
+   'the colours can be put away, are on by default, and the card is told');
+is(/^  colorways = true,$/m.test(card)
+   && /\{colorways && \(\n\s*<div className=\{`sheet-tag/.test(card)
+   && /\{colorways && COLORWAY_ZONES\.map/.test(card), true,
+   'which takes the tag and all three bands off it');
+is(/\.\.\.\(blocks\.colorways \? \{\} : \{ colorways: '0' \}\)/.test(barPage)
+   && /colorways: view === 'sales' \|\| params\.get\('colorways'\) !== '0'/.test(sheetSrc), true,
+   'the print follows, except the sales sheet, which is its colours');
 
 // Only on Layout: the Attributes tab IS the details, and a switch to
 // hide them there would empty the page.
@@ -2030,7 +2057,7 @@ is(/\.sy-grid \{\n\s*display: grid;\n\s*grid-template-columns: repeat\(auto-fill
    .test(lnCss), true, 'the grid wraps to the next row, in real rows');
 is(/\.sy-group \{\n\s*grid-column: span var\(--lanes, 1\);/.test(lnCss), true,
    'a style spans as many tracks as it has columns');
-is(/style=\{\{ '--lanes': lanes\.length \}\}/
+is(/: \{ '--lanes': lanes\.length \}\}/
    .test(fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8')), true,
    'and tells the grid how many that is');
 // The rule itself — thin, under every row including the last.
@@ -2049,7 +2076,7 @@ const lnMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 // Whitespace collapsed, because the group grew drag props and the last
 // pin here broke on the reindentation rather than on anything changing.
 const lnFlat = lnMx.replace(/\s+/g, ' ');
-is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\}[^>]*style=\{\{ '--lanes': lanes\.length \}\}/
+is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\}[^>]*style=\{rep \? \{ gridRow: [^}]*\} : \{ '--lanes': lanes\.length \}\}/
    .test(lnFlat), true, 'drawn as one group per style');
 is(/const lanes = spread\(colours\);/.test(lnMx), true,
    'whose colours are shared out down columns');
@@ -2058,7 +2085,7 @@ is(/\{lanes\.map\(\(lane\) => \(/.test(lnMx), true,
 is(/\{lane\.map\(\(c\) => \{/.test(lnMx), true, 'and the cells come off the column');
 // The number is a sibling of the lanes, not inside one, or a style
 // that runs on would be two columns numbered the same.
-is(/<div className="sy-num"[\s\S]{0,400}?<\/div> <div className="sy-lanes">/
+is(/<div className="sy-num"[\s\S]{0,400}?<\/div> \)\} <div className="sy-lanes">/
    .test(lnFlat), true, 'with the number over the whole group');
 
 // The rule itself, run. Five is the case worth naming: filled to the
@@ -2109,7 +2136,7 @@ is(['WILD LILAC 10', 'WILD LILAC 2', 'WILD LILAC', 'BLACK', 'ALMOND BUTTER']
 // reached the stored list would move which colour that is.
 is(/filter\(\(c\) => \(/.test(avSort) && /\)\)\n\s*\/\/ Alphabetical down the column/
    .test(avSort), true, 'sorting the copy filter() made, not the style’s list');
-is(/c === \(r\.colorways \|\| \[\]\)\[0\], r\.image_path\)/.test(avSort), true,
+is(/c === r\.colorways\?\.\[0\], r\.image_path\)/.test(avSort), true,
    'so the style photo still belongs to the style’s first colour');
 
 // ---- the AV sheets count their own columns ----
@@ -2122,11 +2149,11 @@ console.log('\n-- SY-AV and 000-AV number themselves --');
 const avNum = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 is(/\{cols\.map\(\(\{ row: r, colours \}, at\) => \{/.test(avNum), true,
    'the columns are counted as they are drawn');
-is(/\{shoot \|\| rep \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
+is(/\{shoot \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
    'and numbered 1, 2, 3 — not by what the Master called them');
 // `cols` is what SURVIVED the channel filter, so counting it is the
 // whole point: counting g.items would reproduce the holes.
-is(/\.filter\(\(c\) => c\.colours\.length > 0\);\n\s*const total = cols\.reduce/
+is(/\.filter\(\(c\) => c\.colours\.length > 0\)\n[\s\S]{0,1800}?const total = cols\.reduce/
    .test(avNum), true, 'over the columns that have a colour to show');
 // Plain integers. The Master runs a second sequence, S1 S2 …, for the
 // web-only styles beside the ordinary ones; on SY-AV every style is on
@@ -2138,10 +2165,9 @@ is(/at \+ 1/.test(avNum) && !/S\$\{at/.test(avNum), true,
    'and the AV sheets do not');
 // Shoot is a list of work carried back to the Master card, so it keeps
 // the Master's numbering.
-// Sales Rep (23 Dec 2026) too: the reps' colours are found on the Master
-// card by its number.
-is(/shoot \|\| rep \? g\.numbers\[r\.id\]/.test(avNum), true,
-   'Shoot and Sales Rep still point back at the Master');
+// Placement draws no number at all: an image and a name.
+is(/shoot \? g\.numbers\[r\.id\] : at \+ 1/.test(avNum), true,
+   'Shoot still points back at the Master');
 
 // ---- the name it is sold under on the store ----
 // The store writes for a shopper and the line sheet for a buyer, so
@@ -2162,7 +2188,7 @@ is(/placeholder="e\.g\. MAUI CHUNKY CREW COTTON"[\s\S]{0,200}?<CheckBox small cl
 is(/<Field label=\{syNameOpen \? 'Style-000' : 'Style'\}>/.test(snEd), true,
    'the Style label carries nothing beside it');
 is(/aside=\{\(/.test(snEd), false, 'the aside is gone altogether');
-const snHead = cut(snEd, '<div className="ed-flags">', 'placeholder="e.g. MAUI CHUNKY CREW COTTON"');
+const snHead = cut(snEd, '<div className="ed-flags">', '<CheckBox small className="field-switch"');
 is(snHead.indexOf('<Field label="Season">')
    < snHead.indexOf("<Field label={syNameOpen ? 'Style-000' : 'Style'}>"), true,
    'the season sits above the name');
@@ -2266,7 +2292,7 @@ is(/<Field label="Collection-SY"\n/.test(csEd), true,
 // Side by side, 000 on the left and SY on the right: the same question
 // asked of two channels. Read down the column, with the season between
 // them, they looked like two unrelated fields. Paired 7 Dec 2026.
-is(/<Field label="Collection-000">/.test(csEd), true,
+is(/<Field label="Collection-000"/.test(csEd), true,
    'and calls the line sheet\u2019s one Collection-000');
 is(/<Field label="Collection">/.test(csEd), false,
    'with the bare name gone, so the pair reads as a pair');
@@ -2407,49 +2433,41 @@ is(/channel: str \| None = Query\(None, pattern="\^\(sy\|000\)\$"\)/
 // thing on both — a sheet narrowed to "1 Ply" that goes back to 313
 // cards when you switch tab is two filters, not one.
 const attrBar = fs.readFileSync('frontend/src/components/AttrFilter.jsx', 'utf8');
-is(/<div className="mx-bar-filter">/.test(attrBar), true,
+is(/<div className="mx-bar-filter">/.test(barPage), true,
    'the bar can narrow the sheet to one answer');
 is(/const kept = useMemo\(\(\) => shown\.filter\(\(r\) => passes\(r\)\)/
    .test(barPage), true, 'and the Layout blocks are built from what passes');
 is(/for \(const r of kept\) \{/.test(barPage), true,
    'which is what the collections are grouped from');
 // One state, two views: the bar writes the grid's own colFilters.
-is(/if \(picked === ANY\) delete next\[key\]; else next\[key\] = \[picked\];/
-   .test(attrBar), true, 'the bar writes the filter the grid reads');
-// "Any" is the column saying nothing, which is the filter removed —
-// not a value to keep and match against. It is a sentinel and not the
-// empty string, because the empty string is a real answer: the styles
-// whose gauge nobody has filled in. They shared one <option value="">
-// in the select this replaced, so "(blank)" was unpickable — choosing
-// it came back as "Any" and showed the whole season.
-is(/export const ANY = '\\u0000any';/.test(attrBar), true,
-   'Any is its own value, not the blank one');
-is(attrBar.includes("{ value: ANY, label: 'Any' }"), true,
-   'and it is offered as a value like the rest');
-is(attrBar.includes("{ value: v, label: v === BLANK ? BLANK_LABEL : v }"), true,
+is(/if \(f\) next\[key\] = f; else delete next\[key\];/.test(attrBar), true,
+   'the bar writes the filter the grid reads');
+// Nothing ticked is the column saying nothing, which is the filter
+// removed — not an empty list, which would keep no style at all.
+is(/onPick=\{\(kept\) => answer\(key, kept\.length \? kept : null\)\}/.test(attrBar), true,
+   'and un-ticking the last one takes the filter off');
+// The empty string is a real answer: the styles whose gauge nobody has
+// filled in. It is a tick like any other.
+is(/label: v === BLANK \? BLANK_LABEL : v, blank: v === BLANK/.test(attrBar), true,
    'so the blank answer can be asked for on its own');
 is(/export const BLANK_LABEL = '\(Blank\)';/.test(
      fs.readFileSync('frontend/src/components/ColumnFilter.jsx', 'utf8')), true,
    'spelled the one way the column funnel spells it');
 // Several at once: 1 Ply AND Raglan AND Cropped is the sheet somebody
 // is looking for, and asked one at a time it is three readings.
-is(attrBar.includes("const [slots, setSlots] = useState([{ key: '', op: OPS[0][0] }]);"),
-   true, 'the bar holds a list of filters, not one');
-is(/onClick=\{\(\) => setSlots\(\(was\) => \[\.\.\.was, \{ key: '', op: OPS\[0\]\[0\] \}\]\)\}/
-   .test(attrBar), true, 'Add filter adds another');
-// A row of empty pickers is a row of nothing.
-is(/\{slots\[slots\.length - 1\]\.key && \(/.test(attrBar), true,
-   'and only once the last one is answering something');
-// An attribute already being asked about is not offered again: two
-// slots on one column would fight, the second winning silently.
-is(/\(c\.key === key \|\| !keys\.includes\(c\.key\)\)/.test(attrBar),
-   true, 'the same attribute cannot be filtered twice');
-// Changing a slot's attribute drops the question it used to ask.
-is(/const askAbout = \(slot, was, picked\) => \{\n[\s\S]{0,160}?forget\(was\);/
-   .test(attrBar), true, 'and changing one takes its old answer with it');
+is(/\{pills\.map\(\(key\) => \{/.test(attrBar) && /<TickPill key=\{key\} label=\{labelOf\(key\)\}/.test(attrBar),
+   true, 'the bar holds a pill per attribute, not one filter');
+is(/More filters/.test(attrBar.replace(/\/\*[\s\S]*?\*\//g, '')), false, 'and More filters is gone (29 Dec 2026)');
+const { BAR_ATTRS } = await import('../src/attrs.js');
+is(BAR_ATTRS, ['gauge_detail', 'matrix_construction'], 'the agreed attributes are always there: gauge and construction');
+// The pills are read off the filters themselves, so a column narrowed on
+// the Attributes grid is on the bar as well, and one cleared there goes.
+is(/const pills = order\.filter\(\(k\) => filters\[k\] \|\| k === openKey\n\s*\|\| \(BAR_ATTRS\.includes\(k\) && columns\.some\(\(c\) => c\.key === k\)\)\);/.test(attrBar), true,
+   'any other stands while it is answered, or while it is open');
 // The count beside the search says what is ON SCREEN — which, since the
-// yarn chips went on the bar beside them, is what survived all three.
-is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
+// yarn chips went on the bar beside them, is what survived
+// all three, and the warehouses and body types since 28 Dec 2026.
+is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length \|\| whsAsked\?\.length \|\| bodies\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
    .test(barPage), true, 'and the count counts what survived all of them');
 
 // The rules themselves, run rather than read. passesFilters is what
@@ -2490,35 +2508,35 @@ is(valuesFor([ply1, ply2], cols, { ply: ['1'] }).ply, ['1', '2'],
 is(valuesFor([ply1, ply2], cols, {}).gg, ['7GG', ''],
    'and the blank sorts last, as it does everywhere else');
 
-// ---- Equal to, or Contains ----
-// "Equal to" is the whole cell off a list of the values that exist.
-// "Contains" is a fragment typed at it: cotton finds JERSEY COTTON and
-// RIB COTTON and COTTON SLUB in one slot rather than three.
-is(attrBar.includes("['eq', 'Equal to']") && attrBar.includes("['has', 'Contains']"),
+// ---- ticks, or Contains ----
+// A tick is the whole cell, off a list of the values that exist.
+// Contains is a fragment typed at the same list: cotton finds JERSEY
+// COTTON and RIB COTTON and COTTON SLUB in one tick rather than three.
+const pill = fs.readFileSync('frontend/src/components/FilterPill.jsx', 'utf8');
+is(/picked=\{Array\.isArray\(f\) \? f : \[\]\}/.test(attrBar)
+   && /words=\{wordsOf\(f\)\}/.test(attrBar),
    true, 'the bar can ask either way');
-is(/const \[slots, setSlots\] = useState\(\[\{ key: '', op: OPS\[0\]\[0\] \}\]\);/
-   .test(attrBar), true, 'and opens on Equal to, which cannot be got wrong');
-// The two take different SHAPES of answer, so the old one cannot ride
-// across the change: an exact value is not a fragment.
-is(/const askHow = \(slot, key, op\) => \{\n\s*forget\(key\);/.test(attrBar), true,
-   'changing how it asks drops what it was asking');
-// An empty fragment is every cell, which is no filter — not a filter
-// that keeps everything and leaves Clear lit with nothing to clear.
-is(/if \(!text\) delete next\[key\]; else next\[key\] = contains\(text\);/
-   .test(attrBar), true, 'and an emptied fragment takes the filter off');
-// Free typing, because the answer is the text and not a pick off a
-// list — the list beside it is advice.
-is(/<Suggest\n\s*free\n/.test(attrBar), true,
-   'a fragment is typed, not chosen');
-// Two choices is a select. The typeahead is for the lists long enough
-// to lose your place in, and it sits between two of them, so it is
-// sized rather than left to the longest word the browser finds.
-is(/<select className="input mx-bar-op" value=\{op\}/.test(attrBar), true,
-   'but how to ask is picked, because there are two of them');
-is(/\.mx-bar-op \{ width: \d+px; min-width: 0; \}/.test(cssSrcEarly), true,
-   'and it is sized for the longer of the two words');
-is(/options=\{likeFor\(key\)\}/.test(attrBar), true,
-   'with the sheet’s own values listed under it as advice');
+// One filter per column in one shape or the other, so asking the second
+// way replaces the first.
+is(/onWords=\{\(words\) => answer\(key, fromWords\(words\)\)\}/.test(attrBar), true,
+   'and an emptied fragment takes the filter off');
+is(/\{onWords && text && text !== has && \(/.test(pill)
+   && /\{onWords && text && !not\.includes\(text\) && \(/.test(pill), true,
+   'what is typed over the list is offered both ways, to keep and to leave out');
+is(/items\.filter\(\(i\) => i\.label\.toLowerCase\(\)\.includes\(text\.toLowerCase\(\)\)\)/.test(pill), true,
+   'and narrows the list to the values it would catch');
+// The panel is ticks, and real ones: a keyboard and a screen reader get
+// checkboxes, whatever is drawn over them.
+is(/<input type="checkbox" className="sr-only" checked=\{checked\}/.test(pill), true,
+   'every row is a checkbox');
+is(/e\.key === 'Escape'/.test(pill) && /addEventListener\('pointerdown', away, true\)/.test(pill), true,
+   'Escape and a press anywhere else shut it');
+is(/Clear all\n/.test(pill) && /className="fpill-off" onClick=\{onClear\}/.test(attrBar), true,
+   'one question is cleared in its panel, all of them by the X on the bar');
+const { saidOf } = await import('data:text/javascript,' + encodeURIComponent(
+  cut(pill, 'export const saidOf', '// Past this many')));
+is([[], ['7GG'], ['7GG', '9GG', '']].map(saidOf), ['', '7GG', '7GG +2'],
+   'a pill says its answer, and how many more there are');
 
 // The two are told apart by their shape, not by a flag beside them —
 // one fact, so they cannot be stored one way and read the other.
@@ -2553,12 +2571,35 @@ is(valuesFor([yarn, { yarn_type: 'WOOL' }], [{ key: 'yarn_type' }],
              { yarn_type: contains('zz') }), { yarn_type: ['JERSEY COTTON', 'WOOL'] },
    'and it still leaves its own column every value to choose from');
 
+// ---- without ----
+// 28 Dec 2026, from Paola: the Fair Isles without the cardigans. One
+// column, asked both ways at once.
+const book26 = ['JAXON FAIR ISLE CARDI CHUNKY', 'JAXON FAIR ISLE RAGLAN CHUNKY',
+  'JAXON FAIR ISLE ZIP VEST CHUNKY', 'JANE BUTTON CARDI CHUNKY', ''].map((name) => ({ name }));
+const names26 = (f) => book26.filter((r) => passesFilters(r, { name: f })).map((r) => r.name.slice(0, 20));
+is(names26({ has: 'fair isle', not: ['cardi'] }), ['JAXON FAIR ISLE RAGL', 'JAXON FAIR ISLE ZIP '],
+   'one word asked for and one left out');
+is(names26({ has: 'fair isle', not: ['cardi', 'Vest'] }), ['JAXON FAIR ISLE RAGL'],
+   'any number can be left out, whichever way they are typed');
+is(names26({ not: ['cardi'] }), ['JAXON FAIR ISLE RAGL', 'JAXON FAIR ISLE ZIP ', ''],
+   'or left out on its own, and a blank has nothing in it to leave out');
+is([wordsOf(null), wordsOf(['x']), wordsOf(contains('x')), wordsOf({ not: ['y'] })],
+   [{ has: null, not: [] }, { has: null, not: [] }, { has: 'x', not: [] }, { has: null, not: ['y'] }],
+   'a filter says which words it asks with');
+is([fromWords({ has: 'x', not: [] }), fromWords({ has: 'x', not: ['y'] }), fromWords({ has: null, not: [] }),
+    fromWords({ has: '', not: [] })],
+   [contains('x'), { has: 'x', not: ['y'] }, null, null], 'and no words at all is no filter');
+is(holds({ not: ['y'] }), false, 'a word left out is not a word asked for');
+is(valuesFor(book26, [{ key: 'name' }], { name: { not: ['cardi'] } }).name.length, 5,
+   'and the column still offers every value it has');
+is(/label: 'Style name'/.test(attrBar), true, 'the name can be asked about too, or no word could be left out of it');
+
 // Ticks cannot draw "every yarn with cotton in it" — it is a question,
 // not a set — so the column funnel names it instead. A funnel that
 // looked clean while the grid was short would be the filter nobody
 // can find.
 const colf = fs.readFileSync('frontend/src/components/ColumnFilter.jsx', 'utf8');
-is(/const filtered = selected !== null \|\| contains !== null;/.test(colf), true,
+is(/const filtered = selected !== null \|\| contains !== null \|\| without\.length > 0;/.test(colf), true,
    'a column held by a fragment reads as filtered');
 is(/Cells containing &ldquo;\{contains\}&rdquo;/.test(colf), true,
    'and the panel says which fragment');
@@ -2570,14 +2611,14 @@ is(/\.colf-held \{\n\s*display: flex;/.test(cssSrcEarly), true,
 // iterate the other shape.
 is(/selected=\{Array\.isArray\(f\) \? f : null\}/.test(barPage), true,
    'the ticks are only ever handed a list of values');
-is(/contains=\{holds\(f\) \? f\.has : null\}/.test(barPage), true,
+is(/contains=\{wordsOf\(f\)\.has\}\n\s*without=\{wordsOf\(f\)\.not\}/.test(barPage), true,
    'and the fragment goes to the line that can say it');
 
 // ---- the bar is on every sheet, not Matrix Master alone ----
 // SY-AV, 000-AV and Shoot draw the same styles as columns of colours;
 // "show me the chunky ones" is the same sentence there, and before
 // this they had the whole season or nothing.
-is(/\{season && rows\?\.length > 0 && \(\n\s*<AttrFilter/.test(barPage), true,
+is(/\{season && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-filter">/.test(barPage), true,
    'the filter bar asks nothing about which sheet is open');
 // All five read their cards out of `groups`, which is built from
 // `kept` — so narrowing the bar narrows every one of them.
@@ -2643,13 +2684,13 @@ is(cut(repPage, 'className="rep-submit"', '</form>').includes('previewHref'),
 is(/\{sheetRows\?\.length > 0 && kept\.length === 0 && \(/.test(repPage), true,
    'a sheet filtered down to nothing says which question emptied it');
 
-// ---- the pickers are typed at, not scrolled through ----
+// ---- the typeahead ----
+// The bar picked with it until the pills of 28 Dec 2026.
 // Ninety yarn types is a long way to drag a mouse. A plain text box is
 // worse: "ragln" matches nothing and an empty sheet reads as an empty
 // season rather than a typo. So the options sit under your hand as you
 // type, and only a pick commits.
 const sug = fs.readFileSync('frontend/src/components/Suggest.jsx', 'utf8');
-is(attrBar.includes('<Suggest'), true, 'the bar picks with the typeahead');
 is(/role="combobox"/.test(sug), true, 'which is a combobox, and says so');
 is(/const \[typed, setTyped\] = useState\(null\);/.test(sug), true,
    'the typing is held apart from the answer');
@@ -2797,7 +2838,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 17, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 20, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -2910,7 +2951,7 @@ is(/\} else if \(f\) \{\n\s*setPendingImage\(f\);/.test(phEd), true,
 // colourway is 000-only the colour at the top of that sheet is the second
 // one — which the main photo is not of.
 const phMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
-is(/c === \(r\.colorways \|\| \[\]\)\[0\]/.test(phMx), true,
+is(/c === r\.colorways\?\.\[0\]/.test(phMx), true,
    'the sheet asks the style\u2019s own list, not its filtered column');
 // And the button says what it does to the COLOUR, not what is on screen:
 // the first colour shows the garment and still has none of its own.
@@ -3210,17 +3251,17 @@ is(/const SHEETS = \['master', 'pricing', 'syav', '000av', 'shoot', 'rep'\]/.tes
    true, 'the page offers six sheets, Shoot among them though its tab is hidden');
 is(/\{\/\* Hidden on 23 Dec 2026[\s\S]{0,600}?onClick=\{\(\) => setSheet\('shoot'\)\}>Shoot<\/button> \*\/\}/
    .test(syMx), true, 'the Shoot tab is commented out, not deleted');
-is(/onClick=\{\(\) => setSheet\('rep'\)\}>Sales Rep<\/button>/.test(syMx), true,
-   'and Sales Rep has a tab');
+is(/onClick=\{\(\) => setSheet\('rep'\)\}>Placement<\/button>/.test(syMx), true,
+   'and Placement has a tab');
 is(/\(!rep \|\| byZone\(r\)\.sample\.includes\(c\)\)/.test(syMx), true,
-   'Sales Rep shows the colours above the black rule, as the card draws them');
+   'Placement shows the colours above the black rule, as the card draws them');
 is(/AV_OF\[sheet\] === 'sy' \|\| AV_OF\[sheet\] === '000'\n\s*\? \{ channel: AV_OF\[sheet\],/
    .test(syMx), true, 'and asks the server for every channel, like Shoot');
 is(/sheet === 'master' \? '' : sheet/.test(syMx), true,
    'master stays out of the URL, so the other three can be linked to');
 // One body for the two availability sheets. Written twice, they drift:
 // a fix to the photo frame lands on one sheet and not the other.
-is((syMx.match(/className="sy-grid"/g) || []).length, 1,
+is((syMx.match(/className=\{rep \? 'sy-grid pl-grid' : 'sy-grid'\}/g) || []).length, 1,
    'and the two AV sheets are one body, not two');
 is(/const av = AV_OF\[sheet\] \|\| null;/.test(syMx), true,
    'which knows which channel it is being asked about');
@@ -3261,7 +3302,7 @@ is(/const shoot = av === 'all';/.test(syMx), true,
 // photo.
 is(/checked=\{shootLeft\} onChange=\{setShootLeft\}/.test(syMx), true,
    'which opens on the colours still to shoot');
-is(/!shoot \|\| !shootLeft\n\s*\|\| !colorwayPhoto\(r\.colorway_photos\?\.\[c\],\n\s*c === \(r\.colorways \|\| \[\]\)\[0\], r\.image_path\)\)\)/
+is(/!shoot \|\| !shootLeft\n\s*\|\| !colorwayPhoto\(r\.colorway_photos\?\.\[c\],\n\s*c === r\.colorways\?\.\[0\], r\.image_path\)\)\)/
    .test(syMx), true,
    'by the same rule the frame itself draws by, and only when ticked');
 // The tab that was commented out on 26 Nov is back.
@@ -3273,7 +3314,7 @@ is(/onClick=\{\(\) => setSheet\('pricing'\)\}>Pricing Matrix<\/button>/.test(syM
 // 70px of page to say one thing, which is what the search cost before
 // it moved up on 1 Dec.
 is(/\{season && av && !rep && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-shows">/
-   .test(syMx), true, 'the availability switch is in the bar, and not on Sales Rep');
+   .test(syMx), true, 'the availability switch is in the bar, and not on Placement');
 is(/className="card card-pad sy-head"/.test(syMx), false,
    'and the card it had to itself is gone');
 is(/\.sy-head/.test(cssSrcEarly), false, 'with nothing left styling it');
@@ -3330,6 +3371,10 @@ is(rowMainRows(block, 99), [9, 9, 9, 9, 9],
 // the one frame before the measurement lands.
 is(rowMainRows(block, 0), [2, 9, 1, 3, 4], 'unmeasured pads nothing');
 is(rowMainRows([], 3), [], 'and an empty block is not an error');
+// An extended card takes two places, and one that does not fit starts a row.
+is(rowMainRows(block, 3, [true]), [9, 9, 4, 4, 4], 'a wide card and one more fill a row of three');
+is(rowMainRows(block, 2, [false, true]), [2, 9, 3, 3, 4], 'a wide card that does not fit goes to the next row');
+is(rowMainRows(block, 1, [true, true]), [2, 9, 1, 3, 4], 'one across, a wide card is a row like any other');
 
 const mxSrc = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 is(/mainRows:/.test(mxSrc), false,
@@ -3499,6 +3544,8 @@ is(cardHeightMm(12, true, t12, { checklist: false }) < whole, true,
    'dropping the checklist makes the card shorter');
 is(cardHeightMm(12, true, t12, { details: false }) < whole, true,
    'and so does dropping the attribute rows');
+is(cardHeightMm(12, true, t12, { colorways: false }) < whole, true,
+   'and the colours');
 is(rowsThatFit(5, false, typeScale(5),
                { checklist: false, details: false })
    >= rowsThatFit(5, false, typeScale(5)), true,
@@ -3506,8 +3553,8 @@ is(rowsThatFit(5, false, typeScale(5),
 
 // The toolbar. Two boxes, both on unless the URL says otherwise — an old
 // link has to print the sheet it always printed.
-is(/label="Checklist"/.test(sheetSrc) && /label="Details"/.test(sheetSrc), true,
-   'the toolbar offers Checklist and Details');
+is(/label="Tracking Admin"/.test(sheetSrc) && /label="Details"/.test(sheetSrc), true,
+   'the toolbar offers Tracking Admin and Details');
 is(/checklist: params\.get\('checklist'\) !== '0'/.test(sheetSrc)
    && /details: params\.get\('details'\) !== '0'/.test(sheetSrc), true,
    'both default to on, and off is carried in the URL');
@@ -3615,15 +3662,15 @@ is(/const hrefFor = \(\{ sheet, page \}\) => \(\n\s*page \|\| \(`\/matrix\?seaso
 // "Matrix" with the sheets hidden behind it — the name of the cabinet
 // instead of what is in it was the objection to the old dashboard.
 const boardsSrc = fs.readFileSync('frontend/src/boards.js', 'utf8');
-// Read with the commented-out boards taken out: Shoot is hidden, not gone.
+// Read with the commented-out boards taken out: Spec & Pola is hidden, not gone.
 const boardsLive = boardsSrc.replace(/^\s*\/\/.*$/gm, '');
 const HOME_SHEETS = [...boardsLive.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
   .map((m) => [m[1], m[2]]);
-is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['pricing', 'Pricing'],
-                 ['000av', '000-AV'], ['rep', 'Sales Rep']],
-   'the front door lists every sheet the Matrix shows, Sales Rep in Shoot\'s place');
-is(/\n\s*\/\/ \{ art: 'shoot', sheet: 'shoot', label: 'Shoot',/.test(boardsSrc), true,
-   'Shoot is commented out, not deleted');
+is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['000av', 'Rep Color'],
+                 ['rep', 'Placement'], ['pricing', 'Pricing']],
+   'the front door lists every sheet the Matrix shows, Placement in Shoot\'s place');
+is(/\{ art: 'shoot', page: '\/shoot-matrix', label: 'Shoot Matrix', soon: true,/.test(boardsLive), true,
+   'Shoot has its place kept, and does not open the hidden sheet');
 // Which only works while those ids are the ones the Matrix answers to.
 is(HOME_SHEETS.map(([id]) => id || 'master')
    .filter((id) => !new RegExp(`'${id}'`).test(syMx.match(/const SHEETS = \[[^\]]+\]/)[0])),
@@ -3670,13 +3717,26 @@ is(/home-foot/.test(seasonHome), false, 'and nothing is parked at the foot');
 // and the one in hand eight rows down.
 is(/const options = seasons \|\| \[\];/.test(seasonHome), true,
    'the newest season is the first in the list');
-// The third, not the first: the newest codes are made before the work
-// reaches them — F28 and S28 exist while F27 is being filled in.
-is(/const DEFAULT_SEASON_FROM_TOP = 2;/.test(seasonHome), true,
-   'and the page opens on the third one down');
-is(/codes\[Math\.min\(DEFAULT_SEASON_FROM_TOP, codes\.length - 1\)\]/
-   .test(seasonHome), true,
-   'or the oldest there is, when there are not three');
+// Turned round on 28 Dec 2026. It was "the third one down", because the
+// newest codes are made before the work reaches them; then S29 was made
+// and the third one down was S28, with 3 styles in it. Now it is the
+// newest with real work in it, run here against the list as it stood.
+{
+  const from = fs.readFileSync('frontend/src/season.js', 'utf8');
+  const opening = new Function(`${cut(from, 'export const IN_WORK', 'export const readSeason')
+    .replace(/export /g, '')}\nreturn openingSeason;`)();
+  const list = (...rows) => rows.map(([code, styles]) => ({ code, styles }));
+  is(opening(list(['S29', 3], ['F28', 1], ['S28', 3], ['F27', 207], ['S27', 224])), 'F27',
+     'the page opens on the newest season with real work in it');
+  is(opening(list(['S29', 3], ['F28', 1], ['S28', 3])), 'S28',
+     'or the third one down, when none has');
+  is(opening([{ code: 'S29' }, { code: 'F28' }, { code: 'S28' }, { code: 'F27' }]), 'S28',
+     'and when an older server does not say how many');
+  is(opening(list(['F27', 2])), 'F27', 'or the oldest there is, when there are not three');
+  is(opening([]), '', 'and none, when there are none');
+}
+is(/writeSeason\(openingSeason\(m\.seasons\), \{ fade: false \}\)/.test(seasonHome), true,
+   'and the front door asks for it');
 // An opening offer, not a reset: a season picked on purpose outlives a
 // page load.
 is(/if \(!readSeason\(\) && codes\.length\)/.test(seasonHome), true,
@@ -3691,11 +3751,10 @@ is(/export const writeSeason = \(code, \{ fade = true \} = \{\}\) =>/
 // Ten boards is not a haystack, but the words people type for them are
 // not the words on them: "photos" is Shoot and "price" is Pricing.
 const { boardHit, matchBoards, orderBoards, moveBoard,
-        MATRICES: BOARDS, DESIGN: DESIGN_BOARDS, PLANNING: PLANNING_BOARDS,
+        MATRICES: BOARDS, DESIGN: DESIGN_BOARDS,
         INDEXES: INDEX_BOARDS } = await import(
   'data:text/javascript,' + encodeURIComponent(boardsSrc));
 const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q),
-                     ...matchBoards(PLANNING_BOARDS, q),
                      ...matchBoards(INDEX_BOARDS, q)].map((b) => b.label);
 
 // Four rows since 9 Dec 2026. Spec & Pola left Misc. for Design — it was
@@ -3703,10 +3762,12 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // a row about when things happen rather than what they are. Spec & Pola's
 // button is commented out since 22 Dec 2026 ("hide the button ... just dont
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
-is(hits(''), ['Master', 'SY-AV', 'Pricing', '000-AV', 'Sales Rep',
-              'Sales Historical', 'Playground',
-              'Color Board', 'Base Bodies', 'Diagram', 'Time Test', 'Release Plan', 'Checklist',
-              'Browse', 'Margins', 'Salesforce Sync', 'IM Sheet', 'Parameter'],
+// Three rows since 29 Dec 2026, in the order the work goes: Planning is gone,
+// and Tracking Admin, Margins and Browse are hidden the way Spec & Pola is.
+is(hits(''), ['Master', 'SY-AV', 'Rep Color', 'Placement', 'Line Sheet',
+              'Shoot Matrix', 'Pricing', 'Historical', 'Playground',
+              'Color Board', 'Base Bodies', 'Color Sequence', 'Time Test', 'ProtoTap',
+              'IM', 'Parameter', 'Salesforce Sync', 'Release Plan', 'Master Data'],
    'an empty box shows every board, in its own order');
 is(hits('salesforce'), ['Salesforce Sync'], 'and its name finds it alone');
 // Both, and rightly: SY-AV is the availability sheet for the shop, and
@@ -3724,56 +3785,55 @@ is(/\n\s*\/\/ \{ page: '\/spec', label: 'Spec & Pola',/.test(fs.readFileSync('fr
    'Spec & Pola is commented out, not deleted');
 is(/path="\/spec"/.test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
    'and its page is still there to come back to');
-is(hits('margin'), ['Margins'], 'and "margin" finds Margins');
-is(hits('landed'), ['Margins'], 'as does the word the costing is built to');
-is(hits('photos'), ['SY-AV', '000-AV'],
+is([hits('margin'), hits('browse'), hits('checklist')], [[], [], []], 'nor do the three cards hidden on 29 Dec');
+for (const [page, label] of [['browse', 'Browse'], ['margins', 'Margins'], ['checklist', 'Tracking Admin']]) {
+  is(new RegExp(`\\n\\s*// \\{ page: '/${page}', label: '${label}',`).test(boardsSrc)
+     && fs.readFileSync('frontend/src/App.jsx', 'utf8').includes(`path="/${page}"`), true,
+     `${label} is commented out, and its page still opens`);
+}
+is(hits('photos'), ['SY-AV', 'Rep Color', 'Shoot Matrix'],
    'a word nobody can see on a card still finds it');
 is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
 // Both, and rightly: "sales" is inside "salesforce", and somebody typing
 // it could mean either the figures or the shop.
-// And Sales Rep since 23 Dec 2026, whose name starts with it.
-is(hits('sales'), ['Sales Rep', 'Sales Historical', 'Salesforce Sync'],
+// And Placement, which was called Sales Rep.
+is(hits('sales'), ['Placement', 'Historical', 'Salesforce Sync'],
    'and "sales" the sales matrix — and the Salesforce list, which contains it');
-is(hits('reps'), ['Sales Rep'], 'and "reps" finds the reps\' sheet');
-is(hits('historical'), ['Sales Historical'],
+is(hits('reps'), ['Placement'], 'and "reps" finds the reps\' sheet');
+is(hits('historical'), ['Historical'],
    'while the word that is only one of them finds only that one');
-is(hits('000'), ['000-AV'], 'a number is a word like any other');
+is(hits('000'), ['Rep Color'], 'a number is a word like any other');
 // Colour and color: the board is spelled one way and asked for both.
 // The AV sheets answer too, and should — they are grids of colours.
-is(hits('colour'), ['SY-AV', '000-AV', 'Color Board'],
+is(hits('colour'), ['SY-AV', 'Rep Color', 'Color Board', 'Color Sequence'],
    'colour finds the colour board and the sheets of colours');
-is(hits('COLOR'), ['SY-AV', '000-AV', 'Color Board'],
+is(hits('COLOR'), ['SY-AV', 'Rep Color', 'Color Board', 'Color Sequence'],
    'in any case, either spelling');
 is(hits('swatches'), ['Color Board'], 'and a word only it owns finds it alone');
 // Two words narrow. Widening on the second word would make every extra
 // keystroke bring MORE back, which is the opposite of searching.
-is(hits('av wholesale'), ['000-AV'], 'a second word narrows rather than widens');
+is(hits('av wholesale'), ['Rep Color'], 'a second word narrows rather than widens');
 is(hits('zzz'), [], 'and nothing is nothing, not everything');
 is(boardHit({ label: 'Shoot' }, 'shoot'), true,
    'a board with no words of its own still answers to its name');
 
 // ---- Browse ----
-// Back on the front door, in a section of its own: it is not a matrix
-// but the way to one style, so it answers a different question.
-is(/\{ page: '\/browse', label: 'Browse',/.test(boardsSrc), true,
-   'Browse is a board again, and it goes to the browse page');
-is(hits('browse'), ['Browse'], 'and typing its name finds it alone');
-is(hits('lookup'), ['Browse'], 'as does a word for what it is for');
-is(/<h2 className="home-section-title">[\s\S]{0,400}?Misc\.\{resetFor\('indexes'\)\}/
-   .test(seasonHome), true, 'under a heading of its own');
+// Its card was in this row until 29 Dec 2026. The page is still there.
+is(/<h2 className="home-section-title">[\s\S]{0,400}?IM\{resetFor\('indexes'\)\}/
+   .test(seasonHome), true, 'the IM row is under a heading of its own');
 // Drawn from the list, not written out: a hand-written card can point
 // somewhere the search box's Enter key does not.
-is(/\{indexes\.map\(\(\{ page, label \}\) => \(\n\s*<Link key=\{label\} \{\.\.\.dragFor\('indexes', label\)\} to=\{page\}>/
+is(/\{indexes\.map\(\(\{ page, label, soon \}\) => \{\n\s*const drag = dragFor\('indexes', label\);\n\s*return \(\n\s*<Link key=\{label\} \{\.\.\.drag\} to=\{page\}/
    .test(seasonHome), true, 'the card is the board, not a copy of it');
 // This pinned `...colour` until 12 Dec 2026 — the name `design` had before
 // 9 Dec. Nothing by that name is defined any more, so Enter threw and
 // opened nothing; a test that reads the source could not tell. Every row
 // of cards on the page is counted, or a search that leaves one card in
 // Design would be opened as if it had left none.
-is(/const only = \[\.\.\.matrices, \.\.\.design, \.\.\.planning, \.\.\.indexes\];/.test(seasonHome),
+is(/const only = \[\.\.\.matrices, \.\.\.design, \.\.\.indexes\];/.test(seasonHome),
    true, 'and Enter can open it like any other');
-is(/const (matrices|design|planning|indexes) = orderBoards\(/g.test(seasonHome)
-   && ['matrices', 'design', 'planning', 'indexes'].every((n) => (
+is(/const (matrices|design|indexes) = orderBoards\(/g.test(seasonHome)
+   && ['matrices', 'design', 'indexes'].every((n) => (
      new RegExp(`const ${n} = orderBoards\\(`).test(seasonHome))), true,
    'and every list it counts is one the page really has');
 // The section it is in is its own: gated on the wrong list, typing
@@ -3823,10 +3883,10 @@ is(/band-link/.test(liveBand), false,
 const labelsOf = (list) => list.map((b) => b.label);
 is(labelsOf(orderBoards(BOARDS, null)), labelsOf(BOARDS),
    'no saved order leaves the boards as boards.js lists them');
-is(labelsOf(orderBoards(BOARDS, ['Sales Rep', 'Master'])).slice(0, 2),
-   ['Sales Rep', 'Master'], 'a saved order is applied');
+is(labelsOf(orderBoards(BOARDS, ['Placement', 'Master'])).slice(0, 2),
+   ['Placement', 'Master'], 'a saved order is applied');
 // A board added to the app after somebody saved an order is not in it.
-is(labelsOf(orderBoards(BOARDS, ['Sales Rep'])).slice(0, 2), ['Sales Rep', 'Master'],
+is(labelsOf(orderBoards(BOARDS, ['Placement'])).slice(0, 2), ['Placement', 'Master'],
    'and a board the order has never heard of follows, in its own order');
 // On a list of its own, not on BOARDS: the calls above would have
 // reordered that one already, and a sort that is checked against what
@@ -3867,7 +3927,7 @@ is(/const resetFor = \(section\) => \(order\[section\] \? \(/.test(seasonHome),
 // Which the page then draws, or says it cannot.
 is(/const matrices = orderBoards\(matchBoards\(MATRICES, find\), order\.matrices\);/
    .test(seasonHome), true, 'the front door draws what matched');
-is(/\{matrices\.length \+ design\.length \+ planning\.length \+ indexes\.length === 0 && \(/
+is(/\{matrices\.length \+ design\.length \+ indexes\.length === 0 && \(/
    .test(seasonHome), true, 'and says so when nothing did');
 // Typing a name and pressing Enter opens it, but only when one is left:
 // Enter on three matches would be a guess.
@@ -3886,7 +3946,7 @@ is(/<span className="thumb-frame"><SheetThumb sheet=\{art\} \/><\/span>/
 // Every card names its drawing, and every drawing named exists. A card
 // whose art is missing is a card with nothing on it.
 const HOME_ART = [...boardsLive.matchAll(/\{ art: '([a-z0-9]+)'/g)].map((m) => m[1]);
-is(HOME_ART.length, 7, 'all seven cards name a drawing');
+is(HOME_ART.length, 9, 'all nine cards name a drawing');
 // Anchored to the start of a line: a bare `name:` also matches the prose
 // in a comment above the art, which let a renamed drawing pass.
 is(HOME_ART.filter((id) => !new RegExp(`^\\s*'?${id}'?:`, 'm').test(thumbSrc)),
@@ -3900,8 +3960,8 @@ is(/fill="var\(--danger\)"/.test(thumbSrc), true,
 // it asks for a period as well as a season, which is a form, not a tab.
 const repSrc = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
 const cardSrc = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
-is(/\{ art: 'sales', page: '\/report', label: 'Sales Historical',/
-   .test(boardsSrc), true, 'Sales Historical is a card in Matrices');
+is(/\{ art: 'sales', page: '\/report', label: 'Historical', was: \['Historical Matrix', 'Sales Historical'\],/
+   .test(boardsSrc), true, 'Historical is a card in Matrices');
 is(/sales: \(/.test(thumbSrc), true, 'with a miniature of its own');
 // And it sits in the Matrix's own row of sheets, as a link: the row is
 // how you get from one matrix to another, and this one is elsewhere.
@@ -3913,7 +3973,7 @@ is(/\.card-title\.tab \{[^}]*text-decoration: none;/.test(cssSrcEarly), true,
    'and wears no underline of its own');
 // And the row is the same row from the other side, so the last tab is
 // not a one-way door.
-is(/<span className="card-title tab on">Sales Historical<\/span>/.test(repSrc),
+is(/<span className="card-title tab on">Historical<\/span>/.test(repSrc),
    true, 'the row is on its own page too, with itself as the current one');
 is((repSrc.match(/\['[a-z0-9]*', '[^']+'\]/g) || []).length, 5,
    'listing the five sheets back');
@@ -3946,6 +4006,10 @@ is(/\.sheet-note\.is-long \{ display: block; \}/.test(printNote), true,
 // ---- the sheet is on the page ----
 // It took a click on Preview to see a single figure: the form filed a
 // report and the print layout was where you found out what it said.
+// The note strip is the Matrix's: SEND TO PB said nothing about sales (28 Dec 2026).
+is(/<SheetCard[\s\S]{0,260}notes=\{false\}/.test(repSrc)
+   && /notes=\{view !== 'sales'\}/.test(fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8')), true,
+   'Sales Historical shows no notes, on the screen or on paper');
 is(/view="sales"/.test(repSrc), true,
    'Sales Historical draws the sales cards itself');
 is(/<SheetCard\n/.test(repSrc), true, 'with the same card the printer prints');
@@ -4439,10 +4503,12 @@ const row = (id, n) => (n === undefined ? { id } : { id, [K]: n });
 // One key per AV sheet, and Shoot deliberately without one: its numbers
 // are the Master's, because the photographer carries them back to the
 // Master card to find the garment.
+// Placement's is the Master's too since 29 Dec 2026 (placement.js).
 is(Object.keys(AV_ORDER_KEY).sort(), ['000av', 'syav'],
-   'the two availability sheets arrange themselves, and only those two');
+   'the two availability sheets arrange themselves, and only those');
 is(AV_ORDER_KEY.shoot, undefined, 'Shoot keeps the Matrix Master numbering');
-is([AV_ORDER_KEY.syav, AV_ORDER_KEY['000av']], ['syav_order', 'av000_order'],
+is([AV_ORDER_KEY.syav, AV_ORDER_KEY['000av']],
+   ['syav_order', 'av000_order'],
    'each reading its own column, so one sheet cannot move the other');
 
 // THE DEFAULT. Nothing placed means the list comes back exactly as the
@@ -4551,9 +4617,9 @@ is(/\{col\} = NULL/.test(cut(avRepo, 'def clear_av_order', 'def yarn_codes')),
    true, 'and the way back is null, not a copy of today’s Master numbers');
 // Both columns travel to the sheet, and neither is carried into a copy:
 // a fresh import has been arranged by nobody.
-is(/s\.syav_order, s\.av000_order,/.test(avRepo), true,
+is(/s\.syav_order, s\.av000_order,\n/.test(avRepo), true,
    'both are selected for the sheet');
-is(/"syav_order", "av000_order",/.test(
+is(/"syav_order", "av000_order", "placement_order",/.test(
      cut(avRepo, '_IMPORT_SKIP = {', 'def _import_columns')), true,
    'and an imported style starts out following the Master, as it should');
 
@@ -4590,11 +4656,11 @@ is(/const cols = avOrdered\(g\.items, avKey\)/.test(avMx), true,
 // The drag handle is the number strip and only the number strip. The
 // cells below open a photo on a click and the style on a double-click;
 // a draggable frame would start a drag out of both.
-is(/const drag = avKey \? dragFor\(g\.name, r\) : null;/.test(avMx), true,
-   'the two AV sheets are arrangeable and Shoot is not');
+is(/const drag = avKey \|\| rep \? dragFor\(g\.name, r\) : null;/.test(avMx), true,
+   'the two AV sheets and Placement are arrangeable and Shoot is not');
 is(/<div className="sy-num" title=\{drag \? drag\.title : r\.name\} draggable=\{drag \? true : undefined\}/
    .test(avFlat), true, 'the number is the handle');
-is(/<div className=\{`sy-group[\s\S]{0,400}?onDragOver=\{drag\?\.handlers\.onDragOver\} onDragLeave=\{drag\?\.handlers\.onDragLeave\} onDrop=\{drag\?\.handlers\.onDrop\}>/
+is(/<div className=\{`sy-group[\s\S]{0,700}?onDragOver=\{drag\?\.handlers\.onDragOver\} onDragLeave=\{drag\?\.handlers\.onDragLeave\} onDrop=\{drag\?\.handlers\.onDrop\}>/
    .test(avFlat), true, 'and the whole style is the place to drop one');
 is(/draggable=\{drag \? true : undefined\}[\s\S]{0,200}?<div className="sy-lanes">/
    .test(avFlat), false, 'the frames themselves are never draggable');
@@ -4687,7 +4753,7 @@ is(/@media print \{ \.mx-layout-head \.btn-chip \{ display: none; \} \}/
    .test(avCss), true, 'with neither of them on paper');
 
 console.log('\n-- the yarn and the weight, read off the style name --');
-const { YARN_KINDS, YARN_LABEL, yarnOf, yarnBadge, plyBadge, yarnKept } =
+const { YARN_CODE, YARN_KINDS, YARN_LABEL, yarnOf, yarnBadge, plyBadge, yarnKept } =
   await import('../src/yarn.js');
 
 // THE WHOLE RULE. A style is a mercer because its name says MERCER, a
@@ -4793,9 +4859,9 @@ is(YARN_KINDS.map((k) => YARN_LABEL[k]), ['COTTON', 'MERCER', 'GRASSY', 'POODLE'
 // ---- and on the page ----
 const yarnMx = lnMx;
 const yarnFlat = lnFlat;
-is(/const yarnWord = yarnBadge\(r\.name, r\.yarn_type\);/.test(yarnMx), true,
+is(/const yarnWord = yarnBadge\(r\.name, r\.yarn_type, r\.name_temporary\);/.test(yarnMx), true,
    'the sheet reads the badge off the name and the yarn column');
-is(/const plyWord = plyBadge\(r\.name\);/.test(yarnMx), true, 'and the weight too');
+is(/const plyWord = plyBadge\(r\.name, r\.name_temporary, r\.ply\);/.test(yarnMx), true, 'and the weight too');
 // Once per style, not once per colour. Every colour of a style is the
 // same yarn in the same weight, and a style with nine colours would
 // otherwise answer the same question nine times.
@@ -4820,21 +4886,19 @@ is(/const placed = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => !r\.matrix_par
    .test(yarnMx), true, 'the chips narrow the sheet');
 is(/const waiting = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => r\.matrix_parked\), yarns\);/
    .test(yarnMx), true, 'and the tray beside it, which is the same season');
-is(/\}, \[rows, query, yarns\]\);/.test(yarnMx), true,
+is(/\}, \[rows, query, yarns, whsAsked, bodies\]\);/.test(yarnMx), true,
    'both recomputed when a chip is pressed');
-is((yarnMx.match(/\}, \[rows, query, yarns\]\);/g) || []).length, 2,
+is((yarnMx.match(/\}, \[rows, query, yarns, whsAsked, bodies\]\);/g) || []).length, 2,
    'the sheet and the tray, and nothing else reading rows this way');
-is(/const toggleYarn = \(kind\) => setYarns\(\(was\) => \(was\.includes\(kind\)/
-   .test(yarnMx), true, 'each chip is its own on and off');
+is(/<TickPill label="Yarn" picked=\{yarns\} onPick=\{setYarns\}/.test(yarnMx), true,
+   'each yarn is a tick of its own, any number at once');
 // Turned round on 10 Dec 2026: "for season that starts with F, the order
 // should be Grassy Cotton Poodle Mercer". The bar asks yarn.js for the
 // season's order rather than reading one list for every season.
-is(/\{yarnKindsFor\(season\)\.map\(\(kind\) => \(/.test(yarnMx), true,
-   'one chip per yarn, in the order of the season on screen');
+is(/items=\{yarnKindsFor\(season\)\.map\(\(kind\) => \(\{/.test(yarnMx), true,
+   'one tick per yarn, in the order of the season on screen');
 is(/\{YARN_KINDS\.map\(/.test(yarnMx), false,
    'and not from the one list that knew nothing of the season');
-is(/aria-pressed=\{yarns\.includes\(kind\)\}/.test(yarnMx), true,
-   'saying whether it is on');
 is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length/.test(yarnMx), true,
    'and the count beside the search says "23 of 223" while it is');
 // Two of the four need saying. Grassy is the one no name names, and
@@ -4867,8 +4931,8 @@ is(/\.sy-shot \.sy-add \{ top: 6px; bottom: auto; \}/.test(yarnCss), true,
 is(/@media print \{\n\s*\.sy-badge \{ -webkit-print-color-adjust: exact;/
    .test(yarnCss), true, 'and the colours survive the printer, which drops '
    + 'backgrounds by default and would leave two identical grey words');
-is(/\.mx-bar \.btn-chip\.on \{\n\s*background: #fff;/.test(yarnCss), true,
-   'a lit chip is filled, so a glance says the sheet is not showing everything');
+is(/\.mx-bar \.fpill-btn\.on, \.mx-bar \.fpill-btn\.on:hover \{\n\s*background: linear-gradient\([^;]*\) #fff;/.test(yarnCss), true,
+   'an answered pill is light, so a glance says the sheet is not showing everything');
 
 console.log('\n-- a colour nobody has settled on --');
 const { isTbd } = await import('../src/tbd.js');
@@ -5454,10 +5518,9 @@ is(/<Link to=\{`\/edit\/\$\{r\.id\}`\}>\{r\.name\}<\/Link>/.test(gridRow), true,
 // What onEdit is still for. Blocking the attributes must not have taken the
 // band, the highlight, NEED NEW PHOTO, the note or the colourway tag with it.
 for (const call of ["onEdit(s, 'matrix_band'", "onEdit(s, 'matrix_highlight'",
-                    // Both ends of NEED NEW PHOTO: one call each way, and a
-                    // pin on the key alone stayed green with one of them cut.
-                    "onEdit(s, 'needs_photo', 'false')",
-                    "onEdit(s, 'needs_photo', 'true')",
+                    // One question with two boxes since 28 Dec 2026: TBD and
+                    // Need New Photo, opened as they stand.
+                    "onEdit(s, 'photo_status', {",
                     "onEdit(s, 'notes', note)",
                     "onEdit(s, 'colorway_tag', next)"]) {
   is(card.includes(call), true, `the card still writes ${call}`);
@@ -5533,8 +5596,7 @@ is(/useLevelRules\(ref\);/.test(auMx), true,
 
 // ---- Warehouse: the label, and the shape of the box ----
 // The team calls the two places a garment goes its warehouses, so the
-// screen where that is set says Warehouse. The boxes were circles, which
-// read as a radio button when both can be on at once.
+// screen where that is set says Warehouse.
 console.log('\n-- warehouse --');
 const whEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const whBom = fs.readFileSync('frontend/src/sections/BomSection.jsx', 'utf8');
@@ -5545,13 +5607,12 @@ is(/<span className="cw-chan-label">Warehouse<\/span>/.test(whBom), true,
    'and so is a colour’s own pair, because it is the same fact');
 is(/Sold through/.test(whEd) || /Sold through/.test(whBom), false,
    'the old words are gone from both, so the screen says one thing');
-// The two boxes are not exclusive: a garment can sell through both. A
-// circle is the shape the browser gives a radio button, which is one of
-// a set, so it said the opposite of what the control does.
-is(/\.check\.check-sy \.box[^\n]*border-radius: 50%/.test(css), false,
-   'the channel boxes are not circles');
+// Circles again since 29 Dec 2026, at the user's request, to match the two
+// circles on the Matrix card. Only these two: every other checkbox is square.
+is(/\.check\.check-sy \.box, \.check\.check-whs \.box \{ border-radius: 50%; \}/.test(css), true,
+   'the channel boxes are circles');
 is(/\.check \.box \{[^}]*border-radius: 7px/.test(css), true,
-   'they take the same corner as every other checkbox in the app');
+   'and every other checkbox in the app keeps its square corner');
 // Still filled in the channel's own colour, which is the whole reason
 // these two boxes are drawn differently from the rest.
 is(/\.check\.check-sy input:checked \+ \.box \{\s*\n\s*background: var\(--chan-sy\)/
@@ -5717,6 +5778,20 @@ is(/onConfirm=\{\(\) => \{ const r = binAsk; setBinAsk\(null\); deleteStyle\(r\)
 is(/onClick=\{\(\) => toast\?\.\('Drag a style onto the bin to delete it'\)\}/
    .test(tcMx), true, 'pressing the bin deletes nothing');
 is(/\.mx-bin\.is-over \{/.test(css), true, 'and it lights up under a card');
+// 29 Dec 2026: "trashbin CXL collection so we know the deleted historical".
+{
+  const rp = fs.readFileSync('backend/app/repo.py', 'utf8');
+  const del = cut(rp, 'def delete_style(', 'def set_photo(');
+  is(del.indexOf('INSERT INTO deleted_styles') > 0
+     && del.indexOf('INSERT INTO deleted_styles') < del.indexOf('DELETE FROM styles'), true,
+     'a style is copied to CXL before it goes');
+  is(/repo\.delete_style\(style_id, who\["username"\]\)/.test(
+       fs.readFileSync('backend/app/routers/styles.py', 'utf8')), true, 'with who deleted it');
+  is(/confdeltype = 'c'/.test(cut(rp, 'def _style_snapshot(', 'def deleted_styles(')), true,
+     'and every table that cascades, asked of the database');
+  is(/\{showsCxl && rows && <CxlBlock items=\{cxlShown\} \/>\}/.test(tcMx), true,
+     'and CXL is the last block of the layout');
+}
 
 // ---- The shelf: the Matrix Master layout, under the board ----
 // Until now the only way onto the board was to know a name and type it.
@@ -5829,9 +5904,9 @@ is(/\.band-season \{[^}]*margin-left: auto/.test(css), false,
 const bgCard = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
 is(/import \{ plyBadge, yarnBadge \} from '\.\.\/yarn\.js';/.test(bgCard), true,
    'the card reads the words out of yarn.js, not its own copy of the rule');
-is(/const yarnWord = yarnBadge\(s\.name, s\.yarn_type\);/.test(bgCard), true,
+is(/const yarnWord = yarnBadge\(s\.name, s\.yarn_type, s\.name_temporary\);/.test(bgCard), true,
    'the yarn word comes from the name AND the yarn column');
-is(/const plyWord = plyBadge\(s\.name\);/.test(bgCard), true,
+is(/const plyWord = plyBadge\(s\.name, s\.name_temporary, s\.ply\);/.test(bgCard), true,
    'the weight comes from the name');
 is(/\{\(yarnWord \|\| plyWord\) && \(\n\s*<span className="sy-badges">/.test(bgCard),
    true, 'nothing is drawn when the style has neither');
@@ -5911,10 +5986,28 @@ is(/\{details && \(\n\s*<dl className="sheet-attrs">/.test(amCard), false,
 // this browser beside the other three switches.
 is(/const ATTR_KEY = new Set\(ATTRIBUTES\.map\(\(a\) => a\.key\)\);/.test(amMx),
    true, 'the Matrix knows the card’s own keys');
-is(/detailKeys: Array\.isArray\(parsed\?\.detailKeys\)\n\s*\? parsed\.detailKeys\.filter\(\(k\) => ATTR_KEY\.has\(k\)\)\n\s*: null,/
+is(/\? parsed\.detailKeys\.filter\(\(k\) => ATTR_KEY\.has\(k\)\)\n\s*: null,/
    .test(amMx), true, 'a stored choice is checked against them');
-is(/checklist: true, details: true, detailKeys: null, editing: true, notes: true,/
-   .test(amMx), true, 'and a browser that cannot remember draws all of them');
+// 28 Dec 2026: "in the matrix, by default it only shows sleeve category,
+// sleeve length and the S/M tinggi and lebar". Run against a stored choice
+// from before, one from after, and none.
+{
+  const run = (stored) => new Function('window', 'ATTRIBUTES', 'DEFAULT_ROWS',
+    `${cut(amMx, "const BLOCKS_KEY = ", 'const writeBlocks')}\nreturn readBlocks();`)(
+    { localStorage: { getItem: () => stored } },
+    ['gauge_detail', 'sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'].map((key) => ({ key })),
+    ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm']).detailKeys;
+  const four = ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'];
+  is(run(null), four, 'the sheet opens on the four rows');
+  is(run('{"checklist":false,"detailKeys":null}'), four, 'also where an older choice was kept');
+  is(run('{"v":2,"detailKeys":null}'), null, 'all of them, picked since, stays all of them');
+  is(run('{"v":2,"detailKeys":["gauge_detail","gone"]}'), ['gauge_detail'], 'and so does a list');
+  is(/export const DEFAULT_ROWS = \['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'\];/.test(amCard),
+     true, 'and those are the four');
+  is(/JSON\.stringify\(\{ \.\.\.value, v: BLOCKS_VERSION \}\)/.test(amMx), true, 'a choice is kept with its version');
+}
+is(/checklist: true, details: true, detailKeys: DEFAULT_ROWS, editing: true, notes: true,/
+   .test(amMx), true, 'and a browser that cannot remember draws the four');
 is(/<CheckBoxMenu label="Attributes" checked=\{blocks\.details\}/.test(amMx), true,
    'the Attributes switch is the one with the list');
 is(/items=\{ATTRIBUTES\}\n\s*picked=\{blocks\.detailKeys\}\n\s*onPick=\{showBlock\('detailKeys'\)\}/
@@ -5940,12 +6033,15 @@ is(/if \(keys === null\) next\.delete\('rows'\); else next\.set\('rows', keys\.j
    .test(amPrint), true, 'all of them clears the parameter rather than writing it out');
 // The whole point of narrowing is a shorter card. A page that still
 // budgets for ten prints half the rows of cards it could have held.
-is(/const \{ checklist = true, details = true, detailRows = 10 \} = blocks;/
+is(/const \{ checklist = true, details = true, detailRows = 11 \} = blocks;/
    .test(amPrint), true, 'the page-height sum knows how many rows there are');
 // Written out because cardHeightMm is lifted out of the file and run on
 // its own above, without the import. This is what keeps the two in step.
-is(ATTRIBUTES_COUNT, 10,
-   'and ten is still how many attribute rows the card has');
+// Twelve on 28 Dec 2026: Tinggi and Lebar at S/M. Ten the day after, when
+// Weight and Printed came off.
+// Eleven with the similar styles, later that day.
+is(ATTRIBUTES_COUNT, 11,
+   'and eleven is still how many attribute rows the card has');
 is(/\+ \(details \? detailRows : 0\) \* \(type\.body \* MM_PER_PT \* 1\.35\);/
    .test(amPrint), true, 'and counts those, not always ten');
 is(/\(details \? 10 : 0\)/.test(amPrint), false, 'the fixed ten is gone');
@@ -6177,8 +6273,8 @@ is(/\{ key: 'measurements', label: 'Index Matrix', icon: Ruler \},\n\s*\{ key: '
 
 is(/\{ key: 'master', label: 'Matrix Master' \},\n\s*\{ key: 'pricing', label: 'Pricing Matrix' \},/
    .test(smEd), true, 'the button offers the Matrix’s own five sheets');
-is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: '000-AV Matrix', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Sales Rep', rep: true \},\n\];/
-   .test(smEd), true, 'and only the two availability sheets name a channel; Shoot is hidden, Sales Rep offered');
+is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: 'Rep Color', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Placement', rep: true \},\n\];/
+   .test(smEd), true, 'and only the two availability sheets name a channel; Shoot is hidden, Placement offered');
 // The Matrix decides what ?sheet= will take; an option it would refuse
 // would open the sheet the Matrix falls back to, silently.
 const takes = cut(smMx, "const SHEETS = [", "];");
@@ -6286,12 +6382,12 @@ for (const saved of [
   }
 }
 
-// Sales Rep (23 Dec 2026) only when a colour is above the black rule, and
+// Placement only when a colour is above the black rule, and
 // not for a style sold only on SY, whose card draws no sample band.
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'BOTH', zone: 'sample' },
                                       { whs_channel: 'BOTH', zone: 'main' }] }),
    ['master', 'pricing', 'syav', '000av', 'rep'],
-   'a style with a reps\' colour is offered Sales Rep');
+   'a style with a reps\' colour is offered Placement');
 is(sheetsFor({ sell_sy: true, sell_000: false, whs_channel: 'SY ONLY',
                colorways: [{ whs_channel: 'SY ONLY', zone: 'sample' }] }).includes('rep'),
    false, 'but not when it sells only on SY');
@@ -6904,7 +7000,8 @@ is(/\.ed-flag\.is-rollover \{ background: #E3EFE9; color: #2F6B5C; \}/.test(roCs
 // in a panel that had been commented out.
 console.log('\n-- the measurement grid follows the X/L box --');
 const { gradedSizes } = await import('../src/grading.js');
-const msSrc = fs.readFileSync('frontend/src/sections/MeasurementsSection.jsx', 'utf8');
+const msSrc = cut(fs.readFileSync('frontend/src/sections/PackagingSection.jsx', 'utf8'),
+  'function Dimensions(', 'function Weight(');
 const msEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const msGrade = fs.readFileSync('frontend/src/grading.js', 'utf8');
 
@@ -7026,14 +7123,14 @@ console.log('\n-- the superadmin is every job at once --');
 const everyList = [...authPy.matchAll(/^([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \(([^)]*)\)$/gm)];
 is(everyList.map((m) => m[1]),
    ['WRITERS', 'SECTION_WRITERS', 'CONFIRMERS', 'PANEL_WRITERS',
-    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS', 'SHEET_WRITERS',
+    'MATRIX_WRITERS', 'PLAN_WRITERS', 'STYLE_ADDERS', 'PROTO_WRITERS', 'SHEET_WRITERS',
     'PARAMETER_WRITERS'],
-   'the nine lists the server decides from');
+   'the ten lists the server decides from');
 is(everyList.filter((m) => !/\bSUPERADMIN\b/.test(m[2])).map((m) => m[1]), [],
    'and the superadmin is in every one of them');
 const jsLists = [...sessGate.matchAll(/^export const ([A-Z_]*(?:WRITERS|CONFIRMERS|ADDERS)) = \[([^\]]*)\];$/gm)];
 is(jsLists.map((m) => m[1]), everyList.map((m) => m[1]),
-   'the browser keeps the same nine');
+   'the browser keeps the same ten');
 is(jsLists.filter((m) => !/'superadmin'/.test(m[2])).map((m) => m[1]), [],
    'with the superadmin in every one of those too');
 for (const [, name, body] of jsLists) {
@@ -7049,13 +7146,8 @@ is(/=== 'superadmin'|!== 'superadmin'/.test(sessGate), false,
 const su = { role: 'superadmin', token: 't' };
 is([canWrite(su), canEditSections(su), canConfirm(su)], [true, true, true],
    'so it may write, fill the sections in and confirm');
-// The editor's five read-only sections are the one rule written about a
-// single role (session.role !== 'editor'), and it must not catch this one.
 const sessMod = await import('../src/session.js');
-is(['measurements', 'bom', 'yarn', 'operations', 'packaging', 'shipping',
-    'costing', 'pricing', 'salesforce']
-  .filter((k) => !sessMod.canEditSection(su, k)), [],
-   'in all nine sections, not the editor’s four');
+
 is([sessMod.canEditPanel(su), sessMod.canEditMatrix(su), sessMod.canEditPlan(su),
     sessMod.canNameColorways(su)], [true, true, true, true],
    'and the style card, the Matrix, the release plan and the colours');
@@ -7118,8 +7210,10 @@ const sectionFields = (cut(authPy, 'SECTION_FIELDS = frozenset({', '})')
 // 47 since 14 Dec 2026: the hang tag left. It follows the season and no
 // save writes it, so it is no longer a key anybody owns. 45 the same day:
 // construction, tension, the packing and the box left too, being set
-// automatically.
-is(sectionFields.length, 37, "the eight sections own 37 keys between them");
+// automatically. 33 since 25 Dec 2026: ship via, the special instructions,
+// the duty category and the HS code are set automatically as well.
+// 38 since 28 Dec 2026: the five knitted panels the knitting minutes are the sum of.
+is(sectionFields.length, 38, "the eight sections own 38 keys between them");
 is(sectionFields.includes('content_code'), true,
    'the content part of the code among them');
 is(sectionFields.includes('gauge_code'), true, 'and the gauge part');
@@ -7152,8 +7246,9 @@ console.log('\n-- the Yarn section is marked field by field --');
 const yarnSrc = fs.readFileSync('frontend/src/sections/YarnSection.jsx', 'utf8');
 const marked = [...yarnSrc.matchAll(/\{\.\.\.mark\('([a-z_]+)'\)\}/g)]
   .map((m) => m[1]);
-// Five since 16 Dec 2026 (a322cf4): logo label and details left it.
-is(marked.length, 5, 'five figures on it can be confirmed');
+// Five since 16 Dec 2026 (a322cf4): logo label and details left it. Four
+// since 28 Dec 2026: the knitting minutes went to Operations.
+is(marked.length, 4, 'four figures on it can be confirmed');
 is(marked.filter((k) => !sectionFields.includes(k)), [],
    'and the server counts every one of them as the section’s own');
 // Gauge is read off the Matrix screen. Confirming a figure nobody can type
@@ -7233,11 +7328,9 @@ is(/field-mark`/.test(apiMark), true, 'and set');
 
 console.log('\n-- the sections are shut for the wrong account --');
 const edLock = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
-// `mayEditThis` since 10 Dec 2026: the data entry account types in four of
-// the nine, so the question is asked of the section that is open.
-// `&& !bomOpen` since later the same day: the BOM is open in part to the
+// `&& !bomOpen` since 10 Dec 2026: the BOM is open in part to the
 // operator, who names its colours, and shuts its own yarn lines.
-is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen\}>/.test(edLock),
+is(/<fieldset className="sec-body" disabled=\{!mayEditSections && !bomOpen\}>/.test(edLock),
    true, 'a whole section at a time, so no box is left typeable by accident');
 is(/const mayEditSections = canEditSections\(session\) && !locked;/.test(edLock), true,
    'and the question asked is whether this account fills the sections in');
@@ -7467,9 +7560,13 @@ for (const [from, to] of [['@router.get("")', '@router.get("/rows")'],
 
 // Single click opens the colours, double click opens the style — the pair
 // the Matrix cards and the Salesforce list already use.
-is(/onDoubleClick=\{readOnly \? undefined : \(ev\) => \{\n\s*ev\.stopPropagation\(\);\n\s*navigate\(`\/edit\/\$\{s\.id\}`\);/
+is(/onDoubleClick=\{readOnly \? undefined : \(ev\) => \{\n\s*ev\.stopPropagation\(\);\n\s*openStyle\(s\.id\);/
   .test(sheetBrowse), true,
    'double-clicking a name on the card list opens the style');
+// 28 Dec 2026: through openStyle, which notes the row on the way out so
+// that Back lands on it again.
+is(/const openStyle = \(id\) => \{\n\s*leftAt = \{ id, filters: applied \};\n\s*navigate\(`\/edit\/\$\{id\}`\);/
+  .test(sheetBrowse), true, 'and the list remembers which one it was');
 is(/title=\{readOnly \? undefined : `\$\{s\.name\} — double-click to open it`\}/
   .test(sheetBrowse), true, 'and the name says so');
 // A guest is sent nowhere: the editor is not theirs, which is also why the
@@ -7710,7 +7807,8 @@ is(/record\(`the marks on \$\{style\.name\}`/.test(dsSrc), true,
 for (const [gone, until] of [
   ['const deleteStyle = async', 'const resetOrder = async'],
   ['const deleteColour = async', 'const deleteStyle = async'],
-  ['const addPhoto = async', 'const arrangeColours = async'],
+  // A crop is: the photo it was cut from is kept.
+  ['const addPhoto = async', 'const cropPhoto = async'],
 ]) {
   // Sliced to the NEXT function, not to a character count: resetOrder sits
   // under deleteStyle and records a step, and a wide enough window around
@@ -7772,7 +7870,7 @@ is(/\{notes && \(\n\s*<div className=\{`sheet-note/.test(card), true,
    'and draws the strip only when it is on');
 is(/notes: parsed\?\.notes !== false,/.test(mxSrc), true,
    'the sheet remembers the choice, on by default');
-is(/checklist: true, details: true, detailKeys: null, editing: true, notes: true,/
+is(/checklist: true, details: true, detailKeys: DEFAULT_ROWS, editing: true, notes: true,/
   .test(mxSrc), true, 'and a browser that cannot remember draws it');
 is(/<CheckBox label="Notes" checked=\{blocks\.notes\}/.test(mxSrc), true,
    'the switch is beside the other three');
@@ -7819,15 +7917,19 @@ is(fs.existsSync('frontend/src/components/SignOut.jsx'), false,
 // The corner, not the end of a row. The band wraps — the editor’s is three
 // lines at 1100px — and "last in the row" put the chip on whichever line
 // the wrap left it, which on the editor was a line of its own.
-is(/\.band \{ position: relative; \}/.test(cssSrcEarly), true,
+// :where since 28 Dec 2026: as a plain .band it beat the Matrix bar's own
+// `position: sticky`, and the bar scrolled away with the page.
+is(/^:where\(\.band\) \{ position: relative; \}/m.test(cssSrcEarly), true,
    'the band is something to be in the corner of');
+is(/^\.band \{[^}]*position:/m.test(cssSrcEarly), false,
+   'and says so quietly enough that a bar can still be sticky');
 is(/\.band \.band-right \{ position: absolute; top: 10px; right: 20px; margin-left: 0; \}/
   .test(cssSrcEarly), true, 'and the corner is in it, at every width');
 // Turned round on 10 Dec 2026: 230 became 334 when the view switch joined
 // the corner ("put the Swtich Windows View / Tablet View on every page").
-is(/\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(cssSrcEarly),
+is(/\.band \.band-row:first-child \{ padding-right: 408px; \}/.test(cssSrcEarly),
    true, 'with the top row kept clear, so nothing runs under it — wider now'
-   + ' that the corner holds four things');
+   + ' that the corner holds five things');
 // The bars that are not the band — the print toolbar, Margins, Spec — hold
 // it the way a flex row does.
 is(/\.band-right \{\n\s*position: relative; display: flex; align-items: center; gap: 16px;\n\s*margin-left: auto; order: 99;/
@@ -8036,6 +8138,11 @@ is(/<p className="style-strip">\n\s*<span className="style-strip-season">\{form\
   .test(foldEd), true, 'folded, it says the season');
 is(/<span className="style-strip-name" title=\{form\.name\}>/.test(foldEd), true,
    'and the name, with the whole of it on hover');
+// 26 Dec 2026: "when it is collapsed, make this name editable from here".
+is(/\{mayEditPanel \? \(\n\s*<textarea ref=\{nameRef\} value=\{form\.name\} rows=\{1\}\n\s*className=\{`input style-strip-input/.test(foldEd), true,
+   'which is a box there for whoever may type it on the open card');
+is((foldEd.match(/onChange=\{\(e\) => update\(\{\s*name: e\.target\.value(\.replace\([^)]*\))?\.toUpperCase\(\) \}\)\}/g) || []).length, 2,
+   'and both boxes write the one name, in capitals');
 // And the code the workbook files it under. `sku_code` is the typed one and
 // it wins over the six parts: the parts make a code only when content,
 // gauge and a style number are all in, and no style in the book has all
@@ -8242,22 +8349,21 @@ const homeIcons = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
 // Four identical icons in a row of four is a row with no icons at all: the
 // eye reads the words instead, which is what the picture was there to save.
 is(/'Release Plan': CalendarDays,/.test(homeIcons), true, 'the plan is a calendar');
-is(/Margins: Percent,/.test(homeIcons), true, 'the margins are a percentage');
 is(/'Spec & Pola': DraftingCompass,/.test(homeIcons), true,
    'the spec is drawn with a compass');
 is(/const Icon = INDEX_ICON\[label\] \|\| TextSearch;/.test(homeIcons), true,
    'and Browse keeps the magnifier, being the one that really is a search');
 console.log('\n-- Misc., and the Salesforce list of styles --');
 // 9 Dec 2026. The row stopped being only indexes, so it stopped being
-// called Indexes.
+// called Indexes. It was Misc. until 29 Dec, and is the IM row since.
 const miscHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
 const miscBoards = fs.readFileSync('frontend/src/boards.js', 'utf8');
 const sfPage = fs.readFileSync('frontend/src/pages/SalesforceSync.jsx', 'utf8');
 const { sellsOnSy, sellsOn000 } = await import('../src/channel.js');
 const sfApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 
-is(/\n\s*Misc\.\{resetFor\('indexes'\)\}/.test(miscHome), true,
-   'the row is called Misc. on the front door');
+is(/\n\s*IM\{resetFor\('indexes'\)\}/.test(miscHome), true,
+   'the row is called IM on the front door');
 is(/Indexes\{resetFor/.test(miscHome), false, 'and nowhere does it still say Indexes');
 // The export and the storage key keep the old name on purpose: renaming
 // either throws away the order every person has dragged their cards into.
@@ -8561,7 +8667,8 @@ is(undo.ahead(), 0, 'and leaving the screen forgets both halves');
 // band. save(false) wrote "active" and save(true) wrote "draft", so leaving
 // only the draft button would have taken every style somebody saved off
 // the Matrix sheets, which filter drafts out.
-is(/onClick=\{\(\) => save\(form\.status === 'draft'\)\}/.test(foldEd), true,
+is(/onClick=\{\(\) => checkedSave\(\)\}/.test(foldEd)
+   && /const asDraft = form\.status === 'draft';/.test(foldEd), true,
    'Save keeps the status the style already has');
 // The comment above the button explains the two old calls by name, so the
 // pin has to be on a CALL rather than on the words.
@@ -8868,38 +8975,30 @@ is(/on the Matrix card, so SY-AV leaves it out/.test(pnSf), true,
 
 // ---- four rows on the front door ----
 // Asked for on 9 Dec: Colour becomes Design and takes Spec & Pola with
-// it; Release Plan gets a row called Planning. Misc. keeps what is
-// genuinely miscellaneous — a style list, a margin board and a Salesforce
-// list — and stops being where everything that is not a matrix lands.
-console.log('\n-- Design, Planning, Misc. --');
+// it. Asked for on 29 Dec: the rest is one row, IM, Parameter, Salesforce,
+// Release Plan and Master Data, and Planning is gone.
+console.log('\n-- Design, and the IM row --');
 const rwHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
 const rwBoards = fs.readFileSync('frontend/src/boards.js', 'utf8');
 
 is(/\n\s*Design\{resetFor\('design'\)\}/.test(rwHome), true,
    'the first row is called Design');
 is(/Colour\{resetFor/.test(rwHome), false, 'and nowhere does it still say Colour');
-is(/\n\s*Planning\{resetFor\('planning'\)\}/.test(rwHome), true,
-   'there is a row called Planning');
-is(/\n\s*Misc\.\{resetFor\('indexes'\)\}/.test(rwHome), true,
-   'and Misc. is still Misc.');
+is(/Planning|planning|Misc\.\{/.test(rwHome.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')), false,
+   'and there is no row called Planning or Misc.');
 
 // -- who is in which row --
 is(/export const DESIGN = \[/.test(rwBoards), true, 'Design is a list of its own');
-is(/export const PLANNING = \[/.test(rwBoards), true, 'and so is Planning');
 is(/export const COLOUR = \[/.test(rwBoards), false, 'the old name is gone');
-const rwDesign = cut(rwBoards, 'export const DESIGN = [', 'export const PLANNING');
+const rwDesign = cut(rwBoards, 'export const DESIGN = [', 'export const boardHit');
 is(/label: 'Color Board'/.test(rwDesign), true, 'the colour board is in Design');
 is(/label: 'Spec & Pola'/.test(rwDesign), true, 'and Spec & Pola moved in beside it');
-const rwPlanning = cut(rwBoards, 'export const PLANNING = [', 'export const boardHit');
-is(/label: 'Release Plan'/.test(rwPlanning), true, 'Release Plan is in Planning');
 // Moved, not copied. A board in two rows is a board whose order is kept
 // in two places, and the one you dragged is not the one that moves.
 const rwMisc = cut(rwBoards, 'export const INDEXES = [', 'export const COLOR_BOARD');
-is(/Spec & Pola/.test(rwMisc), false, 'and neither is left behind in Misc.');
-is(/Release Plan/.test(rwMisc), false, 'nor is the other one');
-is(/label: 'Browse'/.test(rwMisc) && /label: 'Margins'/.test(rwMisc)
-   && /label: 'Salesforce Sync'/.test(rwMisc), true,
-   'which keeps the three that really are miscellaneous');
+is(/Spec & Pola/.test(rwMisc), false, 'and it is not left behind in the other row');
+is(INDEX_BOARDS.map((b) => b.label), ['IM', 'Parameter', 'Salesforce Sync', 'Release Plan', 'Master Data'],
+   'the IM row, in the order the team gave');
 
 // -- the storage keys --
 // `indexes` keeps its old name because people have dragged four cards
@@ -8907,10 +9006,9 @@ is(/label: 'Browse'/.test(rwMisc) && /label: 'Margins'/.test(rwMisc)
 // there was no order to throw away, and a row called Design whose code
 // says colour is a trap for whoever reads it next.
 is(/order\.design/.test(rwHome), true, 'Design remembers its own order');
-is(/order\.planning/.test(rwHome), true, 'and so does Planning');
 is(/order\.colour/.test(rwHome), false, 'the old key is not still being read');
-is(/order\.indexes/.test(rwHome), true, 'while Misc. keeps the key it had');
-is(/const shown = \{ matrices, design, planning, indexes \};/.test(rwHome),
+is(/order\.indexes/.test(rwHome), true, 'while the IM row keeps the key it had');
+is(/const shown = \{ matrices, design, indexes \};/.test(rwHome),
    true, 'and a drag can only land in the row it started in');
 
 // -- the icons came with the cards --
@@ -8921,11 +9019,11 @@ is(/'Spec & Pola': DraftingCompass,/.test(rwHome), true,
    'Spec & Pola keeps its compass');
 is(/'Release Plan': CalendarDays,/.test(rwHome), true,
    'and Release Plan its calendar');
-// Four: the design row (twice since 23 Dec 2026, once for its own boards
-// and once for Time Test, which leaves PDM), the planning row and Misc.
+// Three: the design row (twice since 23 Dec 2026, once for its own boards
+// and once for Time Test, which leaves PDM) and the IM row.
 // One map, reached from each, so moving a card between rows cannot cost
 // it its picture.
-is((rwHome.match(/<IndexIcon label=\{label\} \/>/g) || []).length, 4,
+is((rwHome.match(/<IndexIcon label=\{label\} \/>/g) || []).length, 3,
    'drawn by the one icon map from every row that uses it');
 
 
@@ -8971,7 +9069,7 @@ is(/export const ask = \(value, why\) => \(value === '' \|\| value == null \? wh
   .test(yUi), true, 'written once, beside the Field it feeds');
 
 // -- a box with no field round it --
-// The Index Matrix measures a garment in a table and a <td> is not a
+// Packaging measures a garment in a table and a <td> is not a
 // field, so NumberInput carries the class itself.
 is(/export function NumberInput\(\{ value, onChange, decimals, wanted = false,\n\s*className = '', \.\.\.rest \}\) \{/
   .test(yUi), true, 'a bare box can be asked for too');
@@ -8987,7 +9085,7 @@ is(/title=\{typeof wanted === 'string' \? wanted : undefined\}\n\s*\{\.\.\.rest\
 
 // -- the Index Matrix --
 // Every measurement box, on every style: the import carried none at all.
-is(/wanted=\{ask\(r\.values\[s\],\n\s*`\$\{r\.pom\} at \$\{s\}/.test(yMeas), true,
+is(/wanted=\{ask\(r\.values\[s\],\n\s*`\$\{r\.pom\} at \$\{s\}/.test(yPack), true,
    'every measurement cell asks, and names itself');
 is(/wanted=\{ask\(form\.gauge,/.test(yMeas), true, 'the gauge asks');
 // The knit method asked until 14 Dec 2026. It is MACHINE KNIT on every
@@ -8995,19 +9093,22 @@ is(/wanted=\{ask\(form\.gauge,/.test(yMeas), true, 'the gauge asks');
 is(/ask\(form\.construction,/.test(yMeas), false, 'the knit method does not ask: it is not typed');
 is(/wanted=\{ask\(form\.matrix_construction,/.test(yMeas), true,
    'the stitch pattern the Matrix prints asks');
-is(/wanted=\{ask\(smWeight,/.test(yMeas), true,
+is(/wanted=\{ask\(smWeight,/.test(yPack), true,
    'and the weight every other size is graded from');
+// Both moved to Packaging on 25 Dec 2026: "too many information in Index Matrix".
+is(/weight_kg|value_cm|POMS|update\(\{ (sizes|measurements)/.test(yMeas), false,
+   'and the Index Matrix has neither the dimensions nor the weight any more');
 is(/wanted=\{ask\(form\.ply,/.test(yMeas), true, 'ply asks');
 is(/wanted=\{ask\(form\.yarn_type,/.test(yMeas), true, 'and the yarn');
-// The nine attributes are a loop, so the reason rides in the list beside
-// the key — a loop with one reason for nine fields says nothing.
-is(/\{ATTRIBUTES\.map\(\(\[key, label, why\]\) => \(\n\s*<Field key=\{key\} label=\{label\} wanted=\{ask\(form\[key\], why\)\}>/
-  .test(yMeas), true, 'and each of the nine attributes asks in its own words');
+// The eight attributes are a loop, so the reason rides in the list beside
+// the key — a loop with one reason for eight fields says nothing.
+is(/\{ATTRIBUTES\.map\(\(\[key, label, why\]\) => \(key === 'similar_style_past' \? \([\s\S]*?\) : \(\n\s*<Field key=\{key\} label=\{label\} wanted=\{ask\(form\[key\], why\)\}\n/
+  .test(yMeas), true, 'and each of the eight attributes asks in its own words');
 const yAttrs = cut(yMeas, 'const ATTRIBUTES = [', '/**');
-is((yAttrs.match(/^  \['/gm) || []).length, 9, 'there are nine of them');
+is((yAttrs.match(/^  \['/gm) || []).length, 8, 'there are eight of them, without Printed since 29 Dec 2026');
 // Three items each, not two: a row that lost its reason would pass the
 // loop pin above and paint a yellow box that will not say why.
-for (const key of ['print_placement', 'based_body', 'bottom_type', 'bottom_rib',
+for (const key of ['based_body', 'bottom_type', 'bottom_rib',
                    'similar_style_past', 'distressed', 'sleeve_category',
                    'sleeve_length', 'length_category']) {
   is(new RegExp(`\\['${key}', '[^']+',\\n?\\s*'`).test(yAttrs), true,
@@ -9015,15 +9116,14 @@ for (const key of ['print_placement', 'based_body', 'bottom_type', 'bottom_rib',
 }
 
 // -- shipping --
-is(/wanted=\{ask\(form\.ship_via,/.test(yShip), true, 'how it travels asks');
-is(/wanted=\{ask\(form\.hs_code,/.test(yShip), true, 'the tariff code asks');
-is(/wanted=\{ask\(form\.duty_category,/.test(yShip), true, 'the duty category asks');
+// Asked four things until 25 Dec 2026. They are set automatically now (see
+// "duty category and HS code follow the content", at the end), so the whole
+// section asks for nothing.
+is(/wanted=/.test(yShip), false, 'shipping asks for nothing: only the note is typed there');
 // The hang tag asked until 14 Dec 2026. It follows the season now and is
 // never empty, so there is nothing to ask for (see "the hang tag follows
 // the season", at the end).
 is(/ask\(form\.hang_tag/.test(yShip), false, 'the hang tag does not ask: it is not typed');
-is(/wanted=\{ask\(form\.special_instructions,/.test(yShip), true,
-   'and the instructions, where "AS USUAL" is an answer');
 // NOT the note. An empty note means nobody had anything to say, which is
 // not a gap — and a note is the one field with no reader waiting on it.
 is(/wanted=\{ask\(form\.notes,/.test(yShip), false,
@@ -9032,8 +9132,9 @@ is(/wanted=\{ask\(form\.notes,/.test(yShip), false,
 // -- packaging --
 // The packing and the box asked until 14 Dec 2026. They are set
 // automatically now (see "construction, tension and the packing are fixed",
-// at the end), so the pieces per box are all that is left to ask for.
-is((yPack.match(/wanted=\{/g) || []).length, 1, 'packaging asks for one thing');
+// at the end). The dimensions and the weight joined the pieces per box on
+// 25 Dec 2026.
+is((yPack.match(/wanted=\{/g) || []).length, 3, 'packaging asks for three things');
 is(/wanted=\{ask\(x\.pcs_per_box,/.test(yPack), true,
    'pieces per box asks, per size — a label is not a field either');
 
@@ -9064,7 +9165,7 @@ is(/wanted=\{ask\(cw\.sub_reason, 'This colour was substituted, and'/.test(yBom)
 // global, and nothing else on the page reads it. Every section that uses
 // `ask` is named here, which is what makes the loop worth having.
 for (const [file, src] of [['Index Matrix', yMeas], ['Packaging', yPack],
-                           ['Shipping', yShip], ['BOM', yBom],
+                           ['BOM', yBom],
                            ['Pricing', yPrice]]) {
   is(/import \{ ask, /.test(src), true, `${file} reads the one ask`);
   is(/const ask = \(/.test(src), false, 'and does not keep a copy of it');
@@ -9131,8 +9232,8 @@ is(/if role in CONFIRMERS:\n\s*return payload\n\s*return \{k: v for k, v in payl
   .test(ppAuth), true, 'the checker keeps its own fields and nobody else does');
 is(/CHECKER_FIELDS = frozenset\(\{"style_number"\}\)/.test(ppAuth), true,
    'and the style number is the one field in it');
-is(/payload = auth\.strip_sections\(payload, role\)\n\s*payload = auth\.strip_panel\(payload, role\)\n\s*payload = auth\.strip_checker_only\(payload, role\)/
-  .test(ppStyles), true, 'all three run, in that order');
+is(/payload = auth\.strip_sections\(payload, role\)\n\s*payload = auth\.strip_panel\(payload, role\)\n\s*return auth\.strip_checker_only\(payload, role\)/
+  .test(ppStyles) && (ppStyles.match(/_own_half\(payload, /g) || []).length === 2, true, 'all three run, in that order');
 is(/if role in PANEL_WRITERS:\n\s*return payload/.test(ppAuth), true,
    'and an operator keeps all of it');
 // colorways is kept, or an editor's BOM work would go with the panel.
@@ -9167,9 +9268,10 @@ is(/who: dict = Depends\(auth\.require_panel_writer\)\)/.test(
 is(/who: dict = Depends\(auth\.require_panel_writer\)\)/.test(
      cut(ppUp, 'async def upload_colorway_image', 'The colour is named')), true,
    'and a colour’s');
-// Both, counted: a third upload route arriving without one would pass the
-// two above.
-is((ppUp.match(/Depends\(auth\.require_panel_writer\)/g) || []).length, 2,
+// Counted: another writing route arriving without one would pass the two
+// above. The crop is the third.
+is((ppUp.match(/Depends\(auth\.require_panel_writer\)/g) || []).length,
+   (ppUp.match(/@router\.post\(/g) || []).length,
    'and every route in the file has one');
 // The message names the account that DOES it, not only the one that does
 // not — the same way the sections' refusal is worded.
@@ -9279,7 +9381,7 @@ const ccRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
 
 // -- the same table the Yarn section confirms into --
 // "operations" joined on 11 Dec 2026, for an operation's Actual minutes.
-is(/MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)/.test(ccRepo), true,
+is(/MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations", "measurements"\)/.test(ccRepo), true,
    'the SKU strip may be confirmed, like the Yarn section');
 // A second table would be a second answer to "has anybody checked this".
 is(/field_marks/.test(ccRepo), true, 'into the one field_marks table');
@@ -9391,9 +9493,13 @@ is(/def require_matrix_writer\([\s\S]{0,700}?if who\["role"\] not in MATRIX_WRIT
 // Counted off the file rather than listed here: a tenth write route
 // arriving without a gate is exactly the thing this is for.
 const mxaWrites = (mxaRoute.match(/@router\.(post|put|patch|delete)\(/g) || []).length;
-is(mxaWrites, 9, 'there are nine ways to change a sheet');
-is((mxaRoute.match(/Depends\(auth\.require_matrix_writer\)/g) || []).length, mxaWrites,
-   'and every one of them is gated');
+// Two more on 29 Dec 2026, each with a gate of its own: the season lock is
+// the accounts' that lock a style, approving a repeat the checking ones'.
+is(mxaWrites, 12, 'there are twelve ways to change a sheet');
+is([/def season_lock\([\s\S]{0,120}?require_panel_writer/, /def approve_repeats\([\s\S]{0,120}?require_checker/]
+  .map((x) => x.test(mxaRoute)), [true, true], 'the season lock and the approvals have their own gates');
+is((mxaRoute.match(/Depends\(auth\.require_matrix_writer\)/g) || []).length, mxaWrites - 2,
+   'and every other one is gated as an arrangement');
 for (const [what, fn] of [
   ['a note in the legend', 'def write_mark_note'],
   ['a card’s own fields', 'def update'],
@@ -9664,7 +9770,7 @@ is(tvFree, [], 'not one of them can apply outside Tablet View');
 // its 52px boxes stay what they were.
 const tvInputs = tvSelectors.filter((s) => /\.input\b/.test(s));
 is(tvInputs.length > 8, true, 'the boxes are restyled');
-const tvPlace = /\.section-card|\.home-bar|\.ed-band|\.strip-cell|\.page:not\(\.page-editor\)|\.dialog|\.mx-bar|\.band-right|\.sp-filters|\.im-from-season|\.ns-code/;
+const tvPlace = /\.section-card|\.style-strip-input|\.home-bar|\.ed-band|\.strip-cell|\.page:not\(\.page-editor\)|\.dialog|\.mx-bar|\.band-right|\.sp-filters|\.im-from-season|\.ns-code|\.rep-bar/;
 is(tvInputs.filter((s) => !tvPlace.test(s)), [], 'each in a place it names, none across the whole app');
 const tvCorner = tvSelectors.filter((s) => /\.band-undo-btn|\.band-out|\.acct-/.test(s));
 is(tvCorner.filter((s) => !/\.home-bar|\.ed-band|\.band-right|\.sheet-bar/.test(s)), [],
@@ -9803,9 +9909,9 @@ is(tvFold.indexOf('=== null') < tvFold.indexOf("=== '1'"), true,
 // The band: one line, one Save.
 is(/<header className="band ed-band">/.test(tvEd), true,
    'the editor band has a name the view can find it by');
-is(/\{!tablet && \(\n\s*<button type="button" className="btn-ghost" disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => save\(form\.status === 'draft'\)\}>/
+is(/\{!tablet && \(\n\s*<button type="button" className=\{`btn-ghost ed-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => checkedSave\(\)\}>/
   .test(tvEd), true, 'the band’s Save is not drawn in Tablet View');
-is((tvEd.match(/onClick=\{\(\) => save\(form\.status === 'draft'\)\}/g) || []).length, 2,
+is((tvEd.match(/onClick=\{\(\) => checkedSave\(\)\}/g) || []).length, 2,
    'there are two Saves in the file');
 is(/\{tablet && !loading && \(\n\s*<nav className="dock" aria-label="Sections and save">/
   .test(tvEd), true, 'and the other is drawn ONLY in Tablet View, so there is one on screen');
@@ -9813,7 +9919,7 @@ is(/\.ed-band \.band-meta:empty \{ display: none; \}/.test(tvCss), true,
    'an empty box no longer wraps the band onto a second line');
 
 // The tiles and the dock are the same nine, and never both.
-is(/\{!tablet && \(\n\s*<section className="card card-pad">\n\s*<h2 className="card-title">Select Section<\/h2>/
+is(/\{!tablet && \(\n\s*<section className="card card-pad" ref=\{tilesCard\}>\n\s*<h2 className="card-title">Select Section<\/h2>/
   .test(tvEd), true, 'the tiles are not drawn in Tablet View');
 is((tvEd.match(/SECTIONS\.map\(\(\{ key, label, icon: Icon \}\) => \(/g) || []).length, 2,
    'both are drawn from the one list, so they cannot hold different sections');
@@ -9886,75 +9992,45 @@ is(/let floor = vv \? vv\.offsetTop \+ vv\.height : window\.innerHeight;/.test(t
 is(/if \(!tablet \|\| !vv\) return undefined;/.test(tvEd), true,
    'none of it listens for a keyboard in Windows View');
 
-// ---- the editor's four, and where the yellow is ----
-// Asked for on 10 Dec 2026, in one message: the data entry account types
-// in the Index Matrix, the BOM, the yarn and the operations and only reads
-// the other five; and a section with a yellow box in it says so on the
-// button that opens it, on the tiles and on the dock.
-console.log('\n-- the data entry account fills in four sections --');
+// ---- the data entry account's sections, and where the yellow is ----
+// Four of the nine from 10 Dec 2026, and all nine since 26 Dec 2026: "set
+// editor account to have access to all data entry except for matrices". A
+// section with a yellow box in it says so on the button that opens it, on
+// the tiles and on the dock.
+console.log('\n-- the data entry account fills in every section --');
 const efSess = await import('../src/session.js');
 const efAuth = fs.readFileSync('backend/app/auth.py', 'utf8');
 const efEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
 const efCss = fs.readFileSync('frontend/src/styles.css', 'utf8');
 const efNine = [...cut(efEd, 'const SECTIONS = [', '\n];')
   .matchAll(/\{ key: '(\w+)', label:/g)].map((m) => m[1]);
-const efFour = ['measurements', 'bom', 'yarn', 'operations'];
-const efFive = efNine.filter((k) => !efFour.includes(k));
-is(efSess.EDITOR_SECTIONS, efFour, 'the four, by name');
-is((efAuth.match(/^EDITOR_SECTIONS = \(([^)]*)\)$/m) || ['', ''])[1]
-  .match(/"[a-z]+"/g).map((s) => s.slice(1, -1)), efSess.EDITOR_SECTIONS,
-   'and the server names the same four');
-is(efNine.slice(0, 4), efSess.EDITOR_SECTIONS,
-   'which are the first four buttons, so the ones typed in are together');
-is(efFive, ['packaging', 'shipping', 'costing', 'pricing', 'salesforce'],
-   'the five that were asked to be read only are what is left');
 const efWho = (role) => (role ? { role, token: 't' } : null);
-is(efNine.filter((k) => efSess.canEditSection(efWho('editor'), k)), efFour,
-   'the data entry account may type in exactly those');
-is(efNine.filter((k) => efSess.canEditSection(efWho('checker'), k)), efNine,
-   'the checking account in all nine: it was not asked to be narrowed');
-for (const role of ['operator', 'guest', null]) {
-  is(efNine.filter((k) => efSess.canEditSection(efWho(role), k)), [],
-     `${role || 'nobody signed in'} in none, as before`);
-}
-is(efSess.canEditSection(efWho('editor'), 'no-such-section'), false,
-   'and a section nobody has heard of is shut, not open');
+is(['editor', 'checker', 'superadmin', 'operator', 'guest', null]
+  .filter((r) => efSess.canEditSections(efWho(r))), ['editor', 'checker', 'superadmin'],
+   'the data entry account fills the sections in, with the checking account and the superadmin');
+is(['editor', 'checker', 'superadmin', 'operator', 'guest', null]
+  .filter((r) => efSess.canEditMatrix(efWho(r))), ['superadmin', 'operator'],
+   'and still does not arrange the Matrix sheets');
+is(/EDITOR_SECTIONS|EDITOR_READS|role !== 'editor'|role == EDITOR/
+  .test(efAuth + fs.readFileSync('frontend/src/session.js', 'utf8')), false,
+   'no list of sections it only reads is left, on the screen or the server');
 
 // The screen.
-is(/const mayEditThis = canEditSection\(session, section\) && !locked;/.test(efEd), true,
-   'the editor asks about the section that is open, not about sections');
-is(/<fieldset className="sec-body" disabled=\{!mayEditThis && !bomOpen\}>/.test(efEd), true,
-   'and shuts that one whole — but for the BOM, for whoever names its colours');
-is(/<fieldset className="sec-body" disabled=\{!mayEditSections\}>/.test(efEd), false,
-   'the old question, which opened all nine to the data entry account, is gone');
-is(/\{!mayEditThis && \(\n\s*<span className=\{`sec-locked\$\{locked \? ' is-style-lock' : ''\}`\}\n\s*title=\{locked \? STYLE_LOCKED\n\s*: \(mayEditSections \? SECTION_NOT_YOURS : SECTIONS_LOCKED\)\}>/
-  .test(efEd), true, 'the Read only chip is on it, with the sentence that fits who is reading');
-const efNotYours = (efEd.match(/const SECTION_NOT_YOURS = ([\s\S]*?);\n/) || ['', ''])[1];
-for (const word of ['Index Matrix', 'BOM', 'yarn', 'operations']) {
-  is(efNotYours.includes(word), true, `which names ${word} as one that is theirs`);
-}
+is(/<fieldset className="sec-body" disabled=\{!mayEditSections && !bomOpen\}>/.test(efEd), true,
+   'one question shuts a section whole — but for the BOM, for whoever names its colours');
+is(/\{!mayEditSections && \(\n\s*<span className=\{`sec-locked\$\{locked \? ' is-style-lock' : ''\}`\}\n\s*title=\{locked \? STYLE_LOCKED\n\s*: SECTIONS_LOCKED\}>/
+  .test(efEd), true, 'the Read only chip is on it, with the reason');
 // The Costing section's typing is in a card BESIDE the section, outside
-// the fieldset. Shutting the section and leaving the card is no shut at all.
-is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{locked \|\| \(mayEditSections && !mayEditThis\)\}>\n\s*<CostingInput /
-  .test(efEd), true, 'the costing card is shut with it');
-is(/disabled=\{locked \|\| \(mayEditSections && !mayEditThis\)\}/.test(efEd), true,
-   'for an account that fills sections in — the operator’s card is as it was');
+// the fieldset.
+is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{locked\}>\n\s*<CostingInput /
+  .test(efEd), true, 'the costing card is shut on a locked style, and open to the data entry account');
 
 // The server. The screen is the courtesy; this is the control.
-const efReads = (cut(efAuth.slice(efAuth.indexOf('EDITOR_READS = frozenset({')),
-  'EDITOR_READS = frozenset({', '})').match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
 const efOwned = (cut(efAuth, 'SECTION_FIELDS = frozenset({', '})')
   .match(/"[a-z_]+"/g) || []).map((s) => s.slice(1, -1));
-// Eleven since 14 Dec 2026, when the hang tag, the packing and the box
-// stopped being typed at all.
-is(efReads.length, 11, 'eleven keys are taken out of a data entry save');
-is(new Set(efReads).size, efReads.length, 'each listed once');
-is(efReads.filter((k) => !efOwned.includes(k)), [],
-   'every one of them a key the sections own — the panel is not this list’s business');
-is(/if role == EDITOR:\n        return \{k: v for k, v in payload\.items\(\) if k not in EDITOR_READS\}\n    if role in SECTION_WRITERS:\n        return payload/
-  .test(efAuth), true, 'taken out for the data entry account, and for nobody else on that line');
-// What the four sections write must never be in that list: a key taken
-// out of the save is a figure the data entry account types and loses.
+is(/ {4}if role in SECTION_WRITERS:\n        return payload\n/.test(cut(efAuth, 'def strip_sections(', 'PANEL_KEEPS =')), true,
+   'a save by any account that fills the sections in goes through whole');
+// Every key a section writes is one the server counts as the sections'.
 const efSrc = (name) => fs.readFileSync(`frontend/src/sections/${name}.jsx`, 'utf8');
 const efWrites = (src) => {
   const keys = new Set();
@@ -9966,24 +10042,11 @@ const efWrites = (src) => {
   }
   return [...keys];
 };
-const efTheirs = ['MeasurementsSection', 'BomSection', 'YarnSection', 'OperationsSection']
-  .flatMap((n) => efWrites(efSrc(n)));
-is(efTheirs.includes('measurements') && efTheirs.includes('sizes')
-   && efTheirs.includes('xs_weight_factor') && efTheirs.includes('colorways')
-   && efTheirs.includes('operations') && efTheirs.includes('total_ends')
-   && efTheirs.includes('distressed'), true,
-   'the reading of what the four write finds what they write');
-is(efTheirs.filter((k) => efReads.includes(k)), [],
-   'and none of it is taken out of the save');
-for (const key of ['sizes', 'xs_weight_factor']) {
-  is(efReads.includes(key), false,
-     `${key} least of all: a costing figure by name, and written on the Yarn section`);
-}
-// And the other way: the list is about the five and nothing else.
-const efNotTheirs = ['PackagingSection', 'ShippingSection', 'PricingSection', 'CostingInput']
-  .flatMap((n) => efWrites(efSrc(n)));
-is(efReads.filter((k) => !efNotTheirs.includes(k)), [],
-   'every key taken out is one a read-only section would have written');
+const efTheirs = ['MeasurementsSection', 'BomSection', 'YarnSection', 'OperationsSection',
+  'PackagingSection', 'PricingSection', 'CostingInput'].flatMap((n) => efWrites(efSrc(n)));
+is(['measurements', 'sizes', 'xs_weight_factor', 'operations', 'total_ends', 'distressed',
+    'wholesale_price', 'retail_price'].filter((k) => !efTheirs.includes(k) || !efOwned.includes(k)), [],
+   'the sections write them and the server knows them for the sections’ own');
 
 console.log('\n-- a section with a yellow box in it says so on its button --');
 const efWants = await import('../src/wants.js');
@@ -9991,7 +10054,8 @@ const efFull = () => ({
   no_xl: false, sell_000: true, sell_sy: true,
   gauge: '3G', construction: 'MACHINE KNIT', matrix_construction: 'JERSEY',
   print_placement: 'NO', based_body: 'B', bottom_type: 'T', bottom_rib: 'R',
-  similar_style_past: 'S', distressed: 'NO', sleeve_category: 'C',
+  // A dash: nothing to approve (similarWaits, tested at the end).
+  similar_style_past: '-', distressed: 'NO', sleeve_category: 'C',
   sleeve_length: 'L', length_category: 'L', ply: 2, yarn_type: 'YCA',
   sizes: ['X/S', 'S/M', 'M/L', 'X/L'].map((size) => (
     { size, weight_kg: 0.3, pcs_per_box: 20 })),
@@ -10012,8 +10076,8 @@ const efYellow = (form, role, marks = []) => efNine.filter(
   (k) => efWants.sectionWants(k, form, { session: efWho(role), marks }));
 const efWith = (patch) => ({ ...efFull(), ...patch });
 is(efYellow(efFull(), 'editor'), [], 'a style with everything filled in has no yellow button');
-is(efYellow(efFull(), 'checker'), ['bom', 'yarn'],
-   'but for the checking account two are: a yarn list and seven figures nobody has confirmed');
+is(efYellow(efFull(), 'checker'), ['bom', 'yarn', 'operations'],
+   'but for the checking account three are: a yarn list, four figures and the knitting minutes nobody has confirmed');
 is(efYellow(efWith({ gauge: '' }), 'editor'), ['measurements'],
    'one empty box on the Index Matrix lights the Index Matrix');
 is(efYellow(efWith({ ply: 0 }), 'editor'), [], '0 is an answer, not an empty box');
@@ -10024,24 +10088,53 @@ for (const [sec, keys] of Object.entries(efWants.ASKED)) {
   is(keys.filter((k) => !efYellow(efWith({ [k]: '' }), 'checker').includes(sec)), [],
      `every box ${sec} asks for lights it when empty`);
 }
-is(efWants.MARKED.yarn.filter(
-  (k) => !efYellow(efWith({ [k]: '' }), 'editor').includes('yarn')), [],
-   'and every figure on the yarn section does, for the account that enters it');
+for (const [sec, keys] of Object.entries(efWants.MARKED)) {
+  is(keys.filter((k) => !efYellow(efWith({ [k]: '' }), 'editor').includes(sec)), [],
+     `and every checked figure on ${sec} does, for the account that enters it`);
+}
+// 28 Dec 2026, "move this to operations": the box moved and its checks did
+// not, so what was confirmed on Yarn is still confirmed.
+is(efWants.MARKED.operations, ['knit_minutes_dev'], 'the knitting minutes are asked for on Operations');
+is(efYellow(efWith({ knit_minutes_dev: '' }), 'editor'), ['operations'], 'and light that button alone');
+is(/<MarkedField section="yarn" field="knit_minutes_dev" value=\{form\.knit_minutes_dev\}/
+  .test(efSrc('OperationsSection')), true, 'filed under the word they were first checked by');
+// Later on 28 Dec 2026: five panels beside the total, and the total "cant be
+// entered but rather a sum". "For what is already written there let it be."
+{
+  const kn = await import('../src/ops.js');
+  const [left, right] = kn.KNIT_PANELS.map(([key]) => key);
+  is(kn.KNIT_PANELS.length, 5, 'five knitted panels');
+  is(kn.knitSummed(efFull()), false, 'a total typed before has no panels');
+  is(efYellow(efWith({}), 'editor'), [], 'and is left alone: its panels are not asked for');
+  const one = { ...efFull(), knit_minutes_typed: 70, ...kn.knitPatch(efFull(), left, '9.1') };
+  is(one.knit_minutes_dev, 9.1, 'the first panel entered takes the total over');
+  is(efYellow(one, 'editor'), ['operations'], 'and the other four are asked for until they are in');
+  const two = { ...one, ...kn.knitPatch(one, right, '9.2') };
+  is(two.knit_minutes_dev, 18.3, 'the panels are added up, to two places');
+  const all = kn.KNIT_PANELS.reduce((f, [key]) => ({ ...f, ...kn.knitPatch(f, key, 0) }), one);
+  is([all.knit_minutes_dev, efYellow(all, 'editor')], [0, []], '0 is an answer for a panel');
+  is(kn.knitPatch(one, left, '').knit_minutes_dev, 70, 'emptying the last panel gives the old total back');
+  const mig = fs.readFileSync('backend/migrations/versions/0058_knit_panel_minutes.py', 'utf8');
+  const flat = fs.readFileSync('backend/app/repo.py', 'utf8');
+  is(kn.KNIT_PANELS.filter(([key]) => !mig.includes(`"${key}"`) || !flat.includes(`"${key}"`)), [],
+     'the screen, the save and the database name the same five');
+  is(/className="input ops-knit-sum" readOnly/.test(efSrc('OperationsSection')), true, 'nobody types the total');
+}
 const efMeas = (drop) => efFull().measurements.filter((m) => !drop(m));
 is(efYellow(efWith({ measurements: efMeas((m) => m.size === 'M/L' && m.pom === efWants.POMS[1]) }), 'editor'),
-   ['measurements'], 'one size not measured at one point lights it');
+   ['packaging'], 'one size not measured at one point lights it');
 is(efYellow(efWith({ measurements: efMeas((m) => m.size === 'X/L') }), 'editor'),
-   ['measurements'], 'X/L counts on a style graded to X/L');
+   ['packaging'], 'X/L counts on a style graded to X/L');
 is(efYellow(efWith({ no_xl: true, measurements: efMeas((m) => m.size === 'X/L') }), 'editor'),
    [], 'and not on one that stops at M/L, where the grid draws no such column');
 is(efYellow(efWith({ measurements: [...efFull().measurements,
-  { pom: efWants.POMS[0], size: 'S/M', value_cm: '' }] }), 'editor'), ['measurements'],
+  { pom: efWants.POMS[0], size: 'S/M', value_cm: '' }] }), 'editor'), ['packaging'],
    'the last row for a size wins, as it does on the grid');
 is(efYellow(efWith({ sizes: efFull().sizes.map((x) => (
-  x.size === 'S/M' ? { ...x, weight_kg: '' } : x)) }), 'editor'), ['measurements'],
+  x.size === 'S/M' ? { ...x, weight_kg: '' } : x)) }), 'editor'), ['packaging'],
    'no S/M weight lights it');
 is(efYellow(efWith({ sizes: efFull().sizes.filter((x) => x.size !== 'S/M') }), 'editor'),
-   ['measurements'], 'and so does no S/M row at all');
+   ['packaging'], 'and so does no S/M row at all');
 is(efYellow(efWith({ colorways: [efFull().colorways[0], { name: '', bom: [{ yarn: 'YCA BLACK - 001', percent: 100, ends: 2 }] }] }), 'editor'), ['bom'],
    'a colour with no name lights the BOM');
 is(efYellow(efWith({ colorways: [{ ...efFull().colorways[0], sub_to: 'NAVY', sub_reason: '' }] }), 'editor'),
@@ -10056,7 +10149,7 @@ is(efYellow(efWith({ colorways: [] }), 'editor'), [], 'no colours at all is not 
 // color_sequence since 16 Dec 2026 (a322cf4), when details stopped being checked.
 const efMark = (value) => [{ section: 'yarn', field: 'color_sequence', value, confirmed_by: 'wayan' }];
 const efAllMarks = (form) => [
-  ...efWants.MARKED.yarn.map((field) => (
+  ...Object.values(efWants.MARKED).flat().map((field) => (
     { section: 'yarn', field, value: String(form[field]), confirmed_by: 'wayan' })),
   ...(form.colorways || []).map((cw) => ({ section: 'bom', field: efWants.bomKey(cw),
     value: efWants.bomSignature(cw.bom), confirmed_by: 'wayan' })),
@@ -10073,19 +10166,17 @@ is(efYellow(efWith({ color_sequence: 'NEW' }), 'checker', efAllMarks(efFull())),
    'a figure edited since it was confirmed wants a look again');
 is(efYellow(efWith({ color_sequence: '' }), 'editor', efMark('S')), ['yarn'],
    'and emptied, it is the data entry account’s turn again');
-is(efYellow(efFull(), 'checker', null), ['bom', 'yarn'],
+is(efYellow(efFull(), 'checker', null), ['bom', 'yarn', 'operations'],
    'marks still on their way read as none, exactly as the boxes do');
 // Operations, Costing and Salesforce ask for nothing.
 is(efYellow(efWith({ operations: [{ code: 'LINK', minutes: '' }, { code: 'FIN', minutes: null }] }), 'checker',
   efAllMarks(efFull())), [], 'an empty Target is never yellow, and neither is the Actual of an operation not used');
-// The five the data entry account only reads are never lit for it,
-// whatever is empty in them: a box it cannot type in is not asking.
 const efBare = { ...efFull(), bagging_method: '', ship_via: '', wholesale_price: '',
   retail_price: '', sample_price: '', sizes: efFull().sizes.map((x) => ({ ...x, pcs_per_box: '' })) };
-is(efYellow(efBare, 'editor'), [],
-   'packaging, shipping and pricing all empty: no yellow button for the data entry account');
-is(efYellow(efBare, 'checker', efAllMarks(efBare)), ['packaging', 'shipping', 'pricing'],
-   'and three for the checking account, which can still type in them');
+is(efYellow(efBare, 'editor'), ['packaging', 'pricing'],
+   'packaging and pricing empty: both lit for the data entry account, whose they are to type');
+is(efYellow(efBare, 'checker', efAllMarks(efBare)), ['packaging', 'pricing'],
+   'and two for the checking account: shipping has nothing left to type but a note');
 for (const role of ['guest', null]) {
   is(efYellow({ ...efBare, gauge: '', colorways: [{ name: '' }], details: '' }, role), [],
      `${role || 'nobody signed in'} is never asked: none of the nine is theirs`);
@@ -10105,6 +10196,8 @@ is(efYellow(efWith({ sell_sy: true, retail_price: '' }), 'checker', efAllMarks(e
    ['pricing'], 'and is asked where it does');
 is(efYellow(efWith({ sy_sale_price: '', notes: '' }), 'checker', efAllMarks(efFull())),
    [], 'the sale price and the notes are never asked: an empty one is an answer');
+is(efYellow({ ...efBare, measurements: [] }, 'operator'), [],
+   'and an unmeasured style never lights Packaging for the operator');
 is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), false,
    'no form yet is no yellow');
 
@@ -10113,8 +10206,9 @@ is(efWants.sectionWants('measurements', null, { session: efWho('editor') }), fal
 // MarkedField added to a section trips the count here, and the fix is to
 // teach wants.js the new box, not to change the number.
 const efAsks = {
-  MeasurementsSection: 7, BomSection: 2, PackagingSection: 1, ShippingSection: 4,
-  PricingSection: 3, YarnSection: 0, OperationsSection: 0, CostingSection: 0,
+  // The similar styles have boxes of their own beside the loop's.
+  MeasurementsSection: 6, BomSection: 2, PackagingSection: 3, ShippingSection: 0,
+  PricingSection: 3, YarnSection: 0, OperationsSection: 1, CostingSection: 0,
   CostingInput: 0, SalesforceSyncSection: 0, Blueprint: 0,
 };
 for (const [name, n] of Object.entries(efAsks)) {
@@ -10124,16 +10218,17 @@ for (const [name, n] of Object.entries(efAsks)) {
 for (const name of Object.keys(efAsks)) {
   // Five since 16 Dec 2026 (a322cf4): logo label and details left the
   // yarn section's checked figures.
-  is((efSrc(name).match(/<MarkedField /g) || []).length, name === 'YarnSection' ? 5 : 0,
-     `${name}: ${name === 'YarnSection' ? 'five checked figures' : 'no checked figures'}`);
+  // Four, and one on Operations, since 28 Dec 2026: the knitting minutes.
+  const checked = { YarnSection: 4, OperationsSection: 1 }[name] || 0;
+  is((efSrc(name).match(/<MarkedField /g) || []).length, checked, `${name}: ${checked} checked figures`);
 }
 const efAsked = (name) => [...efSrc(name).matchAll(/ask\(form\.([a-z_0-9]+),/g)].map((m) => m[1]);
 const efAttr = [...efSrc('MeasurementsSection').matchAll(/\n  \['([a-z_]+)', '/g)].map((m) => m[1]);
-is(efAttr.length, 9, 'the Index Matrix lists nine attributes');
+is(efAttr.length, 8, 'the Index Matrix lists eight attributes');
 is([...efAsked('MeasurementsSection'), ...efAttr].sort(), [...efWants.ASKED.measurements].sort(),
    'the Index Matrix’s plain keys are the ones wants.js reads');
 is([efAsked('PackagingSection'), efWants.ASKED.packaging], [[], undefined], 'Packaging has none');
-is(efAsked('ShippingSection').sort(), [...efWants.ASKED.shipping].sort(), 'and Shipping’s');
+is([efAsked('ShippingSection'), efWants.ASKED.shipping], [[], undefined], 'and nor has Shipping');
 is(efAsked('PricingSection').sort(), ['retail_price', 'sample_price', 'wholesale_price'],
    'Pricing asks for three prices');
 is(efWants.ASKED.pricing, ['sample_price'], 'one of them always');
@@ -10145,16 +10240,18 @@ is(/wanted=\{sellsWholesale && ask\(form\.wholesale_price,/.test(efSrc('PricingS
    'which is how the section asks them');
 is([...efSrc('YarnSection').matchAll(/<MarkedField \{\.\.\.mark\('([a-z_]+)'\)\}/g)].map((m) => m[1]),
    efWants.MARKED.yarn, 'the yarn section’s seven, in its own order');
-for (const [name, form] of [['MeasurementsSection', 'wanted={ask(r.values[s],'],
-  ['MeasurementsSection', 'wanted={ask(smWeight,'],
+for (const [name, form] of [['PackagingSection', 'wanted={ask(r.values[s],'],
+  ['PackagingSection', 'wanted={ask(smWeight,'],
   ['MeasurementsSection', 'wanted={ask(form[key], why)}'],
   ['BomSection', 'wanted={ask(cw.name,'], ['BomSection', 'wanted={ask(cw.sub_reason,'],
   ['PackagingSection', 'wanted={ask(x.pcs_per_box,']]) {
-  is(efSrc(name).split(form).length - 1, 1, `${name} still asks by ${form.slice(8, -1)}`);
+  // Twice on the Index Matrix since 29 Dec 2026: the similar styles have
+  // boxes of their own, asked for in the same words.
+  is(efSrc(name).split(form).length - 1, name === 'MeasurementsSection' ? 2 : 1, `${name} still asks by ${form.slice(8, -1)}`);
 }
 is(/\{cw\.sub_to && \(\n\s*<Field label="Reason"/.test(efSrc('BomSection')), true,
    'the reason is only drawn on a colour that was substituted');
-is(JSON.parse((efSrc('MeasurementsSection').match(/const POMS = (\[[^\]]*\]);/) || ['', '[]'])[1]
+is(JSON.parse((efSrc('PackagingSection').match(/const POMS = (\[[^\]]*\]);/) || ['', '[]'])[1]
   .replace(/'/g, '"')), efWants.POMS, 'the two points of measure are the grid’s own two');
 is(/const mark = marks\?\.find\(\(m\) => m\.section === section && m\.field === field\);/
   .test(fs.readFileSync('frontend/src/components/ui.jsx', 'utf8'))
@@ -10165,7 +10262,7 @@ is(/const mark = marks\?\.find\(\(m\) => m\.section === section && m\.field === 
 // Two steps since 10 Dec 2026, because one box in one shut section is the
 // operator's. What it answers is pinned by role, above and further down;
 // this is that the question of who is still asked before any other.
-is(/if \(!form\) return false;\n  if \(!canEditSection\(session, key\)\) \{\n(\s*\/\/[^\n]*\n)*\s*return key === 'bom' && canNameColorways\(session\)\n\s*&& \(form\.colorways \|\| \[\]\)\.some\(\(cw\) => blank\(cw\.name\)\);\n  \}/
+is(/if \(!form\) return false;\n  if \(!canEditSections\(session\)\) \{\n(\s*\/\/[^\n]*\n)*\s*return key === 'bom' && canNameColorways\(session\)\n\s*&& \(form\.colorways \|\| \[\]\)\.some\(\(cw\) => blank\(cw\.name\)\);\n  \}/
   .test(efWantsSrc), true,
    'a section this account cannot type in is asked nothing, but for a colour’s name');
 
@@ -10176,8 +10273,8 @@ is(/className=\{`tile \$\{section === key \? 'active' : ''\}\$\{wanted\.includes
   .test(efEd), true, 'a tile carries it, in Windows View');
 is(/className=\{`dock-tab\$\{section === key \? ' on' : ''\}\$\{wanted\.includes\(key\) \? ' is-wanted' : ''\}`\}/
   .test(efEd), true, 'and a dock tab, in Tablet View');
-is((efEd.match(/title=\{wanted\.includes\(key\) \? WAITING : undefined\}/g) || []).length, 2,
-   'both say why on hover, and say nothing when there is nothing');
+is((efEd.match(/title=\{wanted\.includes\(key\) \? WAITING : undefined\}/g) || []).length, 3,
+   'both say why on hover, and so does the strip under the header (28 Dec 2026)');
 
 // The colours. One yellow: the box's own.
 const efBox = (efCss.match(/\.input\.is-wanted \{\n  background: (#[0-9A-F]{6});/) || [])[1];
@@ -10319,7 +10416,7 @@ is(/const confirmField = async \(field, value, track = true, section = 'yarn'\) 
    'the editor\u2019s confirm takes the section as its fourth argument');
 // The server has to take a mark for the section, or Confirm answers 400.
 const byRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
-is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)$/m.test(byRepo), true,
+is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations", "measurements"\)$/m.test(byRepo), true,
    'the server takes a mark under bom');
 // The part of the garment has to survive a reload, or a list confirmed
 // with parts on it reads as edited the next time the style is opened —
@@ -10470,8 +10567,6 @@ is(skCodes.filter((c) => c !== c.toUpperCase()), [],
 // And the account that types them is allowed to save them.
 is(['content_code', 'gauge_code'].filter((k) => !efOwned.includes(k)), [],
    'both cells are the sections’ to save');
-is(['content_code', 'gauge_code'].filter((k) => efReads.includes(k)), [],
-   'and neither is taken out of a data entry save');
 
 // ---- the yarn chips stand in the season's order ----
 // Asked for on 10 Dec 2026, with a picture of the bar reading COTTON
@@ -10511,8 +10606,8 @@ is(/\bYARN_KINDS\b/.test(yfMx.replace(/\{\/\*[\s\S]*?\*\/\}/g, '')), false,
 is((yfMx.match(/yarnKindsFor\(/g) || []).length, 1, 'asked once, where the chips are drawn');
 is(/const season = useSeason\(\);/.test(yfMx), true,
    'with the season the page is already showing');
-is(/<button type="button" key=\{kind\}/.test(yfMx), true,
-   'each chip keyed by its yarn, so a lit one stays lit when the order changes');
+is(/key: kind,\n\s*label: YARN_LABEL\[kind\],/.test(yfMx), true,
+   'each tick keyed by its yarn, so a ticked one stays ticked when the order changes');
 
 // ---- the view switch on every page ----
 // Asked for on 10 Dec 2026: "put the Swtich Windows View / Tablet View on
@@ -10553,7 +10648,10 @@ is(vsCorner.indexOf('<ViewSwitch compact />') > 0, true, 'and inside the one ele
 // Every screen, by way of the corner.
 const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.jsx'));
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
-is(vsInner.length, 16, 'sixteen screens behind the door');
+// Nineteen since 28 Dec 2026: the one for an address with nothing at it, and
+// the one for a matrix not built yet.
+// Twenty since 29 Dec: Master Data.
+is(vsInner.length, 20, 'twenty screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -10602,18 +10700,22 @@ is(/@media print \{ \.view-switch \{ display: none !important; \} \}/.test(vsCss
 // side, 2px between them, 2px of padding and 1px of border all round.
 const vsPill = 2 * (17 + 2 * 10) + 2 + 2 * 2 + 2 * 1;
 is(vsPill, 82, 'the compact switch is 82px across');
-is(/\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(vsCss), true,
-   'the first row keeps 334px clear');
+is(/\.band \.band-row:first-child \{ padding-right: 408px; \}/.test(vsCss), true,
+   'the first row keeps 408px clear');
+// EN / ID joined it on 25 Dec 2026: two 28px halves, and 10 to its neighbour.
+const vsLang = 2 * 28 + 2 + 2 * 2 + 2 * 1;
 // Undo and redo are 42px each inside a 1px border; the longest of the four
 // names — OPERATOR — draws a 132px chip. Measured in a browser, not guessed.
 const vsUndo = 2 * 42 + 2;
-is(vsPill + 10 + vsUndo + 16 + 132 + 8, 334,
-   'which is the switch, undo and redo, the longest name, the gaps between, and 8px clear');
-is(/\.home-bar \.band-row:first-child \{ padding-right: 242px; \}/.test(vsCss), true,
-   'the door’s row keeps 242, its corner having no switch in it');
-is(vsUndo + 16 + 132 + 8, 242, 'the same sum without the switch');
-is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 242px; }')
-   > vsCss.indexOf('.band .band-row:first-child { padding-right: 334px; }'), true,
+is(vsLang + 10 + vsPill + 10 + vsUndo + 16 + 132 + 8, 408,
+   'which is the language, the view, undo and redo, the longest name, the gaps between, and 8px clear');
+is(/\.home-bar \.band-row:first-child \{ padding-right: 316px; \}/.test(vsCss), true,
+   'the door’s row keeps 316, its corner having no view switch in it');
+is(vsLang + 10 + vsUndo + 16 + 132 + 8, 316, 'the same sum without the view');
+is(/@media \(max-width: 1560px\) \{[\s\S]{0,700}\.band \.acct-name \{ display: none; \}\s*\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(vsCss),
+   true, 'on a narrower screen the name makes the room, and the row is as wide as it was');
+is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 316px; }')
+   > vsCss.indexOf('.band .band-row:first-child { padding-right: 408px; }'), true,
    'written after the general rule, which is what lets it win at equal weight');
 is(/padding-right: 230px/.test(vsCss), false,
    'and the 230 that was 4px short of that name is gone from both');
@@ -10686,9 +10788,9 @@ const obCount = (text, piece) => text.split(piece).length - 1;
 is(['operator', 'editor', 'checker', 'guest', null]
   .filter((r) => obSess.canNameColorways(efWho(r))), ['operator', 'editor', 'checker'],
    'the operator may name a colour, with the two accounts that always could');
-is(obSess.canEditSection(efWho('operator'), 'bom'), false,
+is(obSess.canEditSections(efWho('operator')), false,
    'and the BOM section is still not the operator’s to fill in');
-is(/export const canNameColorways = \(session\) => \(\n  canEditPanel\(session\) \|\| canEditSection\(session, 'bom'\)\);/
+is(/export const canNameColorways = \(session\) => \(\n  canEditPanel\(session\) \|\| canEditSections\(session\)\);/
   .test(fs.readFileSync('frontend/src/session.js', 'utf8')), true,
    'the answer is made of the two older ones, so a role added to either follows');
 
@@ -10709,25 +10811,25 @@ is(obAsk([byCw({ name: '' })], 'guest'), [], 'a guest is still asked nothing');
 is(obAsk([byCw({ name: '' })], null), [], 'nor is nobody');
 is(obAsk([byCw({ name: '' })], 'editor').includes('bom'), true,
    'the data entry account is asked as it always was');
-is(/import \{ canEditSection, canNameColorways, cellState \} from '\.\/session\.js';/
+is(/import \{ canConfirm, canEditSections, canNameColorways, cellState \} from '\.\/session\.js';/
   .test(obWantsSrc), true, 'the button asks session.js who, as the screen does');
 
 // -- the editor --
 is(/f\.colorways = \(s\.colorways \|\| \[\]\)\.map\(\(cw\) => \(\{\n\s*name: cw\.name,\n(\s*\/\/[^\n]*\n)*\s*was: cw\.name,/
   .test(obEd), true, 'a colour is loaded with the name it is stored under, beside the one in the box');
-is(/const payload = \{ \.\.\.form, status: asDraft \? 'draft' : 'active' \};/.test(obEd), true,
+is(/const payloadOf = \(asDraft\) => \(\{\n\s*\.\.\.form,\n\s*status: asDraft \? 'draft' : 'active',/.test(obEd), true,
    'and a save sends the form whole, so `was` goes with it');
 is(/const next = toForm\(saved\);/.test(obEd), true,
    'after a save the form is read back, so `was` is the new stored name');
 is(/const mayNameColours = canNameColorways\(session\) && !locked;\n\s*const bomOpen = section === 'bom' && mayNameColours;/
   .test(obEd), true, 'the BOM is open to whoever may name a colour — and only the BOM');
-is(obCount(obEd, '<fieldset className="sec-body" disabled={!mayEditThis && !bomOpen}>'), 1,
+is(obCount(obEd, '<fieldset className="sec-body" disabled={!mayEditSections && !bomOpen}>'), 1,
    'the one fieldset every section is drawn in stays open for it');
-is(/\{section === 'bom' && !mayEditThis && !locked && \(\n\s*<div className="sec-locked sec-locked-loose"/
+is(/\{section === 'bom' && !mayEditSections && !locked && \(\n\s*<div className="sec-locked sec-locked-loose"/
   .test(obEd), true, 'the chip is still drawn for an account that does not fill the BOM in');
 is(/\{bomOpen \? ' Yarn lines read only' : ' Read only'\}/.test(obEd), true,
    'and says what is shut: the yarn lines for the operator, all of it for a guest');
-is(/yarnsShut: !canEditSection\(session, 'bom'\) \|\| locked,/
+is(/yarnsShut: !mayEditSections,/
   .test(cut(obEd, 'const sectionProps = {', 'const Body = {')), true,
    'the section is told the yarn is shut by the same question the fieldset used to ask');
 
@@ -10873,13 +10975,19 @@ is(atOps.OPS_COLUMNS, 4, 'the grid is four columns at its widest');
 
 // -- the section --
 // The import grew on 11 Dec 2026, when the Actual began to be checked.
-is(/import \{\n\s*OPS_COLUMNS, actualGap, actualState, actualValue, opsTotals, targetChanged,\n\} from '\.\.\/ops\.js';/.test(atSec), true,
+// And on 28 Dec 2026, with the knitted panels; the day after with their timed minutes.
+is(/import \{\n\s*KNIT_PANELS, OPS_COLUMNS, actualGap, actualState, actualValue, knitPatch, knitSummed, knitTimed,\n\s*opsTotals, panelMissing, targetChanged,\n\} from '\.\.\/ops\.js';/.test(atSec), true,
    'the section draws from ops.js rather than from a copy of it');
 is(/\{Array\.from\(\{ length: OPS_COLUMNS \}, \(_, k\) => \(\n\s*<div className="ops-row ops-head" key=\{`head-\$\{k\}`\} aria-hidden="true">\n\s*<span className="ops-name" \/>\n\s*<span className="ops-col">Actual<\/span>\n\s*<span className="ops-col">Target<\/span>\n\s*<\/div>\n\s*\)\)\}/
   .test(atSec), true, 'one caption row per column, named as asked: Actual, then Target');
 is(atSec.indexOf('ops-head') < atSec.indexOf('{rows.map((o) => {'), true,
    'the captions are the grid’s first items, so they stand in its first row');
-is(atCount(atSec, '<NumberInput'), 2, 'two boxes to an operation');
+// The grid alone: the knitting minutes stand above it since 28 Dec 2026.
+const atGrid = atSec.slice(atSec.indexOf('<div className="ops-grid">'));
+is(atCount(atGrid, '<NumberInput'), 2, 'two boxes to an operation');
+is(/<div>\n\s*\{knitting\}\n\s*<div className="ops-grid">/.test(atSec)
+   && atCount(atSec, '{knitting}') === 2, true,
+   'under the knitting minutes, which a style not saved yet can be given too');
 is(/data-col="actual"\n\s*aria-label=\{`\$\{o\.name\}, actual minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setCell\(o\.code, 'actual_minutes'\)\}/
   .test(atSec), true, 'the Actual box writes the actual');
 is(/data-col="target"\n\s*aria-label=\{`\$\{o\.name\}, target minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setCell\(o\.code, 'minutes'\)\}/
@@ -10891,8 +10999,8 @@ is(/value=\{o\.actual_minutes \?\? ''\}\n\s*min="0"\n\s*className=\{`ops-actual-
    'each shows its own figure');
 is(/operations: rows\.map\(\(o\) => \(o\.code === code \? \{ \.\.\.o, \[key\]: v \} : o\)\),/.test(atSec), true,
    'typing in one leaves the other, and the rest of the row');
-is(atCount(atSec, 'placeholder='), 1, 'one grey hint');
-is(atSec.indexOf('placeholder=') > atSec.indexOf('data-col="target"'), true,
+is(atCount(atGrid, 'placeholder='), 1, 'one grey hint');
+is(atGrid.indexOf('placeholder=') > atGrid.indexOf('data-col="target"'), true,
    'on the Target, where empty means the standard: an empty Actual means nothing and says nothing');
 is(/placeholder=\{\n\s*o\.default_minutes != null \? String\(o\.default_minutes\) : undefined\n\s*\}/.test(atSec), true,
    'and it still shows the standard in grey where there is one, as a figure that fits a two-digit box');
@@ -11055,7 +11163,7 @@ is(efYellow(acForm([acRow('SOSOK', '', ''), acRow('STEAM', 0, '', 5)]), 'editor'
    'operations not used light nothing');
 is(efYellow(acForm([acRow('LINK', 26, '')]), 'operator'), [], 'the operator never sees it lit: the section is shut to it');
 const acWantsSrc = fs.readFileSync('frontend/src/wants.js', 'utf8');
-is(/operations: \(form, session, marks\) => \(form\.operations \|\| \[\]\)\.some\(\n\s*\(o\) => actualState\(o, session, marks\) === 'wanted'\),/
+is(/operations: \(form, session, marks\) => \(form\.operations \|\| \[\]\)\.some\(\n\s*\(o\) => actualState\(o, session, marks\) === 'wanted'\)\n\s*\|\| KNIT_PANELS\.some\(\(\[key\]\) => panelMissing\(form, key\)\),/
   .test(acWantsSrc), true, 'the button reads the very function the boxes are drawn from');
 
 // -- how far from the target --
@@ -11074,6 +11182,19 @@ is(/const state = actualState\(o, session, marks\);/.test(atSec), true, 'each ro
 is(/className=\{`ops-actual-box is-\$\{state\}`\}/.test(atSec), true, 'and the Actual box wears it');
 is(/["` ]ops-actual[ "`]/.test(atSec.replace('ops-total ops-actual"', '')), false,
    'under its own name: ops-actual is the line of the actual’s total');
+// The time test writes Actuals while an editor stands open (29 Dec 2026).
+is(atOps.withTypedActuals([{ code: 'LINK', minutes: 30, actual_minutes: '' }], [{ code: 'LINK', actual_minutes: '' }]),
+   [{ code: 'LINK', minutes: 30 }], 'an Actual not touched on this screen is not sent, so the stored one stays');
+is(atOps.withTypedActuals([{ code: 'LINK', actual_minutes: '28' }], [{ code: 'LINK', actual_minutes: '28.00' }]),
+   [{ code: 'LINK' }], 'nor one that is only spelt otherwise');
+is(atOps.withTypedActuals([{ code: 'LINK', actual_minutes: '' }, { code: 'STEAM', actual_minutes: 2 }],
+                          [{ code: 'LINK', actual_minutes: '28.00' }]),
+   [{ code: 'LINK', actual_minutes: '' }, { code: 'STEAM', actual_minutes: 2 }], 'one emptied or typed here is');
+is(/operations: withTypedActuals\(/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
+   'and the save goes through it');
+is(atOps.knitTimed({}), null, 'no panel timed: nothing is said');
+is(atOps.knitTimed({ knit_actuals: [{ name: 'PANEL DEPAN', minutes: '16.50' }, { name: 'KANTONG', minutes: '3.25' }] }),
+   { minutes: '19.75', panels: 'PANEL DEPAN 16.5, KANTONG 3.25' }, 'the panels the time test timed, added up');
 is(atCount(atSec, 'is-${state}'), 1, 'the Actual alone: the Target is never marked');
 is(/\{gap > 0\n\s*\? `\$\{gap\} min over\$\{state === 'confirmed' \? '' : ', review'\}`\n\s*: `\$\{-gap\} min faster`\}/
   .test(atSec), true, 'over says review until it is confirmed; faster says faster');
@@ -11105,7 +11226,7 @@ is(/\.ops-name \{ flex: 1 1 auto; min-width: 0; font-size: 0\.94rem; display: fl
    'the name stacks over its line');
 
 // -- the server --
-is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations"\)$/m.test(atRepo), true,
+is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations", "measurements"\)$/m.test(atRepo), true,
    'the server takes a mark under operations, or Confirm answers 400');
 
 // ---- the IM Sheet: a season the way its IM MASTER workbook is laid out ----
@@ -11400,12 +11521,12 @@ is(/prefix="\/api\/im-sheet"/.test(imsRoute) && /@router\.get\("\/\{season\}"\)/
    'the sheet is asked for by season');
 is(/app\.include_router\(im_sheet\.router\)/.test(imsMain), true, 'and the app serves it');
 is(/<Route path="\/im-sheet" element=\{<ImSheet \/>\} \/>/.test(imsApp), true, 'the page has an address');
-is(INDEX_BOARDS.map((b) => b.page).includes('/im-sheet'), true, 'its card is in Misc.');
-is(/'IM Sheet': Sheet,/.test(imsHome), true, 'with a picture of its own');
-is(hits('im sheet'), ['IM Sheet'], 'its name finds it alone');
-is(hits('workbook'), ['IM Sheet'], 'so does the word for what it is laid out like');
-is(hits('master'), ['Master', 'IM Sheet'], '"master" finds both masters, the Matrix’s and the IM’s');
-is(hits('excel'), ['Margins', 'IM Sheet'], 'and "excel" both screens that are held against the workbook');
+is(INDEX_BOARDS[0].page, '/im-sheet', 'its card is first in the IM row');
+is(/ IM: Sheet,/.test(imsHome), true, 'with a picture of its own');
+is(hits('im sheet'), ['IM'], 'the name it had finds it alone');
+is(hits('workbook'), ['IM'], 'so does the word for what it is laid out like');
+is(hits('master'), ['Master', 'IM', 'Master Data'], '"master" finds the Matrix’s, the IM’s and Master Data');
+is(hits('excel'), ['IM'], 'and "excel" the screen laid out like the workbook');
 
 // ---- adding a style from the front door ----
 // Asked for on 12 Dec 2026, with a stretch of the home bar framed in red:
@@ -11455,7 +11576,8 @@ is((asUp.match(/Depends\(auth\.require_style_maker\)/g) || []).length, 0,
 // a one-time thing: the name a checker gives a style is the operator's
 // to change from then on.
 const asUpdate = cut(asStyles, 'def update_style(', 'def update_operations(');
-is(/payload = auth\.strip_panel\(payload, role\)/.test(asUpdate), true,
+is(/payload = _own_half\(payload, role\)/.test(asUpdate)
+   && /payload = auth\.strip_panel\(payload, role\)/.test(asStyles.split('def _own_half(')[1].split('@router')[0]), true,
    'a save after that still loses the panel for a checker');
 is(/strip_panel/.test(cut(asStyles, 'def create_style(', 'def update_style(')
   .replace(/^\s*#.*$/gm, '')), false,
@@ -11726,7 +11848,7 @@ is(tePlain.filter((c) => teKind[c.key] && teKind[c.key] !== c.edit.kind).map((c)
 // Nothing that is worked out, and nothing that is the season's.
 is(['landed', 'gross', 'whls_margin', 'total', 'pricing_wt', 'wt_low', 'vol_box', 'knit_min',
     'op_min', 'material_price', 'cat', 'season_no', 'letter', 'vendor', 'collection',
-    'finishing', 'size', 'cost_note'].filter((k) => imsAt(k).edit), [],
+    'finishing', 'size', 'cost_note', 'duty_cat', 'tariff'].filter((k) => imsAt(k).edit), [],
    'a figure the costing works out has no box, and neither has what is the season’s');
 is(ims.FROZEN.filter((c) => c.edit).length, 0,
    'the name and the colour are changed on the style’s own page, where their history follows them');
@@ -11739,8 +11861,8 @@ is(ims.SELL_CHANNELS, /^WHS_CHANNELS = \[([^\]]*)\]$/m.exec(repoPy)[1].match(/"[
 const teAlex = { ...imsAlex, colorways: imsAlex.colorways.map((c, i) => ({ ...c, id: 70 + i })) };
 const teRows = ims.expandRows([teAlex, imsNoSize, imsBareStyle]);
 const teRow = teRows[1];                 // X/S, the second colour
-is(ims.cellTarget(imsAt('ship'), teRow, 'SEA'),
-   { style_id: 1, key: 'ship', label: 'SHIP VIA', value: 'SEA' },
+is(ims.cellTarget(imsAt('based_body'), teRow, 'SEA'),
+   { style_id: 1, key: 'based_body', label: 'BASED BODY', value: 'SEA' },
    'a style’s cell is sent with the style and nothing narrower');
 is(ims.cellTarget(imsAt('pre_wt'), teRow, '0.22'),
    { style_id: 1, key: 'pre_wt', label: 'PRE COMPONENT WT (PC WT)', value: '0.22', size: 'X/S' },
@@ -11750,7 +11872,7 @@ is(ims.cellTarget(imsAt('restrict'), teRow, 'NO X'),
    'a colour’s with the colour it is on');
 is([ims.cellTarget(imsAt('reps'), teRow, 'X').value, ims.cellTarget(imsAt('reps'), teRow, '').value],
    [true, false], 'and a tick as a yes or a no');
-is([ims.reachOf(imsAt('ship')), ims.reachOf(imsAt('pre_wt')), ims.reachOf(imsAt('restrict')), ims.reachOf(imsAt('landed'))],
+is([ims.reachOf(imsAt('based_body')), ims.reachOf(imsAt('pre_wt')), ims.reachOf(imsAt('restrict')), ims.reachOf(imsAt('landed'))],
    ['every row of this style', 'every colour of this size', 'every size of this colour', ''],
    'the cell says how many rows it will change before anybody types');
 // The box is the style's though it is printed on a size's row.
@@ -11763,7 +11885,7 @@ is(imsSay('box_l', teBoxed), imsSay('box_l', { style: imsBareStyle, size: { box_
    'the box of a style with no size yet shows on its row');
 
 // -- which rows --
-is(ims.canEditCell(imsAt('ship'), teRow) && ims.canEditCell(imsAt('pre_wt'), teRow)
+is(ims.canEditCell(imsAt('based_body'), teRow) && ims.canEditCell(imsAt('pre_wt'), teRow)
    && ims.canEditCell(imsAt('restrict'), teRow), true, 'a whole row takes all three kinds');
 const teNoSize = teRows.find((r) => r.style.id === 2);
 const teBare = teRows.find((r) => r.style.id === 3);
@@ -11771,7 +11893,7 @@ is([ims.canEditCell(imsAt('pre_wt'), teNoSize), /no sizes yet/.test(ims.whyLocke
    [false, true], 'a style with no size has no size cell to type into, and the page says why');
 is([ims.canEditCell(imsAt('restrict'), teBare), /no colours yet/.test(ims.whyLocked(imsAt('restrict'), teBare))],
    [false, true], 'nor a style with no colour a colour cell');
-is(ims.canEditCell(imsAt('ship'), teBare), true, 'its own cells are open all the same');
+is(ims.canEditCell(imsAt('based_body'), teBare), true, 'its own cells are open all the same');
 is(/worked out by the\s+costing/.test(ims.whyLocked(imsAt('landed'), teRow).replace(/\s+/g, ' ')), true,
    'and a worked-out cell says that it is, rather than only not opening');
 
@@ -11783,7 +11905,7 @@ is(ims.draftOf(imsAt('pre_wt'), teRow), '0.216', 'written the short way, so open
 is(ims.draftOf(imsAt('c1_pct'), teRow), '97.9339', 'a yarn’s share to all its places, not the two the cell shows');
 is([ims.draftOf(imsAt('reps'), { ...teRow, cw: { ...teRow.cw, reps_color: true } }), ims.draftOf(imsAt('reps'), teRow)],
    ['X', ''], 'a tick as the X the cell prints');
-is(ims.draftOf(imsAt('ship'), teRow), '', 'and nothing for a cell nobody has filled in');
+is(ims.draftOf(imsAt('based_body'), teRow), '', 'and nothing for a cell nobody has filled in');
 is(/if \(said === first\) \{ settled\.current = true; onClose\(row, column, move\); return; \}/.test(imsPage), true,
    'a box closed saying what it opened with saves nothing');
 
@@ -11806,13 +11928,13 @@ is(/settled\.current = false;\n\s*setBusy\(false\); setBad\(why\);\n\s*onRefused
 is(ims.suggestionsFor(imsAt('c2_color'), [teAlex]),
    ['YCA BREAKER WHITE - 658', 'YCA KHAKI - 749', 'YCA MYKONOS - 916'],
    'a yarn is offered from every slot of every colour, so a name in use is picked, not retyped');
-is(ims.suggestionsFor(imsAt('special'), [{ ...teAlex, special_instructions: 'POCKET' }, imsBareStyle]), ['POCKET'],
+is(ims.suggestionsFor(imsAt('based_body'), [{ ...teAlex, based_body: 'POCKET' }, imsBareStyle]), ['POCKET'],
    'a text column offers what the season already says in it');
 is(ims.suggestionsFor(imsAt('pre_wt'), [teAlex]), [], 'a figure offers nothing');
 
 // -- after a save --
 const teData = { ...imsData, styles: [teAlex, imsNoSize, imsBareStyle] };
-const teNew = { ...teAlex, ship_via: 'SEA' };
+const teNew = { ...teAlex, based_body: 'SEA' };
 const teMerged = ims.mergeStyle(teData, teNew);
 is([teMerged.styles[0] === teNew, teMerged.styles[1] === imsNoSize, teMerged.styles[2] === imsBareStyle,
     teMerged.season === teData.season, teMerged.operations === teData.operations],
@@ -11917,7 +12039,7 @@ is(imsSay('hang_tag', { style: { hang_tag: ht.hangTagFor('S27') }, size: null, c
 is(/<input className="input" readOnly tabIndex=\{-1\}\n\s*value=\{hangTagFor\(form\.season\)\}/.test(htShip)
    && !/field\('hang_tag'\)/.test(htShip), true,
    'and on the style page it is a box that is read, with nothing behind it to change');
-is(efWants.ASKED.shipping.includes('hang_tag'), false,
+is(Object.values(efWants.ASKED).flat().includes('hang_tag'), false,
    'so it never turns the Shipping button yellow: there is nothing to enter');
 
 // ---- from the style to its rows on the IM Sheet ----
@@ -11925,7 +12047,7 @@ is(efWants.ASKED.shipping.includes('hang_tag'), false,
 // IM Sheet".
 console.log('\n-- show in IM Sheet --');
 const siEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
-const siBtn = siEd.indexOf('<Sheet size={15} /> Show in IM Sheet');
+const siBtn = siEd.indexOf('<Sheet size={15} /> Show in IM');
 is(siBtn > siEd.indexOf('<LayoutGrid size={15} /> Show in Matrix')
    && siBtn < siEd.indexOf('{id && <NameHistory'), true, 'the button is right below Show in Matrix');
 is(/const imSheetHref = id && saved\.season\n/.test(siEd), true,
@@ -11990,6 +12112,61 @@ is(/row\["no_xl"\] != was_no_xl:\n\s*_assign_sizes\(cur, style_id\)/.test(
 is(/if style\["no_xl"\]:\n\s*cur\.execute\("DELETE FROM style_sizes[\s\S]{0,140}?z\.code = 'X\/L'"/.test(azRepo), true,
    'unticked takes X/L off, and only X/L');
 
+// ---- duty category and HS code follow the content ----
+// Asked for on 25 Dec 2026, with the Shipping section on screen: "all of
+// these field ... can be automated ... if the value is always the same then
+// it is not needed to be the field for data entry". Ship via and the special
+// instructions are the same on every style (FIXED, below); these two follow
+// the content code, or the yarn where there is no code yet.
+console.log('\n-- duty category and HS code follow the content --');
+const cuJs = await import('../src/customs.js');
+const cuRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
+const cuPy = (name) => {
+  const body = new RegExp(`^${name} = \\{([\\s\\S]*?)\\}$`, 'm').exec(cuRepo)[1];
+  return Object.fromEntries([...body.matchAll(/"([^"]+)": "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+};
+is([cuPy('DUTY_BY_CONTENT'), cuPy('DUTY_BY_YARN'), cuPy('HS_CODES')],
+   [cuJs.DUTY_BY_CONTENT, cuJs.DUTY_BY_YARN, cuJs.HS_CODES], 'the server and the style page hold the same rule');
+// The eleven codes the book lists, with the category it gives each.
+const cuBook = [.../^CONTENT = \[([\s\S]*?)\)\]/m.exec(fs.readFileSync('backend/scripts/seed_s27.py', 'utf8'))[1]
+  .matchAll(/\("(\w+)", "[^"]+", "\w+", "(\d+)"/g)].map((m) => [m[1], m[2]]);
+is(cuBook.length, 11, 'the book has eleven content codes');
+is(cuBook.filter(([code, duty]) => cuJs.dutyFor(code, '') !== duty), [], 'and the rule gives each the category the book does');
+is([cuJs.dutyFor('', 'cotton acrylic '), cuJs.dutyFor(null, 'NEW GRASSY (95A 5W)')], ['345', '446'],
+   'with no code, the yarn says');
+is(cuJs.dutyFor('Y', 'COTTON ACRYLIC'), '446', 'and with both, the code does');
+is([cuJs.dutyFor('', ''), cuJs.dutyFor('', 'GRASSY'), cuJs.dutyFor('X', undefined)], ['', '', ''],
+   'a yarn or a code nobody has a rule for gets no guess');
+is([cuJs.hsCodeFor('345'), cuJs.hsCodeFor(446), cuJs.hsCodeFor('')], ['6110.20.2020', '6110.30.1520', ''],
+   'and the HS code goes with the category');
+// A style keeps the category it has until its content or its yarn changes.
+const cuOld = { content_code: '', material: 'NEW GRASSY (95A 5W)', duty_category: '345' };
+cuOld.duty_basis = cuJs.dutyBasis(cuOld);
+is([cuJs.dutyOf(cuOld), cuJs.dutyOf({ ...cuOld, content_code: 'Y' }), cuJs.dutyOf({ ...cuOld, material: '' })],
+   ['345', '446', ''], 'a stored category stands until what it was read off changes');
+is(/f\.duty_basis = dutyBasis\(f\);/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
+   'which the page remembers from the load');
+const cuSave = cut(cuRepo, 'def write_style(', '# Everything that goes when a style does.');
+is(cuSave.indexOf('was_basis = duty_basis(cur, style_id)') < cuSave.indexOf('UPDATE styles SET {sets}')
+   && cuSave.indexOf('follow_duty(cur, style_id, was_basis)') > cuSave.indexOf('INSERT INTO styles'), true,
+   'the server reads what it was before the write, and follows it after');
+is(/follow_duty\(cur, new_id\)/.test(cut(cuRepo, 'def _import_into(', 'def _append_to_matrix_order(')), true,
+   'an imported style follows the rule too');
+is(/if key in \("content", "material"\) else None[\s\S]{0,260}?repo\.follow_duty\(cur, style_id, basis\)/
+  .test(fs.readFileSync('backend/app/im_sheet_edit.py', 'utf8')), true, 'and so does a content or a yarn typed into the IM Sheet');
+for (const key of ['ship_via', 'special_instructions', 'duty_category', 'hs_code']) {
+  const quoted = new RegExp(`"${key}"`);
+  const bare = (s) => s.replace(/^\s*#.*$/gm, '');
+  is([/^FLAT = \[([\s\S]*?)^\]/m, /^_OPTION_COLS = \(([\s\S]*?)^\)/m].some((re) => quoted.test(bare(re.exec(cuRepo)[1])))
+     || quoted.test(bare(fs.readFileSync('backend/app/auth.py', 'utf8'))), false, `no save can write ${key}`);
+}
+const cuShip = fs.readFileSync('frontend/src/sections/ShippingSection.jsx', 'utf8');
+is([(cuShip.match(/readOnly/g) || []).length, (cuShip.match(/onChange=/g) || []).length], [5, 1],
+   'five boxes on Shipping are only read, and the note is typed');
+is(/update\(\{ notes: e\.target\.value \}\)/.test(cuShip), true, 'by the person who has something to say');
+is(/duty_category:|onSection\('shipping'\)/.test(fs.readFileSync('frontend/src/sections/CostingInput.jsx', 'utf8')), false,
+   'and the costing card reads the category without a button to change it');
+
 // ---- construction, tension and the packing are fixed ----
 // Asked for on 14 Dec 2026: "make the Value for Construction MACHINE KNIT is
 // automatic and uneditable. Also with Tension make it Always LIHAT POLA for
@@ -12005,7 +12182,8 @@ const fxBare = (s) => s.replace(/^\s*#.*$/gm, '');
 is(fxJs.FIXED, { construction: 'MACHINE KNIT', tension: 'LIHAT POLA',
   bagging_method: 'MIX BULK PACKING', polybag_sticker: 'PCS PER BAG STICKER ONLY',
   packing_method: 'LGHT VAC PACK', packing_in_box: 'FLAT',
-  box_labeling: 'BARCODED SHIPPING LABEL' }, 'the answers, as they were asked for');
+  box_labeling: 'BARCODED SHIPPING LABEL', ship_via: 'SEA OR AIR OK',
+  special_instructions: 'AS USUAL. NOTHING SPECIAL' }, 'the answers, as they were asked for');
 is(Object.fromEntries([.../^FIXED = \{([\s\S]*?)^\}/m.exec(fxRepo)[1]
   .matchAll(/"(\w+)": "([^"]+)",/g)].map((m) => [m[1], m[2]])), fxJs.FIXED,
    'the server and the pages hold the same ones');
@@ -12025,7 +12203,7 @@ for (const key of ['construction', 'tension']) {
   is(imsAt(key), undefined, `${key} is no longer a column on the IM Sheet`);
   is(new RegExp(`FIXED\\.${key}|(field|mark)\\('${key}'\\)`).test(efSrc('YarnSection')), false,
      `the Yarn section has no ${key} box`);
-  is(Object.values(efWants.ASKED).flat().includes(key) || efWants.MARKED.yarn.includes(key), false,
+  is(Object.values(efWants.ASKED).flat().includes(key) || Object.values(efWants.MARKED).flat().includes(key), false,
      `${key} never turns a button yellow: there is nothing to enter`);
 }
 // And the Index Matrix's copy went on 16 Dec 2026 (f067a58).
@@ -12041,7 +12219,8 @@ is(/field\('matrix_construction'\)/.test(efSrc('MeasurementsSection')), true,
 const fxPack = efSrc('PackagingSection');
 const fxFlat = fxBare(/^FLAT = \[([\s\S]*?)^\]/m.exec(fxRepo)[1]);
 for (const [key, cell] of [['bagging_method', 'bagging'], ['polybag_sticker', 'polybag'],
-  ['packing_method', 'packing'], ['packing_in_box', 'in_box'], ['box_labeling', 'box_label']]) {
+  ['packing_method', 'packing'], ['packing_in_box', 'in_box'], ['box_labeling', 'box_label'],
+  ['ship_via', 'ship'], ['special_instructions', 'special']]) {
   is([fxFlat.includes(`"${key}"`), fxBare(fxAuth).includes(`"${key}"`), fxEdit.includes(`"${key}"`),
       imsAt(cell).edit], [false, false, false, null], `nothing can write ${key}`);
   is(imsSay(cell, { style: { ...fxJs.FIXED }, size: null, cw: null }), fxJs.FIXED[key],
@@ -12051,10 +12230,11 @@ for (const [key, cell] of [['bagging_method', 'bagging'], ['polybag_sticker', 'p
   is(fxPack.includes(`['${key}', '`), false, 'and the Packaging section no longer prints it');
 }
 is(/FIXED|SetBox|readOnly/.test(fxPack), false, 'nor any box there that is only read');
-is((fxPack.match(/onChange=/g) || []).length === 1 && /onChange=\{setPcs\(x\.size\)\}/.test(fxPack), true,
-   'the pieces per box are the only thing on it that can be typed');
-is((fxRepo.match(/\{\*\*r, "packing_method": FIXED\["packing_method"\]\}/g) || []).length, 2,
-   'the Database list and its export print the same packing method');
+is([...fxPack.matchAll(/onChange=\{(.*)\}/g)].map((m) => m[1]),
+   ['(v) => setValue(r.pom, s, v)', 'setSmWeight', 'setPcs(x.size)'],
+   'the dimensions, the weight and the pieces per box are all that can be typed on it');
+is((fxRepo.match(/return \[_settled\(r\) for r in cur\.fetchall\(\)\]/g) || []).length, 2,
+   'the Database list and its export print the same automatic answers');
 
 // The box: given to a new style, and never changed on one that has its own.
 is(fxJs.BOX, { box_length_cm: 48, box_depth_cm: 41, box_height_cm: 39 }, 'the standard box');
@@ -12091,7 +12271,7 @@ const pmMain = fs.readFileSync('backend/app/main.py', 'utf8');
 const pmApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 
 // -- the way in --
-is(INDEX_BOARDS.at(-1).label, 'Parameter', 'its card is the last in Misc.');
+is(INDEX_BOARDS[1].label, 'Parameter', 'its card is beside the IM');
 is(hits('parameter'), ['Parameter'], 'its name finds it alone');
 is(/<Route path="\/parameters" element=\{<Parameter \/>\} \/>/.test(pmApp), true, 'the page has an address');
 is(/app\.include_router\(parameters\.router\)/.test(pmMain), true, 'and the app serves it');
@@ -12329,28 +12509,24 @@ is(/th:is\(\.ims-tint-yellow, \.ims-tint-grey, \.ims-tint-pink\) \.colf-btn:not\
 
 // ---- the checklist, back on the front door ----
 // Asked for on 22 Dec 2026: a card beside Release Plan, and only the five
-// steps the Matrix Masters still carry — POLA, SPEC, PB HAVE CHOSEN THE
-// COLOR, HANGING SWATCH SPEC and HANGING SWATCH KNIT.
-console.log('\n-- the checklist card and its five steps --');
+// steps the Matrix Masters still carry. Since 29 Dec 2026 the card is hidden
+// and there are four: Spec and Pola are one, and C-PB is called Discuss.
+console.log('\n-- the checklist and its four steps --');
 const ckBoards = fs.readFileSync('frontend/src/boards.js', 'utf8');
 const ckHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
 const ckRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
-const ckPlan = cut(ckBoards, 'export const PLANNING = [', 'export const boardHit');
-is(/label: 'Release Plan'[\s\S]*page: '\/checklist', label: 'Checklist'/.test(ckPlan), true,
-   'Checklist sits in Planning, right after Release Plan');
-is(/'\/checklist'/.test(cut(ckBoards, 'export const INDEXES = [', 'export const COLOR_BOARD')),
-   false, 'and in no other row');
-is(PLANNING_BOARDS.map((b) => b.label), ['Release Plan', 'Checklist'],
-   'the Planning row is the plan and the checklist');
-is(/Checklist: ListChecks,/.test(ckHome), true, 'it wears the checklist icon');
+is(/'\/checklist'/.test(ckBoards.replace(/^\s*\/\/.*$/gm, '')), false, 'its card is on no row');
 is(/<Link to="\/checklist" className="home-card">/.test(ckHome), false,
    'and the old commented-out card is gone, not left to be uncommented twice');
-is(hits('checklist'), ['Checklist'], '"checklist" finds it');
-is(hits('hanging'), ['Checklist'], 'and so does a step on it');
 
 const ckSteps = cut(ckRepo, 'CHECKLIST_STEPS = [', 'STEP_CODES = ');
 is([...ckSteps.matchAll(/"code": "([^"]+)"/g)].map((m) => m[1]),
-   ['P', 'S', 'C-PB', 'SW-S', 'SW-R'], 'five steps, in the workbook order');
+   ['S', 'C-PB', 'SW-S', 'SW-R'], 'four steps, stored under the codes they had');
+is([...ckSteps.matchAll(/"short": "([^"]+)"/g)].map((m) => m[1]), ['S&P', 'Discuss'],
+   'two of them written another way');
+is((fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8').match(/\{st\.short \|\| st\.code\}/g) || []).length
+   + (fs.readFileSync('frontend/src/pages/Checklist.jsx', 'utf8').match(/\{s\.short \|\| s\.code\}/g) || []).length, 3,
+   'on the card, on paper and on the Checklist');
 is(/"auto": True/.test(ckSteps), false, 'all of them ticked by hand');
 is(/AUTO_STEPS|_IM_P_RULE|_C_IM_RULE|\{IM_P\}|\{C_IM\}/.test(ckRepo), false,
    'the computed IM-P and C-IM are gone with the IM tick they hung off');
@@ -12405,7 +12581,7 @@ is(/onStep=\{onStep\}/.test(tkMx), true, 'and the Matrix card is handed it');
 is(/await api\.setStep\(row\.id, code, on, who\)/.test(tkMx)
    && /put\(was\);/.test(tkMx), true,
    'the tick is the Checklist page\u2019s write, and a refusal puts it back');
-is(/if \(stepBusy\.current\.has\(key\)\) return;/.test(tkMx), true,
+is(/if \(stepBusy\.current\.has\(key\)\) return undefined;/.test(tkMx), true,
    'and a second press while the first is out is dropped');
 
 
@@ -12474,7 +12650,7 @@ console.log('\n-- the style lock --');
   is(/repo\.set_style_lock\(style_id, locked, who\["username"\]\)/.test(lkRoutes), true,
      'and the name on it comes from the token');
   const lkRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
-  is(/"locked_at", "locked_by",\n\}/.test(lkRepo), true, 'a copy into another season starts open');
+  is(/"locked_at", "locked_by",\n/.test(lkRepo.split('\n_IMPORT_SKIP = {')[1].split('\n}')[0]), true, 'a copy into another season starts open');
   is(/"locked_at": s\["locked_at"\], "locked_by": s\["locked_by"\]/.test(lkRepo), true,
      'the style arrives with its lock');
   is(/s\.locked_at IS NOT NULL AS locked,/.test(lkRepo), true, 'and so does each Matrix card');
@@ -12535,6 +12711,8 @@ console.log('\n-- DEV DASHBOARD --');
   is(/export const APP_NAME = 'DEV DASHBOARD';/.test(rbMark), true, 'the app is called DEV DASHBOARD');
   is(/\{APP_NAME_FULL && <span className="logo-expand">/.test(rbMark), true,
      'and has no abbreviation left to expand');
+  is(/<img className="logo-tile" src="\/icon\.svg#[^"]+" alt="PT In Fashion" \/>\n\s*<span className="logo-mark">/.test(rbMark), true,
+     'PT In Fashion’s mark stands beside it on every header (25 Dec 2026)');
   const rbHtml = fs.readFileSync('frontend/index.html', 'utf8');
   is(/<title>DEV DASHBOARD — PT In Fashion<\/title>/.test(rbHtml), true, 'the tab says so');
   is(/<link rel="icon" href="\/favicon\.ico"/.test(rbHtml)
@@ -12556,7 +12734,7 @@ console.log('\n-- the IM Sheet\u2019s Import --');
   const size = (z, o, pcs) => ({ size: z, sort_order: o, pcs_per_box: pcs, whls: 61, retail: 140,
     estimated: [], missing: [] });
   const style = (id, name, cw, more = {}) => ({
-    id, style_name: name, style_number: 800 + id, ops: {}, ship_via: 'SEA',
+    id, style_name: name, style_number: 800 + id, ops: {}, based_body: 'SEA',
     whls_line_price_usd: 61, whls_retail_price_usd: 140,
     sizes: [size('X/S', 1, 26), size('S/M', 2, 24)],
     colorways: [{ id: cw, ws_tag_color: 'RED', whs_channel: '000', yarns: [] },
@@ -12567,7 +12745,7 @@ console.log('\n-- the IM Sheet\u2019s Import --');
   const rows = ims.expandRows(data.styles);
   const cols = [...ims.FROZEN, ...ims.buildColumns(data)];
   const at = (k) => cols.find((c) => c.key === k);
-  const keys = ['ship', 'pcs', 'retail', 'cw_whs', 'total'];
+  const keys = ['based_body', 'pcs', 'retail', 'cw_whs', 'total'];
   const shown = keys.filter((k) => at(k));
   const head = ['DESCRIPTION', 'WS TAG COLOR', ...shown.map((k) => at(k).label), ims.ROW_ID];
   const lineOf = (r) => [at('description').cell(r), at('colour').cell(r),
@@ -12613,12 +12791,12 @@ console.log('\n-- the IM Sheet\u2019s Import --');
   is(plan(bad).problems[0]?.text.includes('takes a number'), true, 'a word in a number column is refused before it is sent');
 
   const shut = file();
-  shut.slice(1).forEach((r) => { if (r[0].startsWith('SHUT')) r[col('ship')] = 'AIR'; });
+  shut.slice(1).forEach((r) => { if (r[0].startsWith('SHUT')) r[col('based_body')] = 'AIR'; });
   const pl = plan(shut);
   is([pl.changes.length, pl.locked.length], [0, 1], 'a locked style is left alone, and listed');
 
   const named = file().map((r) => r.slice(0, -1));   // no ROW ID column
-  named[1][col('ship')] = 'AIR';
+  named[1][col('based_body')] = 'AIR';
   is(plan(named).changes[0]?.cell.style_id, 10, 'a file with no ROW ID finds its rows by description and colour');
 
   const stray = file();
@@ -12745,7 +12923,7 @@ console.log('\n-- Similar styles and base bodies --');
   const afterBody = edSrc.slice(edSrc.indexOf('<Body {...sectionProps} />'));
   is(afterBody.indexOf('</fieldset>') < afterBody.indexOf('<SimilarStyles'), true,
      'the matches sit outside the fieldset, so a read-only account can still look');
-  is(/onUse=\{mayEditThis\s*\? \(label\) => update\(\{ similar_style_past: label \}\) : null\}/.test(edSrc), true,
+  is(/onUse=\{mayEditSections\s*\? \(label\) => update\(\{ similar_style_past: label \}\) : null\}/.test(edSrc), true,
      'and Use fills Similar style from past season only for an account that may edit');
   is(/section === 'measurements' && id && \(/.test(edSrc), true,
      'under the Index Matrix, on a style that has been saved');
@@ -12764,17 +12942,17 @@ console.log('\n-- Similar styles and base bodies --');
      'the Base Bodies page has a route');
   is(hits('raglan'), ['Base Bodies'], 'and the front door finds it by "raglan"');
   // 23 Dec 2026: a card for the time testing app, on the Design row.
-  is(/export const TIME_TEST = 'https:\/\/timetest\.pt-infashion\.com\/dash\/pick-time'/
+  is(/export const TIME_TEST = 'https:\/\/timetest\.pt-infashion\.com\/'/
      .test(boardsSrc), true, 'the time test app has one address, written once');
   is(/\{ label: 'Time Test', href: TIME_TEST,/.test(boardsSrc), true,
      'and it is a Design board that leaves PDM');
   is(hits('time test'), ['Time Test'], 'and "time test" finds it');
   // 23 Dec 2026: the design sheets back on the front door, as Diagram.
-  is(/\{ page: '\/design', label: 'Diagram',/.test(boardsSrc), true,
-     'the design sheets are a Design board called Diagram');
-  is(hits('diagram'), ['Diagram'], 'and "diagram" finds it');
-  is(hits('c1'), ['Diagram'], 'and so does the slot you drag');
-  is(/Diagram: Shapes/.test(fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8')), true,
+  is(/\{ page: '\/design', label: 'Color Sequence', was: 'Diagram',/.test(boardsSrc), true,
+     'the design sheets are a Design board called Color Sequence');
+  is(hits('diagram'), ['Color Sequence'], 'and "diagram" finds it');
+  is(hits('c1'), ['Color Sequence'], 'and so does the slot you drag');
+  is(/'Color Sequence': Shapes/.test(fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8')), true,
      'with its own icon');
   is(/'Time Test': Timer/.test(fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8')), true,
      'with a timer for its icon');
@@ -12821,9 +12999,9 @@ console.log('\n-- Pieces per box from similar styles --');
   const afterFieldset = seSrc.slice(seSrc.indexOf('<Body {...sectionProps} />'));
   is(afterFieldset.indexOf('</fieldset>') < afterFieldset.indexOf('<SimilarPacking'), true,
      'outside the fieldset, so a read-only account can still look');
-  is(/onUse=\{mayEditThis\n\s*\? \(pcs\) => update\(\{ sizes: applyPacking\(form\.sizes, pcs\) \}\) : null\}/
+  is(/onUse=\{mayEditSections\n\s*\? \(pcs\) => update\(\{ sizes: applyPacking\(form\.sizes, pcs\) \}\) : null\}/
      .test(seSrc), true, 'and Use only for an account that may edit, putting the figures in the form');
-  is(/onUndo=\{mayEditThis\n\s*\? \(before\) => update\(\{ sizes: restorePacking\(form\.sizes, before\) \}\) : null\}/
+  is(/onUndo=\{mayEditSections\n\s*\? \(before\) => update\(\{ sizes: restorePacking\(form\.sizes, before\) \}\) : null\}/
      .test(seSrc), true, 'Undo, for the same accounts, puts the snapshot back');
   is(/last\?\.id === m\.id && inUse/.test(spSrc), true,
      'Undo shows beside the match just used, while the boxes still hold it');
@@ -12837,6 +13015,186 @@ console.log('\n-- Pieces per box from similar styles --');
   is(/PACK_WEIGHT = \{"base_body": 4, "construction": 2, "ribbing": 1\}/.test(simPy), true,
      'matched on base body, construction and bottom rib');
   is(/if not boxes:\n\s*continue/.test(simPy), true, 'only styles with their boxes filled in');
+}
+
+// ---- ProtoTap (24 Dec 2026) ----
+// A new sweater, entered while it is still being developed. The fields are
+// the ones Paola's reviews of 18 and 19 Dec 2026 left standing; the server
+// writes them onto an ordinary style (backend/app/prototap.py).
+console.log('\n-- ProtoTap --');
+{
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  const pt = await import('../src/prototap.js');
+  const M = ['1.5GG', '2GG', '3BP', '3B', '6B', '3GP', '3GG', '5GG', '7GG'];
+
+  is([...pt.missing(pt.blankForm())], ['season', 'temporary_name', 'collection'],
+     'a season, a temporary name and a collection');
+  is([...pt.missing({ ...pt.blankForm('F27'), temporary_name: 'X', collection: 'KNITS' })], [],
+     'and nothing else is needed');
+  is([...pt.missing({ ...pt.blankForm('F27'), temporary_name: '   ', collection: 'KNITS' })],
+     ['temporary_name'], 'spaces are not a name');
+
+  is(pt.tapMachine(['7GG'], '3B', M), ['3B', '7GG'], 'a gauge is in one order, however it was tapped');
+  is(pt.tapMachine(['3B', '7GG'], '3B', M), ['7GG'], 'and a second tap takes a machine off');
+
+  const saved = pt.toForm({
+    season: 'F27', temporary_name: 'BOXY TEE', final_name: '', collection: 'KNITS',
+    test_color: 'IVORY', gauge: ['3B'], panel_g: null, finished_g: 300,
+    yarns: [{ yarn: 'COTTON A', ply: 2, before_g: 500, after_g: null }],
+    knit: { penel_depan: 30 }, operations: { LINK: 20 } });
+  is(saved.panel_g, '', 'an empty figure is an empty box');
+  is(pt.changes(saved, saved), {}, 'a form nobody touched sends nothing');
+  is(pt.changes({ ...saved, operations: { LINK: '20', STEAM: '3' } }, saved), { operations: { STEAM: 3 } },
+     'a save carries the step that changed and not the one retyped the same');
+  is(pt.changes({ ...saved, knit: { penel_depan: '' } }, saved), { knit: { penel_depan: null } },
+     'an emptied box is sent as empty');
+  is(pt.changes({ ...saved, finished_g: '0' }, saved), { finished_g: 0 }, 'and 0 is an answer');
+  is(pt.changes({ ...saved, yarns: [...saved.yarns, pt.blankYarn()] }, saved), {},
+     'a yarn line nobody filled in is not a change');
+  is(pt.changes({ ...saved, final_name: 'knit tee' }, saved), { final_name: 'KNIT TEE' },
+     'names are upper case');
+
+  const line = (y) => [...pt.problems({ ...saved, yarns: [{ ...pt.blankYarn(), ...y }] })];
+  is(line({ ply: 2 }), ['yarn.0.yarn'], 'a yarn cannot have a ply and no name');
+  is([...pt.problems({ ...saved, operations: { LINK: '-1' } })], ['operations.LINK'],
+     'nor a step take less than no time');
+  // Before, After and Used were taken off on 26 Dec 2026.
+  is(pt.changes({ ...saved, yarns: [...saved.yarns, { yarn: 'b', ply: '1' }] }, saved),
+     { yarns: [{ yarn: 'COTTON A', ply: 2 }, { yarn: 'B', ply: 1 }] },
+     'a yarn is sent as its name and its ply, with no grams');
+
+  // 20 Dec 2026: base body, Lebar and Tinggi come in from the prototype too,
+  // and Paola wants the sleeve category.
+  is(pt.changes({ ...saved, based_body: 'Ava Raglan Crew', lebar_cm: '51', tinggi_cm: '' }, saved),
+     { based_body: 'Ava Raglan Crew', lebar_cm: 51 }, 'a base body keeps its case, and Lebar is a figure');
+  is(pt.changes({ ...saved, based_body: '' }, { ...saved, based_body: 'X' }), { based_body: '' },
+     'and one that is emptied is sent as empty');
+
+  // The tag on the photograph comes from the ply that was entered, not from
+  // a name made up for the time being.
+  is(plyBadge('CABLE SWEATER', true, 3), '3 PLY', 'a prototype is tagged with its ply');
+  is(plyBadge('CABLE SWEATER', true, null), null, 'and with nothing while nobody has said');
+  is(plyBadge('CABLE CHUNKY', true, 1), 'CHUNKY', 'unless the name says it');
+  is([yarnBadge('CABLE SWEATER', '', true), yarnBadge('CABLE POODLE SWEATER', '', true)], [null, 'POODLE'],
+     'nor is it GRASSY for want of another word');
+  // 29 Dec 2026: grassy, cotton, mercer or poodle is picked on the form, and
+  // kept as the code the style's own Yarn column has.
+  is(Object.keys(YARN_CODE), ['grassy', 'cotton', 'mercer', 'poodle'], 'in the order Paola named the yarns');
+  is(['YST', 'YCA', 'YAC', 'YP'].map((c) => yarnOf('CABLE SWEATER', c, true)), ['grassy', 'cotton', 'mercer', 'poodle'],
+     'a prototype is the yarn that was picked');
+  is(['YST', 'YCA', 'YAC', 'YP'].map((c) => yarnBadge('CABLE SWEATER', c, true)), ['GRASSY', null, 'MERCER', 'POODLE'],
+     'and its card is badged with it');
+  is(yarnOf('CABLE SWEATER', 'YP'), 'poodle', 'poodle is read off the yarn column under a final name too');
+  is([yarnOf('CABLE SWEATER', 'YCA'), yarnOf('CABLE MERCER', 'YST', true)], ['grassy', 'mercer'],
+     'only a prototype, and a name that says its yarn still wins');
+  is(yarnKept([{ name: 'A', yarn_type: 'YCA', name_temporary: true }], ['cotton']).length, 1,
+     'the bar filters it the same way');
+  is(pt.changes({ ...saved, yarn_type: 'YAC' }, saved), { yarn_type: 'YAC' }, 'the kind is sent like any other box');
+
+  // 28 Dec 2026: "when you pick the yarn, then the base bodies are only of
+  // that yarn … and same with gauge".
+  const made = (body, name, gauge, yarn_type = '') => ({ body, name, gauge, yarn_type, name_temporary: false });
+  const onBody = [made('Ava', 'AVA CREW', ['3GG']), made('Ava', 'AVA CREW COTTON', ['7GG']),
+    made('Boxy', 'BOXY TEE COTTON', ['3B', '3GG']), made('Curly', 'CURLY CARDI POODLE', ['1.5GG', '3GG']),
+    made('Mock', 'MOCK NECK MERCER', []), made('Mix', 'MIXED CREW', ['3GG'], 'YTX')];
+  const bodiesFor = (yarn_type, ...gauge) => pt.baseBodies(onBody, { yarn_type, gauge });
+  is(bodiesFor(''), ['Ava', 'Boxy', 'Curly', 'Mock', 'Mix'], 'every base body once, until a yarn or a gauge is picked');
+  is([bodiesFor('YST'), bodiesFor('YCA'), bodiesFor('YAC'), bodiesFor('YP')],
+     [['Ava', 'Mix'], ['Ava', 'Boxy'], ['Mock'], ['Curly']], 'the yarn leaves those made in it');
+  is([bodiesFor('', '3GG'), bodiesFor('', '3B', '3GG'), bodiesFor('YCA', '3GG'), bodiesFor('YAC', '3GG')],
+     [['Ava', 'Boxy', 'Curly', 'Mix'], ['Boxy'], ['Boxy'], []], 'each machine makes the list shorter, with the yarn or without');
+  is([bodiesFor('YTX'), pt.baseBodies([], { yarn_type: 'YST', gauge: [] })], [['Mix'], []],
+     'a blend is offered those of its own code, and no list is an empty one');
+
+  const py = read('backend/app/prototap.py') + read('backend/app/repo.py');
+  is(['Lebar / Width', 'Tinggi / Length'].every((p) => py.split(`"${p}"`).length === 3
+       && read('frontend/src/wants.js').includes(`'${p}'`)), true,
+     'Lebar and Tinggi are the style editor’s own two points of measure');
+  is(/PROTO_TEMPORARY = \("based_body", "lebar_cm", "tinggi_cm"\)/.test(py), true,
+     'the three that come in as temporary, beside the name');
+  is(/className=\{held\(key, form\[key\]\)\}/.test(read('frontend/src/sections/MeasurementsSection.jsx')), true,
+     'which the Index Matrix keeps yellow until they are replaced');
+
+  const page = read('frontend/src/pages/ProtoTap.jsx');
+  is(/\(minutes\)|opts\.(steps|panels)/.test(page), false, 'no minutes are asked: a prototype is not a time test');
+  is([/panel_g/.test(page), /figure\('finished_g', 'Finished weight', 'g', /.test(page)], [false, true],
+     'the finished weight is asked again since 28 Dec 2026, and still not Panel + BS');
+  // 28 Dec 2026: "in prototype, you should have a weight and you should have the time that the prototype took to make".
+  is(/label="Time \(min\)">\n\s*<input className="input" value=\{saved\?\.actual\.minutes \?\? ''\} disabled/.test(page)
+     && page.indexOf('label="Time (min)"') < page.indexOf("figure('finished_g'"), true,
+     'the time the tablet recorded is shown before the weight, and is not typed');
+  is(/value=\{saved\.actual\.finished_g\} unit="g" now=\{form\.finished_g\}\n\s*onUse=\{\(\) => set\(\{ finished_g: saved\.actual\.finished_g \}\)\}/.test(page), true,
+     'and what the tablet weighed goes into the box with Use');
+  const weighed = read('frontend/src/components/ActualWeight.jsx');
+  const boxes = read('frontend/src/sections/PackagingSection.jsx');
+  is([/Number\(now\) !== Number\(value\) && \(\n\s*<button type="button" className="ci-use" onClick=\{onUse\}>Use</.test(weighed),
+      /<ActualWeight value=\{Number\(weighed\)\.toFixed\(3\)\} unit="kg" now=\{smWeight\}\n\s*onUse=\{\(\) => setSmWeight\(Number\(weighed\)\)\}/.test(boxes),
+      /f\.weight_actuals = s\.weight_actuals \|\| \[\];/.test(read('frontend/src/pages/StyleEditor.jsx'))], [true, true, true],
+     'Packaging has it too, beside the weight every other size is graded from, and only while the two differ');
+  is(/TIME_RECORDING = `\$\{TIME_TEST\}time-recording`/.test(read('frontend/src/boards.js')), true,
+     'its Time Recording button opens that page, and not the Time Test one');
+  is(/before_g|after_g|usedGrams/.test(page + read('frontend/src/prototap.js')), false, 'nor of a yarn, before and after');
+  is(/<SimilarBoxes value=\{form\.similar_style_past\}/.test(page), true, 'the similar styles are asked since 29 Dec 2026, several of them');
+  is(['Base body', 'Sleeve category', 'Lebar', 'Tinggi']
+       .filter((w) => !page.includes(w)), [], 'and all of them are on the form');
+  is(/MACHINES|'3GG'|PANEL TANGAN/.test(page + read('frontend/src/prototap.js')), false,
+     'the machines, panels and steps are the server’s, not a second list');
+  is(/<fieldset className="pt-form" disabled=\{!open \|\| busy\}>/.test(page), true,
+     'shut for an account that may not add, and while it is final or locked');
+  // 26 Dec 2026: "so everything is compacted in one screen".
+  is([(page.match(/<div className="pt-col">/g) || []).length, /className="card pt-foot"/.test(page),
+      page.indexOf('className="pt-actions"') < page.indexOf('<fieldset className="pt-form"')], [2, false, true],
+     'two columns of cards, with Final and Input in the bar above them');
+  // 29 Dec 2026: "so the order in filling this should be".
+  const order = ['label="Temporary name"', 'label="Yarn kind"', 'label="Collection"', 'label="Test color"',
+    '<h2 className="card-title">BOM</h2>', '<h2 className="card-title">Gauge</h2>',
+    '<h2 className="card-title">Body</h2>', '<h2 className="card-title">Time and weight</h2>'].map((w) => page.indexOf(w));
+  is(order.every((at, i) => at > (i ? order[i - 1] : 0)), true,
+     'filled in as name, grassy/cotton/mercer, collection, color, BOM, gauge, body, and the weight last');
+  // 29 Dec 2026: "if the data ... right now in Fall so only show the base body that is from Fall".
+  is(/api\.baseBodiesFor\(form\.season\)/.test(page) && /title="Base body"/.test(page) && /options=\{baseBodies\(bodies, form\)\}/.test(page)
+     && /left\(se\.code, 1\) = left\(me\.code, 1\)/.test(read('backend/app/prototap.py')), true,
+     'a Fall prototype is suggested the base bodies of Fall, a Spring one those of Spring');
+  // 28 Dec 2026: "just make sure it's a two-year limit. And then they can always type in an old one".
+  is(/^BODY_SEASONS = 2$/m.test(read('backend/app/prototap.py'))
+     && /BETWEEN me\.season_number - %s AND me\.season_number/.test(read('backend/app/prototap.py')), true,
+     'of its own season and the same one a year earlier: two years');
+  is(read('backend/app/routers/prototap.py').indexOf('"/base-bodies"') < read('backend/app/routers/prototap.py').indexOf('"/{style_id}"'), true, 'asked by a route that is not read as an id');
+  is(/"yarn_type": "yarn kind"/.test(read('backend/app/prototap.py')), true, 'and the server keeps the yarn kind');
+  // 26 Dec 2026: "can we just add it by click enter instead of choosing the
+  // Add Color by scrolling down?"
+  is(/title="Test color"\n\s*enterAdds/.test(page)
+     && /if \(enterAdds && allowNew && query\?\.trim\(\)\) pick\(same \?\? query\.trim\(\)\);\n\s*else if \(filtered\.length > 0 && query\) pick\(filtered\[0\]\);/
+       .test(read('frontend/src/components/ui.jsx')), true,
+     'Enter adds the test color as typed, and still takes the first match everywhere else');
+  is(/allowNew=\{collections\.length === 0\}/.test(page), true,
+     'a collection is picked, unless the season has none yet');
+  is(/>[^<>{}]*prototypes?\b[^<>{}]*<|'New prototype'/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')), false,
+     'the screen says ProtoTap, Paola’s name for it, and never prototype');
+  is(/optional/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')), false, 'no box is called optional');
+  const asked = page.replace(/\/\*[\s\S]*?\*\//g, '');
+  is(/label="(Size|Style code|Tension|REP|Quantity)/i.test(asked), false,
+     'and what Paola took off is not asked');
+
+  is(/onClick=\{\(\) => navigate\('\/prototap\/new'\)\}/.test(read('frontend/src/sections/NewOrImport.jsx')), true,
+     'it is a door beside New style');
+  const app = read('frontend/src/App.jsx');
+  is(['/prototap', '/prototap/new', '/prototap/:id'].every((r) => app.includes(`<Route path="${r}"`)), true,
+     'with its three addresses');
+  is(hits('prototype'), ['ProtoTap'], 'and "prototype" finds its card');
+
+  const route = read('backend/app/routers/prototap.py');
+  is((route.match(/@router\.(post|put)/g) || []).length,
+     (route.match(/Depends\(auth\.require_proto_writer\)/g) || []).length,
+     'every write asks whether the account may fill ProtoTap in');
+  is(/if who\["role"\] not in PROTO_WRITERS:/.test(
+       cut(read('backend/app/auth.py'), 'def require_proto_writer(', 'def require_sheet_writer(')), true,
+     'which is the data entry account, the checker and the superadmin');
+  is(/EXECUTE FUNCTION style_child_lock_guard\('style_id'\)/.test(
+       read('backend/migrations/versions/0056_prototap.py')), true, 'a locked style’s prototype is locked too');
+  is(/\(s\.name_temporary \|\| s\.repeat_pending\) && !nameMark[\s\S]{0,400}?<span className="is-temporary-name"[\s\S]{0,120}?>\{s\.name\}/.test(read('frontend/src/sections/SheetCard.jsx'))
+     && /r\.style\.name_temporary \|\| r\.style\.repeat_pending \?/.test(read('frontend/src/pages/ImSheet.jsx')), true,
+     'a temporary name is yellow on the Matrix and in the IM Sheet, and so is a repeat');
 }
 
 // ---- A Matrix card split in two, one per reps' colour (23 Dec 2026) ----
@@ -12889,6 +13247,459 @@ console.log('\n-- a card split in two --');
      'stored on the style, and free under the lock like the card order');
   is(/"matrix_split",/.test(fs.readFileSync('backend/app/repo.py', 'utf8')), true,
      'and not copied when a style is imported into another season');
+}
+
+// ---- ProtoTap wired in (25 Dec 2026) ----
+console.log('\n-- ProtoTap wired in --');
+{
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  const repoPy = read('backend/app/repo.py');
+  is(/\{PROTOTAP_OF\} AS prototap/.test(repoPy) && /"prototap": s\["prototap"\]/.test(repoPy), true,
+     'a loaded style says whether it began in ProtoTap');
+  is(/\{PROTOTAP_OPEN\} AS prototap_open/.test(repoPy) && /\.replace\("\{PROTOTAP_OPEN\}", PROTOTAP_OPEN\)/.test(repoPy)
+     && /PROTOTAP_OPEN = [^\n]*\n[^\n]*\n\s*WHERE sp\.style_id = s\.id AND sp\.final_at IS NULL\)/.test(repoPy), true,
+     'and a Matrix card whether it is a ProtoTap not yet Final');
+  const ed = read('frontend/src/pages/StyleEditor.jsx');
+  is(/const protoHref = id && proto \? `\/prototap\/\$\{id\}` : null;/.test(ed)
+     && /if \(dirty\) leaveTo\(protoHref\); else navigate\(protoHref\);/.test(ed), true,
+     'the style editor goes back to its ProtoTap, asking first about unsaved work');
+  is(ed.indexOf("{locked ? 'Locked' : 'Editable'}") < ed.indexOf('className="btn-ghost proto-link"'), true,
+     'with a button beside the lock');
+  const card = read('frontend/src/sections/SheetCard.jsx');
+  is(/\{onProto && s\.prototap_open && \(/.test(card), true,
+     'the Matrix card wears a flask while it is a ProtoTap not yet Final');
+  const mx = read('frontend/src/pages/Matrix.jsx');
+  is(/onProto: \(s\) => h\.current\.navigate\(`\/prototap\/\$\{s\.id\}`\)/.test(mx)
+     && /readOnlyRef\.current\.onProto = proxyRef\.current\.onProto;/.test(mx)
+     && /onProto=\{proxies\.onProto\}/.test(mx), true,
+     'which opens its form, for every account: opening is reading');
+  is(/@media print \{ \.sheet-proto \{ display: none !important; \} \}/.test(read('frontend/src/styles.css')), true,
+     'and is not printed');
+  const page = read('frontend/src/pages/ProtoTap.jsx');
+  is(/<a className="btn-ghost pt-timetest" href=\{TIME_RECORDING\} target="_blank" rel="noopener noreferrer">/.test(page),
+     true, 'the ProtoTap form opens Time Recording in a new tab');
+  is(/const season = useSeason\(\);/.test(page), true, 'and its list opens on the season on top');
+}
+
+// ================= Four asks on the Matrix card (28 Dec 2026) =================
+{
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  const c = read('frontend/src/sections/SheetCard.jsx');
+  const mx = read('frontend/src/pages/Matrix.jsx');
+  const ch = read('frontend/src/sections/CardChange.jsx');
+  const st = read('frontend/src/styles.css');
+  // 1. NEED NEW PHOTO is on the picture, and the circles are always there.
+  const above = cut(c, 'export function RepeatDots(', '\nfunction SheetCard(');
+  is(/needs_photo|<button/.test(above), false, 'the circles’ row is the circles’ alone');
+  is(c.indexOf('sheet-shoot') > c.indexOf('className={`sheet-photo${frameMark')
+     && c.indexOf('sheet-shoot') < c.indexOf('className="sheet-photo-add"'), true,
+     'the new-photo switch is inside the photo');
+  is(/\.sheet-shoot \{\n\s*position: absolute; right: 3px; bottom: 3px;/.test(st), true, 'at its foot on the right');
+  // 2. One click never saves.
+  is(/ASKED_FIRST = \['whs_channel', 'matrix_band', 'matrix_highlight', 'photo_status'\]/.test(ch), true,
+     'the number, the two bars and the photo status ask first');
+  is(/onChannel: \(s, v\) => h\.current\.askChange\(s, 'whs_channel', v\)/.test(mx)
+     && /onCardEdit: \(\.\.\.a\) => h\.current\.askChange\(\.\.\.a\)/.test(mx)
+     && /onMarkPeek=\{showPeek\}\n\s*onEdit=\{proxies\.onCardEdit\}/.test(mx), true, 'by way of the question');
+  is(/if \(!ASKED_FIRST\.includes\(key\)\) \{ save\(row, key, value\); return; \}/.test(mx), true,
+     'a note or a tag, which are typed, are saved as they were');
+  // 2b. TBD and Need New Photo, two boxes behind the camera (28 Dec 2026).
+  is(/\{ key: 'photo_tbd', label: 'TBD', cls: 'is-tbd' \},\n\s*\{ key: 'needs_photo', label: 'Need New Photo', cls: 'is-new' \}/.test(ch)
+     && /<input type="checkbox" checked=\{value\[box\]\}/.test(ch), true, 'the camera asks with two checkboxes');
+  is(/\{s\.photo_tbd && <span className="shoot-tag is-tbd">TBD<\/span>\}/.test(c)
+     && /\{s\.needs_photo && <span className="shoot-tag is-new">NEED NEW PHOTO<\/span>\}/.test(c), true, 'and each ticked one is on the picture');
+  is(/\.shoot-tag\.is-tbd \{ background: #FFFF00;/.test(st) && /\.shoot-tag\.is-new \{ background: var\(--chan-sy\);/.test(st), true, 'TBD in yellow, the new photo in red');
+  is(/if \(boxes\[key\] !== !!row\[key\]\) await save\(row, key, String\(boxes\[key\]\)\);/.test(mx), true, 'only the box that changed is saved, one after the other');
+  is(/s\.needs_photo, s\.photo_tbd, s\.notes,/.test(read('backend/app/repo.py'))
+     && /"past_000_mark", "needs_photo", "photo_tbd",/.test(read('backend/app/repo.py')), true, 'TBD comes with the card, and is not copied into a new season');
+  // 3. A locked card is grey, and its number unless it names one channel.
+  is(/if \(showLock && s\.locked\) classes\.push\('is-locked'\);/.test(c), true, 'a locked card says so all over');
+  is(/\.sheet-card\.is-locked \.sheet-index:not\(\.idx-whs\):not\(\.idx-sy\) \{ background:/.test(st), true,
+     'and keeps the 000 only and SY only colours');
+  // 4. The rows are sent (their default is checked with the switch).
+  const py = read('backend/app/repo.py');
+  is(/m\.point = 'Tinggi \/ Length' LIMIT 1\) AS length_sm/.test(py)
+     && /m\.point = 'Lebar \/ Width' LIMIT 1\) AS width_sm/.test(py), true, 'Tinggi and Lebar come with the card');
+}
+
+// ================= The review of every screen (28 Dec 2026) =================
+{
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  // Unsaved work: one guard, on every page that holds typing.
+  const guard = read('frontend/src/leaveGuard.js');
+  const { appPath, stepsMoved } = new Function(
+    `${cut(guard, 'export const appPath', '/* The browser\'s back and forward').replace(/export /g, '')}
+     return { appPath, stepsMoved };`)();
+  is([appPath('#/browse?q=a'), appPath('#/'), appPath('https://example.com/#/x'), appPath('#top'), appPath(null)],
+     ['/browse?q=a', '/', null, null, null], 'a link in the app is told from one out of it');
+  is([stepsMoved(4, 3), stepsMoved(4, 5), stepsMoved(4, undefined), stepsMoved(undefined, 3), stepsMoved(4, 4)],
+     [-1, 1, null, -1, null], 'and a step back from a step on, and from an address typed by hand');
+  const mainSrc = read('frontend/src/main.jsx');
+  is(/^import '\.\/leaveGuard\.js';$/m.test(mainSrc) && /^let onPop = null;/m.test(guard)
+     && !/^import App /m.test(mainSrc), true,
+     'the guard is listening before the router is, or Back would be gone before it was asked about');
+  for (const page of ['StyleEditor', 'ProtoTap', 'Parameter']) {
+    is(/const leave = useLeaveGuard\(dirty, set\w+\);/.test(read(`frontend/src/pages/${page}.jsx`)), true,
+       `${page} asks before unsaved work is left, whichever way it is left`);
+  }
+  is(/addEventListener\('beforeunload'/.test(
+    ['StyleEditor', 'ProtoTap', 'Parameter'].map((x) => read(`frontend/src/pages/${x}.jsx`)).join('')), false,
+     'and none of them has a second guard of its own');
+
+  // The question box.
+  const uiSrc = read('frontend/src/components/ui.jsx');
+  is(/data-first=\{\(danger && !hasAlt\) \|\| undefined\}>/.test(uiSrc)
+     && /data-first=\{\(!danger && !hasAlt\) \|\| undefined\}>/.test(uiSrc)
+     && /querySelector\('\[data-first\]'\)\?\.focus\(\);/.test(uiSrc), true,
+     'Enter on a question that destroys something is Cancel');
+  is(/if \(e\.key === 'Escape'\) \{[\s\S]{0,120}if \(!live\.current\.busy\) live\.current\.onCancel\(\);/.test(uiSrc), true,
+     'and Escape is Cancel, unless it is already being done');
+  is(/type === 'error' \? 7000 : 3200/.test(uiSrc), true, 'a message about a failure stays long enough to read');
+
+  // Browse.
+  const br = read('frontend/src/pages/Browse.jsx');
+  is(/const mayDelete = !readOnly && canEditPanel\(readSession\(\)\);/.test(br)
+     && /\{mayDelete && \(\n\s*<button type="button" className="icon-btn danger" title="Delete style"/.test(br), true,
+     'the bin is drawn for the accounts the server will take it from');
+  const head = cut(br, '<button type="button" className="acc-head"', '<span className="acc-actions">');
+  is((head.match(/<button/g) || []).length, 1, 'and no button is inside another');
+  is(/const \[was\] = useState\(\(\) => \(cameBack \? leftAt : null\)\);/.test(br), true,
+     'Back lands on the style that was opened');
+  const repoPy = read('backend/app/repo.py');
+  const listSql = cut(repoPy, 'def list_styles(', 'def sheet_rows(');
+  is(/concat\(se\.cat_code, se\.season_number, cc\.code,\n\s*s\.gauge, se\.style_letter, s\.style_number\)\n\s*END\) AS sku/.test(listSql), true,
+     'and each row carries its SKU, by the rule the other lists keep');
+  is(/count\(\*\) FROM styles s[^\n]*\n[^\n]*s\.season_id = se\.id\) AS styles/.test(repoPy), true,
+     'the seasons say how many styles they hold');
+
+  // The menus say one name for one page.
+  for (const page of ['Checklist', 'ColorTable', 'Design', 'Browse']) {
+    is(/\/> (Sales|Design)<\/Link>/.test(read(`frontend/src/pages/${page}.jsx`)), false,
+       `${page} calls the pages what the main menu calls them`);
+  }
+  is(/\['rep', 'Placement'\]/.test(read('frontend/src/pages/Report.jsx')), true, 'Placement is where Shoot was');
+  is(/<Route path="\*" element=\{<NoSuchPage \/>\} \/>/.test(read('frontend/src/App.jsx')), true,
+     'and an address with nothing at it says so');
+}
+
+// ---- the warehouse filter, and dragging a sheet that is narrowed ----
+// 28 Dec 2026: a Shopify-only button on Matrix Master, the same on Sales
+// Historical, any combination of the warehouses, and moving styles by hand
+// after filtering.
+console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
+{
+  const { warehouseKept, WAREHOUSE_FILTERS } = await import('../src/channel.js');
+  const { reseated } = await import('../src/avorder.js');
+  const whsBook = [
+    { id: 1, whs_channel: 'SY ONLY' }, { id: 2, whs_channel: '000 ONLY' },
+    { id: 3, whs_channel: 'BOTH' }, { id: 4, whs_channel: null }, { id: 5, whs_channel: 'SY ONLY' },
+  ];
+  const ids = (list) => list.map((r) => r.id);
+  // The team's four terms, 29 Dec 2026. BOTH is under each "available".
+  is(WAREHOUSE_FILTERS.map((w) => w.label),
+     ['SY - Only', '000 - Only', 'SY - AV', '000 - AV'], 'four choices, and Both is not one');
+  is(WAREHOUSE_FILTERS.map((w) => ids(warehouseKept(whsBook, [w.key]))), [[1, 5], [2], [1, 3, 5], [2, 3]],
+     'only is that warehouse alone, available is that one and both');
+  is(ids(warehouseKept(whsBook, ['sy-only', '000-only'])), [1, 2, 5], 'two ticks are either');
+  is(ids(warehouseKept(whsBook, ['sy', '000'])), [1, 2, 3, 5], 'and a style in two of them is listed once');
+  is(ids(warehouseKept(whsBook, [])), [1, 2, 3, 4, 5], 'nothing lit is all of it, the unrecorded ones too');
+  is([warehouseKept(whsBook, null).length, warehouseKept(undefined, ['sy']), warehouseKept(null, [])], [5, [], []],
+     'and a sheet that has not arrived is empty');
+
+  const chips = fs.readFileSync('frontend/src/components/WarehousePill.jsx', 'utf8');
+  const chanSrc = fs.readFileSync('backend/app/repo.py', 'utf8');
+  const kinds = [...chips.matchAll(/key: '([^']+)'/g)].map((m) => m[1]);
+  is(kinds, ['SY ONLY', '000 ONLY', 'BOTH'], 'a sheet names one of the three answers the column can hold');
+  is(kinds.every((k) => (chanSrc.match(/^WHS_CHANNELS\b.*$/m) || [''])[0].includes(`"${k}"`)), true,
+     'in the words the server keeps');
+
+  const mxSrc = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  const repSrc = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
+  is([mxSrc, repSrc].map((x) => (x.match(/<WarehousePill /g) || []).length), [1, 1], 'on the Matrix and on Sales Historical');
+  is(/!channelSheet && \(\n\s*<WarehousePill/.test(mxSrc)
+     && /const whsAsked = channelSheet \? null : warehouses;/.test(mxSrc), true,
+     'not on SY-AV and 000-AV, where a filter nobody can see would be narrowing the sheet');
+
+  is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\) \+ bodies\.length\}/.test(mxSrc)
+     && /const clearFilters = \(\) => \{ clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); setBodies\(\[\]\); \};/.test(mxSrc), true,
+     'and the X clears the yarns and the warehouses with the attributes');
+
+  // Color Sequence & Diagram has it as well, over rows that have to carry
+  // the column or every tick would empty the page.
+  const dsWhs = fs.readFileSync('frontend/src/pages/Design.jsx', 'utf8');
+  is(/<WarehousePill picked=\{warehouses\}/.test(dsWhs) && /warehouseKept\(rows, warehouses\)/.test(dsWhs), true,
+     'and on Color Sequence & Diagram');
+  is(/"whs_channel": r\["whs_channel"\]/.test(cut(chanSrc, 'def design_rows(', 'def _sales_index(')), true,
+     'whose rows say which warehouse they sell from');
+  is(/<WarehouseName channel=\{s\.whs_channel\} \/>/.test(dsWhs), true, 'and each sheet says it, by its name');
+  is([...chips.matchAll(/tone: '([^']+)'/g)].map((m) => m[1]), ['is-sy', 'is-000', 'is-both'],
+     'red, pink and black, as everywhere else');
+  is(/inOrder\(warehouseKept\(rows, warehouses\), 'name'\)/.test(dsWhs), true, 'and the sheets run A to Z');
+
+  // By colour was taken off on 29 Dec 2026: the style's warehouse is asked.
+  is([mxSrc, repSrc, dsWhs, chips].map((x) => /byColor/i.test(x)), [false, false, false, false], 'no page filters by a colour’s warehouse');
+  is(/st\["colorway_channels"\]\[cw\] = r\["cw_channel"\]/.test(cut(chanSrc, 'def design_rows(', 'def _sales_index(')), true,
+     'Color Sequence is told each colour’s warehouse');
+
+  // Two collections, and a filter hiding 2 and 4 of the first.
+  const season = [1, 2, 3, 4, 5].map((id) => ({ id, collection: 'A' }))
+    .concat([{ id: 8, collection: 'B' }, { id: 9, collection: 'B' }]);
+  const after = moved([1, 2, 3, 4, 5], 5, 1);
+  is(after, [5, 1, 2, 3, 4], 'the whole block is numbered, hidden cards included');
+  is(ids(reseated(season, after)), [5, 1, 2, 3, 4, 8, 9], 'no card leaves the page, and the next collection stays put');
+  is(ids(reseated(season, [9, 8])), [1, 2, 3, 4, 5, 9, 8], 'a block further down is reordered where it is');
+  is(ids(season), [1, 2, 3, 4, 5, 8, 9], 'and the list handed in is left alone');
+  is(ids(reseated(season, [3, 77, 1])), [3, 2, 1, 4, 5, 8, 9], 'an id that is not here takes no place');
+
+  const mover = cut(mxSrc, '  const move = async (', '  const blockOf =');
+  is(/const was = blockOf\(collectionName\)/.test(mover) && !/group\.items/.test(mover), true,
+     'a drag on Matrix Master starts from the block, not from the cards on screen');
+  is(/!incoming\?\.matrix_parked/.test(mover), true, 'and a card of another collection is refused');
+  is(/const was = blockOf\(group\.name\)/.test(cut(mxSrc, 'const resetOrder = async', 'const live = useRef')), true,
+     'Reset order clears the hidden cards as well');
+}
+
+// ---- the body type, and the Checklist's order ----
+// From the meeting with Paola, 28 Dec 2026: cardigans together, V-necks
+// together, the way the shop sorts them; and the tracking list in the
+// Matrix's order, A to Z, or A to Z inside each collection.
+console.log('\n-- the body type filter, and the order of the Checklist --');
+{
+  const { BODY_TYPES, bodyKept, bodyTypesOf } = await import('../src/bodytype.js');
+  const { CHECKLIST_ORDERS, inOrder } = await import('../src/checklistorder.js');
+  const of = (name, based_body = null) => bodyTypesOf({ name, based_body });
+  is(of('MAYA V BUTTON CARDI CHUNKY'), ['cardigan', 'v', 'button'], 'a V cardigan is a cardigan and a V-neck, as on the shop');
+  is([of('JUDE T NECK CHUNKY'), of('HUTTON MOCK T NECK CHUNKY'), of('SNOW COWLNECK CHUNKY')], [['t'], ['t'], ['t']],
+     'T-necks, mocks and cowls are one kind');
+  is([of('PERFECT TEE COTTON'), of('BEACH HALF SLEEVE TOP COTTON'), of('MONTAUK STRIPED TANK COTTON')], [['tee'], ['tee'], ['tee']],
+     'and tees, tanks and short sleeves another');
+  is([of('SYLVAN TOP'), of('CREWE TOP'), of('CHEVRON TOP')], [['other'], ['other'], ['other']], 'a letter inside a name is not a neckline');
+  is(of('FLAG ROLL NECK COTTON', 'LOBSTER CREW'), ['roll'], 'the name outranks the base body');
+  is(of('AVALON TOP COTTON', 'Lobster Crew'), ['crew'], 'which answers when the name does not');
+  is([bodyTypesOf(null), of('', '')], [['other'], ['other']], 'and no answer is OTHER, never nothing');
+  const book = [{ name: 'A V CARDI' }, { name: 'B CREW' }, { name: 'C TOP' }];
+  const names = (list) => list.map((r) => r.name[0]).join('');
+  is([bodyKept(book, ['v']), bodyKept(book, ['cardigan', 'crew']), bodyKept(book, ['other']), bodyKept(book, []), bodyKept(null, ['v'])].map(names),
+     ['A', 'AB', 'C', 'ABC', ''], 'any of the ticked kinds, and none ticked is all of it');
+  is(new Set(BODY_TYPES.map((b) => b.key)).size, 12, 'twelve kinds, each once');
+  // 29 Dec 2026: Button and Zip, meaning the full zip.
+  is([of('AMORY ZIP HOODIE CHUNKY'), of('MARTA CABLE HALF ZIP CHUNKY'), of('BAY ZIP JACKET COTTON')],
+     [['hoodie', 'zip'], ['collar'], ['zip']], 'a half zip is not a full one');
+  is([of('PETRA ZIP TOP CHUNKY', 'LOBSTER CREW'), of('PARK BUTTON TOP', 'LOBSTER TOP')], [['crew', 'zip'], ['button']],
+     'how it closes does not stop the base body saying what it is');
+  const cat = fs.readFileSync('frontend/src/components/BodyTypePill.jsx', 'utf8');
+  is(/label="Categories"/.test(cat) && /warned: b\.key === 'collar'/.test(cat)
+     && /\.fpill-val\.is-warned \{ color: #c62828;/.test(fs.readFileSync('frontend/src/styles.css', 'utf8')), true,
+     'the pill is Categories, with Collar in red');
+
+  const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  const rep = fs.readFileSync('frontend/src/pages/Report.jsx', 'utf8');
+  is([mx, rep].map((x) => (x.match(/<BodyTypePill /g) || []).length), [1, 1], 'on the Matrix and on Sales Historical');
+  is([mx, rep].map((x) => (x.match(/bodyKept\(warehouseKept\(/g) || []).length), [2, 2],
+     'over the sheet and the tray, and over the figures and what the pills offer');
+
+  const list = [{ name: 'ZED', collection: 'LUXE' }, { name: 'ANN 10', collection: 'LUXE' },
+    { name: 'ann 9', collection: 'LUXE' }, { name: 'BEA', collection: 'FALL' }];
+  is(CHECKLIST_ORDERS.map((o) => inOrder(list, o.key).map((r) => r.name).join()),
+     ['ZED,ANN 10,ann 9,BEA', 'ann 9,ANN 10,BEA,ZED', 'ann 9,ANN 10,ZED,BEA'],
+     'as the Matrix has it, A to Z, or A to Z with the collections where they were');
+  is([list[0].name, inOrder(null, 'name').length], ['ZED', 0], 'and the rows handed in are left alone');
+}
+
+// ---- the names the team uses ----
+// From the meeting with Paola, 28 Dec 2026: "we've got to all have the same
+// names".
+console.log('\n-- the names the team uses --');
+{
+  const { MATRICES: M, DESIGN: D, INDEXES: I } = await import('../src/boards.js');
+  const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
+  // The order is stored by label, in each person's own browser.
+  is(orderBoards(M, ['Sales Historical']).map((b) => b.label)[0], 'Historical',
+     'an order saved under the old name still holds');
+  is([orderBoards(D, ['Diagram'])[0].label, orderBoards(I, ['IM Sheet'])[0].label], ['Color Sequence', 'IM'], 'on every row');
+  is(orderBoards(M, ['000-AV', 'Master']).map((b) => b.label).slice(0, 2), ['Rep Color', 'Master'],
+     'the 000 sheet among them');
+  // The word matrix came off both, so each has two names behind it.
+  is(orderBoards(M, ['Historical Matrix', 'Rep Color Matrix', 'Master']).map((b) => b.label).slice(0, 3),
+     ['Historical', 'Rep Color', 'Master'], 'by the name in between as well');
+  is([hits('historical matrix'), hits('rep color matrix')], [['Historical'], ['Rep Color']], 'which still finds them');
+  is(['pages/Matrix.jsx', 'pages/Report.jsx', 'pages/StyleEditor.jsx', 'pages/SalesforceSync.jsx', 'pages/Login.jsx']
+    .filter((f) => /(Historical|Rep Color) Matrix/.test(read(f))), [], 'and is on no screen');
+  is(orderBoards(M, ['Sales Rep']).map((b) => b.label)[0], 'Placement', 'and the reps’ sheet, now Placement');
+  // "Even if you don't have shoot matrix, you should have the placeholder for it."
+  is(M.filter((b) => b.soon).map((b) => [b.label, b.page]),
+     [['Line Sheet', '/line-sheet'], ['Shoot Matrix', '/shoot-matrix']], 'two places are kept for matrices not built yet');
+  is(M.filter((b) => b.soon).every((b) => read('App.jsx').includes(`<Route path="${b.page}" element={<ComingSoon board="${b.page.slice(1)}" />} />`)), true,
+     'each at an address of its own');
+  is(/\{soon && <span className="home-soon">Not built yet<\/span>\}/.test(read('pages/Home.jsx')), true, 'and its card says so');
+  is([hits('line sheet'), hits('shoot')], [['Line Sheet'], ['Shoot Matrix']], 'and each is found by its name alone');
+  is([hits('000-av'), hits('rep color')], [['Rep Color'], ['Rep Color']], 'and it is found by either name');
+  is(I.filter((b) => b.soon), [], 'Master Data has its page now');
+  is(read('App.jsx').includes('<Route path="/master-data" element={<MasterList />} />'), true, 'the season’s master list');
+
+  const links = ['Checklist', 'Browse', 'ColorTable', 'Design', 'StyleEditor', 'Matrix'].map((f) => read(`pages/${f}.jsx`)).join('\n');
+  is(/> (Sales Historical|Diagram|Checklist)<\/Link>/.test(links), false, 'no page links to another by its old name');
+  is(['Matrix', 'Report', 'StyleEditor', 'SalesforceSync'].map((f) => [/Rep Color/.test(read(`pages/${f}.jsx`)),
+    /(>|')000-AV/.test(read(`pages/${f}.jsx`))]), Array(4).fill([true, false]), 'the 000 sheet has one name on every screen');
+  // "It's just an image and a name. It's just for planning purposes."
+  const place = read('pages/Matrix.jsx');
+  is([/\{!rep && \(\n\s*<div className="sy-num"/, /!rep && wantsShot && \(/, /\{!rep && \(yarnWord \|\| plyWord\) && \(/,
+    /\{!rep && \(\n\s*<button type="button" className="sy-add"/, /\{!rep && \(\n\s*<span className=\{`sy-color/].map((x) => x.test(place)),
+     Array(5).fill(true), 'Placement leaves out the number, the marks, the photo button and the colour');
+  is(/\{rep \? \(\n\s*<span className="result-count">\n\s*\{cols\.length\} of/.test(place), true, 'and counts styles, not colours');
+  // "I need to still be able to do is move things around ... my placement is my plan."
+  is(/draggable=\{rep && drag \? true : undefined\}\n\s*onDragStart=\{rep \? drag\?\.handlers\.onDragStart : undefined\}\n\s*onDragEnd=\{rep \? drag\?\.handlers\.onDragEnd : undefined\}/.test(place), true,
+     'the whole box drags on Placement, and only there');
+  is(/\{rep && drag && \(\n\s*<span className="sheet-drag"/.test(place), true, 'by the grip a Matrix card has');
+  is(/draggable=\{rep \? false : undefined\} \/>/.test(place), true, 'and its picture does not drag on its own');
+  const placeMig = fs.readFileSync('backend/migrations/versions/0059_placement_order.py', 'utf8');
+  is(/ADD COLUMN placement_order integer/.test(placeMig) && /DROP COLUMN placement_order/.test(placeMig)
+     && /FREE_0056 \+ \["placement_order"\]/.test(placeMig), true,
+     'it had an order of its own for a day, which is still in the database');
+  is(/label: 'Pieces per Box', icon/.test(read('pages/StyleEditor.jsx')), true, 'the section of the style is Pieces per Box');
+  is(/line\('Packaging', \(r\) => usd\(r\.pack_usd, 4\)\)/.test(read('sections/CostingSection.jsx')), true,
+     'while the packaging fee in Costing is the plastic, and keeps its name');
+  is(/title = 'Key', rows/.test(read('sections/LegendKey.jsx')), true, 'the marks are explained by a Key');
+  is(/\/> Time Recording\n/.test(read('pages/ProtoTap.jsx')), true, 'a prototype’s minutes are recorded, not tested');
+}
+
+// ---- the rest of the 29 Dec 2026 checklist ----
+console.log('\n-- save check, repeats, similar styles, Master Data --');
+{
+  const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
+  const sim = await import('../src/similarlist.js');
+  is(sim.similarNames(' F26 - A \n\nf26 - a\nB'), ['F26 - A', 'B'], 'similar styles are one to a line, no blank and none twice');
+  is(sim.addSimilar('A', 'B'), 'A\nB', 'Use adds to them');
+  is(sim.addSimilar('1\n2\n3\n4\n5\n6', '7'), '1\n2\n3\n4\n5\n6', 'up to six');
+  is([sim.similarShort('A\nB\nC'), sim.similarShort('A'), sim.similarShort(null)], ['A +2', 'A', ''], 'a card has one line for them');
+  is(['-', 'n', '?', '', 'A'].map(sim.similarAnswered), [false, false, false, false, true], 'a dash has nothing to approve');
+  is(Number(/SIMILAR_MAX = (\d+)/.exec(fs.readFileSync('backend/app/repo.py', 'utf8'))[1]), sim.SIMILAR_MAX, 'the server takes as many');
+
+  const { similarWaits, sectionWants } = await import('../src/wants.js');
+  const mark = (value) => [{ section: 'measurements', field: 'similar_style_past', value }];
+  is([similarWaits({ similar_style_past: 'A' }, []), similarWaits({ similar_style_past: 'A' }, mark('A')),
+    similarWaits({ similar_style_past: 'A\nB' }, mark('A'))], [true, false, true], 'yellow until approved, and again once changed');
+  is(typeof sectionWants, 'function', 'and the section’s button reads it');
+
+  const pt = await import('../src/prototap.js');
+  is(pt.changes({ ...pt.blankForm(), similar_style_past: 'A\nB\n' }, pt.blankForm()), { similar_style_past: ['A', 'B'] },
+     'ProtoTap sends them as a list, an open empty box left out');
+
+  const { nextOf, sorted } = await import('../src/repeats.js');
+  const three = [{ id: 1 }, { id: 2, locked: true }, { id: 3 }];
+  const by = (what, there) => { const x = sorted(three, what, there); return [x.go, x.already, x.locked].map((l) => l.map((r) => r.id)); };
+  is(by('repeat', new Set([3])), [[1, 2], [3], []], 'a locked style can be repeated, one that is there already cannot');
+  is([by('move', new Set([2, 3])), by('delete', null)], [[[1], [3], [2]], [[1, 3], [], [2]]], 'and a locked one is neither moved nor deleted');
+  const be = read('sections/BulkEdit.jsx');
+  is([/onClick=\{\(\) => open\(k\)\}/.test(be), (be.match(/onClick=\{go\}/g) || []).length, /filter\(\(\[k\]\) => k === 'repeat' \|\| mayMove\)/.test(be)],
+     [true, 1, true], 'every bulk edit asks first, and moving and deleting are for who may delete');
+  is([nextOf('F26', ['F27', 'F26']), nextOf('S27', ['F27']), nextOf('', ['F27'])], ['F27', '', ''],
+     'a repeat opens on the same half of the next year, if there is one');
+
+  const ml = await import('../src/masterlist.js');
+  const rows = [{ name: 'B', length_sm: '51.50', width_sm: 40 }, { name: 'a', collection: 'KNITS', length_sm: null, width_sm: 0 }];
+  is(ml.listRows(rows).map((r) => r.name), ['a', 'B'], 'the master list is A to Z');
+  is(ml.listRows(rows, { onlyMissing: true }).map((r) => r.name), ['a'], 'or only the ones missing a figure');
+  is(ml.fileRows(rows), [['B', '', '', '51.5', '40'], ['a', 'KNITS', '', '', '0']], 'and its file says what the page says');
+
+  const ed = read('pages/StyleEditor.jsx');
+  is([(ed.match(/onClick=\{\(\) => checkedSave\(\)\}/g) || []).length, /onClick=\{\(\) => save\(/.test(ed)], [2, false],
+     'both Save buttons list the changes first');
+  is(/api\.previewChanges\(id, payloadOf\(asDraft\)\)/.test(ed) && /const payload = payloadOf\(asDraft\)/.test(ed), true,
+     'and the list is made from what the save sends');
+  is(/await checkedSave\(to\)/.test(ed), true, 'and so does saving on the way out');
+
+  const mx = read('pages/Matrix.jsx');
+  is(/if \(tablet\) setStepAsk\(\{ row, code, on \}\); else tickStep\(row, code, on\);/.test(mx), true, 'a tick asks first on the tablet, and only there');
+  is(/if \(tablet && !step\.auto\) setAsking/.test(read('pages/Checklist.jsx')), true, 'on the Tracking Admin page too');
+  is(/drag=\{picks \? null : dragFor/.test(mx), true, 'a card is not dragged while cards are being picked');
+  is(/const mayApprove = canConfirm\(/.test(mx) && /canEditPanel\(readSession\(\)\) && <SeasonLock/.test(mx), true,
+     'approving is the checking accounts’, the season lock the accounts’ that lock a style');
+  is(/const repText = av === '000' && asText;/.test(mx), true, 'text or images is Rep Color’s choice alone');
+  is(/yarn(Badge|Word)|plyBadge/.test(read('sections/RepText.jsx')), false, 'and the text has no yarn on it');
+  const sc = read('sections/SheetCard.jsx');
+  is(Number(/detailRows = (\d+)/.exec(read('pages/PrintSheet.jsx'))[1]),
+     (sc.slice(sc.indexOf('export const ATTRIBUTES = ['), sc.indexOf('const blank =')).match(/^  \{ key:/gm) || []).length, 'the printed sheet makes room for every attribute row');
+}
+
+{
+  // "dont use number like this, instead show the dd - full name month - yyyy" (29 Dec 2026)
+  const ui = fs.readFileSync('frontend/src/components/ui.jsx', 'utf8');
+  is(/toLocaleDateString\('en-GB', \{ month: 'long' \}\)/.test(ui)
+     && /\)\.padStart\(2, '0'\)\} - \$\{month\} - \$\{y\}`/.test(ui), true, 'a date is written 01 - July - 2026');
+  is((ui.match(/type="date"/g) || []).length, 1, 'and every date box is the one that writes it so');
+}
+
+{
+  // "in placement show the circle" of a repeated style (29 Dec 2026)
+  const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  const sc = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+  is(/\{rep && <RepeatDots s=\{r\} \/>\}/.test(mx), true, 'Placement draws the repeat circles');
+  is(/<RepeatDots s=\{s\} peekAt=\{peekAt\} \/>/.test(sc)
+     && (sc.match(/className="sheet-next"/g) || []).length === 1, true, 'the same ones the Matrix card draws');
+}
+
+{
+  // "the first row can be 8 but the second row can be 7 and the third row can
+  // be 6 ... the matrix master position should follow" (29 Dec 2026)
+  console.log('\n-- Placement rows --');
+  const pl = await import('../src/placement.js');
+  const ids = Array.from({ length: 30 }, (_, i) => i + 1);
+  const len = (list, s) => pl.rowsOf(list, s).map((r) => r.length);
+  is(len(ids, null), [8, 8, 8, 6], 'eight to a row until somebody says otherwise');
+  is(len(ids, [8, 7, 6, 8]), [8, 7, 6, 8, 1], 'each row as many as it was given');
+  is(pl.rowsOf(ids, [8, 7, 6]).flat(), ids, 'and the order is the same one, read row by row');
+  is(len(ids, [12, 0]), [8, 8, 8, 6], 'never more than eight, and a row of none is no row');
+  is([pl.resized(ids, null, 1, 7), pl.resized(ids, [8, 7], 1, 8)], [[8, 7], null], 'back at eight everywhere is nothing to keep');
+  const a = pl.putInRow(ids, [8, 7, 6], 3, 1);
+  is([len(a.ids, a.sizes), pl.rowsOf(a.ids, a.sizes)[1]], [[7, 8, 6, 8, 1], [9, 10, 11, 12, 13, 14, 15, 3]], 'a style put in another row changes those two rows only');
+  is(pl.putInRow(ids, null, 9, 0), null, 'a full row takes no more');
+  const b = pl.putInRow([1, 2, 3], [1, 2], 1, 1);
+  is([b.ids, len(b.ids, b.sizes)], [[2, 3, 1], [3]], 'and a row left empty is gone');
+  const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  is(/const all = reseated\(block, ids\)\.map\(\(r\) => r\.id\);/.test(mx), true, 'styles Placement does not draw keep their places on the Matrix');
+  const rp = fs.readFileSync('backend/app/repo.py', 'utf8');
+  const w = rp.split('def set_placement(')[1].split('\ndef ')[0];
+  is(/SET placement_rows = /.test(w) && /SET matrix_order = pos\.ord/.test(w) && (w.match(/transaction\(\)/g) || []).length === 1, true,
+     'the rows and the Matrix Master order are saved together');
+}
+
+{
+  // "add a button here to save the picture crop" (29 Dec 2026)
+  console.log('\n-- a photo cropped by hand --');
+  const c = await import('../src/crop.js');
+  const near = (x, y) => Object.keys(y).every((k) => Math.abs(x[k] - y[k]) < 1e-9);
+  is(near(c.boxOf(c.WHOLE, c.FRAME), { x: 0, y: 0, w: 1, h: 1 }), true, 'a photo of the frame\u2019s own shape is all of it');
+  const wide = c.boxOf(c.WHOLE, 2);
+  is([wide.w, wide.h > 1, wide.y < 0], [1, true, true], 'a wide one is whole across, with white above and below');
+  const v = { zoom: 2.4, cx: 0.4, cy: 0.61 };
+  is([0.7, c.FRAME, 2].map((s) => near(c.viewOf(c.boxOf(v, s), s), v)), [true, true, true], 'a saved crop opens where it was left');
+  is([0.7, 2].map((s) => { const b = c.boxOf(v, s); return Math.abs((b.w * s) / b.h - c.FRAME) < 1e-9; }), [true, true], 'and is always the shape of the frame');
+  const z = c.zoomed(v, 0.7, 3.5, 0.2, 0.8);
+  const at = (view) => { const b = c.boxOf(view, 0.7); return { x: b.x + 0.2 * b.w, y: b.y + 0.8 * b.h }; };
+  is(near(at(z), at(v)), true, 'a zoom holds the point under the pointer');
+  is([c.zoomed(v, 1, 99).zoom, c.zoomed(v, 1, 0).zoom, c.pulled(v, 1, -99, 99).cx], [6, 0.5, 1], 'and nothing goes out of reach');
+  const vw = fs.readFileSync('frontend/src/components/PhotoViewer.jsx', 'utf8');
+  is(/\{crop && \(\n\s*<button type="button" className="pv-crop"/.test(vw), true, 'only who may change the photo gets the button');
+  const up = fs.readFileSync('backend/app/routers/uploads.py', 'utf8').split('def crop_photo(')[1];
+  is([/require_panel_writer/, /refuse_if_locked/, /photo_of\(style_id, colour\) != photo/, /photos\.get\(original/].map((x) => x.test(up)),
+     Array(4).fill(true), 'the server asks who, whether it is locked, whether it is still that photo, and cuts the original');
+}
+
+{
+  // "add an option Checkbox Extend in here" (29 Dec 2026)
+  console.log('\n-- an extended photo --');
+  const read = (p) => fs.readFileSync(p, 'utf8');
+  const c = await import('../src/crop.js');
+  const v = { zoom: 1.7, cx: 0.45, cy: 0.5 };
+  is([0.7, 1.6, 3].map((s) => { const b = c.boxOf(v, s, c.WIDE_FRAME); return Math.abs((b.w * s) / b.h - 6 / 3.4) < 1e-9; }),
+     [true, true, true], 'its crop is the shape of the wide frame');
+  const old = c.boxOf(v, 1.6);
+  const now = c.boxOf(c.viewOf(old, 1.6, c.WIDE_FRAME), 1.6, c.WIDE_FRAME);
+  is([now.w >= old.w - 1e-9, now.h >= old.h - 1e-9], [true, true], 'a crop made before Extend opens with all of it in view');
+  is(/for \(const key of \['photo_tbd', 'needs_photo', 'photo_extend'\]\)/.test(read('frontend/src/pages/Matrix.jsx')), true, 'the third box is saved with the other two');
+  is((read('frontend/src/pages/PrintSheet.jsx').match(/isWide\((card\.style|s)\)/g) || []).length, 2, 'and paper counts it as two places');
+  is(/\.sheet-card\.is-wide \{ grid-column: span 2; \}/.test(read('frontend/src/styles.css')), true, 'the card is two columns');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

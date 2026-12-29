@@ -51,6 +51,8 @@ export default function ColumnFilter({
   // that looked clean while the grid was short would be the filter
   // nobody can find. So it is named here, with the way to take it off.
   contains = null,
+  // And the words it is leaving out, named the same way.
+  without = [],
   onContains,
 }) {
   const [open, setOpen] = useState(false);
@@ -124,7 +126,7 @@ export default function ColumnFilter({
     onChange(next.length === values.length ? null : next);
   };
 
-  const filtered = selected !== null || contains !== null;
+  const filtered = selected !== null || contains !== null || without.length > 0;
   const title = `${label} — ${filtered ? 'filtered' : 'sort and filter'}`;
 
   return (
@@ -147,9 +149,14 @@ export default function ColumnFilter({
       {open && (
         <div className="colf-panel" ref={panelRef} style={panelStyle(rect)}
           role="dialog" aria-label={`Sort and filter ${label}`}>
-          {contains !== null && (
+          {(contains !== null || without.length > 0) && (
             <div className="colf-held">
-              <span>Cells containing &ldquo;{contains}&rdquo;</span>
+              <div className="colf-held-words">
+                {contains !== null && <span>Cells containing &ldquo;{contains}&rdquo;</span>}
+                {without.map((t) => (
+                  <span key={t}>Cells without &ldquo;{t}&rdquo;</span>
+                ))}
+              </div>
               <button type="button" className="colf-link" onClick={() => onContains(null)}>
                 Take it off
               </button>

@@ -1,4 +1,4 @@
-import { Field, MarkedField, NumberInput, Combo } from '../components/ui.jsx';
+import { Field, MarkedField, Combo } from '../components/ui.jsx';
 import { roundFixed } from '../format.js';
 import { gradeOf, offRatio, orderSizes, regradeSizes } from '../grading.js';
 
@@ -45,7 +45,7 @@ export default function YarnSection({
 
   const ordered = orderSizes(form.sizes, meta?.sizes);
 
-  // The S/M weight is entered on the Matrix screen; changing the factor here
+  // The S/M weight is entered under Packaging; changing the factor here
   // re-grades off whatever it holds.
   const regrade = (smValue, factor) =>
     update({
@@ -58,11 +58,8 @@ export default function YarnSection({
   return (
     <div>
       <div className="form-grid">
-        <MarkedField {...mark('knit_minutes_dev')} label="Knit minutes / pc"
-          hint="Drives the knitting cost">
-          <NumberInput value={form.knit_minutes_dev} min="0"
-            onChange={field('knit_minutes_dev')} placeholder="e.g. 72.25" />
-        </MarkedField>
+        {/* Knit minutes stood first here until 28 Dec 2026. It is a time,
+            and is entered with the other times: OperationsSection. */}
         <MarkedField {...mark('material')} label="Material (yarn price)"
           hint="Sets the raw-material cost, and with it landed cost and margin">
           <Combo value={form.material} onChange={field('material')}
@@ -133,7 +130,7 @@ export default function YarnSection({
             })}
           </div>
           <p className="calc-note">
-            S/M is entered on the Matrix screen. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at
+            S/M is entered under Pieces per Box. M/L and X/L follow it at ×1.1 and ×1.21, and X/S at
             whichever factor this style uses.
             {rates ? (
               <> Tolerances are ×{rates.wt_tolerance_low} and ×{rates.wt_tolerance_high},

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState }
   from 'react';
-import { Check, CheckCircle2, AlertCircle, ChevronDown, ShieldCheck } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, AlertCircle, ChevronDown, ShieldCheck } from 'lucide-react';
 import { cellState } from '../session.js';
 import { roundFixed } from '../format.js';
 
@@ -14,7 +14,10 @@ export function ToastProvider({ children }) {
   const showToast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, message, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
+    // Something that went wrong is a sentence to read and act on, so it
+    // stays about twice as long as "Saved".
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)),
+      type === 'error' ? 7000 : 3200);
   }, []);
 
   return (
@@ -36,29 +39,75 @@ export const useToast = () => useContext(ToastContext);
 
 /* ---------------- Confirm dialog ---------------- */
 
-export function ConfirmDialog({ open, title, message, confirmLabel = 'Yes, continue',
+export function ConfirmDialog({ open, ...rest }) {
+  return open ? <OpenDialog {...rest} /> : null;
+}
+
+/* The dialog while it is up. Its own component so that it is made fresh
+   each time: what had the focus before is remembered as it opens and given
+   the focus back as it closes. */
+function OpenDialog({ title, message, confirmLabel = 'Yes, continue',
   cancelLabel = 'Cancel',
-  danger = false, onConfirm, onCancel, altLabel, onAlt, busy = false }) {
-  if (!open) return null;
+  danger = false, onConfirm, onCancel, altLabel, onAlt, busy = false, wide = false,
+  children }) {
+  const box = useRef(null);
+  const [before] = useState(() => document.activeElement);
+  // Taken here and not with autoFocus: strict mode runs an effect, undoes it
+  // and runs it again, and undoing this one hands the focus back.
+  useEffect(() => {
+    box.current?.querySelector('[data-first]')?.focus();
+    return () => { if (before?.isConnected) before.focus?.(); };
+  }, [before]);
+
+  // Escape is "no", as it is on every other panel in the app, and Tab goes
+  // round the buttons rather than off into the page behind them.
+  const live = useRef({});
+  live.current = { onCancel, busy };
+  useEffect(() => {
+    const key = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (!live.current.busy) live.current.onCancel();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const all = [...(box.current?.querySelectorAll('button:not([disabled]), input:not([disabled])') || [])];
+      if (all.length === 0) return;
+      const at = all.indexOf(document.activeElement);
+      const next = e.shiftKey ? at - 1 : at + 1;
+      e.preventDefault();
+      all[(next + all.length) % all.length].focus();
+    };
+    document.addEventListener('keydown', key, true);
+    return () => document.removeEventListener('keydown', key, true);
+  }, []);
+
   // A third way out, for when the choice is not really yes-or-no. The discard
   // prompt offered "lose the work" or "stay here", and the thing most people
   // wanted — save it and go — was not on the dialog at all.
   const hasAlt = !!(altLabel && onAlt);
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="dialog" role="alertdialog" aria-modal="true" aria-label={title}>
+      <div className={`dialog${hasAlt ? ' has-three' : ''}${wide ? ' is-wide' : ''}`} ref={box}
+        role="alertdialog" aria-modal="true" aria-label={title}>
         <h3>{title}</h3>
         <p>{message}</p>
+        {children}
         <div className="dialog-actions">
           {/* Named by the caller when "Cancel" would be the wrong word for
               it. Cancelling a prompt that offers to clear a flag leaves the
               flag up, which is a choice about the style and not a decision
               to abandon — so the button says what it does. */}
-          <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>
+          {/* And it holds the focus when the other answer destroys
+              something: Enter pressed out of habit must not delete a style
+              (28 Dec 2026). */}
+          <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}
+            data-first={(danger && !hasAlt) || undefined}>
             {cancelLabel}
           </button>
           <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-save'}`}
-            onClick={onConfirm} disabled={busy} autoFocus={!hasAlt}>
+            onClick={onConfirm} disabled={busy}
+            data-first={(!danger && !hasAlt) || undefined}>
             {confirmLabel}
           </button>
           {/* Last, so the safe action holds the rightmost slot and the focus.
@@ -137,7 +186,7 @@ export function TextInput({ value, onChange, ...rest }) {
 
 /**
  * `wanted` here is the Field's, on a box that has no Field around it — the
- * Index Matrix measures a garment in a table, and a <td> is not a field.
+ * Packaging measures a garment in a table, and a <td> is not a field.
  * Same class, same colour, same meaning: this one is empty and somebody is
  * waiting for it.
  */
@@ -166,16 +215,45 @@ export function NumberInput({ value, onChange, decimals, wanted = false,
   );
 }
 
+/** "2026-07-01" as "01 - July - 2026": the month by name, never a number. */
+const longDate = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const at = new Date(2000, m - 1, 1);
+  const month = at.toLocaleDateString('en-GB', { month: 'long' });
+  return `${String(d).padStart(2, '0')} - ${month} - ${y}`;
+};
+
+/**
+ * A date, written with its month by name. The browser's own date box writes
+ * numbers and cannot be told otherwise, so it lies unseen on top of the
+ * words: it still opens the calendar and takes typing.
+ */
+export function DateInput({ value, onChange, ...rest }) {
+  const open = (e) => {
+    try { e.currentTarget.showPicker?.(); } catch { /* the browser opens it itself */ }
+  };
+  return (
+    <span className="date-box">
+      <span className="input date-text" aria-hidden="true">
+        <span>{value ? longDate(value) : ''}</span>
+        <CalendarDays size={16} />
+      </span>
+      <input type="date" {...rest} value={value || ''} onClick={open}
+        onChange={(e) => onChange(e.target.value)} />
+    </span>
+  );
+}
+
 /** A from/to pair. Sales are always asked for over a period, never a day. */
 export function DateRange({ value = {}, onChange }) {
-  const set = (k) => (e) => onChange({ ...value, [k]: e.target.value });
+  const set = (k) => (v) => onChange({ ...value, [k]: v });
   return (
     <div className="date-range">
-      <input className="input" type="date" aria-label="From"
-        value={value.from || ''} max={value.to || undefined} onChange={set('from')} />
+      <DateInput aria-label="From" value={value.from}
+        max={value.to || undefined} onChange={set('from')} />
       <span className="date-sep">to</span>
-      <input className="input" type="date" aria-label="To"
-        value={value.to || ''} min={value.from || undefined} onChange={set('to')} />
+      <DateInput aria-label="To" value={value.to}
+        min={value.from || undefined} onChange={set('to')} />
     </div>
   );
 }
@@ -298,9 +376,13 @@ export function CheckBoxMenu({ label, checked, onChange, title,
  * Dropdown-first input: staff pick from the list instead of typing.
  * Typing filters the list; when `allowNew`, an unknown value can be
  * added with one click and is saved for next time.
+ *
+ * Enter takes the first match. With `enterAdds` it takes what was typed
+ * instead, and "+ Add" heads the list to say so: for a box whose new values
+ * are often part of an old one, such as a colour (26 Dec 2026).
  */
 export function Combo({ value, onChange, options = [], placeholder,
-  allowNew = true, onSelect, disabled = false, title, tagOf = null }) {
+  allowNew = true, enterAdds = false, onSelect, disabled = false, title, tagOf = null }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(null); // null = show saved value
   const blurTimer = useRef(null);
@@ -310,7 +392,8 @@ export function Combo({ value, onChange, options = [], placeholder,
   const filtered = query
     ? options.filter((o) => o.toLowerCase().includes(q))
     : options;
-  const exact = options.some((o) => o.toLowerCase() === q);
+  const same = options.find((o) => o.toLowerCase() === q.trim());
+  const exact = same !== undefined;
 
   const pick = (v) => {
     onChange(v);
@@ -318,6 +401,13 @@ export function Combo({ value, onChange, options = [], placeholder,
     setQuery(null);
     setOpen(false);
   };
+
+  const add = allowNew && query && query.trim() && !exact && (
+    <button type="button" className="combo-option add"
+      onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }}>
+      + Add “{query.trim()}”
+    </button>
+  );
 
   return (
     <div className="combo"
@@ -339,7 +429,8 @@ export function Combo({ value, onChange, options = [], placeholder,
           if (e.key === 'Escape') { setOpen(false); setQuery(null); }
           if (e.key === 'Enter') {
             e.preventDefault();
-            if (filtered.length > 0 && query) pick(filtered[0]);
+            if (enterAdds && allowNew && query?.trim()) pick(same ?? query.trim());
+            else if (filtered.length > 0 && query) pick(filtered[0]);
             else if (allowNew && query) pick(query.trim());
             else setOpen(false);
           }
@@ -347,6 +438,7 @@ export function Combo({ value, onChange, options = [], placeholder,
       />
       {open && !disabled && (
         <div className="combo-list" role="listbox">
+          {enterAdds && add}
           {filtered.slice(0, 80).map((o) => (
             <button type="button" key={o}
               className={`combo-option ${o === value ? 'hl' : ''}`}
@@ -358,12 +450,7 @@ export function Combo({ value, onChange, options = [], placeholder,
               {o}
             </button>
           ))}
-          {allowNew && query && query.trim() && !exact && (
-            <button type="button" className="combo-option add"
-              onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }}>
-              + Add “{query.trim()}”
-            </button>
-          )}
+          {!enterAdds && add}
           {filtered.length === 0 && (!allowNew || !query) && (
             <div className="combo-empty">No options yet</div>
           )}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FilePlus2, History } from 'lucide-react';
+import { FilePlus2, FlaskConical, History } from 'lucide-react';
 import { useToast } from '../components/ui.jsx';
 import ImportMany from './ImportMany.jsx';
 
@@ -18,6 +18,9 @@ import ImportMany from './ImportMany.jsx';
  * imports from a past season — as many styles as are ticked since 15 Dec
  * 2026 (ImportMany), each bringing the parts it is told to. One copy ends
  * in the style editor, on it; several end on the Matrix, where they are.
+ *
+ * And a third since 24 Dec 2026: ProtoTap, for a sweater that is still
+ * being developed and has only a temporary name (pages/ProtoTap.jsx).
  *
  * Opened from "Add a new style to IM (Database)". A whole season is copied
  * from the "+" beside the season instead, as it is made (NewSeason).
@@ -69,6 +72,12 @@ export default function NewOrImport({ season, onClose }) {
             <FilePlus2 size={26} strokeWidth={1.7} aria-hidden="true" />
             <strong>New style</strong>
             <span>A blank style, filled in by hand.</span>
+          </button>
+          <button type="button" className="add-choice"
+            onClick={() => navigate('/prototap/new')}>
+            <FlaskConical size={26} strokeWidth={1.7} aria-hidden="true" />
+            <strong>ProtoTap</strong>
+            <span>A style still in development, under a temporary name.</span>
           </button>
           <button type="button" className="add-choice" disabled={!season}
             title={season ? undefined : 'Choose a season first — an import has to land in one.'}

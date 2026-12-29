@@ -189,6 +189,15 @@ That keeps one decision visible as one decision, while still recording it per
 style — which is what makes it safe to roll up for sales and keep apart for
 costing.
 
+### A number after the colour is a substitute
+
+`OAT HEATHER 2` is OAT HEATHER knitted in a similar yarn because the right one
+ran short (the user, 28 Dec 2026). The team adds the number so nobody has to be
+told the colour is out of stock. It has its own BOM, so it stays a colourway of
+its own, and its sales are counted under OAT HEATHER: `sales_colour` in
+`backend/app/sales/text.py`, applied when sales are fetched. A copy fetched
+before that date keeps the two apart until it is fetched again.
+
 ### How a sales row resolves
 
 ```

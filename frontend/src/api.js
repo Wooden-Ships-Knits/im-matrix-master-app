@@ -1,4 +1,5 @@
 import { readSession, writeSession, SESSION_EXPIRED } from './session.js';
+import { serverText } from './i18n/index.js';
 
 async function request(url, options = {}) {
   // Every call carries the session if there is one. The server decides what
@@ -29,7 +30,7 @@ async function request(url, options = {}) {
     try { msg = (await res.json()).error || msg; } catch { /* keep default */ }
     // The status rides along for the callers that answer one differently:
     // the spec editor treats 409 as "someone else saved", not as a failure.
-    const err = new Error(msg);
+    const err = new Error(serverText(msg));
     err.status = res.status;
     throw err;
   }
@@ -158,6 +159,25 @@ export const api = {
     const tail = qs.toString();
     return request(`/api/base-bodies${tail ? `?${tail}` : ''}`);
   },
+  // ProtoTap: a style entered while it is still a prototype. A save sends
+  // what was changed (prototap.js, `changes`).
+  prototypes: (season = '') =>
+    request(`/api/prototap${season ? `?season=${encodeURIComponent(season)}` : ''}`),
+  prototapOptions: () => request('/api/prototap/options'),
+  // Every style of the seasons before this one, as "F26 - NAME".
+  pastStyles: (season) =>
+    request(`/api/prototap/past-styles?season=${encodeURIComponent(season)}`),
+  // The styles of two years that were made on a base body, with what each is
+  // knitted in and on: prototap.js, baseBodies.
+  baseBodiesFor: (season) =>
+    request(`/api/prototap/base-bodies?season=${encodeURIComponent(season)}`),
+  prototype: (id) => request(`/api/prototap/${id}`),
+  createProto: (body) =>
+    request('/api/prototap', { method: 'POST', body: JSON.stringify(body) }),
+  saveProto: (id, body) =>
+    request(`/api/prototap/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  finalProto: (id, final) =>
+    request(`/api/prototap/${id}/final`, { method: 'POST', body: JSON.stringify({ final }) }),
   linkStyle: (id, styleId) =>
     request(`/api/styles/${id}/link`, {
       method: 'POST', body: JSON.stringify({ style_id: styleId }),
@@ -209,7 +229,21 @@ export const api = {
     request('/api/styles', { method: 'POST', body: JSON.stringify(data) }),
   updateStyle: (id, data) =>
     request(`/api/styles/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  // What a save would change, before it is made: [{ field, was, now }]. The
+  // server runs the save and rolls it back (backend/app/changes.py). And
+  // what was changed before, by whom, the latest first.
+  previewChanges: (id, data) => request(`/api/styles/${id}/changes/preview`, {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  styleChanges: (id) => request(`/api/styles/${id}/changes`),
   deleteStyle: (id) => request(`/api/styles/${id}`, { method: 'DELETE' }),
+  // Bulk edit: several styles moved to a season, or deleted, all or none.
+  moveStyles: (season, style_ids) => request('/api/styles/move', {
+    method: 'POST', body: JSON.stringify({ season, style_ids }),
+  }),
+  deleteStyles: (style_ids) => request('/api/styles/delete', {
+    method: 'POST', body: JSON.stringify({ style_ids }),
+  }),
   // The style editor's lock switch (22 Dec 2026). While on, the database
   // refuses every change to the style; answers {locked_at, locked_by}.
   setStyleLock: (id, locked) => request(`/api/styles/${id}/lock`, {
@@ -222,6 +256,7 @@ export const api = {
   // What this season's hand-applied marks mean, in the team's own words —
   // the band, its star and the three highlighter colours. Nothing derives
   // these, so an empty answer is the ordinary one.
+  cxl: (season) => request(`/api/matrix/cxl?season=${encodeURIComponent(season)}`),
   markNotes: (season) =>
     request(`/api/matrix/mark-notes?season=${encodeURIComponent(season || '')}`),
   // One mark at a time; the answer is the season's whole set, because the
@@ -273,6 +308,16 @@ export const api = {
     request(`/api/matrix/${styleId}`, {
       method: 'PATCH', body: JSON.stringify(fields),
     }),
+  // Lock every style of a season, or open them all: { season, changed }.
+  setSeasonLock: (season, locked) =>
+    request('/api/matrix/season-lock', {
+      method: 'POST', body: JSON.stringify({ season, locked }),
+    }),
+  // Styles repeated from a past season, said yes to: { approved: [ids] }.
+  approveRepeats: (styleIds) =>
+    request('/api/matrix/repeats/approve', {
+      method: 'POST', body: JSON.stringify({ style_ids: styleIds }),
+    }),
   // The whole block is sent, first to last, so the server never has to work
   // out what the screen meant by "third".
   setMatrixOrder: (styleIds, clear = false) =>
@@ -280,9 +325,15 @@ export const api = {
       method: 'POST', body: JSON.stringify({ style_ids: styleIds, clear }),
     }),
 
-  // The same, for one availability sheet's own running order. `sheet` is
+  // The same, for a sheet with a running order of its own. `sheet` is
   // 'syav' or '000av'; clearing puts that sheet back to following the
   // Matrix Master, which is where every block starts.
+  // Placement: the Matrix Master's order and how many each row holds.
+  setPlacement: (season, collection, styleIds, rows) =>
+    request('/api/matrix/placement', {
+      method: 'POST',
+      body: JSON.stringify({ season, collection, style_ids: styleIds, rows }),
+    }),
   setAvOrder: (sheet, styleIds, clear = false) =>
     request('/api/matrix/av-order', {
       method: 'POST',
@@ -457,6 +508,13 @@ export const api = {
       method: 'POST', body: JSON.stringify({ season }),
     }),
 
+  // The part of a photo the sheets show (components/PhotoCrop.jsx).
+  photoCrop: (id, photo) =>
+    request(`/api/styles/${id}/photo-crop?photo=${encodeURIComponent(photo)}`),
+  cropPhoto: (id, { photo, color = null, box = null }) =>
+    request(`/api/styles/${id}/photo-crop`, {
+      method: 'POST', body: JSON.stringify({ photo, color, box }),
+    }),
   uploadImage: (id, file) => {
     const form = new FormData();
     form.append('image', file);

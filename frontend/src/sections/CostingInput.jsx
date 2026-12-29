@@ -1,5 +1,7 @@
 import { Combo, NumberInput } from '../components/ui.jsx';
 import { offPcs, offRatio, regradePcs, regradeSizes } from '../grading.js';
+import { dutyOf } from '../customs.js';
+import { knitSummed } from '../ops.js';
 import { usd, idr, num, pct, band, BAND_LABEL, marginAt, basisText } from '../costing.js';
 
 /**
@@ -81,6 +83,11 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
   const factor = factorFromEst ? estFactor : Number(form.xs_weight_factor) || 0.92;
   const basis = chain.style?.knit_minutes_basis || season.knit_minutes_basis || 'DEV';
   const knitKey = basis === 'PROD' ? 'knit_minutes_prod' : 'knit_minutes_dev';
+  // The sum of the panels under Operations, once one is entered.
+  const knitSum = knitKey === 'knit_minutes_dev' && knitSummed(form);
+  // Typed here, it is also what an emptied panel gives back (ops.js).
+  const setKnit = (v) => update({ [knitKey]: v,
+    ...(knitKey === 'knit_minutes_dev' ? { knit_minutes_typed: v } : {}) });
 
   // A style with no sizes yet gets the sizes its costing already shows
   // (from the estimate), or the usual four, the moment S/M is typed.
@@ -147,6 +154,7 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
   const admin = est('admin_pct');
   const takehome = est('finishing_home_price_idr');
   const duty = est('duty_category');
+  const dutyCode = dutyOf(form);
   const soldFah = rows.some((r) => r.variant === 'FAH');
 
   // ---- what it comes to, at M/L, on the finishing each channel sells
@@ -209,9 +217,17 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
 
       <Line label="Knitting minutes" hint={basis === 'PROD' ? 'PROD line, this season' : 'DEV'}
         note={blank(form[knitKey]) ? <EstNote e={knit} /> : null}>
-        <NumberInput value={form[knitKey] ?? ''} min="0" placeholder={knit ? num(knit.value) : 'e.g. 72.25'}
-          onChange={(v) => update({ [knitKey]: v })} />
-        {blank(form[knitKey]) && <Use value={knit?.value} what="minutes" onUse={() => update({ [knitKey]: knit.value })} />}
+        {knitSum ? (
+          <>
+            <input className="input" readOnly tabIndex={-1} value={form[knitKey] ?? ''}
+              aria-label="Knitting minutes" title="Worked out from the panels, not typed" />
+            <button type="button" className="ci-link" onClick={() => onSection('operations')}>Change</button>
+          </>
+        ) : (
+          <NumberInput value={form[knitKey] ?? ''} min="0" placeholder={knit ? num(knit.value) : 'e.g. 72.25'}
+            onChange={setKnit} />
+        )}
+        {blank(form[knitKey]) && <Use value={knit?.value} what="minutes" onUse={() => setKnit(knit.value)} />}
       </Line>
 
       <Line label="Operations" hint="minutes"
@@ -270,12 +286,11 @@ export default function CostingInput({ form, update, meta, chain, live, dirty, o
         </Line>
       )}
 
-      <Line label="Duty" hint="category, from the yarn" note={blank(form.duty_category) ? <EstNote e={duty} /> : null}>
-        <div className="ci-ops"><b>{form.duty_category || (duty ? num(duty.value, 0) : '—')}</b></div>
-        {blank(form.duty_category) && (
-          <Use value={duty?.value} what="duty category" onUse={() => update({ duty_category: String(Number(duty.value)) })} />
-        )}
-        <button type="button" className="ci-link" onClick={() => onSection('shipping')}>Change</button>
+      {/* Read, not typed: it follows the content code or the yarn
+          (customs.js), so using the material above settles it too. */}
+      <Line label="Duty" hint="category, from the content or the yarn"
+        note={dutyCode ? null : <EstNote e={duty} />}>
+        <div className="ci-ops"><b>{dutyCode || (duty ? num(duty.value, 0) : '—')}</b></div>
       </Line>
 
       <div className="ci-result">

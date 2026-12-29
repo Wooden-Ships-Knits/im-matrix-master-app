@@ -69,6 +69,38 @@ export const sellsOnSy = (channel) => channel === 'SY ONLY' || channel === 'BOTH
 export const sellsOn000 = (channel) => channel === '000 ONLY' || channel === 'BOTH';
 
 /**
+ * What the Warehouse filter offers: the team's own four terms, in the short
+ * form they asked for (29 Dec 2026). "AV", available, is that warehouse
+ * whether or not the garment sells on the other one too, so BOTH is an
+ * answer to two of them and never a choice of its own. `keeps` is the
+ * stored words each one lets through.
+ */
+export const WAREHOUSE_FILTERS = [
+  { key: 'sy-only', label: 'SY - Only', keeps: ['SY ONLY'],
+    title: 'Styles sold on Shopify (SY) and nowhere else' },
+  { key: '000-only', label: '000 - Only', keeps: ['000 ONLY'],
+    title: 'Styles sold from warehouse 000 and nowhere else' },
+  { key: 'sy', label: 'SY - AV', keeps: ['SY ONLY', 'BOTH'],
+    title: 'Every style sold on Shopify (SY), also when warehouse 000 sells it too' },
+  { key: '000', label: '000 - AV', keeps: ['000 ONLY', 'BOTH'],
+    title: 'Every style sold from warehouse 000, also when Shopify sells it too' },
+];
+
+/**
+ * The styles any of the picked filters lets through.
+ *
+ * The STYLE's channel, not its colours': a garment on BOTH with one colour
+ * that only goes to Shopify is not a Shopify-only garment. Nothing picked
+ * is everything, blank channels included, like yarnKept.
+ */
+export const warehouseKept = (items, picked) => {
+  if (!picked?.length) return items || [];
+  const words = new Set(WAREHOUSE_FILTERS
+    .filter((w) => picked.includes(w.key)).flatMap((w) => w.keeps));
+  return (items || []).filter((r) => words.has(r?.whs_channel));
+};
+
+/**
  * What a colour becomes when it is dragged OUT of the SY band and the
  * garment sells both ways. See channelForZone.
  *

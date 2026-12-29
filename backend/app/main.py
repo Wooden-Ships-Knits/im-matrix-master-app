@@ -22,8 +22,8 @@ from .repo import StyleLocked
 from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import (base_bodies, checklist, colors, costing, im_sheet, matrix, meta, parameters, release_plan, reports, sales, spec,
-                      styles, uploads)
+from .routers import (base_bodies, checklist, colors, costing, im_sheet, matrix, meta, parameters, prototap, release_plan, reports, sales, spec,
+                      styles, time_test, uploads)
 from .settings import settings
 
 log = logging.getLogger("im_master")
@@ -107,6 +107,8 @@ app.include_router(spec.router)
 app.include_router(im_sheet.router)
 app.include_router(parameters.router)
 app.include_router(base_bodies.router)
+app.include_router(prototap.router)
+app.include_router(time_test.router)
 
 
 # Two ways in, and only two. Signing in cannot need a token, or there would
@@ -136,6 +138,7 @@ async def guard_api(request: Request, call_next):
     on a read.
     """
     from .auth import WRITERS, WRITE_METHODS, read, reader
+    from .auth import time_test as is_time_test
 
     path = request.url.path
     guarded = (path.startswith("/api/")
@@ -144,6 +147,13 @@ async def guard_api(request: Request, call_next):
     if guarded:
         sent = request.headers.get("authorization", "")
         token = sent.removeprefix("Bearer ").strip() or None
+        # The time test's door (routers/time_test.py) opens to its own token
+        # and to no other, a person's included; that token opens no other.
+        if path.startswith("/api/time-test/"):
+            if not is_time_test(token):
+                return JSONResponse({"error": "Only the time test writes here"},
+                                    status_code=401)
+            return await call_next(request)
         writing = request.method in WRITE_METHODS
         role = read(token)
         if role is None:

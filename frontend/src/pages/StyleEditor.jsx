@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, Lock, LockOpen, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, Sheet, SwatchBook, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronsLeft, ChevronsRight, CloudUpload, Image as ImageIcon, FlaskConical, Lock, LockOpen, Search, Camera, Shirt, Box, BadgeDollarSign, Calculator, PackageOpen, Truck, Timer, ClipboardList, ListChecks, LayoutGrid, Palette, Ruler, ShieldCheck, Sheet, SwatchBook, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
 import {
@@ -8,7 +8,7 @@ import {
 } from '../channel.js';
 import { readSeason } from '../season.js';
 import { readView, shortBelow, useView } from '../view.js';
-import { canAddStyle, canConfirm, canEditPanel, canEditSection, canEditSections,
+import { canAddStyle, canConfirm, canEditPanel, canEditSections,
          canNameColorways,
          cellState, readSession } from '../session.js';
 import { sectionWants } from '../wants.js';
@@ -35,12 +35,17 @@ import SimilarPacking from '../sections/SimilarPacking.jsx';
 import OperationsSection from '../sections/OperationsSection.jsx';
 import PastSeasons from '../sections/PastSeasons.jsx';
 import { BOX } from '../fixed.js';
+import { dutyBasis } from '../customs.js';
+import { knitSummed, withTypedActuals } from '../ops.js';
 import { isTbd } from '../tbd.js';
 import { applyPacking, restorePacking } from '../packing.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
 import StyleJump from '../sections/StyleJump.jsx';
 import Wordmark from '../components/Wordmark.jsx';
+import { useLeaveGuard } from '../leaveGuard.js';
 import NameHistory from '../sections/NameHistory.jsx';
+import EditHistory from '../sections/EditHistory.jsx';
+import ChangeList from '../sections/ChangeList.jsx';
 
 // In the order a cost is built: what the garment is, what it is made of,
 // how long it takes, how it is packed and shipped — then what it all costs,
@@ -51,13 +56,10 @@ import NameHistory from '../sections/NameHistory.jsx';
 const PANEL_LOCKED = 'The style itself is the operator account\u2019s \u2014 its'
   + ' name, season, warehouse, photo and code. Yours fills in the sections.';
 
-/* The two sentences behind the "Read only" chip on a section. Which one
-   depends on who is reading: an account that fills in no section at all,
-   or the data entry account on one of the five it only reads. */
+/* Behind the "Read only" chip on a section, for an account that fills in
+   none of them. */
 const SECTIONS_LOCKED = 'This part is filled in by the data entry and'
   + ' checking accounts. Yours can change everything else on the style.';
-const SECTION_NOT_YOURS = 'Yours fills in the Index Matrix, the BOM, the'
-  + ' yarn and the operations. This part is here to read.';
 /* Behind every "Locked" chip while the style's switch is on (22 Dec 2026). */
 const STYLE_LOCKED = 'This style is locked, so nothing on it can be changed'
   + ' or deleted. Turn the lock off at the top to edit it.';
@@ -69,7 +71,7 @@ const SECTIONS = [
   { key: 'bom', label: 'BOM', icon: Box },
   { key: 'yarn', label: 'Yarn', icon: Shirt },
   { key: 'operations', label: 'Operations', icon: Timer },
-  { key: 'packaging', label: 'Packaging', icon: PackageOpen },
+  { key: 'packaging', label: 'Pieces per Box', icon: PackageOpen },
   { key: 'shipping', label: 'Shipping', icon: Truck },
   { key: 'costing', label: 'Costing', icon: Calculator },
   { key: 'pricing', label: 'Pricing', icon: BadgeDollarSign },
@@ -111,12 +113,12 @@ const MATRIX_SHEETS = [
   // open on a style that has no row there. The other three carry every
   // style, so they have no channel and are always offered.
   { key: 'syav', label: 'SY-AV Matrix', av: 'sy' },
-  { key: '000av', label: '000-AV Matrix', av: '000' },
+  { key: '000av', label: 'Rep Color', av: '000' },
   // Hidden with its tab on 23 Dec 2026.
   // { key: 'shoot', label: 'Shoot' },
   // Offered when the style has a colour above the black rule: the sheet
   // carries only those, so it would open on nothing of this style.
-  { key: 'rep', label: 'Sales Rep', rep: true },
+  { key: 'rep', label: 'Placement', rep: true },
 ];
 
 // Yarn colours are named, never given a value: "YCA BREAKER WHITE - 658" says
@@ -205,6 +207,9 @@ const writeFold = (shut) => {
 const emptyForm = (season = '') => ({
   name: '', sku_code: '', status: 'active', content_code: '', style_number: '',
   gauge_code: '', material: '', admin_pct: '', knit_minutes_dev: '',
+  // The panels it is the sum of (ops.js, KNIT_PANELS).
+  knit_left_sleeve_min: '', knit_right_sleeve_min: '', knit_front_min: '',
+  knit_back_min: '', knit_collar_min: '',
   // The other cost inputs the Costing input card types: the PROD-line
   // minutes (S25 is costed on them), and the take-home price of a style
   // finished at home.
@@ -246,8 +251,10 @@ const emptyForm = (season = '') => ({
   price_000: '', sample_price: '',
   // The box a new style is given; an older one loads with its own.
   ...BOX, pcs_per_box: '',
-  ship_via: 'SEA OR AIR OK', hs_code: '', duty_category: '', hang_tag: '',
-  special_instructions: 'AS USUAL. NOTHING SPECIAL', notes: '',
+  // As it was loaded, and what it was read off then. Neither is typed or
+  // stored from here: customs.js works out what to show from the two.
+  duty_category: '', duty_basis: '',
+  notes: '',
 });
 
 /** Map a style returned by the API into editable form state. */
@@ -259,6 +266,10 @@ function toForm(s) {
   // The standard box is for a style not made yet. One that was saved with
   // none has none: its freight is costed on an estimate, not on ours.
   for (const k of Object.keys(BOX)) f[k] = s[k] ?? '';
+  // A total typed before there were panels: what comes back when a panel
+  // typed by mistake is emptied again (ops.js, knitPatch). Never stored.
+  f.knit_minutes_typed = knitSummed(f) ? '' : f.knit_minutes_dev;
+  f.duty_basis = dutyBasis(f);
   f.status = s.status || 'active';
   f.sell_sy = !!s.sell_sy;
   f.sell_000 = !!s.sell_000;
@@ -312,11 +323,14 @@ function toForm(s) {
     code: o.code, name: o.name, default_minutes: o.default_minutes,
     applies_by_default: !!o.applies_by_default,
     minutes: o.minutes ?? '',
-    // What the operation took when it was timed (11 Dec 2026). Always sent
-    // back, blank or not: the server reads a row WITHOUT this key as a
-    // screen that does not know the column, and leaves the stored figure.
+    // What the operation took when it was timed (11 Dec 2026). Sent back
+    // only when it was changed here (ops.js, withTypedActuals): the server
+    // leaves the stored figure of a row WITHOUT this key.
     actual_minutes: o.actual_minutes ?? '',
   }));
+  // What the time test timed of the knitting: shown under Operations.
+  f.knit_actuals = s.knit_actuals || [];
+  f.weight_actuals = s.weight_actuals || [];
   f.measurements = (s.measurements || []).map((m) => ({
     pom: m.pom, size: m.size ?? '', value_cm: m.value_cm ?? '',
   }));
@@ -348,6 +362,14 @@ export default function StyleEditor() {
      here every box simply goes read only, so nobody types into a form
      that cannot be saved. {at, by} while locked, null while not. */
   const [lock, setLock] = useState(null);
+  // The name ProtoTap gave the style, while it has no final one. Not part
+  // of the form: a name typed over it is simply the style's name.
+  const [tempName, setTempName] = useState('');
+  // The same for what else it brought in as temporary: the base body, the
+  // similar style, Lebar and Tinggi (repo.temporary_values).
+  const [temporary, setTemporary] = useState({});
+  // Began in ProtoTap: {final}, or null. Offers a way back to its form.
+  const [proto, setProto] = useState(null);
   const locked = !!(id && lock);
   // Taking it off is never one press: unlocking asks first.
   const [askUnlock, setAskUnlock] = useState(false);
@@ -392,12 +414,6 @@ export default function StyleEditor() {
   const [meta, setMeta] = useState(null);
   const [form, setForm] = useState(emptyForm());
   const [section, setSection] = useState('bom');
-  /* And WHICH of the nine, since 10 Dec 2026: the data entry account
-     fills in four and reads the other five (session.js, EDITOR_SECTIONS).
-     The server takes the same five out of that account's save
-     (auth.EDITOR_READS), so this is the courtesy and that is the
-     control. */
-  const mayEditThis = canEditSection(session, section) && !locked;
   // The colour list on the BOM — a name, a new colour, a link to a past
   // one — is the operator's as well as the section accounts' (10 Dec
   // 2026). The yarn lines under each colour are not: BomSection shuts
@@ -419,9 +435,31 @@ export default function StyleEditor() {
     setSection(key);
     sectionCard.current?.scrollIntoView({ block: 'start' });
   };
+  /* Picking a section at the desk, from the tiles or from the strip under
+     the header. The section opens below the style card, and on a laptop
+     that is below the screen: the tile went dark and nothing else seemed
+     to happen. So the page goes to it, unless it is already in view.
+     Costing stays put, because its figures open right under the tiles. */
+  const pickSection = (key) => {
+    setSection(key);
+    if (key === 'costing') return;
+    requestAnimationFrame(() => {
+      const card = sectionCard.current;
+      if (!card) return;
+      const { top } = card.getBoundingClientRect();
+      if (top >= 0 && top < window.innerHeight * 0.45) return;
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      card.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+    });
+  };
+  /* Whether the tiles have gone off the top. While they have, the header
+     carries the garment's name and the nine sections on one thin line, so
+     a long BOM never costs the way back up. */
+  const tilesCard = useRef(null);
+  const [tilesGone, setTilesGone] = useState(false);
   /* Enter moves on to the next box.
      A tablet's keyboard has no Tab, so without this every figure costs a
-     reach up to the glass and back — eight of them on the Index Matrix,
+     reach up to the glass and back — eight dimensions on Packaging,
      twenty on Operations. A Combo keeps Enter for itself: it picks from
      its list, and says so by preventing the default, which is the test
      here. The last box puts the keyboard away, and that is what uncovers
@@ -475,6 +513,15 @@ export default function StyleEditor() {
   }, [tablet]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!!id);
+  useEffect(() => {
+    const el = tilesCard.current;
+    if (!el) { setTilesGone(false); return undefined; }
+    const seen = new IntersectionObserver(([entry]) => {
+      setTilesGone(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    }, { rootMargin: '-64px' });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [tablet, loading]);
   // Where to go once the discard is confirmed, or false when not asking.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Whether the delete gate is open. Deleting takes eight tables with it,
@@ -639,6 +686,9 @@ export default function StyleEditor() {
         hydrate(toForm(s), s.image_path);
         readLock(s);
         setNeedsPhoto(!!s.needs_photo);
+        setTempName(s.name_temporary ? s.name : '');
+        setTemporary(s.temporary || {});
+        setProto(s.prototap || null);
         readShotWanted(s);
         setLoading(false);
         api.costing(id).then((c) => { if (live) setCosting(c); })
@@ -854,6 +904,54 @@ export default function StyleEditor() {
 
   /* ---- actions ---- */
 
+  // What a save would change, on screen until it is answered: { rows, to }.
+  // `to` is where to go once it has saved, for a save on the way out.
+  const [askSave, setAskSave] = useState(null);
+  // Counted up by each save, so the edit history is read again.
+  const [savedTimes, setSavedTimes] = useState(0);
+
+  // What the save sends, for the save itself and for the list of what it
+  // would change.
+  const payloadOf = (asDraft) => ({
+    ...form,
+    status: asDraft ? 'draft' : 'active',
+    operations: withTypedActuals(
+      form.operations, JSON.parse(snapshot.current || '{}').operations),
+  });
+
+  /* Every save of a style on the sheets shows the exact changes first
+     (29 Dec 2026 checklist: "bank-style"). The server works them out by
+     running the save and taking it back, so the list is what will be stored
+     and not what was typed. A new style and a draft save at once: nobody
+     reads them yet. So does a save that changes nothing. */
+  async function checkedSave(to = null) {
+    const asDraft = form.status === 'draft';
+    if (!id || asDraft || !form.name.trim()) return save(asDraft);
+    setSaving(true);
+    let rows;
+    try {
+      rows = await api.previewChanges(id, payloadOf(asDraft));
+    } catch (e) {
+      showToast(e.message, 'error');
+      setSaving(false);
+      return false;
+    }
+    setSaving(false);
+    const photos = [...(pendingImage ? ['Photo'] : []),
+      ...Object.keys(pendingShots).map((colour) => `Photo of ${colour}`)];
+    rows = [...rows, ...photos.map((field) => ({ field, was: '', now: 'a new photo' }))];
+    if (!rows.length) return save(asDraft);
+    setAskSave({ rows, to });
+    return false;
+  }
+
+  async function sayYes() {
+    const { to } = askSave;
+    const ok = await save(false);
+    setAskSave(null);
+    if (ok && to != null) leave(to);
+  }
+
   // Returns whether it saved. Anything that acts on the result — leaving the
   // page, for one — has to know, and a failed save that still navigated would
   // lose exactly the work the prompt was protecting.
@@ -865,7 +963,7 @@ export default function StyleEditor() {
     }
     setSaving(true);
     try {
-      const payload = { ...form, status: asDraft ? 'draft' : 'active' };
+      const payload = payloadOf(asDraft);
       const saved = id
         ? await api.updateStyle(id, payload)
         : await api.createStyle(payload);
@@ -895,6 +993,9 @@ export default function StyleEditor() {
       // The save answers with the stored row, so a flag raised on the Matrix
       // while this was open shows up rather than staying as it was on load.
       setNeedsPhoto(!!saved.needs_photo);
+      setTempName(saved.name_temporary ? saved.name : '');
+      setTemporary(saved.temporary || {});
+      setProto(saved.prototap || null);
       readLock(saved);
       // And a colour added in this sitting now has a row, so it becomes
       // flaggable without a reload.
@@ -910,6 +1011,7 @@ export default function StyleEditor() {
       ];
       if (stillFlagged.length) setAskClear({ styleId: saved.id, shots: stillFlagged });
       loadNames(saved.id);
+      setSavedTimes((n) => n + 1);
       api.costing(saved.id).then(setCosting).catch(() => setCosting([]));
       api.costingStyle(saved.id).then(setChain).catch(() => setChain(null));
       // Renaming a colour is what builds the trail the repeat flag walks,
@@ -961,7 +1063,7 @@ export default function StyleEditor() {
    * out was to go and find it on another screen.
    *
    * The server counts what cascaded and the toast says so: colourways,
-   * sizes, sales, checklist ticks and yarn lines all go, and afterwards
+   * sizes, sales, Tracking Admin ticks and yarn lines all go, and afterwards
    * there is nothing left to look at.
    */
   async function removeStyle() {
@@ -988,12 +1090,12 @@ export default function StyleEditor() {
   // page is not a decision to publish it.
   async function saveAndLeave() {
     const to = confirmDiscard;
-    if (await save(form.status === 'draft')) {
+    if (await checkedSave(to)) {
       setConfirmDiscard(false);
-      navigate(to);
-    }
-    // On failure the dialog stays open with the error toast behind it, so the
-    // way back to the work is still one click away.
+      leave(to);
+    } else setConfirmDiscard(false);
+    // Not saved yet: either the changes are being asked about, which leaves
+    // for `to` on a yes, or it was refused and the toast says why.
   }
 
   function discard() {
@@ -1003,6 +1105,10 @@ export default function StyleEditor() {
 
   // Leaving with unsaved changes asks first; confirming discards them.
   const leaveTo = (href) => setConfirmDiscard(href);
+  // And the ways out this page did not write: the logo, the browser's own
+  // back button, a refresh. Until 28 Dec 2026 each of them dropped the work
+  // without a word.
+  const leave = useLeaveGuard(dirty, setConfirmDiscard);
 
   // Opened in a fresh tab there is nothing behind the editor, so Back
   // falls to the front door rather than doing nothing.
@@ -1089,6 +1195,13 @@ export default function StyleEditor() {
     : null;
   const goToImSheet = () => {
     if (dirty) leaveTo(imSheetHref); else navigate(imSheetHref);
+  };
+
+  // And back to the ProtoTap form it began on (25 Dec 2026), for a style
+  // that began there. The same prompt for unsaved work.
+  const protoHref = id && proto ? `/prototap/${id}` : null;
+  const goToProto = () => {
+    if (dirty) leaveTo(protoHref); else navigate(protoHref);
   };
 
   // The style code is assembled, not typed: K58C3W709 is category, season
@@ -1318,9 +1431,11 @@ export default function StyleEditor() {
   const sectionProps = {
     form, update, meta, costing, chain: shownChain, cwPast, cwLink,
     marks, session,
+    // Read by the Index Matrix and Packaging: what is still ProtoTap's own.
+    temporary,
     // Read by the BOM section alone: an account that names colours and
     // does not enter their yarn lines.
-    yarnsShut: !canEditSection(session, 'bom') || locked,
+    yarnsShut: !mayEditSections,
     // Only a checker is handed the confirm, and only on a style that
     // exists. The server refuses anybody else regardless.
     onConfirm: id && !locked && canConfirm(session) ? confirmField : null,
@@ -1363,7 +1478,7 @@ export default function StyleEditor() {
               "Add new" and a style opened from Matrix land, so it is the
               other screen she can reach. The routes are untouched.
           <Link to="/browse" className="band-link"><Search size={18} /> Browse / Edit</Link>
-          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Checklist</Link>
+          <Link to="/checklist" className="band-link"><ListChecks size={18} /> Tracking Admin</Link>
           <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
           <Link to="/design" className="band-link"><Palette size={18} /> Design</Link> */}
@@ -1396,9 +1511,10 @@ export default function StyleEditor() {
               the button that throws the work away should not be the
               neighbour of the one that keeps it. */}
           {!tablet && (
-            <button type="button" className="btn-ghost" disabled={saving || loading || locked}
+            <button type="button" className={`btn-ghost ed-save${dirty ? ' is-due' : ''}`}
+              disabled={saving || loading || locked}
               title={locked ? STYLE_LOCKED : undefined}
-              onClick={() => save(form.status === 'draft')}>
+              onClick={() => checkedSave()}>
               {saving ? 'Saving…' : 'Save'}
             </button>
           )}
@@ -1428,6 +1544,14 @@ export default function StyleEditor() {
               {locked ? 'Locked' : 'Editable'}
             </button>
           )}
+          {/* Beside the lock: the way back to the ProtoTap form, shown
+              only on a style that began in ProtoTap. */}
+          {protoHref && !loading && (
+            <button type="button" className="btn-ghost proto-link" onClick={goToProto}
+              title={proto.final ? 'Its ProtoTap, marked Final' : 'Open its ProtoTap'}>
+              <FlaskConical size={15} aria-hidden="true" /> ProtoTap
+            </button>
+          )}
 
           {/* Season and collection moved into the card, above Style:
               they are part of what the garment is, not controls that
@@ -1455,6 +1579,23 @@ export default function StyleEditor() {
               and a control added after it must not push it inboard. */}
           <BandRight />
         </div>
+        {!tablet && !loading && tilesGone && (
+          <div className="ed-strip">
+            <span className="ed-strip-season">{form.season || '—'}</span>
+            <span className="ed-strip-name" title={form.name}>{form.name || 'New style'}</span>
+            <div className="ed-strip-tabs" role="group" aria-label="Go to a section">
+              {SECTIONS.map(({ key, label }) => (
+                <button key={key} type="button"
+                  aria-current={section === key || undefined}
+                  className={`ed-strip-tab${section === key ? ' on' : ''}${wanted.includes(key) ? ' is-asking' : ''}`}
+                  title={wanted.includes(key) ? WAITING : undefined}
+                  onClick={() => pickSection(key)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="page page-editor">
@@ -1481,9 +1622,29 @@ export default function StyleEditor() {
                 {folded ? (
                   <p className="style-strip">
                     <span className="style-strip-season">{form.season || '—'}</span>
-                    <span className="style-strip-name" title={form.name}>
-                      {form.name || 'New style'}
-                    </span>
+                    {/* The name is typed here too (26 Dec 2026: "when it is
+                        collapsed, make this name editable from here"), by
+                        whoever types it on the open card. It is the same
+                        field as the one there, so Save, undo and the
+                        temporary yellow all work alike. A textarea only so
+                        a long name wraps on a tablet, as it does when read;
+                        a name is still one line, so Enter leaves the box. */}
+                    {mayEditPanel ? (
+                      <textarea ref={nameRef} value={form.name} rows={1}
+                        className={`input style-strip-input${tempName
+                          && form.name === tempName ? ' is-temporary-name' : ''}`}
+                        aria-label="Style name" title={form.name}
+                        placeholder="e.g. MAUI CHUNKY CREW COTTON"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+                        }}
+                        onChange={(e) => update({
+                          name: e.target.value.replace(/[\r\n]+/g, ' ').toUpperCase() })} />
+                    ) : (
+                      <span className="style-strip-name" title={form.name}>
+                        {form.name || 'New style'}
+                      </span>
+                    )}
                     {/* The code, as the six cells it is made of rather
                         than one box: K58C3W795 is six answers and three of
                         them are the season's, so a single field would be
@@ -1865,13 +2026,14 @@ export default function StyleEditor() {
                   )}
                   {imSheetHref && (
                     <button type="button" className="btn-chip photo-matrix-link"
-                      title="Open this season's IM Sheet at this style"
+                      title="Open this season's IM at this style"
                       onClick={goToImSheet}>
-                      <Sheet size={15} /> Show in IM Sheet
+                      <Sheet size={15} /> Show in IM
                     </button>
                   )}
                   {/* Only for a style that exists: a new one has no past. */}
                   {id && <NameHistory rows={names} />}
+                  {id && <EditHistory styleId={id} stamp={`${savedTimes}|${locked}`} />}
                   {/* Last on the panel, below everything the style IS, and
                       only once there is a style to remove. Worded as well
                       as drawn: a bin on its own at the foot of a column of
@@ -1993,7 +2155,11 @@ export default function StyleEditor() {
                         Nothing matches on the SY name. style_name stays the
                         key for sales, for linking a garment across seasons
                         and for the SKU. */}
-                    <input ref={nameRef} className="input" value={form.name}
+                    {/* Yellow while it is still the temporary name ProtoTap gave
+                        it, and until another one is typed. */}
+                    <input ref={nameRef} value={form.name}
+                      className={`input${tempName && form.name === tempName
+                        ? ' is-temporary-name' : ''}`}
                       placeholder="e.g. MAUI CHUNKY CREW COTTON"
                       onChange={(e) => update({ name: e.target.value.toUpperCase() })} />
                     <CheckBox small className="field-switch"
@@ -2035,7 +2201,7 @@ export default function StyleEditor() {
                       the column, the API and every other screen still say
                       `collection`. */}
                   <div className="editor-where">
-                    <Field label="Collection-000">
+                    <Field label="Collection-000" hint="Must be filled for salesforce purposes">
                       <Combo value={form.collection} onChange={field('collection')}
                         options={whsCollections}
                         tagOf={() => WHS_TAG}
@@ -2184,8 +2350,8 @@ export default function StyleEditor() {
                           has to know what the tick leaves out. */}
                       <output className="chan-readout" aria-live="polite"
                         title="The sizes this style is graded for">
-                        {/* Read off the same list the Index Matrix draws
-                            its measurement columns from, so the two cannot
+                        {/* Read off the same list Packaging draws
+                            its dimension columns from, so the two cannot
                             disagree about how many sizes there are. */}
                         {`${gradedSizes(form.no_xl)[0]} \u2013 `
                           + `${gradedSizes(form.no_xl).at(-1)}`}
@@ -2214,7 +2380,7 @@ export default function StyleEditor() {
                   screen, and two lists of the same nine would be two
                   places to look. */}
               {!tablet && (
-              <section className="card card-pad">
+              <section className="card card-pad" ref={tilesCard}>
                 <h2 className="card-title">Select Section</h2>
                 <div className="tiles" style={{ marginTop: 16 }} role="tablist" aria-label="Style sections">
                   {SECTIONS.map(({ key, label, icon: Icon }) => (
@@ -2222,7 +2388,7 @@ export default function StyleEditor() {
                       aria-selected={section === key}
                       className={`tile ${section === key ? 'active' : ''}${wanted.includes(key) ? ' is-wanted' : ''}`}
                       title={wanted.includes(key) ? WAITING : undefined}
-                      onClick={() => setSection(key)}>
+                      onClick={() => pickSection(key)}>
                       <Icon size={30} strokeWidth={1.7} />
                       {label}
                     </button>
@@ -2234,13 +2400,9 @@ export default function StyleEditor() {
                   typed here, the breakdown in the Costing section follows. */}
               {costingCard && (
                 <section className="card card-pad costing-input-card">
-                  {/* The Costing section's typing is in this card, so
-                      this is what "view only" has to shut for the data
-                      entry account. Asked only of an account that fills
-                      sections in: the operator's card is left as it was. */}
-                  <fieldset className="sec-body" disabled={locked || (mayEditSections && !mayEditThis)}>
+                  <fieldset className="sec-body" disabled={locked}>
                     <CostingInput form={form} update={update} meta={meta} chain={shownChain}
-                      live={!!liveChain} dirty={dirty} onSection={setSection} />
+                      live={!!liveChain} dirty={dirty} onSection={pickSection} />
                   </fieldset>
                 </section>
               )}
@@ -2257,10 +2419,10 @@ export default function StyleEditor() {
               {section !== 'bom' && (
                 <h2 className="card-title">
                   {SECTIONS.find((s) => s.key === section).label}
-                  {!mayEditThis && (
+                  {!mayEditSections && (
                     <span className={`sec-locked${locked ? ' is-style-lock' : ''}`}
                       title={locked ? STYLE_LOCKED
-                        : (mayEditSections ? SECTION_NOT_YOURS : SECTIONS_LOCKED)}>
+                        : SECTIONS_LOCKED}>
                       <Lock size={12} aria-hidden="true" /> {locked ? 'Locked' : 'Read only'}
                     </span>
                   )}
@@ -2281,13 +2443,13 @@ export default function StyleEditor() {
                   and the colour names in it are the operator's to type
                   (10 Dec 2026). BomSection shuts the yarn lines with a
                   fieldset of its own. */}
-              <fieldset className="sec-body" disabled={!mayEditThis && !bomOpen}>
+              <fieldset className="sec-body" disabled={!mayEditSections && !bomOpen}>
                 {section === 'bom' && locked && (
                   <div className="sec-locked sec-locked-loose is-style-lock" title={STYLE_LOCKED}>
                     <Lock size={12} aria-hidden="true" /> Locked
                   </div>
                 )}
-                {section === 'bom' && !mayEditThis && !locked && (
+                {section === 'bom' && !mayEditSections && !locked && (
                   <div className="sec-locked sec-locked-loose"
                     title={bomOpen
                       ? 'The yarn lines are entered by the data entry and'
@@ -2314,7 +2476,7 @@ export default function StyleEditor() {
                   changed={['name', 'based_body', 'matrix_construction']
                     .some((k) => String(form[k] ?? '') !== String(saved[k] ?? ''))}
                   current={form.similar_style_past}
-                  onUse={mayEditThis
+                  onUse={mayEditSections
                     ? (label) => update({ similar_style_past: label }) : null} />
               )}
               {/* The same, for the box: styles built like this one with
@@ -2326,9 +2488,9 @@ export default function StyleEditor() {
                   changed={['based_body', 'matrix_construction', 'bottom_rib']
                     .some((k) => String(form[k] ?? '') !== String(saved[k] ?? ''))}
                   sizes={form.sizes}
-                  onUse={mayEditThis
+                  onUse={mayEditSections
                     ? (pcs) => update({ sizes: applyPacking(form.sizes, pcs) }) : null}
-                  onUndo={mayEditThis
+                  onUndo={mayEditSections
                     ? (before) => update({ sizes: restorePacking(form.sizes, before) }) : null} />
               )}
             </section>
@@ -2363,7 +2525,7 @@ export default function StyleEditor() {
           </div>
           <button type="button" className={`dock-save${dirty ? ' is-due' : ''}`}
             disabled={saving || locked}
-            onClick={() => save(form.status === 'draft')}>
+            onClick={() => checkedSave()}>
             {saving ? 'Saving…' : 'Save'}
           </button>
         </nav>
@@ -2378,9 +2540,23 @@ export default function StyleEditor() {
         altLabel="Save changes"
         onAlt={saveAndLeave}
         busy={saving}
-        onConfirm={() => { const to = confirmDiscard; setConfirmDiscard(false); navigate(to); }}
+        onConfirm={() => { const to = confirmDiscard; setConfirmDiscard(false); leave(to); }}
         onCancel={() => setConfirmDiscard(false)}
       />
+
+      {/* The exact changes, before they are saved (29 Dec 2026). */}
+      {askSave && (
+        <ConfirmDialog open wide
+          title={`Save these changes to ${form.name}?`}
+          message={askSave.rows.length === 1 ? '1 change' : `${askSave.rows.length} changes`}
+          confirmLabel="Yes, save"
+          cancelLabel="Go back"
+          busy={saving}
+          onConfirm={sayYes}
+          onCancel={() => setAskSave(null)}>
+          <ChangeList rows={askSave.rows} />
+        </ConfirmDialog>
+      )}
 
       {/* Warehouse and finishing both ask before they change anything.
           Nothing is written until the answer comes back, so Cancel leaves
@@ -2415,8 +2591,9 @@ export default function StyleEditor() {
         open={confirmGone}
         danger
         title={`Delete ${form.name || 'this style'}?`}
-        message={'Its colourways, sizes, sales, checklist ticks and yarn'
-          + ' lines go with it. This cannot be undone.'}
+        message={'It leaves every sheet, with its colourways, sizes, sales and'
+          + ' yarn lines, and is kept in CXL at the foot of the Matrix. It cannot'
+          + ' be put back from there.'}
         confirmLabel="Delete it"
         cancelLabel="Keep it"
         busy={deleting}

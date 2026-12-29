@@ -1,27 +1,27 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2 } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2, Minus } from 'lucide-react';
 import { CheckBox, CheckBoxMenu, ConfirmDialog, Field, useToast }
   from '../components/ui.jsx';
 import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
-import { commaDecimal, roundFixed } from '../format.js';
-import { channelCrossings, effectiveChannel } from '../channel.js';
+import { channelCrossings, effectiveChannel, warehouseKept } from '../channel.js';
 // ⌘Z. The stack is the app's, not this page's — see undo.js. This board was
 // where it started, and it still records the most steps.
 import { forget, record, snapshot, subscribe, undoLast } from '../undo.js';
 // What a cell says, how two cells order, and which rows a set of
 // answers keeps. Out of this page since the bar went on all six
 // sheets and Sales Historical started asking the same questions.
-import { cellText, compare, holds, passesFilters, valuesFor } from '../attrs.js';
+import { cellText, compare, passesFilters, valuesFor, wordsOf } from '../attrs.js';
 import { readSeason, writeSeason, useSeason, seasonName } from '../season.js';
 import { colorwayPhoto } from '../photo.js';
 // How one style's colours are shared out down short columns, so a
 // style with nine of them is not one tall column beside a row of
 // stubs with a sideways scrollbar under the lot.
 import { spread } from '../lanes.js';
-import { AV_ORDER_KEY, avOrdered, avPlaced, moved } from '../avorder.js';
+import { MAX_PER_ROW, putInRow, resized, rowsOf, sizeAt } from '../placement.js';
+import { AV_ORDER_KEY, avOrdered, avPlaced, moved, reseated } from '../avorder.js';
 // Mercer, cotton or grassy, and chunky or 1 ply — all four read off
 // the style's name, which is the only place any of them is written.
 import { YARN_LABEL, yarnBadge, yarnKept, plyBadge, yarnKindsFor } from '../yarn.js';
@@ -31,20 +31,28 @@ import { isTbd } from '../tbd.js';
 // Deleting a style is the style panel's job, and the panel is the
 // operator's since 9 Dec 2026. The Attributes grid is the second place a
 // style can be removed from, so it asks the same question.
-import { canEditMatrix, canEditPanel, canWrite, readSession } from '../session.js';
+import { canAddStyle, canConfirm, canEditMatrix, canEditPanel, canWrite, readSession } from '../session.js';
 // The two pens that take a colour off SY — kept in step with
 // SY_STOPPED_PENS in backend/app/repo.py, which is what drops them
 // from the sheet in the first place.
 import { stoppedForSy } from '../systop.js';
 // The same card the printed sheet draws, so what is arranged here is
 // what comes out of the printer.
-import SheetCard, { ATTRIBUTES, COLORWAY_ZONES, MARK_KEYS, byZone, cardsOf, nameOn,
-  numberCards, partNumber, rowMainRows, zoneOf } from '../sections/SheetCard.jsx';
+import CardChange, { ASKED_FIRST } from '../sections/CardChange.jsx';
+import SheetCard, { ATTRIBUTES, DEFAULT_ROWS, COLORWAY_ZONES, MARK_KEYS, RepeatDots, byZone, cardsOf,
+  isSplit, nameOn, numberCards, partNumber, rowMainRows, zoneOf } from '../sections/SheetCard.jsx';
 import AddStyle from '../sections/AddStyle.jsx';
 import ImportStyle from '../sections/ImportStyle.jsx';
 import PriceCard from '../sections/PriceCard.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import TbdTray from '../sections/TbdTray.jsx';
+import CxlBlock from '../sections/CxlBlock.jsx';
+import BulkEdit from '../sections/BulkEdit.jsx';
+import ApproveRepeats from '../sections/ApproveRepeats.jsx';
+import SeasonLock from '../sections/SeasonLock.jsx';
+import RepText from '../sections/RepText.jsx';
+import { useView } from '../view.js';
+import { serverText } from '../i18n/index.js';
 import LegendKey, { markFill, markRing, MARK_LOOKUP }
   from '../sections/LegendKey.jsx';
 // The scratch board moved to the front door on 7 Dec 2026. It is not a
@@ -53,6 +61,10 @@ import LegendKey, { markFill, markRing, MARK_LOOKUP }
 import { useLevelRules } from '../levelrules.js';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import AttrFilter from '../components/AttrFilter.jsx';
+import TickPill from '../components/FilterPill.jsx';
+import WarehousePill from '../components/WarehousePill.jsx';
+import BodyTypePill from '../components/BodyTypePill.jsx';
+import { bodyKept } from '../bodytype.js';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 
 /**
@@ -74,7 +86,7 @@ import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
  * in the style editor's Index Matrix section, which is the one place these
  * fields are entered. The style name opens that editor.
  *
- * 313 rows x (fields + 2) cells, so the memo stays: every prop is primitive
+ * 313 rows x (fields + 1) cells, so the memo stays: every prop is primitive
  * or identity-stable (the row object is replaced only when patched;
  * onDelete is the page's stable proxy; `fields` is fetched-once state), so
  * the shallow compare holds and a search keystroke re-renders nothing here
@@ -89,12 +101,6 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming,
         <Link to={`/edit/${r.id}`}>{r.name}</Link>
         <span className="chk-code">{r.style_code}</span>
       </th>
-      {/* The S/M weight. The other three sizes are graded from it,
-          which is why it is entered where that grading lives. */}
-      <td className="mx-read num"
-        title="S/M, in kg. The other sizes are graded from it.">
-        {commaDecimal(roundFixed(r.weight_sm, 3))}
-      </td>
       {fields.map((f) => (
         <td key={f.key} className={`mx-read${f.numeric ? ' num' : ''}`}
           title={f.label}>
@@ -139,7 +145,7 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming,
 // The sheets this page can show. 'master' is the default and is left out of
 // the URL; the others name themselves in it, so a sheet can be linked to.
 // Shoot's tab is hidden since 23 Dec 2026 ("let's hide shoot matrix for
-// now"), but the sheet still opens from its address. Sales Rep took its
+// now"), but the sheet still opens from its address. Placement took its
 // place in the tabs the same day.
 const SHEETS = ['master', 'pricing', 'syav', '000av', 'shoot', 'rep'];
 
@@ -148,9 +154,11 @@ const SHEETS = ['master', 'pricing', 'syav', '000av', 'shoot', 'rep'];
 // colour whoever it is going to be sold to — and is about which of them
 // still has no photograph. Same body for all three.
 //
-// Sales Rep (23 Dec 2026) is a fourth of the same body: the colours above
-// the thin black rule on the Matrix card, the ones the reps carry. It asks
-// no channel either, and reads the bands the card draws (byZone).
+// Placement ('rep', and Sales Rep until 28 Dec 2026) is a fourth of the same
+// body: the colours above the thin black rule on the Matrix card, the ones the
+// reps carry. It asks no channel either, and reads the bands the card draws
+// (byZone). It is what Paola lays the line sheet out from, "just an image and
+// a name", so nothing else is drawn on it.
 const AV_OF = { syav: 'sy', '000av': '000', shoot: 'all', rep: 'rep' };
 const AV_LABEL = { sy: 'SY', '000': '000' };
 
@@ -202,7 +210,7 @@ function SheetGrid({ children }) {
  * Which blocks the cards carry on the Layout tab.
  *
  * The printed sheet has had these two switches since it was built: the
- * checklist chips (P, S, C-PB, SW-S, SW-R) and the ten attribute rows
+ * checklist chips (S&P, Discuss, SW-S, SW-R) and the attribute rows
  * under them are what makes a card tall, and a sheet read for the
  * arrangement does not need either. The screen is read the same way and
  * had no such switch, so the Layout tab drew every chip and every empty
@@ -214,6 +222,7 @@ function SheetGrid({ children }) {
  * sheet that cannot remember the choice simply draws both.
  */
 const BLOCKS_KEY = 'im-master:mx-blocks';
+const BLOCKS_VERSION = 2;
 
 /** The attribute rows a card can carry, for checking a stored choice. */
 const ATTR_KEY = new Set(ATTRIBUTES.map((a) => a.key));
@@ -228,21 +237,28 @@ const readBlocks = () => {
       // null is all of them. A stored list is filtered against the card's
       // own keys, so a renamed or dropped attribute cannot leave somebody
       // with a sheet that is missing a row for no reason they can see.
-      detailKeys: Array.isArray(parsed?.detailKeys)
-        ? parsed.detailKeys.filter((k) => ATTR_KEY.has(k))
-        : null,
+      //
+      // A choice kept from before the sheet opened on DEFAULT_ROWS (28 Dec
+      // 2026) is let go once, so every browser starts from the four that
+      // were asked for. What is picked after that is kept, all of them too.
+      detailKeys: parsed?.v !== BLOCKS_VERSION ? DEFAULT_ROWS
+        : Array.isArray(parsed.detailKeys)
+          ? parsed.detailKeys.filter((k) => ATTR_KEY.has(k))
+          : null,
       editing: parsed?.editing !== false,
       notes: parsed?.notes !== false,
+      colorways: parsed?.colorways !== false,
     };
   } catch {
     return {
-      checklist: true, details: true, detailKeys: null, editing: true, notes: true,
+      checklist: true, details: true, detailKeys: DEFAULT_ROWS, editing: true, notes: true,
+      colorways: true,
     };
   }
 };
 
 const writeBlocks = (value) => {
-  try { window.localStorage.setItem(BLOCKS_KEY, JSON.stringify(value)); }
+  try { window.localStorage.setItem(BLOCKS_KEY, JSON.stringify({ ...value, v: BLOCKS_VERSION })); }
   catch { /* a sheet that cannot remember it still draws both */ }
 };
 
@@ -322,11 +338,14 @@ export default function Matrix() {
   const shoot = av === 'all';
   const rep = av === 'rep';
   // The two sheets that ask about a channel, SY-AV and 000-AV. Shoot and
-  // Sales Rep carry every channel's colours.
+  // Placement carry every channel's colours.
   const channelSheet = av === 'sy' || av === '000';
+  // Rep Color as photos or as text (29 Dec 2026), kept in the address.
+  const [asText, setAsText] = useState(() => params.get('view') === 'text');
+  const repText = av === '000' && asText;
   // The row field this sheet arranges by, or null where the sheet has no
   // order of its own (Master, Pricing, Shoot). Having it as a key rather
-  // than a flag is what lets one sort and one mover serve both AV sheets.
+  // than a flag is what lets one sort and one mover serve all three.
   const avKey = AV_ORDER_KEY[sheet] || null;
   // The shoot sheet is a list of work, so it opens on what is left: the
   // colours with no photograph. Untick to see the whole season.
@@ -348,6 +367,13 @@ export default function Matrix() {
   // and a filter that outlives the visit is a filter that greets
   // the next person with two thirds of the book missing.
   const [yarns, setYarns] = useState([]);
+  // Which warehouses, the same way. SY-AV and 000-AV already ARE the answer
+  // to that question, so the pill is not drawn there and does not count:
+  // a filter that cannot be seen must not be narrowing the sheet.
+  const [warehouses, setWarehouses] = useState([]);
+  const whsAsked = channelSheet ? null : warehouses;
+  // And which garments: cardigans, crewnecks, V-necks. On every sheet.
+  const [bodies, setBodies] = useState([]);
   // One file input for the whole sheet, and the cell that opened it.
   // One per frame would be a thousand hidden inputs on a full season.
   const syFileRef = useRef(null);
@@ -424,11 +450,12 @@ export default function Matrix() {
                                 // the address carries what is not the
                                 // default, or a reload would undo it.
                                 ['tab', tab === 'grid' ? 'grid' : ''],
-                                ['sheet', sheet === 'master' ? '' : sheet]]) {
+                                ['sheet', sheet === 'master' ? '' : sheet],
+                                ['view', repText ? 'text' : '']]) {
       if (value) next.set(key, value); else next.delete(key);
     }
     if (next.toString() !== params.toString()) setParams(next, { replace: true });
-  }, [season, collection, tab, sheet]);
+  }, [season, collection, tab, sheet, repText]);
 
   // Which load is the current one. A slow response for the season you just
   // left must not paint over the one you are looking at — out-of-order
@@ -520,8 +547,9 @@ export default function Matrix() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const placed = yarnKept((rows || []).filter((r) => !r.matrix_parked), yarns);
-    return q ? placed.filter((r) => matches(r, q)) : placed;
-  }, [rows, query, yarns]);
+    const here = bodyKept(warehouseKept(placed, whsAsked), bodies);
+    return q ? here.filter((r) => matches(r, q)) : here;
+  }, [rows, query, yarns, whsAsked, bodies]);
 
   // The tray narrows with the sheet. A yarn filter that emptied the
   // grid and left forty cotton styles waiting beside it would be the
@@ -529,13 +557,13 @@ export default function Matrix() {
   const parked = useMemo(() => {
     const q = query.trim().toLowerCase();
     const waiting = yarnKept((rows || []).filter((r) => r.matrix_parked), yarns);
-    return q ? waiting.filter((r) => matches(r, q)) : waiting;
-  }, [rows, query, yarns]);
+    const here = bodyKept(warehouseKept(waiting, whsAsked), bodies);
+    return q ? here.filter((r) => matches(r, q)) : here;
+  }, [rows, query, yarns, whsAsked, bodies]);
 
   const columns = useMemo(
     () => [
       { key: 'name', label: 'Style' },
-      { key: 'weight_sm', label: 'Weight S/M (kg)', numeric: true },
       ...fields.map((f) => ({ key: f.key, label: f.label, numeric: f.numeric })),
     ],
     [fields],
@@ -558,13 +586,10 @@ export default function Matrix() {
     [shown, colFilters, columns]);
 
   const filterCount = Object.values(colFilters).filter(Boolean).length;
-  // One chip per yarn, each its own on and off rather than a choice of
-  // one: "mercer and grassy" — everything that is not the house cotton
-  // — is a question that gets asked, and a pick-one control cannot
-  // answer it.
-  const toggleYarn = (kind) => setYarns((was) => (was.includes(kind)
-    ? was.filter((k) => k !== kind) : [...was, kind]));
   const clearColumns = () => { setColFilters({}); setColSort(null); };
+  // The X at the end of the pills: every pill on the row, not the columns
+  // alone. The search beside them is not one of them and stays.
+  const clearFilters = () => { clearColumns(); setYarns([]); setWarehouses([]); setBodies([]); };
 
   const setColumnFilter = (key, kept) => setColFilters((was) => {
     const next = { ...was };
@@ -583,7 +608,8 @@ export default function Matrix() {
         // Ticks can only draw a list of values. A CONTAINS filter from
         // the bar is named in the panel instead — see ColumnFilter.
         selected={Array.isArray(f) ? f : null}
-        contains={holds(f) ? f.has : null}
+        contains={wordsOf(f).has}
+        without={wordsOf(f).not}
         onContains={() => setColumnFilter(c.key, null)}
         onChange={(kept) => setColumnFilter(c.key, kept)}
         sort={colSort?.key === c.key ? colSort.dir : null}
@@ -662,7 +688,8 @@ export default function Matrix() {
       // been put back on screen, so there is nothing to take back.
       if (track) {
         const named = columns.find((c) => c.key === key)?.label
-          || { matrix_split: 'Split' }[key] || key;
+          || { matrix_split: 'Split', needs_photo: 'NEED NEW PHOTO', photo_tbd: 'TBD',
+            photo_extend: 'Extend' }[key] || key;
         record(`${row.name} · ${named}`,
           () => save({ id: row.id, name: row.name, [key]: value }, key, before, false),
           null, null,
@@ -695,41 +722,30 @@ export default function Matrix() {
   };
 
   const move = async (collectionName, fromId, toId) => {
-    if (fromId === toId) return;
-    const group = groups.find((g) => g.name === collectionName);
-    if (!group) return;
-    const ids = group.items.map((r) => r.id);
-    const from = ids.indexOf(fromId);
-    const to = ids.indexOf(toId);
-    if (to < 0) return;
-    if (from < 0) {
+    // The whole block, not the cards on screen: the search and the
+    // filters each hide some, and numbering only the rest would
+    // leave the hidden ones on their old numbers, mixed in among the new.
+    // The block as it stood is also what ⌘Z puts back.
+    const was = blockOf(collectionName).map((r) => r.id);
+    let ids = moved(was, fromId, toId);
+    if (!was.includes(fromId)) {
       // Dragged out of the tray: it has no position to move from, so it is
       // inserted rather than shuffled. setMatrixOrder clears matrix_parked
       // for everything it numbers, which is what takes it out of the tray.
+      // A card of another collection is refused, as moved() refuses it.
       const incoming = (rows || []).find((r) => r.id === fromId);
-      if (!incoming) return;
-      ids.splice(to, 0, fromId);
-    } else {
-      ids.splice(to, 0, ids.splice(from, 1)[0]);
+      const to = was.indexOf(toId);
+      if (!incoming?.matrix_parked || to < 0) return;
+      ids = [...was.slice(0, to), fromId, ...was.slice(to)];
     }
+    if (ids === was) return;              // dropped on itself, or not ours
 
     // Shown straight away, then confirmed. The whole block is sent, so the
     // server never has to work out what the screen meant by "third".
-    // From every row, not just this block's: a style coming out of the tray
-    // is not in group.items yet, and byId.get would hand back undefined.
-    // The block as it stood, for ⌘Z. Taken before the splice above, which
-    // worked on a copy — `ids` is the new order and `was` the old one.
-    const was = group.items.map((r) => r.id);
-    const byId = new Map((rows || []).map((r) => [r.id, r]));
     // matrix_parked is cleared here as well as on the server: leaving it set
     // would draw the style in the grid and in the tray at the same time.
-    const reordered = ids.map((id) => ({ ...byId.get(id), matrix_parked: false }));
-    setRows((prev) => {
-      const others = prev.filter((r) => (r.collection || 'No collection') !== collectionName);
-      return [...others, ...reordered].sort(
-        (a, b) => groups.findIndex((g) => g.name === (a.collection || 'No collection'))
-                - groups.findIndex((g) => g.name === (b.collection || 'No collection')));
-    });
+    setRows((prev) => reseated(prev, ids).map((r) => (
+      r.id === fromId && r.matrix_parked ? { ...r, matrix_parked: false } : r)));
     try {
       await api.setMatrixOrder(ids);
       // Through refresh rather than a second optimistic reorder: putting a
@@ -830,6 +846,39 @@ export default function Matrix() {
     remember(collectionName, avOrdered(block, avKey).map((r) => r.id), true,
       block.map((r) => r.id), false);
     await writeAv(block.map((r) => r.id), false, 'Could not clear the order');
+  };
+
+  /**
+   * Write one block of Placement: the Matrix Master's order, and how many
+   * each row holds. On screen first, like the other orders. One writer for
+   * the change and for taking it back.
+   */
+  const writePlacement = async (name, ids, sizes) => {
+    setRows((prev) => reseated(prev, ids).map((r) => (
+      r.collection === name ? { ...r, placement_rows: sizes } : r)));
+    try {
+      await api.setPlacement(season, name, ids, sizes);
+    } catch (err) {
+      toast?.(err.message || 'Could not save the order', 'error');
+      refresh();
+    }
+  };
+
+  // The styles of a block that Placement draws, whatever the filters hide:
+  // a row is full or not by what is in it, not by what is being looked at.
+  const placedOf = (name) => blockOf(name)
+    .filter((r) => byZone(r).sample.length > 0).map((r) => r.id);
+
+  const changePlacement = (name, ids, sizes) => {
+    const block = blockOf(name);
+    const was = block.map((r) => r.id);
+    const wasSizes = block[0]?.placement_rows || null;
+    // `ids` are the ones Placement draws. The rest of the block keeps its
+    // places on the Matrix Master, between the ones that moved.
+    const all = reseated(block, ids).map((r) => r.id);
+    record(`the move in ${name}`, () => writePlacement(name, was, wasSizes),
+      { collection: name }, null, () => writePlacement(name, all, sizes));
+    writePlacement(name, all, sizes);
   };
 
   /** The button beside the block head. ⌘Z runs the same step. */
@@ -956,6 +1005,31 @@ export default function Matrix() {
     }
   };
 
+  /**
+   * Show this part of a photo: the style's, or one colour's own. `was` is
+   * the crop before it, null being the whole photo. Every save is a new
+   * file, so taking it back has to name the newest one.
+   */
+  const cropPhoto = async (style, colour, photo, box, was) => {
+    let now = photo;
+    const put = async (b) => {
+      const { image_path: path } = await api.cropPhoto(style.id, { photo: now, color: colour, box: b });
+      now = path;
+      patchRow(style.id, (r) => (colour
+        ? { ...r, colorway_photos: { ...(r.colorway_photos || {}), [colour]: path } }
+        : { ...r, image_path: path }));
+    };
+    try {
+      await put(box);
+      record(`the crop of ${style.name}`, () => put(was), null, null, () => put(box));
+      toast?.(box ? `Crop saved for ${style.name}` : `${style.name} shows the whole photo`);
+      return true;
+    } catch (err) {
+      toast?.(err.message || 'Could not save that crop', 'error');
+      return false;
+    }
+  };
+
   // Moving a colourway between the bands, or within one. Shown straight away
   // and confirmed after — the row is rebuilt from what was dropped, so the
   // card does not blink while the server agrees.
@@ -1058,9 +1132,9 @@ export default function Matrix() {
   const stepBusy = useRef(new Set());
   const tickStep = async (row, code, on, track = true) => {
     const key = `${row.id}:${code}`;
-    if (stepBusy.current.has(key)) return;
+    if (stepBusy.current.has(key)) return undefined;
     const was = row.steps?.[code] || null;
-    if (Boolean(was) === on) return;
+    if (Boolean(was) === on) return undefined;
     const who = readSession()?.username || null;
     const put = (mark) => patchRow(row.id, (r) => {
       const st = { ...(r.steps || {}) };
@@ -1080,11 +1154,30 @@ export default function Matrix() {
           null, null,
           () => tickStep({ ...at, steps: on ? {} : { [code]: true } }, code, on, false));
       }
+      return true;
     } catch (err) {
       put(was);
       toast?.(err.message || 'Could not save that tick', 'error');
+      return false;
     } finally {
       stepBusy.current.delete(key);
+    }
+  };
+
+  /* On the tablet a tick asks first, and says afterwards what was saved
+     (29 Dec 2026): a thumb lands on the wrong chip, a mouse seldom does. */
+  const tablet = useView() === 'tablet';
+  const [stepAsk, setStepAsk] = useState(null);
+  const stepName = (code) => serverText(steps.find((st) => st.code === code)?.label || code);
+  const askStep = (row, code, on) => {
+    if (tablet) setStepAsk({ row, code, on }); else tickStep(row, code, on);
+  };
+  const sayStep = async () => {
+    const { row, code, on } = stepAsk;
+    setStepAsk(null);
+    if (await tickStep(row, code, on)) {
+      toast?.(on ? `Saved: ${stepName(code)} is done on ${row.name}`
+        : `Saved: ${stepName(code)} is not done on ${row.name}`, 'success');
     }
   };
 
@@ -1096,6 +1189,28 @@ export default function Matrix() {
    */
   const [unlockAsk, setUnlockAsk] = useState(null);
   const lockBusy = useRef(new Set());
+  /* A click on one of a card's boxes asks before it is saved
+     (CardChange.jsx). What is typed, the note and the tag, does not: nobody
+     types by mistake. Undo and redo call save() and are not asked either. */
+  const [changeAsk, setChangeAsk] = useState(null);
+  const askChange = (row, key, value) => {
+    if (!ASKED_FIRST.includes(key)) { save(row, key, value); return; }
+    if (row.locked) {
+      // The server would refuse it. Said now, not after a yes.
+      toast?.(`${row.name} is locked. Unlock it to change it.`, 'error');
+      return;
+    }
+    setChangeAsk({ row, key, value });
+  };
+  /* The boxes behind the camera, those that changed. One after the other:
+     each save answers with the whole card, and of several at once the later answer
+     could still be holding an earlier box as it was. */
+  const savePhotoStatus = async (row, boxes) => {
+    for (const key of ['photo_tbd', 'needs_photo', 'photo_extend']) {
+      if (boxes[key] !== !!row[key]) await save(row, key, String(boxes[key]));
+    }
+  };
+
   const lockStyle = async (row, on, asked = false) => {
     if (!on && !asked) { setUnlockAsk(row); return; }
     if (lockBusy.current.has(row.id)) return;
@@ -1216,6 +1331,22 @@ export default function Matrix() {
    * up — kept apart so the lighting cannot outlive the drag.
    */
   const [binAsk, setBinAsk] = useState(null);
+
+  // The season's deleted styles, asked again after each delete here. They
+  // answer the collection picked and the search, as the cards above do.
+  const [cxl, setCxl] = useState([]);
+  const [cxlAsk, setCxlAsk] = useState(0);
+  const showsCxl = sheet === 'master' && tab === 'layout' && !!season;
+  useEffect(() => { setCxl([]); }, [season]);
+  useEffect(() => {
+    if (!showsCxl) return undefined;
+    let live = true;
+    api.cxl(season).then((got) => { if (live) setCxl(got); })
+      .catch((e) => { if (live) toast?.(e.message || 'Could not load CXL', 'error'); });
+    return () => { live = false; };
+  }, [season, showsCxl, cxlAsk]); // eslint-disable-line
+  const cxlShown = cxl.filter((s) => (!collection || s.collection === collection)
+    && s.name.toLowerCase().includes(query.trim().toLowerCase()));
   const [binOver, setBinOver] = useState(false);
 
   // Picking a season here moves the whole app to it, not just this page:
@@ -1253,18 +1384,15 @@ export default function Matrix() {
   };
 
   // Deleting a style takes its colourways, sizes, sales, checklist ticks and
-  // yarn lines with it — eight tables cascade off styles. The server counts
-  // what went and the toast says so, because afterwards there is nothing
-  // left to look at.
+  // yarn lines with it. The server keeps a copy of all of it, which is the
+  // CXL block at the foot of the layout.
   const deleteStyle = async (style) => {
     setConfirmDelete(null);
     try {
-      const gone = await api.deleteStyle(style.id);
-      const also = Object.entries(gone?.removed || {})
-        .map(([what, n]) => `${n} ${what}`);
-      toast?.(`${style.name} removed`
-        + (also.length ? `, with ${also.join(', ')}` : ''));
+      await api.deleteStyle(style.id);
+      toast?.(`${style.name} moved to CXL`);
       setRows((prev) => prev.filter((r) => r.id !== style.id));
+      setCxlAsk((n) => n + 1);
     } catch (err) {
       toast?.(err.message || 'Could not remove that style', 'error');
       refresh();
@@ -1272,7 +1400,8 @@ export default function Matrix() {
   };
 
   const resetOrder = async (group) => {
-    const was = group.items.map((r) => r.id);
+    // The whole block, hidden cards too — see move().
+    const was = blockOf(group.name).map((r) => r.id);
     try {
       await api.setMatrixOrder(was, true);
       refresh();
@@ -1302,8 +1431,8 @@ export default function Matrix() {
   const live = useRef({});
   live.current = {
     save, markColour, highlightColour, arrangeColours, renameColour, tickStep,
-    lockStyle,
-    addColour, deleteColour, addPhoto, addColorwayPhoto, move, deleteStyle, navigate,
+    lockStyle, askChange, askStep,
+    addColour, deleteColour, addPhoto, addColorwayPhoto, cropPhoto, move, deleteStyle, navigate,
     dragging, over,
     // Which list a dragged card belongs to is the SHEET's question, not the
     // card's: the same card moves within the Matrix Master on one sheet and
@@ -1322,12 +1451,15 @@ export default function Matrix() {
     const h = live;
     proxyRef.current = {
       onEdit: (...a) => h.current.save(...a),
-      onStep: (s, code, on) => h.current.tickStep(s, code, on),
+      // The Matrix card's own: the same save, with a question first where
+      // one click is all it takes. The price cards type, and use onEdit.
+      onCardEdit: (...a) => h.current.askChange(...a),
+      onStep: (s, code, on) => h.current.askStep(s, code, on),
       onLock: (s, on) => h.current.lockStyle(s, on),
       // The operator's (MATRIX_WRITERS), like everything else here: the
       // read-only set below turns it off for anybody else.
       onRename: (s, name) => h.current.save(s, 'name', name),
-      onChannel: (s, v) => h.current.save(s, 'whs_channel', v),
+      onChannel: (s, v) => h.current.askChange(s, 'whs_channel', v),
       onMarkColour: (...a) => h.current.markColour(...a),
       onHighlightColour: (...a) => h.current.highlightColour(...a),
       onArrange: (...a) => h.current.arrangeColours(...a),
@@ -1337,9 +1469,12 @@ export default function Matrix() {
       onPhoto: (...a) => h.current.addPhoto(...a),
       // The B half of a split card's photo is its reps' colour's own.
       onColourPhoto: (...a) => h.current.addColorwayPhoto(...a),
+      onCrop: (...a) => h.current.cropPhoto(...a),
       // Split a style with two reps' colours into two cards, or join it.
       onSplit: (s, on) => h.current.save(s, 'matrix_split', on),
       onOpen: (s) => h.current.navigate(`/edit/${s.id}`),
+      // The flask on a card still in ProtoTap opens its form (25 Dec 2026).
+      onProto: (s) => h.current.navigate(`/prototap/${s.id}`),
       onDelete: (...a) => h.current.deleteStyle(...a),
     };
   }
@@ -1364,8 +1499,11 @@ export default function Matrix() {
     readOnlyRef.current = Object.fromEntries(
       Object.keys(proxyRef.current).map((k) => [k, null]));
     readOnlyRef.current.onOpen = proxyRef.current.onOpen;
+    // Opening a ProtoTap form is reading too.
+    readOnlyRef.current.onProto = proxyRef.current.onProto;
   }
   const proxies = mayArrange ? proxyRef.current : readOnlyRef.current;
+  const editColors = blocks.editing;
   // Ticking is not arranging: the checklist is everybody's who can write
   // (auth.WRITERS — the API's own rule for a tick), so an editor who may
   // not move a card may still say the spec is done.
@@ -1373,6 +1511,19 @@ export default function Matrix() {
   // The lock is the accounts that may delete a style (styles.py, /lock),
   // whatever the Editing switch says: a lock is not arranging the sheet.
   const onLock = canEditPanel(readSession()) ? proxyRef.current.onLock : null;
+
+  /* Picking cards for a bulk edit (BulkEdit.jsx): a Set of style ids while
+     it is going on, or null. For the accounts that may repeat a style. Another season is other cards, so it starts again there. */
+  const [picks, setPicks] = useState(null);
+  const mayRepeat = canEditPanel(readSession()) || canAddStyle(readSession());
+  const mayApprove = canConfirm(readSession());
+  const pickCard = useCallback((s) => setPicks((was) => {
+    const next = new Set(was);
+    if (next.has(s.id)) next.delete(s.id); else next.add(s.id);
+    return next;
+  }), []);
+  const stopPicking = useCallback(() => setPicks(null), []);
+  useEffect(() => { setPicks(null); }, [season, sheet, tab]);
 
   // The top of the undo stack, or null. Read once rather than per block:
   // only the collection the last move happened in offers the button.
@@ -1472,7 +1623,7 @@ export default function Matrix() {
   // The printed sheet takes the same switches in its address, so what was
   // set up on screen is what comes out of the printer rather than a sheet
   // with two blocks back on it — the chosen rows included, or the paper
-  // would carry ten rows the screen had been narrowed to three.
+  // would carry eleven rows the screen had been narrowed to three.
   const printHref = `/print?${new URLSearchParams(
     Object.entries({
       season,
@@ -1485,6 +1636,7 @@ export default function Matrix() {
       // Only when it is a subset. No `rows` is all of them, which is
       // also what a link made before this means.
       ...(detailKeys ? { rows: detailKeys } : {}),
+      ...(blocks.colorways ? {} : { colorways: '0' }),
     }).filter(([, v]) => v))}`;
 
   return (
@@ -1525,7 +1677,7 @@ export default function Matrix() {
               onClick={() => setSheet('syav')}>SY-AV Matrix</button>
             <button type="button" role="tab" aria-selected={sheet === '000av'}
               className={`card-title tab${sheet === '000av' ? ' on' : ''}`}
-              onClick={() => setSheet('000av')}>000-AV Matrix</button>
+              onClick={() => setSheet('000av')}>Rep Color</button>
             {/* Hidden on 23 Dec 2026 ("let's hide shoot matrix for now").
                 The sheet still opens at ?sheet=shoot; take the comment off
                 to bring the tab back.
@@ -1534,14 +1686,14 @@ export default function Matrix() {
               onClick={() => setSheet('shoot')}>Shoot</button> */}
             <button type="button" role="tab" aria-selected={sheet === 'rep'}
               className={`card-title tab${sheet === 'rep' ? ' on' : ''}`}
-              onClick={() => setSheet('rep')}>Sales Rep</button>
+              onClick={() => setSheet('rep')}>Placement</button>
             {/* The sixth matrix, and the only one that is somewhere else:
                 it asks for a period as well as a season, which is a form
                 rather than a sheet. A link, not a tab — it goes to its own
                 screen — but it belongs in this row, because the row is how
                 you get from one matrix to another. */}
             <Link to="/report" className="card-title tab"
-              title="Sales Historical — its own screen">Sales Historical</Link>
+              title="Historical — its own screen">Historical</Link>
           </div>
 
           {/* The two views of Matrix Master, beside the sheets rather than
@@ -1574,9 +1726,9 @@ export default function Matrix() {
               empty the page. */}
           {season && sheet === 'master' && tab === 'layout' && (
           <div className="mx-bar-shows">
-            <CheckBox label="Checklist" checked={blocks.checklist}
+            <CheckBox label="Tracking Admin" checked={blocks.checklist}
               onChange={showBlock('checklist')}
-              title="The prepared-steps chips: P, S, C-PB, SW-S, SW-R" />
+              title="The prepared-steps chips: S&P, Discuss, SW-S, SW-R" />
             {/* "Attributes", the word the sheet uses for those rows —
                 the same word as the tab above, which is the tab that
                 shows nothing but them. The prop stays `details`: it is
@@ -1584,11 +1736,14 @@ export default function Matrix() {
                 not a reason to rename an interface. */}
             <CheckBoxMenu label="Attributes" checked={blocks.details}
               onChange={showBlock('details')}
-              title={'The attribute rows at the foot of the card: weight,'
-                + ' gauge, construction, base body, sleeve, ply, yarn'}
+              title={'The attribute rows at the foot of the card: gauge,'
+                + ' construction, base body, sleeve, ply, yarn'}
               items={ATTRIBUTES}
               picked={blocks.detailKeys}
               onPick={showBlock('detailKeys')} />
+            <CheckBox label="Colorways" checked={blocks.colorways}
+              onChange={showBlock('colorways')}
+              title="The tag and the color names on each card" />
             {/* Not a block of the card but the handles ON one. Off, the
                 sheet is the sheet — which is how it is read, and how it
                 is shown to somebody who should not be changing it. */}
@@ -1622,6 +1777,14 @@ export default function Matrix() {
               the tick lets the unanswered colours in beside it. */}
           {season && av && !rep && rows?.length > 0 && (
           <div className="mx-bar-shows">
+            {av === '000' && (
+              <span className="mx-bar-as" role="group" aria-label="Show the colors as">
+                <button type="button" aria-pressed={!asText}
+                  className={asText ? undefined : 'on'} onClick={() => setAsText(false)}>Images</button>
+                <button type="button" aria-pressed={asText}
+                  className={asText ? 'on' : undefined} onClick={() => setAsText(true)}>Text</button>
+              </span>
+            )}
             {shoot ? (
               <CheckBox label="Only the ones still to shoot"
                 checked={shootLeft} onChange={setShootLeft}
@@ -1651,59 +1814,47 @@ export default function Matrix() {
           </div>
           )}
 
-          {/* Which yarn, on every sheet. The name is the only record of
-              it — a style is a mercer because it says MERCER — so the
-              chips read the same string the badges on the photographs
-              are printed from, and the two cannot come to disagree.
+          {/* The filters, a pill each — see FilterPill.jsx. In one box so
+              the row wraps between pills and never inside one.
 
-              Three buttons rather than a dropdown: there are three, they
-              are short words, and the one you want is already on screen.
-              None lit is all of them.
+              YARN, on every sheet. The name is the only record of it, so
+              the ticks read the same string the badges on the photographs
+              are printed from. The ORDER is the season's: a season whose
+              code starts with F reads GRASSY first. yarn.js holds both
+              orders.
 
-              The ORDER is the season's — asked for on 10 Dec 2026: a
-              season whose code starts with F reads GRASSY COTTON POODLE
-              MERCER. yarn.js holds both orders; this only says which
-              season is on screen. */}
+              WAREHOUSE, everywhere but SY-AV and 000-AV, which are the
+              answer to it. CATEGORIES, on all of them.
+
+              Then the agreed attributes, on all of the sheets (attrs.js,
+              BAR_ATTRS). They write the Attributes grid's own filters, so
+              the two views of Matrix Master never disagree about which
+              styles are being looked at. */}
           {season && rows?.length > 0 && (
-          <div className="mx-bar-yarns" role="group" aria-label="Which yarn">
-            {yarnKindsFor(season).map((kind) => (
-              <button type="button" key={kind}
-                className={`btn-chip ghost${yarns.includes(kind) ? ' on' : ''}`}
-                aria-pressed={yarns.includes(kind)}
-                title={{
-                  grassy: 'Styles whose name says none of the other three',
-                  // The one kind the name can miss — see yarn.js.
-                  poodle: 'Styles with POODLE in the name or in the yarn column',
-                }[kind] || `Styles with ${YARN_LABEL[kind]} in the name`}
-                onClick={() => toggleYarn(kind)}>
-                {YARN_LABEL[kind]}
-              </button>
-            ))}
-          </div>
-          )}
-
-          {/* Narrow the sheet — every 1 Ply, every Raglan, both at
-              once. On all five sheets, not Matrix Master alone: SY-AV,
-              000-AV and Shoot draw the same styles as columns of
-              colours, and "show me the chunky ones" is the same
-              sentence there. Before this they had the whole season or
-              nothing.
-
-              Typed at, not picked from a list: ninety yarn types is a
-              long way to scroll, and the options sit under your hand as
-              you type so "ragln" cannot quietly show an empty sheet.
-
-              It writes the Attributes grid's own filters, so the two
-              views of Matrix Master never disagree about which styles
-              are being looked at. */}
-          {season && rows?.length > 0 && (
-            <AttrFilter
-              columns={columns}
-              filters={colFilters}
-              setFilters={setColFilters}
-              options={colOptions}
-              onClear={clearColumns}
-            />
+            <div className="mx-bar-filter">
+              <TickPill label="Yarn" picked={yarns} onPick={setYarns}
+                items={yarnKindsFor(season).map((kind) => ({
+                  key: kind,
+                  label: YARN_LABEL[kind],
+                  title: {
+                    grassy: 'Styles whose name says none of the other three',
+                    // The one kind the name can miss — see yarn.js.
+                    poodle: 'Styles with POODLE in the name or in the yarn column',
+                  }[kind] || `Styles with ${YARN_LABEL[kind]} in the name`,
+                }))} />
+              {!channelSheet && (
+                <WarehousePill picked={warehouses} onPick={setWarehouses} />
+              )}
+              <BodyTypePill picked={bodies} onPick={setBodies} />
+              <AttrFilter
+                columns={columns}
+                filters={colFilters}
+                setFilters={setColFilters}
+                options={colOptions}
+                others={yarns.length + (whsAsked?.length || 0) + bodies.length}
+                onClear={clearFilters}
+              />
+            </div>
           )}
 
           {/* Everything that steers the sheet, at the right. No labels:
@@ -1717,7 +1868,7 @@ export default function Matrix() {
                   placeholder="Find a style" aria-label="Find a style"
                   onChange={(e) => setQuery(e.target.value)} />
                 <span className="result-count">
-                  {query.trim() || filterCount || yarns.length
+                  {query.trim() || filterCount || yarns.length || whsAsked?.length || bodies.length
                     ? `${kept.length} of ${rows.length}`
                     : `${rows.length} styles`}
                 </span>
@@ -1832,8 +1983,13 @@ export default function Matrix() {
             )}
           </section>
         )}
-        {rows?.length > 0 && shown.length === 0 && (
-          <p className="result-count">No style matches “{query}”.</p>
+        {/* The Attributes grid says it itself, above its own headings. */}
+        {rows?.length > 0 && (shown.length === 0
+          || (kept.length === 0 && !(sheet === 'master' && tab === 'grid'))) && (
+          <p className="result-count">
+            {query.trim() && shown.length === 0
+              ? `No style matches “${query}”.` : 'No style answers the filter.'}
+          </p>
         )}
 
 
@@ -1925,6 +2081,39 @@ export default function Matrix() {
               ? saveMarkNote : null} />
         )}
 
+        {/* What is done to several styles at once (29 Dec 2026): repeat, move
+            or delete them, approve the repeats, lock the season. Each
+            for the accounts that may, and nothing drawn for the rest. */}
+        {sheet === 'master' && tab === 'layout' && season && groups.length > 0 && (
+          picks ? (
+            <BulkEdit season={season} mayMove={canEditPanel(readSession())}
+              styles={(rows || []).filter((r) => picks.has(r.id))}
+              seasons={(meta?.seasons || []).map((x) => x.code)}
+              onCancel={stopPicking}
+              onDone={(did) => {
+                stopPicking();
+                if (did === 'repeat') return;
+                refresh();
+                if (did === 'delete') setCxlAsk((n) => n + 1);
+              }} />
+          ) : (
+            <div className="mx-many">
+              {mayRepeat && (
+                <button type="button" className="btn-chip" onClick={() => setPicks(new Set())}
+                  title="Pick styles, then repeat, move or delete them">
+                  <ListChecks size={14} aria-hidden="true" /> Bulk edit
+                </button>
+              )}
+              {mayApprove && (
+                <ApproveRepeats rows={(rows || []).filter((r) => r.repeat_pending)}
+                  onApproved={(ids) => setRows((prev) => prev.map(
+                    (r) => (ids.includes(r.id) ? { ...r, repeat_pending: false } : r)))} />
+              )}
+              {canEditPanel(readSession()) && <SeasonLock season={season} onChanged={refresh} />}
+            </div>
+          )
+        )}
+
         {sheet === 'master' && tab === 'layout' && groups.map((g) => (
           <section className="card mx-sheet" key={g.name}>
             <div className="mx-layout-head">
@@ -1944,7 +2133,8 @@ export default function Matrix() {
                 // row like any other card.
                 const cards = cardsOf(g.items);
                 const bandRows = rowMainRows(
-                  cards.map(({ style, part }) => (part === 'B' ? {} : style)), columns);
+                  cards.map(({ style, part }) => (part === 'B' ? {} : style)), columns,
+                  cards.map(({ style }) => style.photo_extend));
                 return (<>
               {cards.map(({ style: r, part }, i) => (
                 <SheetCard
@@ -1954,13 +2144,15 @@ export default function Matrix() {
                   index={partNumber(g.numbers[r.id], part)}
                   onSplit={proxies.onSplit}
                   onColourPhoto={proxies.onColourPhoto}
+                  onProto={proxies.onProto}
                   view="matrix"
                   steps={blocks.checklist ? steps : []}
                   details={blocks.details}
                   notes={blocks.notes}
+                  colorways={blocks.colorways}
                   detailKeys={detailKeys}
                   onMarkPeek={showPeek}
-                  onEdit={proxies.onEdit}
+                  onEdit={proxies.onCardEdit}
                   onStep={onStep}
                   showLock
                   onLock={onLock}
@@ -1973,17 +2165,21 @@ export default function Matrix() {
                   // thing to call; handed nothing, it draws the colour
                   // and no handles. Dragging to rearrange stays — it
                   // has nothing on screen to hide.
-                  onMarkColour={blocks.editing ? proxies.onMarkColour : null}
-                  onHighlightColour={blocks.editing ? proxies.onHighlightColour : null}
+                  onMarkColour={editColors ? proxies.onMarkColour : null}
+                  onHighlightColour={editColors ? proxies.onHighlightColour : null}
                   onArrange={proxies.onArrange}
                   minMainRows={bandRows[i]}
-                  onRenameColour={blocks.editing ? proxies.onRenameColour : null}
-                  onAddColour={blocks.editing ? proxies.onAddColour : null}
-                  onDeleteColour={blocks.editing ? proxies.onDeleteColour : null}
+                  wide={!!r.photo_extend}
+                  onRenameColour={editColors ? proxies.onRenameColour : null}
+                  onAddColour={editColors ? proxies.onAddColour : null}
+                  onDeleteColour={editColors ? proxies.onDeleteColour : null}
                   onPhoto={proxies.onPhoto}
+                  onCrop={proxies.onCrop}
                   onOpen={proxies.onOpen}
                   focused={focused === r.id}
-                  drag={dragFor(g.name, r)}
+                  onPick={picks ? pickCard : null}
+                  isPicked={!!picks?.has(r.id)}
+                  drag={picks ? null : dragFor(g.name, r)}
                   isDragging={dragging === r.id}
                   isOver={!!(over === r.id && dragging && dragging !== r.id)}
                 />
@@ -2049,6 +2245,8 @@ export default function Matrix() {
           </section>
         ))}
 
+        {showsCxl && rows && <CxlBlock items={cxlShown} />}
+
         {/* The Pricing Matrix. The same styles in the same order as the
             layout sheet — same blocks, same two running sequences for the
             numbers — because a price is looked up by where the garment sits
@@ -2075,6 +2273,7 @@ export default function Matrix() {
                   // shows — so a picture added here turns up there and on
                   // the printed sheet.
                   onPhoto={proxies.onPhoto}
+                  onCrop={proxies.onCrop}
                 />
               ))}
             </div>
@@ -2118,6 +2317,10 @@ export default function Matrix() {
           // until somebody drags a card — see avorder.js. Shoot passes a
           // null key and gets g.items back untouched.
           const placed = avPlaced(g.items, avKey);
+          // Placement's rows, over the whole block (placement.js).
+          const sizes = rep ? g.items[0]?.placement_rows || null : null;
+          const plIds = rep ? placedOf(g.name) : [];
+          const plRows = rowsOf(plIds, sizes);
           const cols = avOrdered(g.items, avKey)
             .map((r) => ({
               row: r,
@@ -2125,7 +2328,7 @@ export default function Matrix() {
               // this is the row's colours as they come. The only cut
               // left is the shoot sheet's, which is about photos.
               colours: (r.colorways || []).filter((c) => (
-                // On Sales Rep, the colours above the thin black rule: the
+                // On Placement, the colours above the thin black rule: the
                 // band the card draws them in, so a colour of an SY-only
                 // style (whose card draws no sample band) is not here.
                 (!rep || byZone(r).sample.includes(c))
@@ -2134,7 +2337,7 @@ export default function Matrix() {
                 // listed is exactly what comes up empty.
                 && (!shoot || !shootLeft
                 || !colorwayPhoto(r.colorway_photos?.[c],
-                  c === (r.colorways || [])[0], r.image_path))))
+                  c === r.colorways?.[0], r.image_path))))
                 // Alphabetical down the column: ALMOND BUTTER above BLACK.
                 //
                 // Stored order is the CARD's — the sample colour first,
@@ -2150,23 +2353,46 @@ export default function Matrix() {
                 //
                 // filter() already returned a new array, so sorting it
                 // cannot reorder the style's own colourways — which the
-                // photo rule below still reads, by `r.colorways[0]`.
+                // photo rule below still reads.
                 .sort((a, b) => compare(a, b)),
             }))
-            .filter((c) => c.colours.length > 0);
+            .filter((c) => c.colours.length > 0)
+            // One box per style on Placement. A second reps' colour gets one
+            // of its own only when it has a photo: without one it was the
+            // same name under an empty frame, and read as a duplicate.
+            .map((c) => {
+              if (!rep) return c;
+              const shot = c.colours.filter((x) => c.row.colorway_photos?.[x]
+                || (x === c.row.colorways?.[0] && c.row.image_path));
+              return { ...c, colours: shot.length ? shot : c.colours.slice(0, 1) };
+            });
+          const seat = new Map();
+          const seen = new Set(cols.map((c) => c.row.id));
+          // A filter that empties a row takes the row with it.
+          const drawn = plRows.map((ids, at) => ({ at, ids: ids.filter((id) => seen.has(id)) }))
+            .filter((x) => x.ids.length);
+          drawn.forEach((x, y) => x.ids.forEach((id, i) => seat.set(id, [y + 1, i + 1])));
+          // Rows are changed with every style in view, or not at all.
+          const maySize = rep && mayArrange && g.name !== 'No collection'
+            && seen.size === plIds.length;
           const total = cols.reduce((n, c) => n + c.colours.length, 0);
           return (
             <section className="card mx-sheet" key={g.name}>
               <div className="mx-layout-head">
                 <h3 className="card-title">{g.name}</h3>
+                {rep ? (
+                  <span className="result-count">
+                    {cols.length} of {g.items.length} styles{placed && ' · arranged'}
+                  </span>
+                ) : (
                 <span className="result-count">
                   {total} colour{total === 1 ? '' : 's'}
                   {shoot ? (shootLeft ? ' to shoot' : ' in all')
-                    : rep ? ' with the reps'
-                      : ` on ${AV_LABEL[av]}`}
+                    : ` on ${AV_LABEL[av]}`}
                   {' · '}{cols.length} of {g.items.length} styles
                   {placed && ' · arranged'}
                 </span>
+                )}
                 {/* Only once there is something to go back FROM. A block
                     that has never been dragged is already following the
                     Master, and a button that undoes nothing is a button
@@ -2204,15 +2430,18 @@ export default function Matrix() {
                   {channelSheet && av === 'sy' && !syStopped
                     && ' Held and discontinued colours are hidden too.'}
                 </p>
+              ) : repText ? (
+                <RepText cols={cols} onOpen={proxies.onOpen} />
               ) : (
-                <div className="sy-grid">
+                <div className={rep ? 'sy-grid pl-grid' : 'sy-grid'}>
                   {cols.map(({ row: r, colours }, at) => {
                     // One style, however many columns its colours need.
                     // The number sits over the lot of them rather than
                     // over the first, so a style that runs on is read as
                     // one thing and not as two numbered the same.
                     const lanes = spread(colours);
-                    // Arrangeable on the two availability sheets, not on
+                    // Arrangeable on the two availability sheets and on
+                    // Placement, not on
                     // Shoot: Shoot shows the Master's numbers, and dragging
                     // a card into a place its number denies would be the
                     // sheet contradicting itself.
@@ -2222,13 +2451,18 @@ export default function Matrix() {
                     // photo and a double-click that opens the style; a
                     // draggable frame would start a drag out of both, and
                     // the picture itself would become the drag image.
-                    const drag = avKey ? dragFor(g.name, r) : null;
+                    //
+                    // Placement has no number, and moving the boxes is what
+                    // it is for: the whole box drags, as a Matrix card does,
+                    // by the same grip. Its pictures are not draggable, so
+                    // what moves under the pointer is the box.
+                    const drag = avKey || rep ? dragFor(g.name, r) : null;
                     // What it is knitted in and how heavy, both read off
                     // the name — see yarn.js. Worked out once for the
                     // style and not once per colour: every colour of a
                     // style is the same yarn in the same weight.
-                    const yarnWord = yarnBadge(r.name, r.yarn_type);
-                    const plyWord = plyBadge(r.name);
+                    const yarnWord = yarnBadge(r.name, r.yarn_type, r.name_temporary);
+                    const plyWord = plyBadge(r.name, r.name_temporary, r.ply);
                     return (
                     // How many grid tracks this style takes. The grid
                     // needs it as a number it can span, because a row's
@@ -2244,16 +2478,29 @@ export default function Matrix() {
                       // → SY-AV" opened the sheet and left you to find the
                       // style yourself.
                       data-style-id={r.id}
-                      style={{ '--lanes': lanes.length }}
+                      style={rep
+                        ? { gridRow: seat.get(r.id)?.[0], gridColumn: seat.get(r.id)?.[1] }
+                        : { '--lanes': lanes.length }}
+                      draggable={rep && drag ? true : undefined}
+                      onDragStart={rep ? drag?.handlers.onDragStart : undefined}
+                      onDragEnd={rep ? drag?.handlers.onDragEnd : undefined}
                       onDragOver={drag?.handlers.onDragOver}
                       onDragLeave={drag?.handlers.onDragLeave}
                       onDrop={drag?.handlers.onDrop}>
+                      {rep && drag && (
+                        <span className="sheet-drag" aria-hidden="true" title={drag.title}>
+                          <GripVertical size={13} />
+                        </span>
+                      )}
+                      {/* Once per style, over its photos. */}
+                      {rep && <RepeatDots s={r} />}
+                      {!rep && (
                       <div className="sy-num"
                         title={drag ? drag.title : r.name}
                         draggable={drag ? true : undefined}
                         onDragStart={drag?.handlers.onDragStart}
                         onDragEnd={drag?.handlers.onDragEnd}>
-                        {shoot || rep ? g.numbers[r.id] : at + 1}
+                        {shoot ? g.numbers[r.id] : at + 1}
                         {/* An affordance, not a target: the whole number
                             strip is the handle, and the grip only says so. */}
                         {drag && (
@@ -2261,6 +2508,7 @@ export default function Matrix() {
                             aria-hidden="true" />
                         )}
                       </div>
+                      )}
                       <div className="sy-lanes">
                         {lanes.map((lane) => (
                           // The first colour of the column names it:
@@ -2273,7 +2521,7 @@ export default function Matrix() {
                               // photo — see colorwayPhoto. First in the style's
                               // list, not first on this sheet: the SY filter can
                               // drop the real first colour off the top.
-                              const firstColour = c === (r.colorways || [])[0];
+                              const firstColour = c === r.colorways?.[0];
                               const src = colorwayPhoto(
                                 r.colorway_photos?.[c], firstColour,
                                 r.image_path);
@@ -2320,11 +2568,13 @@ export default function Matrix() {
                                             `double-click to open ${r.name}`]
                                       .filter(Boolean).join(' · ')}
                                     {...peek.frame(
-                                      src && { src, label: `${r.name} · ${c}` },
+                                      src && { src, label: `${r.name} · ${c}`,
+                                        style: r, colour: ownShot ? c : null },
                                       () => proxies.onOpen(r))}>
                                     {src
                                       ? <img src={src} alt={`${r.name} in ${c}`}
-                                          loading="lazy" decoding="async" />
+                                          loading="lazy" decoding="async"
+                                          draggable={rep ? false : undefined} />
                                       : (
                                         <span className="sy-empty">
                                           <Shirt size={28} strokeWidth={1.3} />
@@ -2340,7 +2590,7 @@ export default function Matrix() {
                                         colours with no photograph at all,
                                         so a band saying one is wanted is
                                         the sheet repeating itself. */}
-                                    {!shoot && wantsShot && (
+                                    {!shoot && !rep && wantsShot && (
                                       <span className="sy-wanted">
                                         NEED NEW PHOTO
                                       </span>
@@ -2350,7 +2600,7 @@ export default function Matrix() {
                                         them. Not down in the caption: the
                                         caption is read, and these are
                                         scanned across a row of forty. */}
-                                    {(yarnWord || plyWord) && (
+                                    {!rep && (yarnWord || plyWord) && (
                                       <span className="sy-badges">
                                         {yarnWord && (
                                           <span className="sy-badge yarn">
@@ -2365,6 +2615,7 @@ export default function Matrix() {
                                         )}
                                       </span>
                                     )}
+                                    {!rep && (
                                     <button type="button" className="sy-add"
                                       title={ownShot
                                         ? `Replace the photo of ${r.name} in ${c}`
@@ -2382,6 +2633,7 @@ export default function Matrix() {
                                           its own. */}
                                       {ownShot ? 'Replace' : 'Add photo'}
                                     </button>
+                                    )}
                                   </div>
                                   <figcaption>
                                     {/* Opens the style, like the frame above
@@ -2410,6 +2662,7 @@ export default function Matrix() {
                                         called TBD is a decision somebody
                                         still owes, and on a sheet of forty
                                         names in grey it is invisible. */}
+                                    {!rep && (
                                     <span className={`sy-color${
                                       isTbd(c) ? ' tbd' : ''}${
                                       stopPen ? ` pen-${stopPen}` : ''}`}
@@ -2417,6 +2670,7 @@ export default function Matrix() {
                                         ? 'Discontinued for SY'
                                         : (stopPen === 'red'
                                           ? 'Held for SY' : undefined)}>{c}</span>
+                                    )}
                                     {/* Said so, or merely not ruled out. The
                                         sheet never passes the second off as the
                                         first. */}
@@ -2431,6 +2685,44 @@ export default function Matrix() {
                         ))}
                       </div>
                     </div>
+                    );
+                  })}
+                  {/* Room at the end of a row, while one of its block is
+                      being dragged. */}
+                  {maySize && plIds.includes(dragging) && drawn.map((x, y) => (
+                    x.ids.length < MAX_PER_ROW && !x.ids.includes(dragging) && (
+                      <div className={`pl-slot${over === `slot-${x.at}` ? ' is-over' : ''}`}
+                        key={`slot-${x.at}`}
+                        style={{ gridRow: y + 1, gridColumn: x.ids.length + 1 }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (over !== `slot-${x.at}`) setOver(`slot-${x.at}`);
+                        }}
+                        onDragLeave={() => setOver(null)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const next = putInRow(plIds, sizes, dragging, x.at);
+                          setDragging(null); setOver(null);
+                          if (next) changePlacement(g.name, next.ids, next.sizes);
+                        }}>
+                        Put it here
+                      </div>
+                    )))}
+                  {maySize && drawn.map((x, y) => {
+                    const size = sizeAt(sizes, x.at);
+                    const set = (n) => changePlacement(g.name, plIds,
+                      resized(plIds, sizes, x.at, n));
+                    return (
+                      <div className="pl-size" key={`size-${x.at}`} role="group"
+                        aria-label={`Styles in row ${x.at + 1}`}
+                        title={`Row ${x.at + 1} holds up to ${size}`}
+                        style={{ gridRow: y + 1 }}>
+                        <button type="button" aria-label="One more" disabled={size >= MAX_PER_ROW}
+                          onClick={() => set(size + 1)}><Plus size={14} /></button>
+                        <b>{size}</b>
+                        <button type="button" aria-label="One less" disabled={size <= 1}
+                          onClick={() => set(size - 1)}><Minus size={14} /></button>
+                      </div>
                     );
                   })}
                 </div>
@@ -2454,13 +2746,23 @@ export default function Matrix() {
         )}
 
         {/* The photo, opened — one viewer for every cell on the sheet. */}
-        {peek.shot && <PhotoViewer {...peek.shot} onClose={peek.close} />}
+        {peek.shot && (
+          <PhotoViewer src={peek.shot.src} label={peek.shot.label} onClose={peek.close}
+            crop={mayArrange && !peek.shot.style.locked ? {
+              styleId: peek.shot.style.id,
+              // A colour's own photo is in a wide frame only on a split card.
+              wide: !!peek.shot.style.photo_extend
+                && (!peek.shot.colour || isSplit(peek.shot.style)),
+              onSave: (box, was) => cropPhoto(peek.shot.style, peek.shot.colour,
+                peek.shot.src, box, was),
+            } : null} />
+        )}
 
         {av && season && groups.length === 0 && (
           <section className="card card-pad">
             <p className="card-sub">
               {shoot ? 'Nothing to shoot'
-                : rep ? 'Nothing with the reps' : `Nothing on ${AV_LABEL[av]}`}
+                : rep ? 'Nothing to place' : `Nothing on ${AV_LABEL[av]}`}
               {' here yet — no styles in '}{season}
               {collection ? ` · ${collection}` : ''}.
             </p>
@@ -2605,12 +2907,34 @@ export default function Matrix() {
           open={!!binAsk}
           danger
           title={binAsk ? `Delete ${binAsk.name}?` : ''}
-          message={'Its colourways, sizes, sales, checklist ticks and yarn'
-            + ' lines go with it. This cannot be undone.'}
+          message={'It leaves every sheet, with its colourways, sizes, sales and'
+            + ' yarn lines, and is kept in CXL at the foot of the Matrix. It cannot'
+            + ' be put back from there.'}
           confirmLabel="Delete it"
           cancelLabel="Keep it"
           onConfirm={() => { const r = binAsk; setBinAsk(null); deleteStyle(r); }}
           onCancel={() => setBinAsk(null)}
+        />
+
+        <CardChange ask={changeAsk}
+          onPick={(value) => setChangeAsk((was) => was && { ...was, value })}
+          onConfirm={() => {
+            const { row, key, value } = changeAsk;
+            setChangeAsk(null);
+            if (key === 'photo_status') savePhotoStatus(row, value);
+            else save(row, key, value);
+          }}
+          onCancel={() => setChangeAsk(null)} />
+
+        <ConfirmDialog
+          open={!!stepAsk}
+          title={!stepAsk ? '' : stepAsk.on
+            ? `Are you sure ${stepName(stepAsk.code)} is done?`
+            : `Are you sure ${stepName(stepAsk.code)} is not done?`}
+          message={stepAsk?.row.name || ''}
+          confirmLabel="Yes" cancelLabel="No"
+          onConfirm={sayStep}
+          onCancel={() => setStepAsk(null)}
         />
 
         {/* Unlocking from a card's corner asks, as the style editor does. */}

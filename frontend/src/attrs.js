@@ -51,7 +51,7 @@ export const compare = (a, b, dir = 'asc') => {
  * Is this column's filter a fragment to look for rather than a list of
  * answers to keep?
  *
- * Two shapes, because the two are different questions:
+ * Two shapes, because the two are different questions — a list, or words:
  *
  *   ['1 PLY', '2 PLY']   EQUAL TO — the cell is one of these, exactly.
  *                        A set. It is also what the column funnel on the
@@ -62,6 +62,10 @@ export const compare = (a, b, dir = 'asc') => {
  *                        arrives tomorrow in a cotton nobody has used
  *                        yet, which a frozen list of today's matches
  *                        would not.
+ *   { not: ['cardi'] }   WITHOUT — the cell has none of these in it. It
+ *                        stands beside a CONTAINS or on its own: "the
+ *                        Fair Isles, without the cardigans" is one
+ *                        question about one column (28 Dec 2026).
  */
 export const holds = (f) => Boolean(f) && !Array.isArray(f) && typeof f.has === 'string';
 
@@ -69,9 +73,23 @@ export const holds = (f) => Boolean(f) && !Array.isArray(f) && typeof f.has === 
 export const contains = (text) => ({ has: text });
 
 /**
+ * The words a filter asks with, whichever of them it has: the one the cell
+ * must hold, or null, and the ones it must not. A list of kept values asks
+ * with none.
+ */
+export const wordsOf = (f) => (!f || Array.isArray(f) ? { has: null, not: [] }
+  : { has: holds(f) ? f.has : null, not: f.not || [] });
+
+/** And back: the filter those words make, or null when nothing is asked. */
+export const fromWords = ({ has, not }) => {
+  const f = { ...(has ? contains(has) : {}), ...(not?.length ? { not } : {}) };
+  return Object.keys(f).length ? f : null;
+};
+
+/**
  * Does this row survive the filters?
  *
- * `filters` is { [column key]: filter } in either of the two shapes
+ * `filters` is { [column key]: filter } in any of the shapes
  * above. A key that is ABSENT is a column with no filter, which is not
  * the same as one keeping every value it can see today: a style added
  * tomorrow has to appear without anyone clearing anything.
@@ -89,10 +107,14 @@ export const passesFilters = (r, filters, except = null, textOf = cellText) => (
   Object.entries(filters).every(([key, f]) => {
     if (key === except || !f) return true;
     const cell = textOf(r, key);
+    if (Array.isArray(f)) return f.includes(cell);
     // Case-folded both ways: the sheet shouts its values in capitals
-    // and nobody types that way.
-    return holds(f) ? cell.toLowerCase().includes(f.has.toLowerCase())
-      : f.includes(cell);
+    // and nobody types that way. A blank cell has nothing in it, so a
+    // WITHOUT keeps it.
+    const low = cell.toLowerCase();
+    const { has, not } = wordsOf(f);
+    return (has === null || low.includes(has.toLowerCase()))
+      && !not.some((t) => low.includes(t.toLowerCase()));
   }));
 
 /**
@@ -116,3 +138,10 @@ export const valuesFor = (rows, columns, filters, textOf = cellText) => {
   }
   return out;
 };
+
+/**
+ * The attributes the filter bar asks about, always in this order. Agreed on
+ * 29 Dec 2026, when "More filters", which offered every column, came off.
+ * The rest can still be filtered on the Attributes grid.
+ */
+export const BAR_ATTRS = ['gauge_detail', 'matrix_construction'];

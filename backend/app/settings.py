@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     # label and not the secret.
     read_tokens: str = ""
 
+    # The time test's token, "<label>:<secret>". It writes the Actual minutes
+    # and weight it measured (/api/time-test, app/time_test.py) and opens
+    # nothing else: not one read, not one other write. Not an entry of
+    # READ_TOKENS, so a reader can never write with what it was given.
+    # Empty = that door is shut.
+    time_test_token: str = ""
+
     # True on a developer's machine, false on the VM. The two sites look
     # identical, and only one of them is the one people rely on — so the
     # difference has to be visible rather than remembered.

@@ -9,31 +9,50 @@
  * on screen. It is not a tag system; it is a list of synonyms kept beside
  * the thing it names, so adding a board means adding its words in the same
  * line rather than somewhere else.
+ *
+ * `soon` is a board whose page is not built yet: a place kept for it.
+ *
+ * `was` is what a board was called before, latest first when there are
+ * several. The order somebody dragged their cards into is stored by label,
+ * so without it a new name sends the card to the end of its row
+ * (orderBoards).
  */
 
-/** The sheets of the Matrix, plus the one matrix that is its own screen. */
+/**
+ * The sheets of the Matrix, plus the one matrix that is its own screen.
+ *
+ * In the order the work goes, asked for on 29 Dec 2026: Rep Color beside
+ * Shopify, Placement and Line Sheet together, Pricing much later.
+ */
 export const MATRICES = [
   { art: 'master', sheet: '', label: 'Master',
     find: 'matrix sheet styles garments attributes layout' },
   { art: 'syav', sheet: 'syav', label: 'SY-AV',
     find: 'availability web store shopify colours colors photos' },
+  // 000-AV until 28 Dec 2026, then Rep Color Matrix for a day.
+  { art: '000av', sheet: '000av', label: 'Rep Color', was: ['Rep Color Matrix', '000-AV'],
+    find: 'matrix 000 000-av availability wholesale whs colours colors photos' },
+  // The colours above the thin black rule on the Matrix card: what the
+  // sales reps carry, laid out for the line sheet. Called Sales Rep
+  // until 28 Dec 2026.
+  { art: 'rep', sheet: 'rep', label: 'Placement', was: 'Sales Rep',
+    find: 'sales rep reps representative representatives sample samples carry black line' },
+  // Two places kept for matrices that are not built yet (ComingSoon.jsx):
+  // "even if you don't have shoot matrix, you should have the placeholder
+  // for it". `soon` marks the card; take it off when the page is real.
+  { art: 'linesheet', page: '/line-sheet', label: 'Line Sheet', soon: true,
+    find: 'linesheet buyer buyers customer customers' },
+  // The Shoot sheet hidden on 23 Dec 2026 ("let's hide shoot matrix for
+  // now") still opens at /matrix?sheet=shoot; this card does not go there.
+  { art: 'shoot', page: '/shoot-matrix', label: 'Shoot Matrix', soon: true,
+    find: 'photo photos photograph photography photoshoot camera' },
   { art: 'pricing', sheet: 'pricing', label: 'Pricing',
     find: 'price prices cost money retail wholesale sale faf fah' },
-  { art: '000av', sheet: '000av', label: '000-AV',
-    find: 'availability wholesale whs colours colors photos' },
-  // Hidden on 23 Dec 2026 ("let's hide shoot matrix for now"); the sheet
-  // still opens at /matrix?sheet=shoot. Take the comment off to bring it back.
-  // { art: 'shoot', sheet: 'shoot', label: 'Shoot',
-  //   find: 'photo photos photograph photography camera missing' },
-  // The colours above the thin black rule on the Matrix card: what the
-  // sales reps carry. In Shoot's place since 23 Dec 2026.
-  { art: 'rep', sheet: 'rep', label: 'Sales Rep',
-    find: 'rep reps representative representatives sample samples carry black line' },
   // Not a sheet of the Matrix page but a matrix all the same: it asks for
   // a period as well as a season, which is a form rather than a tab, so it
   // keeps the screen it already had.
-  { art: 'sales', page: '/report', label: 'Sales Historical',
-    find: 'sales history historical sold quantity report figures' },
+  { art: 'sales', page: '/report', label: 'Historical', was: ['Historical Matrix', 'Sales Historical'],
+    find: 'matrix sales history historical sold quantity report figures' },
   // A board of its own, not a view of anything: a scratch sheet to work an
   // arrangement out on before it goes on a real one. It sat above the
   // Matrix sheets until 7 Dec 2026, where it pushed the sheet down the
@@ -43,10 +62,10 @@ export const MATRICES = [
 ];
 
 /**
- * Everything that is not a matrix. It started as the indexes — the lists
- * you work THROUGH to find a style, where the matrices are what you work
- * IN — and it is called **Misc.** on screen since 9 Dec, when the row
- * stopped being only indexes.
+ * The IM row: the sheet, what it is costed with, and where it goes next.
+ * It started as the indexes, was Misc. from 9 Dec and is **IM** on screen
+ * since 29 Dec 2026, when the team gave it this order and Browse and
+ * Margins came off it.
  *
  * The export keeps its name, and so does the key the card order is stored
  * under: renaming either would throw away the order every person has
@@ -54,25 +73,34 @@ export const MATRICES = [
  * is only written in one place.
  */
 export const INDEXES = [
-  { page: '/browse', label: 'Browse',
-    find: 'browse edit look up lookup list index styles numbers name' },
-  // Read only: every style's margin against the season's band, and the
-  // costing held against the IM MASTER's own figures.
-  { page: '/margins', label: 'Margins',
-    find: 'margin margins costing cost landed target excel check checks estimate review' },
-  // Which styles go to the shop. The screen before the connection: the
-  // list is the part worth arguing about, and it can be argued about now.
-  { page: '/salesforce', label: 'Salesforce Sync',
-    find: 'salesforce sync shop store upload send push ecommerce variants sf' },
   // The season laid out the way its IM MASTER workbook is: one row per
   // size and colour of a style, under the workbook's own headings. Read
   // only — it is the workbook to look things up in, filled from the app.
-  { page: '/im-sheet', label: 'IM Sheet',
-    find: 'im master excel workbook spreadsheet rows sku breakdown per-size weights' },
+  { page: '/im-sheet', label: 'IM', was: 'IM Sheet',
+    find: 'im sheet master excel workbook spreadsheet rows sku breakdown per-size weights' },
   // The constants a season is costed with — the figures the workbook keeps
   // above its header row. Asked for on 14 Dec 2026.
   { page: '/parameters', label: 'Parameter',
     find: 'parameter parameters setting settings constant constants formula exchange rate labour duty' },
+  // Which styles go to the shop. The screen before the connection: the
+  // list is the part worth arguing about, and it can be argued about now.
+  { page: '/salesforce', label: 'Salesforce Sync',
+    find: 'salesforce sync shop store upload send push ecommerce variants sf' },
+  // In a row of its own, Planning, until 29 Dec 2026.
+  { page: '/release-plan', label: 'Release Plan',
+    find: 'release plan dates launch drop calendar blast schedule when' },
+  // Every style of the season with its length and width (MasterList.jsx).
+  { page: '/master-data', label: 'Master Data',
+    find: 'master data list styles length width dimensions tinggi lebar measurements' },
+  // Three cards hidden on 29 Dec 2026, not deleted. The pages still open at
+  // their addresses, and the Matrix cards carry the tracking chips; take
+  // the comment off to bring a card back.
+  // { page: '/checklist', label: 'Tracking Admin', was: 'Checklist',
+  //   find: 'checklist check list tick ticks done prepared preparation hanging pb progress' },
+  // { page: '/margins', label: 'Margins',
+  //   find: 'margin margins costing cost landed target excel check checks estimate review' },
+  // { page: '/browse', label: 'Browse',
+  //   find: 'browse edit look up lookup list index styles numbers name' },
 ];
 
 /**
@@ -87,7 +115,10 @@ export const COLOR_BOARD = 'https://color-board.pt-infashion.com';
  * to make, picked per operation. A card on the Design row since 23 Dec 2026
  * ("add a widget portal name Time Test in Design Section").
  */
-export const TIME_TEST = 'https://timetest.pt-infashion.com/dash/pick-time';
+export const TIME_TEST = 'https://timetest.pt-infashion.com/';
+
+/** Its page for a first sample, which ProtoTap opens: one piece, timed once. */
+export const TIME_RECORDING = `${TIME_TEST}time-recording`;
 
 /**
  * How the garment is drawn before it is made: the yarn it is knitted
@@ -98,7 +129,7 @@ export const TIME_TEST = 'https://timetest.pt-infashion.com/dash/pick-time';
  * list you work through, which is what that row was for, and it belongs
  * beside the other screen where somebody decides what the garment IS.
  *
- * Unlike the other two rows, this one mixes a board inside PDM with one
+ * Unlike the other rows, this one mixes a board inside PDM with one
  * outside it: a `href` leaves the app, a `page` does not, and Home reads
  * which it is rather than being told twice.
  */
@@ -121,34 +152,17 @@ export const DESIGN = [
   // colourway, with the C1, C2 ... markers dragged onto the garment's
   // photo. Hidden from the front door since 26 Nov 2026; back on 23 Dec
   // as Diagram ("unhide design page where we drag C1 and C2 ... call it
-  // Diagram"). The page itself was never gone.
-  { page: '/design', label: 'Diagram',
-    find: 'diagram diagrams design sheet sheets slot slots c1 c2 c3 ply marker markers arrow arrows drag yoke' },
+  // Diagram"). The page itself was never gone. Color Sequence since
+  // 28 Dec 2026, the name the team uses.
+  { page: '/design', label: 'Color Sequence', was: 'Diagram',
+    find: 'colour sequence diagram diagrams design sheet sheets slot slots c1 c2 c3 ply marker markers arrow arrows drag yoke' },
   // Leaves PDM, like the colour board: the time testing app.
   { label: 'Time Test', href: TIME_TEST,
     find: 'time test testing timetest minutes stopwatch timer operation operations pick' },
-];
-
-/**
- * When things happen, rather than what they are.
- *
- * New on 9 Dec 2026 with one board in it. A row of one is worth having
- * when the row is a KIND: the release plan was sitting in Misc. with a
- * style list and a margin board, which said nothing about it, and the
- * next thing anybody asks the app about dates has somewhere to go.
- */
-export const PLANNING = [
-  { page: '/release-plan', label: 'Release Plan',
-    find: 'release plan dates launch drop calendar blast schedule when' },
-  // The preparation checklist: pola, spec, PB's colour and the two
-  // hanging swatches, ticked per style. Back on the front door on 22 Dec
-  // 2026, beside the release plan, after a month reachable only by its
-  // address and the band. "pola" and "spec" are left out of its words on
-  // purpose: they find Spec & Pola, which is what somebody typing them
-  // wants. Nor is "swatch": the colour board owns it, and a hanging
-  // swatch is found by "hanging".
-  { page: '/checklist', label: 'Checklist',
-    find: 'checklist check list tick ticks done prepared preparation hanging pb progress' },
+  // A new sweater, entered while it is still being developed, under a
+  // temporary name. From the 20 Dec 2026 meeting, built on 24 Dec.
+  { page: '/prototap', label: 'ProtoTap',
+    find: 'prototap prototype prototypes dev development temporary' },
 ];
 
 /**
@@ -178,7 +192,9 @@ export const boardHit = (board, query) => {
 export const orderBoards = (list, order) => {
   if (!order?.length) return list || [];
   const at = new Map(order.map((label, i) => [label, i]));
-  const place = (b) => (at.has(b?.label) ? at.get(b.label) : Infinity);
+  // By the name it had before too, for an order saved under that one.
+  const place = (b) => [b?.label].concat(b?.was)
+    .map((name) => at.get(name)).find((i) => i !== undefined) ?? Infinity;
   // Array#sort is stable, so boards the order does not name keep the
   // order boards.js lists them in.
   return [...(list || [])].sort((a, b) => place(a) - place(b));

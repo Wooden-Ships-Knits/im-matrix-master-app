@@ -74,7 +74,10 @@ export const levelRules = (grid) => {
   const seen = [];
   for (const card of cards) {
     const top = card.getBoundingClientRect().top;
-    const first = card.querySelector('ul.sheet-colours');
+    // With the Colorways switch off there are none, and what the names
+    // would push out of line is the ticks or the attribute rows.
+    const first = card.querySelector('ul.sheet-colours')
+      || card.querySelector('.sheet-steps, .sheet-attrs');
     const band = card.querySelector('ul.band-sample');
     seen.push({
       row: Math.round(card.offsetTop),

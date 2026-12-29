@@ -4,6 +4,7 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Download, Lock, Pencil, Upload, X } from 'lucide-react';
 import { api } from '../api.js';
+import { serverText } from '../i18n/index.js';
 import { canEditSheet, canWrite, readSession } from '../session.js';
 import { useView } from '../view.js';
 import { useToast } from '../components/ui.jsx';
@@ -257,7 +258,9 @@ const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
     <tr data-r={r.key}
       className={`${m.newStyle ? 'is-style ' : ''}${m.newSize ? 'is-size ' : ''}${m.shade ? 'is-shade ' : ''}${found ? 'is-found' : ''}`.trim() || undefined}>
       <td className="ims-frozen ims-desc" style={{ left: 0 }} data-k={FROZEN[0].key}>
-        <Link to={`/edit/${r.style.id}`} title={`${name} — open this style`}>{name}</Link>
+        <Link to={`/edit/${r.style.id}`} title={`${name} — open this style`}>
+          {r.style.name_temporary || r.style.repeat_pending ? <span className="is-temporary-name">{name}</span> : name}
+        </Link>
         {m.newStyle && r.style.status === 'draft'
           && <span className="badge-draft">DRAFT</span>}
       </td>
@@ -284,7 +287,9 @@ const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
             title={can
               ? `${long ? `${long} — ` : ''}Double-click to type${c.edit.says ? ` ${c.edit.says}` : ''} · changes ${reachOf(c)}`
               : long || undefined}>
-            {said}
+            {(c.key === 'based_body' && r.style.body_temporary)
+              || (c.key === 'similar_style' && r.style.similar_pending)
+              ? <span className="is-temporary-name">{said}</span> : said}
           </td>
         );
       })}
@@ -600,7 +605,7 @@ function Sheet({ season, focusId }) {
           </th>
           {bands.map((b, i) => (
             <th key={`${b.group}-${i}`} colSpan={b.span} className={`ims-band ims-g-${b.group}`}>
-              <span className="ims-band-title">{b.title}</span>
+              <span className="ims-band-title">{serverText(b.title)}</span>
             </th>
           ))}
         </tr>
@@ -958,7 +963,7 @@ export default function ImSheet() {
         <div className="band-row">
           <Wordmark />
           <div className="mx-sheets">
-            <span className="card-title tab on">IM Sheet</span>
+            <span className="card-title tab on">IM</span>
           </div>
           {/* The front door's own button, asked for here on 14 Dec 2026:
               "let's add a button to add a new style. the same way as the

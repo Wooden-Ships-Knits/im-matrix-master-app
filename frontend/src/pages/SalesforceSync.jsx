@@ -307,7 +307,7 @@ export default function SalesforceSync() {
           </button>
           <button type="button" className="colf-link" onClick={whs000Only}
             title="Pick every colour that sells on 000, and leave the rest out">
-            000-AV
+            Rep Color
           </button>
           <button type="button" className="btn btn-save sf-go" disabled
             title="Not connected to Salesforce yet — this is the list, not the link">

@@ -6,7 +6,7 @@ app/im_sheet.py. The superadmin account types into it, a cell at a time
 """
 from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 
-from .. import auth, im_sheet, im_sheet_edit, sheet_file
+from .. import auth, changes, im_sheet, im_sheet_edit, sheet_file
 
 router = APIRouter(prefix="/api/im-sheet", tags=["im-sheet"])
 
@@ -58,10 +58,11 @@ def set_cell(payload: dict = Body(...),
     except (TypeError, ValueError):
         raise HTTPException(400, "Which style?") from None
     try:
-        style = im_sheet_edit.set_cell(
-            style_id, payload.get("key"), payload.get("value"),
-            size=payload.get("size"), colorway_id=payload.get("colorway_id"),
-            label=payload.get("label"))
+        with changes.recorded(style_id, who["username"], "IM"):
+            style = im_sheet_edit.set_cell(
+                style_id, payload.get("key"), payload.get("value"),
+                size=payload.get("size"), colorway_id=payload.get("colorway_id"),
+                label=payload.get("label"))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
@@ -86,6 +87,13 @@ async def read_file(file: UploadFile = File(...),
     return {"name": file.filename, "rows": rows}
 
 
+def _styles_of(cells) -> list[int]:
+    """The styles an import touches. A cell that names none is refused by
+    set_cells, with a sentence of its own."""
+    return [c["style_id"] for c in cells or []
+            if isinstance(c, dict) and isinstance(c.get("style_id"), int)]
+
+
 @router.post("/{season}/cells")
 def set_cells(season: str, payload: dict = Body(...),
               who: dict = Depends(auth.require_sheet_writer)):
@@ -95,7 +103,8 @@ def set_cells(season: str, payload: dict = Body(...),
     (im_sheet_edit.set_cells).
     """
     try:
-        return im_sheet_edit.set_cells(payload.get("cells"), season)
+        with changes.recorded(_styles_of(payload.get("cells")), who["username"], "IM import"):
+            return im_sheet_edit.set_cells(payload.get("cells"), season)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:

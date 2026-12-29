@@ -5,7 +5,7 @@
  * so 1.21 of S/M. X/S is the one that varies — both 0.9 and 0.92 appear, per
  * style, in every season — so the style carries its own factor.
  *
- * Shared because S/M is entered on the Matrix screen and the graded sizes are
+ * Shared because S/M is entered under Packaging and the graded sizes are
  * shown on the Yarn screen; both need the same arithmetic. The Costing input
  * card grades the pre-component weight (pre_wt_kg) the same way: the sheet's
  * PRE COMPONENT WT column follows the same ratios on 99% of its rows.
@@ -20,7 +20,7 @@ export const SIZE_ORDER = ['X/S', 'S/M', 'M/L', 'X/L'];
  * unticked it stops at M/L and the Pricing Matrix card prints NO X/L.
  *
  * One list, so the readout beside the box and the measurement columns on the
- * Index Matrix cannot disagree about how many sizes a garment comes in.
+ * dimensions cannot disagree about how many sizes a garment comes in.
  *
  * NOT read from style_sizes. That table holds weights and pieces per box, and
  * every one of its 834 rows is S/M — an artefact of the import, not a

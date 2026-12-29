@@ -7,7 +7,7 @@ per-style routes.
 """
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
-from .. import auth, repo
+from .. import auth, changes, repo
 
 router = APIRouter(prefix="/api/matrix", tags=["matrix"])
 
@@ -54,6 +54,12 @@ def write_mark_note(payload: dict = Body(...),
         raise HTTPException(400, str(exc)) from exc
 
 
+@router.get("/cxl")
+def cxl(season: str = Query(...)):
+    """The styles deleted from this season, the latest first."""
+    return repo.deleted_styles(season)
+
+
 @router.get("/marks")
 def marks():
     """The hand marks a note can hang on."""
@@ -92,7 +98,8 @@ def update(style_id: int, payload: dict = Body(...),
            who: dict = Depends(auth.require_matrix_writer)):
     """Write one or more attributes. Absent keys are left alone."""
     try:
-        return repo.update_matrix_fields(style_id, payload or {})
+        with changes.recorded(style_id, who["username"], "Matrix"):
+            return repo.update_matrix_fields(style_id, payload or {})
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -144,8 +151,9 @@ def add_colorway(style_id: int, payload: dict = Body(...),
                  who: dict = Depends(auth.require_matrix_writer)):
     """Add a colourway to this style, at the end of its list."""
     try:
-        return repo.add_colorway(style_id, payload.get("color"),
-                                 payload.get("zone") or "main")
+        with changes.recorded(style_id, who["username"], "Matrix"):
+            return repo.add_colorway(style_id, payload.get("color"),
+                                     payload.get("zone") or "main")
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -162,7 +170,8 @@ def arrange_colorways(style_id: int, payload: dict = Body(...),
     if not isinstance(items, list):
         raise HTTPException(400, "colorways must be a list")
     try:
-        return repo.arrange_colorways(style_id, items)
+        with changes.recorded(style_id, who["username"], "Matrix"):
+            return repo.arrange_colorways(style_id, items)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -183,20 +192,21 @@ def colorway(style_id: int, payload: dict = Body(...),
     changing and the key present says which.
     """
     try:
-        if "name" in payload:
-            return repo.rename_colorway(
-                style_id, payload.get("color"), payload.get("name"))
-        if "highlight" in payload:
-            return repo.set_colorway_highlight(
-                style_id, payload.get("color"), payload.get("highlight"))
-        # Tested for the KEY, not for its truth: `false` is how the flag is
-        # cleared, and a check on the value would make clearing it fall
-        # through and silently wipe the pen mark instead.
-        if "needs_photo" in payload:
-            return repo.set_colorway_needs_photo(
-                style_id, payload.get("color"), payload.get("needs_photo"))
-        return repo.set_colorway_mark(
-            style_id, payload.get("color"), payload.get("mark"))
+        with changes.recorded(style_id, who["username"], "Matrix"):
+            if "name" in payload:
+                return repo.rename_colorway(
+                    style_id, payload.get("color"), payload.get("name"))
+            if "highlight" in payload:
+                return repo.set_colorway_highlight(
+                    style_id, payload.get("color"), payload.get("highlight"))
+            # Tested for the KEY, not for its truth: `false` is how the flag is
+            # cleared, and a check on the value would make clearing it fall
+            # through and silently wipe the pen mark instead.
+            if "needs_photo" in payload:
+                return repo.set_colorway_needs_photo(
+                    style_id, payload.get("color"), payload.get("needs_photo"))
+            return repo.set_colorway_mark(
+                style_id, payload.get("color"), payload.get("mark"))
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -210,8 +220,40 @@ def remove_colorway(style_id: int, color: str = Query(...),
     body is legal but poorly supported, and the name is already the key.
     """
     try:
-        return repo.delete_colorway(style_id, color)
+        with changes.recorded(style_id, who["username"], "Matrix"):
+            return repo.delete_colorway(style_id, color)
     except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/season-lock")
+def season_lock(payload: dict = Body(...),
+                who: dict = Depends(auth.require_panel_writer)):
+    """`{season, locked}`: lock every style of a season, or open them all.
+
+    The accounts that may lock one style (routers/styles.py, lock).
+    """
+    locked = payload.get("locked")
+    if not isinstance(locked, bool):
+        raise HTTPException(400, "locked is true or false")
+    try:
+        return repo.set_season_lock(payload.get("season"), locked, who["username"])
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.post("/repeats/approve")
+def approve_repeats(payload: dict = Body(...),
+                    who: dict = Depends(auth.require_checker)):
+    """`{style_ids}`: approve styles repeated from a past season.
+
+    A checking account's, like every other yes to what somebody else entered.
+    """
+    ids = payload.get("style_ids")
+    try:
+        with changes.recorded([int(i) for i in ids or []], who["username"], "Repeat approved"):
+            return {"approved": repo.approve_repeats(ids, who["username"])}
+    except (ValueError, TypeError) as exc:
         raise HTTPException(400, str(exc)) from exc
 
 
@@ -234,15 +276,35 @@ def order(payload: dict = Body(...),
         raise HTTPException(400, str(exc)) from exc
 
 
+@router.post("/placement")
+def placement(payload: dict = Body(...),
+              who: dict = Depends(auth.require_matrix_writer)):
+    """`{season, collection, style_ids, rows}`: one block of Placement.
+
+    `style_ids` is the whole block, first to last, and is the Matrix Master's
+    order. `rows` is how many styles each row holds; null is eight in each.
+    """
+    ids, rows = payload.get("style_ids"), payload.get("rows")
+    if not isinstance(ids, list) or not (rows is None or isinstance(rows, list)):
+        raise HTTPException(400, "style_ids and rows must be lists")
+    try:
+        return repo.set_placement(str(payload.get("season") or ""),
+                                  str(payload.get("collection") or ""), ids, rows)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.post("/av-order")
 def av_order(payload: dict = Body(...),
              who: dict = Depends(auth.require_matrix_writer)):
-    """Place one availability sheet's styles, first to last.
+    """Place the styles of SY-AV or 000-AV, first to last.
 
     Its own endpoint rather than a `sheet` argument on /order, because the
     two write different things: /order sets the agreed running order and
-    unparks what it numbers, this sets where a card sits on SY-AV or on
-    000-AV and touches nothing else. Clearing puts the sheet back to
+    unparks what it numbers, this sets where a card sits on that one
+    sheet and touches nothing else. Clearing puts the sheet back to
     following the Matrix Master, which is where every block starts.
     """
     ids = payload.get("style_ids")

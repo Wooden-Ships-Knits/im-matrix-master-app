@@ -6,7 +6,7 @@ from datetime import date
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
-from .. import auth, repo, similar
+from .. import auth, changes, repo, similar
 
 router = APIRouter(prefix="/api/styles", tags=["styles"])
 
@@ -223,10 +223,77 @@ def field_mark(style_id: int, payload: dict = Body(...),
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/{style_id}/changes")
+def style_changes(style_id: int):
+    """What was changed on this style, by whom and when, the latest first."""
+    return changes.history(style_id)
+
+
+def _own_half(payload: dict, role: str) -> dict:
+    """The part of a save this role may make.
+
+    A save carries the whole form whoever sent it, so each role loses the
+    half that is not its own: the sections from an operator, the style's own
+    fields from an editor or a checker. An absent key means "leave this as it
+    was", so what is dropped comes back exactly as it was rather than being
+    blanked.
+    """
+    payload = auth.strip_sections(payload, role)
+    payload = auth.strip_panel(payload, role)
+    return auth.strip_checker_only(payload, role)
+
+
+@router.post("/{style_id}/changes/preview")
+def preview_changes(style_id: int, payload: dict = Body(...),
+                    who: dict = Depends(auth.require_writer)):
+    """What saving this form would change. Nothing is stored (changes.py).
+
+    Declared with the save's own rules, so the list a person says yes to is
+    the list the save makes: a half their account may not write is not on it.
+    """
+    try:
+        rows = changes.preview(style_id, _own_half(payload, who["role"]),
+                               keep_yarns=who["role"] not in auth.SECTION_WRITERS)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if rows is None:
+        raise HTTPException(status_code=404, detail="Style not found")
+    return rows
+
+
 @router.get("/{style_id}/names")
 def name_history(style_id: int):
     """What this style and its colourways have been called before."""
     return repo.style_name_history(style_id)
+
+
+@router.post("/move")
+def move_styles(payload: dict = Body(...),
+                who: dict = Depends(auth.require_panel_writer)):
+    """`{season, style_ids}`: move styles to another season (bulk edit).
+
+    The accounts that may delete one: the season it leaves loses it.
+    """
+    try:
+        ids = repo.picked_ids(payload.get("style_ids"))
+        with changes.recorded(ids, who["username"], "Bulk edit"):
+            return {"moved": repo.move_styles(ids, payload.get("season"))}
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/delete")
+def delete_styles(payload: dict = Body(...),
+                  who: dict = Depends(auth.require_panel_writer)):
+    """`{style_ids}`: delete several styles into CXL (bulk edit)."""
+    try:
+        return {"deleted": repo.delete_styles(payload.get("style_ids"), who["username"])}
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/{style_id}/import", status_code=201)
@@ -348,21 +415,16 @@ def create_style(payload: dict = Body(...),
 
 @router.put("/{style_id}")
 def update_style(style_id: int, payload: dict = Body(...),
-                 role: str = Depends(auth.require_operator)):
-    # Both halves, every save. A save carries the whole form whoever sent
-    # it, so each role loses the half that is not its own: the sections
-    # from an operator, the style's own fields from an editor or a
-    # checker. An absent key means "leave this as it was", so what is
-    # dropped comes back exactly as it was rather than being blanked.
-    payload = auth.strip_sections(payload, role)
-    payload = auth.strip_panel(payload, role)
-    payload = auth.strip_checker_only(payload, role)
+                 who: dict = Depends(auth.require_writer)):
+    role = who["role"]
+    payload = _own_half(payload, role)
     try:
         # The colours travel in every save; their yarn lines are kept as
         # they are stored unless the account fills the BOM section in
         # (10 Dec 2026 — see write_style).
-        repo.save_style(payload, style_id,
-                        keep_yarns=role not in auth.SECTION_WRITERS)
+        with changes.recorded(style_id, who["username"], "Style editor"):
+            repo.save_style(payload, style_id,
+                            keep_yarns=role not in auth.SECTION_WRITERS)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -388,7 +450,8 @@ def lock(style_id: int, payload: dict = Body(...),
     if not isinstance(locked, bool):
         raise HTTPException(status_code=400, detail="locked is true or false")
     try:
-        return repo.set_style_lock(style_id, locked, who["username"])
+        with changes.recorded(style_id, who["username"], "Lock"):
+            return repo.set_style_lock(style_id, locked, who["username"])
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Style not found") from exc
 
@@ -417,13 +480,13 @@ def update_operations(style_id: int, payload: dict = Body(...)):
 @router.delete("/{style_id}")
 def delete_style(style_id: int,
                  who: dict = Depends(auth.require_panel_writer)):
-    """Remove a style and everything on it.
+    """Remove a style and everything on it. A copy is kept in CXL.
 
     The button is at the foot of the style panel, and the panel is the
     operator's. Until 9 Dec 2026 any signed-in account could do this, which
     made the most destructive thing in the app the least guarded.
     """
-    gone = repo.delete_style(style_id)
+    gone = repo.delete_style(style_id, who["username"])
     if gone is None:
         raise HTTPException(status_code=404, detail="Style not found")
     # What went with it, so the page can say so rather than a bare "deleted".

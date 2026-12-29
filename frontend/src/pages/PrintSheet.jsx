@@ -60,10 +60,11 @@ const MM_PER_PX = 25.4 / 96;
  * card does rather than being a number someone has to remember to update.
  */
 const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
-  // The ten written out rather than read off ATTRIBUTES: this function is
+  // The twelve written out rather than read off ATTRIBUTES: this function is
   // lifted out of the file and run on its own by the tests, where the
   // import does not come with it. A pin there ties the number to the card.
-  const { checklist = true, details = true, detailRows = 10 } = blocks;
+  const { checklist = true, details = true, detailRows = 11 } = blocks;
+  const { colorways = true } = blocks;
   const width = cardWidthMm(columns);
   const photo = width * (oneRow ? 3.6 / 3 : 3.4 / 3);
   // Nothing at all when the block is switched off — otherwise the warning
@@ -77,7 +78,7 @@ const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
     + type.body * MM_PER_PT * 1.3 + 3 * MM_PER_PX       // note line
     + type.name * MM_PER_PT * 1.2 * (oneRow ? 4 : 3)    // name
     + type.chip * MM_PER_PT * 1.2 + 3 * MM_PER_PX       // NEW / EXACT REPEAT
-    + 2 * (type.body * MM_PER_PT * 1.35 + 2 * MM_PER_PX)  // two colourways
+    + (colorways ? 2 : 0) * (type.body * MM_PER_PT * 1.35 + 2 * MM_PER_PX)  // two colourways
     + stepRows * (type.chip * MM_PER_PT * 1.35 + 2 * MM_PER_PX)
     // Only the rows actually chosen: narrowing the block to three makes
     // the card shorter, and a page that still budgets for ten prints
@@ -361,6 +362,8 @@ export default function PrintSheet() {
   const blocks = {
     checklist: params.get('checklist') !== '0',
     details: params.get('details') !== '0',
+    // The sales sheet is a table of its colours, so there it stays.
+    colorways: view === 'sales' || params.get('colorways') !== '0',
     detailKeys,
     detailRows: detailKeys === null
       ? ATTRIBUTES.length
@@ -388,6 +391,8 @@ export default function PrintSheet() {
   const overflows = rowsAsked > rowsFit;
   const [steps, setSteps] = useState([]);
   const [wide, setWide] = useState({});
+  // Wide by itself, or extended on the Matrix.
+  const isWide = (s) => Boolean(wide[s.id] || s.photo_extend);
 
   const [dragging, setDragging] = useState(null);   // {id, collection}
   const [over, setOver] = useState(null);           // id the card is above
@@ -416,7 +421,7 @@ export default function PrintSheet() {
       const cards = view === 'sales'
         ? g.items.map((style) => ({ style, part: null }))
         : cardsOf(g.items);
-      const sheets = cutPages(cards, perPage, (card) => Boolean(wide[card.style.id]));
+      const sheets = cutPages(cards, perPage, (card) => isWide(card.style));
       // Numbered over the whole collection before it is cut into pages: the
       // web-store-only styles carry their own S sequence, so a card's number
       // cannot be worked out from its position on the page.
@@ -540,17 +545,22 @@ export default function PrintSheet() {
             shorter, so the page fits more of them — which is the point of
             the switch, and why the row estimate above is told about it. */}
         <span className="sheet-shows">
-          <CheckBox label="Checklist" checked={blocks.checklist}
+          <CheckBox label="Tracking Admin" checked={blocks.checklist}
             onChange={showBlock('checklist')}
-            title="The prepared-steps chips: P, S, C-PB, SW-S, SW-R" />
+            title="The prepared-steps chips: S&P, Discuss, SW-S, SW-R" />
           <CheckBoxMenu label="Details" checked={blocks.details}
             onChange={showBlock('details')}
-            title={'The attribute rows at the foot of the card: weight, gauge,'
+            title={'The attribute rows at the foot of the card: gauge,'
               + ' construction, base body, sleeve, ply, yarn'}
             items={ATTRIBUTES}
             picked={blocks.detailKeys === null
               ? null : blocks.detailKeys.split(',').filter(Boolean)}
             onPick={pickRows} />
+          {view !== 'sales' && (
+            <CheckBox label="Colorways" checked={blocks.colorways}
+              onChange={showBlock('colorways')}
+              title="The tag and the color names on each card" />
+          )}
         </span>
         <button type="button" className="btn btn-save" onClick={() => window.print()}>
           <Printer size={16} /> Print
@@ -602,7 +612,7 @@ export default function PrintSheet() {
           <header className="sheet-head">
             <h1>
               {seasonTitle(season)} — {p.collection.toUpperCase()}
-              {view === 'sales' && ' — SALES HISTORY'}
+              {view === 'sales' && ' — HISTORICAL MATRIX'}
             </h1>
             <span className="sheet-page">PAGE {p.page} OF {p.of}</span>
             {view === 'sales' && startDate && (
@@ -683,10 +693,12 @@ export default function PrintSheet() {
                 part={part}
                 index={partNumber(p.numbers[s.id], part)}
                 view={view}
+                notes={view !== 'sales'}
+                colorways={blocks.colorways}
                 steps={blocks.checklist ? steps : []}
                 details={blocks.details}
                 detailKeys={blocks.detailKeys}
-                wide={Boolean(wide[s.id])}
+                wide={isWide(s)}
                 frameMark={view === 'sales' ? syVerdict(s) : null}
                 nameMark={view === 'sales' ? whsVerdict(s) : null}
                 onOpen={(style) => navigate(`/edit/${style.id}`)}

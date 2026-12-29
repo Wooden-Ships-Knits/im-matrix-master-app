@@ -42,6 +42,7 @@
 import { ESTIMATED, idr, num, pct, usd } from './costing.js';
 import { compare, passesFilters } from './attrs.js';
 import { minutesIdr } from './parameters.js';
+import { similarNames } from './similarlist.js';
 
 /** One row per size x colour, sizes outermost, in the order they arrive. */
 export const expandRows = (styles) => {
@@ -324,8 +325,8 @@ export const buildColumns = (data) => {
 
     // -- how it is packed --
     // Worked out from the season, not typed (backend/app/repo.py,
-    // HANG_TAGS) — so it has no `edit`. Nor has how it is bagged and
-    // packed, which is the same on every style (FIXED), nor the box, which
+    // HANG_TAGS) — so it has no `edit`. Nor has how it is bagged, packed
+    // and shipped, which is the same on every style (FIXED), nor the box, which
     // a style is given when it is made (BOX). Only PCS / BOX is typed.
     col('hang_tag', 'HANG TAG INSTRUCTIONS', 'pack', 'style', S((s) => text(s.hang_tag)),
       { w: W.long }),
@@ -333,11 +334,10 @@ export const buildColumns = (data) => {
     col('polybag', 'POLY BAG STICKER', 'pack', 'style', S((s) => text(s.polybag_sticker)),
       { w: W.long }),
     col('packing', 'PACKING METHOD', 'pack', 'style', S((s) => text(s.packing_method))),
-    col('ship', 'SHIP VIA', 'pack', 'style', S((s) => text(s.ship_via)),
-      { edit: eS('ship_via') }),
+    col('ship', 'SHIP VIA', 'pack', 'style', S((s) => text(s.ship_via))),
     col('in_box', 'PACKING METHOD IN BOX', 'pack', 'style', S((s) => text(s.packing_in_box))),
     col('special', 'SPECIAL CUSTOMER ORDER INSTRUCTIONS', 'pack', 'style',
-      S((s) => text(s.special_instructions)), { w: W.long, edit: eS('special_instructions') }),
+      S((s) => text(s.special_instructions)), { w: W.long }),
     col('box_label', 'BOX LABELING', 'pack', 'style', S((s) => text(s.box_labeling)),
       { w: W.long }),
     // The box is the STYLE's: the costing reads one box for the garment and
@@ -354,6 +354,9 @@ export const buildColumns = (data) => {
       { num: true, edit: eZ('pcs_per_box', 'int') }),
     col('based_body', 'BASED BODY', 'pack', 'style', S((s) => text(s.based_body)),
       { edit: eS('based_body') }),
+    // Typed in ProtoTap and the style editor, several of them, so not here.
+    col('similar_style', 'SIMILAR STYLE', 'pack', 'style',
+      S((s) => similarNames(s.similar_style_past).join(', ')), { w: W.long }),
     col('box_wt', 'EMPTY BOX WT', 'pack', 'size', Z((z) => fKg(z.empty_box_wt)), { num: true }),
     col('gross', 'GROSS KG / FULL BOX', 'pack', 'size', Z((z) => fNum(z.gross_kg)), { num: true }),
     col('lbs', 'ACTUAL WT LBS / ITEM', 'pack', 'size', Z((z) => fKg(z.lbs_per_item)), { num: true }),
@@ -393,11 +396,13 @@ export const buildColumns = (data) => {
     col('cost_note', 'COSTED FROM', 'cost', 'size', Z((z) => costingNote(z)), { w: W.long }),
 
     // -- what it costs to land --
+    // The duty category follows the content code, or the yarn, and the
+    // tariff category follows it (repo.duty_for): neither is typed.
     col('duty_cat', 'DUTY CATEG', 'duty', 'size',
       (r) => text(r.size?.duty_category || r.style.duty_category),
-      { w: W.short, edit: ed('style', 'text', (r) => r.size?.duty_category || r.style.duty_category) }),
+      { w: W.short }),
     col('tariff', 'TARIFF CATEGORY', 'duty', 'style', S((s) => text(s.hs_code)),
-      { w: 130, edit: eS('hs_code') }),
+      { w: 130 }),
     col('declared', 'DECLARED VALUE', 'duty', 'size',
       (r) => fUsd(boxOf(r, 'declared_usd', 'declared_value_usd')),
       { num: true, edit: ed('style', 'num', (r) => boxOf(r, 'declared_usd', 'declared_value_usd')) }),
@@ -850,7 +855,7 @@ export const planImport = (table, columns, rows) => {
   const out = { changes: [], locked: [], problems: [], unmatched: [], fixed: [], read: 0 };
   const at = (table || []).slice(0, 10).findIndex((r) => (r || []).some((c) => loose(c) === 'DESCRIPTION'));
   if (at < 0) {
-    out.error = 'This file has no DESCRIPTION heading. Import the file the IM Sheet exports.';
+    out.error = 'This file has no DESCRIPTION heading. Import the file the IM page exports.';
     return out;
   }
   const heads = table[at].map(loose);

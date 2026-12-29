@@ -2,11 +2,13 @@ import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState } from 
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
+import NoSuchPage from './pages/NoSuchPage.jsx';
 import { readSession, canWrite, SESSION_EXPIRED } from './session.js';
 import DevBanner from './components/DevBanner.jsx';
 import UndoKeys from './components/UndoKeys.jsx';
 import { useSeason, applySeasonTheme } from './season.js';
 import { useView, applyView } from './view.js';
+import { useLang } from './i18n/index.js';
 
 /**
  * Each page is its own chunk, fetched on first visit and then held for ever
@@ -63,6 +65,9 @@ const PlaygroundBoard = lazyPage(() => import('./pages/PlaygroundBoard.jsx'));
 const ImSheet = lazyPage(() => import('./pages/ImSheet.jsx'));
 const Parameter = lazyPage(() => import('./pages/Parameter.jsx'));
 const BaseBodies = lazyPage(() => import('./pages/BaseBodies.jsx'));
+const ProtoTap = lazyPage(() => import('./pages/ProtoTap.jsx'));
+const MasterList = lazyPage(() => import('./pages/MasterList.jsx'));
+const ComingSoon = lazyPage(() => import('./pages/ComingSoon.jsx'));
 
 /**
  * The floor under lazy(): without a boundary, a chunk that cannot be
@@ -115,6 +120,9 @@ export default function App() {
   // by the time it can be read.
   const view = useView();
   useLayoutEffect(() => { applyView(view); }, [view]);
+  // English or Bahasa Indonesia. Read here so a switch redraws every screen
+  // where it stands, without a reload that would lose unsaved work.
+  useLang();
 
   // The token can die while the tab is open — it is good for twelve hours and
   // nobody closes a tab. api.js clears it and fires this; without it the page
@@ -186,8 +194,15 @@ export default function App() {
             <Route path="/im-sheet" element={<ImSheet />} />
             <Route path="/parameters" element={<Parameter />} />
             <Route path="/base-bodies" element={<BaseBodies />} />
+            <Route path="/prototap" element={<ProtoTap list />} />
+            <Route path="/prototap/new" element={<ProtoTap />} />
+            <Route path="/prototap/:id" element={<ProtoTap />} />
+            <Route path="/line-sheet" element={<ComingSoon board="line-sheet" />} />
+            <Route path="/shoot-matrix" element={<ComingSoon board="shoot-matrix" />} />
+            <Route path="/master-data" element={<MasterList />} />
             <Route path="/spec/style/:styleId" element={<Spec />} />
             <Route path="/spec/sheet/:sheetId" element={<Spec />} />
+            <Route path="*" element={<NoSuchPage />} />
           </Routes>
         </Suspense>
       </ChunkBoundary>

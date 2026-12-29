@@ -16,10 +16,10 @@ already small enough: re-saving a JPEG costs quality for nothing.
 import io
 import secrets
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .. import auth, photos, repo
+from .. import auth, changes, crops, photos, repo
 from ..settings import settings
 
 router = APIRouter(prefix="/api/styles", tags=["styles"])
@@ -117,7 +117,8 @@ async def upload_image(style_id: int, image: UploadFile = File(...),
         raise HTTPException(status_code=404, detail="Style not found")
     repo.refuse_if_locked(style_id)
     path = await _store(style_id, image)
-    repo.set_photo(style_id, path)
+    with changes.recorded(style_id, who["username"], "Photo"):
+        repo.set_photo(style_id, path)
     return {"image_path": path}
 
 
@@ -153,4 +154,49 @@ async def upload_colorway_image(style_id: int, color: str,
 
     path = await _store(style_id, image)
     repo.set_colorway_photo(style_id, wanted, path)
+    return {"image_path": path}
+
+
+@router.get("/{style_id}/photo-crop")
+def read_crop(style_id: int, photo: str):
+    """`{original, box}` of one photo, for the crop to open where it was."""
+    return repo.photo_crop(photo)
+
+
+@router.post("/{style_id}/photo-crop")
+def crop_photo(style_id: int, payload: dict = Body(...),
+               who: dict = Depends(auth.require_panel_writer)):
+    """`{photo, color, box}`: show this part of the photo.
+
+    `photo` is the one on the screen, and a crop is refused when somebody
+    has put another in its place. `color` names the colour whose own photo
+    it is, or is empty for the style's. No `box` puts the whole photo back.
+
+    Always cut from the original, never from an earlier crop, so adjusting
+    one twice loses nothing.
+    """
+    photo = str(payload.get("photo") or "")
+    colour = str(payload.get("color") or "").strip() or None
+    repo.refuse_if_locked(style_id)
+    if not photo.startswith("/uploads/") or repo.photo_of(style_id, colour) != photo:
+        raise HTTPException(409, "That photo has changed. Reload the page and try again")
+    original = repo.photo_crop(photo)["original"]
+    path = original
+    if payload.get("box") is not None:
+        try:
+            box = crops.read_box(payload["box"])
+            data = photos.get(original.removeprefix("/uploads/"))
+            if data is None:
+                raise HTTPException(404, "The file of that photo is missing")
+            name = f"{style_id}-{secrets.token_hex(6)}.jpg"
+            photos.put(name, crops.cut(data, box), "image/jpeg")
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        path = f"/uploads/{name}"
+        repo.add_photo_crop(path, original, box, who["username"])
+    if colour:
+        repo.set_colorway_photo(style_id, colour, path)
+    else:
+        with changes.recorded(style_id, who["username"], "Photo"):
+            repo.set_photo(style_id, path)
     return {"image_path": path}

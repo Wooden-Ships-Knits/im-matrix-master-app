@@ -33,15 +33,16 @@
  * until 11 Dec 2026 — an empty Target still means "use the standard" and
  * is never yellow; it is the Actual that asks.
  */
-import { canEditSection, canNameColorways, cellState } from './session.js';
+import { canConfirm, canEditSections, canNameColorways, cellState } from './session.js';
 import { gradedSizes } from './grading.js';
-import { actualState } from './ops.js';
+import { similarAnswered, similarNames } from './similarlist.js';
+import { KNIT_PANELS, actualState, panelMissing } from './ops.js';
 
 // 0 is an answer. The same reading as `ask`: a box weighing 0 kg has
 // been filled in.
 const blank = (v) => v === '' || v == null;
 
-// The two points every garment is measured at. MeasurementsSection draws
+// The two points every garment is measured at. PackagingSection draws
 // the grid from its own copy of this list; the suite holds the two equal.
 export const POMS = ['Lebar / Width', 'Tinggi / Length'];
 
@@ -49,20 +50,24 @@ export const ASKED = {
   // Not construction, here or on the yarn, nor tension: they are the same
   // on every style (fixed.js) and are never empty.
   measurements: ['gauge', 'matrix_construction',
-    'print_placement', 'based_body', 'bottom_type', 'bottom_rib',
+    'based_body', 'bottom_type', 'bottom_rib',
     'similar_style_past', 'distressed', 'sleeve_category', 'sleeve_length',
     'length_category', 'ply', 'yarn_type'],
-  // Packaging asks only for the pieces per box (MORE, below): the rest of
-  // it is set automatically (fixed.js).
-  // Not hang_tag: it follows the season (hangtag.js) and is never empty.
-  shipping: ['ship_via', 'hs_code', 'duty_category', 'special_instructions'],
+  // Packaging asks for the dimensions, the weight and the pieces per box
+  // (MORE, below): the rest of it is set automatically (fixed.js).
+  // Shipping asks for nothing: all of it but the note is set automatically
+  // (hangtag.js, fixed.js, customs.js), and an empty note is not a gap.
   pricing: ['sample_price'],
 };
 
 export const MARKED = {
-  yarn: ['knit_minutes_dev', 'material', 'total_ends',
-    'composition_care', 'color_sequence'],
+  yarn: ['material', 'total_ends', 'composition_care', 'color_sequence'],
+  // On Yarn until 28 Dec 2026.
+  operations: ['knit_minutes_dev'],
 };
+// All of them are filed under this one word in field_marks, whichever
+// section draws them: moving a box must not undo the checks made on it.
+const FILED = 'yarn';
 
 /* What is stored for each point of measure, by size — built the way the
    grid builds it, last row wins, so the two cannot read one style two
@@ -74,6 +79,17 @@ const measured = (form) => {
     if (m.size) map[m.pom][m.size] = m.value_cm;
   }
   return map;
+};
+
+/* The top of Packaging: the S/M weight the other sizes follow, and a box for
+   every point of measure at every size the garment is graded to. Is any of
+   them empty? */
+const unmeasured = (form) => {
+  const sm = (form.sizes || []).find((x) => x.size === 'S/M');
+  if (blank(sm?.weight_kg)) return true;
+  const map = measured(form);
+  return POMS.some((pom) => gradedSizes(form.no_xl)
+    .some((size) => blank(map[pom]?.[size])));
 };
 
 /* ---- a colour's yarn lines: entered, then checked ----
@@ -121,16 +137,18 @@ export const bomState = (cw, session, marks) => {
   return cellState(session, { filled: value !== '', confirmed });
 };
 
+/** Are its similar styles still waiting for a yes? The approval is taken at
+ *  what they say, so changing them asks for another (repo.SIMILAR_PENDING). */
+export const similarWaits = (form, marks) => {
+  if (!similarAnswered(form.similar_style_past)) return false;
+  const mark = marks?.find(
+    (m) => m.section === 'measurements' && m.field === 'similar_style_past');
+  return !mark || String(mark.value) !== similarNames(form.similar_style_past).join('\n');
+};
+
 const MORE = {
-  // A box for every point of measure at every size the garment is graded
-  // to, and the S/M weight the other sizes follow.
-  measurements: (form) => {
-    const sm = (form.sizes || []).find((x) => x.size === 'S/M');
-    if (blank(sm?.weight_kg)) return true;
-    const map = measured(form);
-    return POMS.some((pom) => gradedSizes(form.no_xl)
-      .some((size) => blank(map[pom]?.[size])));
-  },
+  // Similar styles nobody has approved, for an account that approves.
+  measurements: (form, session, marks) => canConfirm(session) && similarWaits(form, marks),
   // A colour with no name, one that was substituted and does not say
   // why, or one whose yarn lines are this account's turn: none entered,
   // or entered and not yet checked by the account that checks.
@@ -138,11 +156,14 @@ const MORE = {
     (cw) => blank(cw.name) || (!!cw.sub_to && blank(cw.sub_reason))
       || bomState(cw, session, marks) === 'wanted'),
   // An operation's Actual minutes: empty on an operation the style uses,
-  // or entered and not yet checked by the account that checks.
+  // or entered and not yet checked by the account that checks. And a panel
+  // the knitting minutes are still short of.
   operations: (form, session, marks) => (form.operations || []).some(
-    (o) => actualState(o, session, marks) === 'wanted'),
-  // Pieces per box, a box per size.
-  packaging: (form) => (form.sizes || []).some((x) => blank(x.pcs_per_box)),
+    (o) => actualState(o, session, marks) === 'wanted')
+    || KNIT_PANELS.some(([key]) => panelMissing(form, key)),
+  // The dimensions and the weight, and pieces per box, a box per size.
+  packaging: (form) => unmeasured(form)
+    || (form.sizes || []).some((x) => blank(x.pcs_per_box)),
   // A price is asked only where the style sells. The box for a channel
   // it does not go to is shut, and a shut box asks for nothing.
   pricing: (form) => (!!form.sell_000 && blank(form.wholesale_price))
@@ -151,9 +172,9 @@ const MORE = {
 
 /* MarkedField's own reading: confirmed means confirmed AT THIS VALUE, so
    a figure edited since it was checked wants a look again. */
-const markedWants = (section, keys, form, session, marks) => keys.some((key) => {
+const markedWants = (keys, form, session, marks) => keys.some((key) => {
   const value = form[key];
-  const mark = marks?.find((m) => m.section === section && m.field === key);
+  const mark = marks?.find((m) => m.section === FILED && m.field === key);
   const confirmed = !!mark && String(mark.value) === String(value ?? '');
   return cellState(session, { filled: !blank(value), confirmed }) === 'wanted';
 });
@@ -167,7 +188,7 @@ const markedWants = (section, keys, form, session, marks) => keys.some((key) => 
  */
 export const sectionWants = (key, form, { session = null, marks = null } = {}) => {
   if (!form) return false;
-  if (!canEditSection(session, key)) {
+  if (!canEditSections(session)) {
     // One box in one section is open to an account that fills no section
     // in: a colour's name, on the BOM, for the operator (10 Dec 2026). It
     // is yellow while it is empty like any other box that account may
@@ -177,6 +198,6 @@ export const sectionWants = (key, form, { session = null, marks = null } = {}) =
       && (form.colorways || []).some((cw) => blank(cw.name));
   }
   if ((ASKED[key] || []).some((k) => blank(form[k]))) return true;
-  if (MARKED[key] && markedWants(key, MARKED[key], form, session, marks)) return true;
+  if (MARKED[key] && markedWants(MARKED[key], form, session, marks)) return true;
   return MORE[key] ? MORE[key](form, session, marks) : false;
 };

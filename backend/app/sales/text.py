@@ -29,6 +29,34 @@ def tidy(value) -> str:
     return text.strip()
 
 
+# "OAT HEATHER 2", "INDIGO COAST HEATHER 2/ALMOND BUTTER", "INKY NIGHT 4".
+_NUMBERED = re.compile(r"\s+[2-9](?=/|$)")
+
+
+def base_colour(colour: str) -> str:
+    """The colour a numbered one stands in for: OAT HEATHER 2 -> OAT HEATHER.
+
+    The user, 28 Dec 2026: when a yarn runs out the team knits the colour in a
+    similar one and adds a number, rather than call the colour out of stock.
+    The recipe differs, so it is a colour of its own on the card and in the
+    BOM; "it need to be recorded the sales the same with Oat Heather".
+
+    Only a single digit at the end of a colour, so a jersey number ("14-RED
+    GINGER") is not one. Whether the style HAS the base colour is the
+    caller's to check (sales_colour).
+    """
+    return _NUMBERED.sub("", colour)
+
+
+def sales_colour(colours: dict, colour: str):
+    """What `colours` holds for a sold colour, a numbered one under its base.
+
+    The numbered name itself is used only on a style without the base: then
+    it is the one colour there is, and its sales must not be lost.
+    """
+    return colours.get(base_colour(colour)) or colours.get(colour)
+
+
 def parse_style_color(product_name):
     """"STYLE-COLOR-SIZE" -> (style, colour, size).
 

@@ -99,9 +99,9 @@ confirms a gauge.
 | Link a past season | ✓ | — | — | ✓ | — |
 | SKU — Content · Gauge | — | ✓ | ✓ | ✓ | — |
 | SKU — Style # | — | — | ✓ | ✓ | — |
-| Index Matrix · BOM · Yarn · Operations | — | ✓ | ✓ | ✓ | — |
+| All nine sections of the style editor | — | ✓ | ✓ | ✓ | — |
+| Fill in ProtoTap, and mark one Final | — | ✓ | ✓ | ✓ | — |
 | BOM — name a colour · add one · link a past one | ✓ | ✓ | ✓ | ✓ | — |
-| Packaging · Shipping · Costing · Pricing · Salesforce Sync | — | reads | ✓ | ✓ | — |
 | Confirm a figure (yellow → grey) | — | — | ✓ | ✓ | — |
 | **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | ✓ | — |
 | Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | ✓ | — |
@@ -178,17 +178,20 @@ Then the boards:
 
 | | |
 |---|---|
-| **Matrices** | Master · SY-AV · Pricing · 000-AV · Shoot · Sales Historical · Playground |
+| **Matrices** | Master · SY-AV · Rep Color · Placement · Line Sheet · Shoot Matrix · Pricing · Historical · Playground |
 | **Design** | Yarn — a **separate app**, at color-board.pt-infashion.com · Spec & Pola |
-| **Planning** | Release Plan |
-| **Misc.** | Browse · Margins · Salesforce Sync |
+| **IM** | IM · Parameter · Salesforce Sync · Release Plan · Master Data |
 
 The rows are about what a board is FOR. **Design** is where somebody
 decides what the garment is — the yarn it is knitted from and the spec and
-pola it is cut to. **Planning** is when things happen. **Misc.** is what is
-genuinely none of those. The names changed on 9 Dec 2026: Design was
-called Colour when it held the colour board alone, and Spec & Pola and
-Release Plan were both filed under Misc., which said nothing about either.
+pola it is cut to. **IM** is the workbook, what it is costed with, and
+where a style goes from there, in the order the team gave on 29 Dec 2026.
+Line Sheet, Shoot Matrix and Master Data are places kept: not built yet.
+
+Browse, Margins and Tracking Admin lost their cards the same day. Their
+pages still open at `/browse`, `/margins` and `/checklist`. If you had
+dragged a row into an order of your own, press **Reset** beside its heading
+to see the new one.
 
 Two things worth knowing about this screen:
 
@@ -277,8 +280,9 @@ as well as a season.
 
 The same bar on every sheet. Left to right along the second line:
 
-- **what the cards carry** — on Matrix Master only: *Checklist*,
-  *Attributes*, *Notes*, *Editing*. Turn **Editing** off and the sheet is a
+- **what the cards carry** — on Matrix Master only: *Tracking
+  Admin* (S&P, Discuss and the two hanging swatches), *Attributes*, *Notes*,
+  *Editing*. Turn **Editing** off and the sheet is a
   sheet: no pens, no remove buttons, nothing to knock. That is how to show
   it to somebody who should not be changing it.
 
@@ -296,15 +300,19 @@ The same bar on every sheet. Left to right along the second line:
   because each card is shorter.
 - **the availability switch** — *Only the ones still to shoot* on Shoot,
   *Show colours with no channel recorded* on SY-AV and 000-AV.
-- **the yarn chips** — `COTTON` `MERCER` `GRASSY` `POODLE`. In a fall
-  season (F26, F27…) they stand in fall's order instead: `GRASSY` `COTTON`
-  `POODLE` `MERCER`. None lit means all of them. They can be combined:
-  light MERCER and GRASSY to see everything that is not the house cotton.
-  Read off the style's **name** — see §7.
-- **Filter…** — narrow by any attribute: every 1 Ply, every Raglan, both at
-  once. Type at it rather than scrolling ninety yarn types. It is the same
-  filter the Attributes grid uses, so the two views of Matrix Master never
-  disagree about which styles are being looked at.
+- **Yarn** — `COTTON` `MERCER` `GRASSY` `POODLE`; in a fall season `GRASSY`
+  `COTTON` `POODLE` `MERCER`. Nothing ticked means all of them. Read off the
+  style's **name** — see §7.
+- **Warehouse** — *SY - Only*, *000 - Only*, *SY - AV*, *000 - AV*.
+  *Only* is that warehouse and no other;
+  *AV* (available) also has the styles both of them sell. It asks about the
+  style, not its colours.
+- **Categories** — cardigans, crewnecks, V-necks, button, full zip and so
+  on, read off the style's name. **Collars is red because it is not accurate
+  yet**: a collared cardigan whose name does not say so is missing from it.
+- **GG (machine)** and **Construction** — tick values, or type a word. They
+  are the same filters the Attributes grid uses, and a column you narrow
+  there shows here as well. Every other attribute is filtered on that grid.
 - **Find a style**, with a count beside it. While anything is narrowing the
   sheet the count reads "23 of 223" instead of "223 styles".
 - **the season and the collection**, then **+** to add a season, then
@@ -315,7 +323,7 @@ The same bar on every sheet. Left to right along the second line:
 Two views: **Layout** (the cards, as they print) and **Attributes** (the
 same styles as a table).
 
-**Neither view types an attribute.** Weight, gauge, construction, base body,
+**Neither view types an attribute.** Gauge, construction, base body,
 sleeve, length, ply and yarn are read on both and entered in one place: the
 style editor's **Index Matrix** section, one style at a time. On the
 Attributes grid, click the style's name to go there. The sheet is for
@@ -368,7 +376,7 @@ have your change on it.
 | **EXACT REPEAT** or **NEW** | whether this product ran in an earlier season |
 | **TAG: C1** | how this style's colourways are named — `C1`, `C1/C2`, `C1 STRIPE` |
 | the colourways | each in the pen its own history gives it — see below |
-| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section, and narrowed to a few by the caret beside **Attributes** |
+| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section (the weight under **Packaging**), and narrowed to a few by the caret beside **Attributes** |
 | the checklist chips | IM, IM-P, Y%, P, S … — hover one for what it is |
 
 ### Hover any mark and the key comes to you
@@ -464,6 +472,79 @@ that collection and that season by virtue of where it was added, so neither
 is asked for. Or **Import an existing style** — use this for a repeat.
 Typing a repeat's name out again makes a *new* garment that happens to share
 a name, and loses the link the sales report reads.
+
+**To change several styles at once**, press **Bulk edit** and press the cards
+you want. Then choose what to do. Each choice lists the styles by name and
+asks before anything happens.
+
+- **Repeat** copies them into another season. Prices, ticks and notes are
+  not copied. A repeated style is yellow on the Matrix and on the IM until
+  somebody approves it.
+- **Move to season** takes the styles themselves to another season, with
+  everything on them. They keep their collection, go to the end of it, and
+  come off the old season's release plan.
+- **Delete** takes them off every sheet and keeps a copy in CXL.
+
+A style the other season has already is left alone, and so is a locked one
+when you move or delete. Moving and deleting are for the accounts that may
+delete a style.
+
+**To lock a whole season**, press **Season lock**. It says how many styles
+are locked and how many have no Tag yet. Nothing locks by itself, and a
+locked style opens again on its card.
+
+### Cropping a photo
+
+Click a photo to open it, then press **Crop** at its bottom right corner.
+The frame has the shape of the card, so what you see in it is what the card
+will show.
+
+- **Drag** the photo to move it. **Zoom** with the slider, the mouse wheel
+  or two fingers. Zooming out leaves white around the garment.
+- **Save crop** changes the photo everywhere the style shows it.
+- **The original is kept.** Open Crop again to adjust it, or press **Whole
+  photo** and save to take the crop off. **Undo** works too.
+
+It is for the accounts that may add a photo, and a locked style has no Crop
+button. A colour with a photo of its own is cropped on its own.
+
+### A wider frame for a front and back photo
+
+Press the camera at the bottom right of a photo on Matrix Master and tick
+**Extend**. The card becomes two columns wide, on the screen and on the
+printed sheet. **Crop** then uses the wide frame too, so the two garments
+can be made to fill it. Untick it to go back.
+
+A wide card that does not fit at the end of a row starts the next one. The
+other sheets keep their own frame, and show the whole photo inside it.
+
+### Placement
+
+One picture per style, for arranging the line sheet by dragging the boxes.
+A style with two reps' colours gets a second picture only when the second
+colour has a photo of its own.
+
+**It is the Matrix Master's order.** Moving a style here moves it there too.
+Read the rows from left to right and top to bottom and you have the order
+of the Matrix.
+
+**Each row holds up to eight, and you choose how many.** Press **+** or
+**−** at the end of a row. The styles that no longer fit go on to the next
+row. The Matrix Master does not follow the row sizes, only the order.
+
+- **Drop a style on another one** and it takes that place. The rows keep
+  their sizes.
+- **Drop it on "Put it here"** at the end of a shorter row and that row gets
+  one more, while the row it came from gets one less.
+
+The row sizes are per collection, everybody sees the same ones, and **Undo**
+takes the last change back. They are hidden while a search or a filter is
+on.
+
+**The two circles above a picture mark a repeat**, the same ones as on the
+Matrix card: the left one is SY, the right one is 000, and a filled one
+means it sold there in the same season a year before. No circles means it
+did not run then. A Fall style that comes from Spring has none.
 
 ### Pricing Matrix
 
@@ -566,6 +647,11 @@ said sell here. Every imported colourway is in that state until the
 channels are filled in, so a sheet that looks empty is usually unfilled
 rather than broken.
 
+**Rep Color has two views, Images and Text.** Images shows a photo of every
+colour. Text shows one photo of the style, its name, its Tag and its colour
+names from A to Z, with no yarn on it. Both read the same data, so neither
+has to be updated by hand.
+
 ### Shoot
 
 The same layout, listing the colours with **no photograph of their own**.
@@ -583,6 +669,15 @@ wholesale threshold** and your name, and press **Run**. Past runs are filed
 below, each with print, export and delete.
 
 ---
+
+Dates are written with the month by name, such as 01 - July - 2026. Press
+one to open the calendar, or type over it.
+
+### Master Data
+
+Every style of the season from A to Z, with its length and width. Tick
+**Only the ones missing a figure** to see what still has to be filled in.
+**Excel** and **CSV** download the list as it is on the screen.
 
 ## 4. Browse
 
@@ -604,9 +699,15 @@ collection, the same name search.
 The list of every style in the season, to look one up. Search by style name
 or by colourway, open it, or delete it.
 
-**Delete removes the style and all of its colourways, BOM lines and
-measurements, and cannot be undone.** It asks first, and it is the one
-thing in PDM that no undo reaches.
+**Delete takes the style off every sheet, with all of its colourways, BOM
+lines and measurements, and cannot be undone.** It asks first, and it is
+the one thing in PDM that no undo reaches.
+
+**A deleted style is kept in CXL**, the last block of its season's Matrix
+layout: its photo, name, collection and colours, the day it was deleted and
+by whom. It is there however it was deleted, from the bin, the style editor
+or this list. CXL is only to read, and it starts on 29 December 2026: what
+was deleted before that was not kept.
 
 ---
 
@@ -768,6 +869,11 @@ suggesting an answer.
   to confirm.
 - **Gauge** goes white as soon as it is in.
 
+**The style's name can be typed on the folded line too,** by the operator,
+without opening the card. It is the same box as Style on the open card, so
+Save and undo treat it the same. Everybody else reads it there, and so does
+the operator on a locked style.
+
 **While the card is folded,** the section tiles
 become a single row under it and the section you are filling in moves up
 into the room. **»** brings it back. Nothing is lost by folding: it changes
@@ -802,12 +908,29 @@ screen has made it matter**. Hover it and it says which:
   when *you* have just unticked both, which turns the garment off
   everywhere. The colours, the sheets and the prices all follow it.
 
-**And every section asks the same way.** Open the Index Matrix and all
-eight measurement boxes are yellow, because not one style in the book has
-been measured. Shipping, Packaging and Pricing read almost entirely yellow
+**And every section asks the same way.** Open Packaging and all eight
+dimension boxes are yellow, because not one style in the book has been
+measured. The pieces per box and Pricing read almost entirely yellow
 for the same reason — those columns came across from the workbook empty.
 That is the backlog drawn rather than described: fill a box and its yellow
 goes as you type.
+
+**Shipping has only the note to type.** The rest is filled in by the app,
+since 25 Dec 2026, and cannot be changed there or on the IM Sheet:
+
+- *Ship via* and *Special customer order instructions* are the same on
+  every style.
+- *Hang tag* follows the season, Spring or Fall.
+- *Duty category* follows the first letter of the content code: C or A is
+  345, Y or P is 446. A style with no content code yet uses its yarn:
+  Cotton Acrylic and Small Cotton are 345, New Grassy and Poodle are 446.
+- *HS code* follows the duty category: 345 is 6110.20.2020, 446 is
+  6110.30.1520.
+
+With no content code and no yarn, or a yarn the app has no rule for, the
+duty category and the HS code stay empty and the box says what is missing.
+A style keeps the duty category it already has until its content code or
+its yarn is changed.
 
 **A section with a yellow box in it has a yellow button.** So you can see
 which of the nine still want something without opening each one. In
@@ -830,12 +953,10 @@ confirmed is the list as it read at the time. The colour is confirmed
 under its name, and a rename takes the check with it: they are the same
 lines.
 
-**The data entry account types in four sections and reads the other
-five.** Index Matrix, BOM, Yarn and Operations are open to it. Packaging,
-Shipping, Costing, Pricing and Salesforce Sync say **Read only** beside
-their name, their boxes are grey, and their buttons are never yellow for
-that account — a box you cannot type in is not asking you anything. The
-checking account can still type in all nine.
+**The data entry account types in all nine sections,** as the checking
+account does, since 26 Dec 2026. Before that it only read Packaging,
+Shipping, Costing, Pricing and Salesforce Sync. It still does not arrange
+the Matrix sheets, confirm a figure, or change the style card.
 
 **The operator names the colours on the BOM and leaves the yarn alone.**
 The name box, **+ Add color** and the past-colour links work for the
@@ -859,6 +980,12 @@ anything has been timed, an Actual line says how many minutes and how
 many of the operations in use have been timed. **Enter** goes to the
 same box of the next operation, so one column can be filled without
 touching the other.
+
+**The time test weighs the garment too.** What it weighed stands as
+Actual on the line of the finished weight, under Pieces per Box and on
+ProtoTap. The style stays costed on the weight in the box until somebody
+presses **Use**, which types the Actual in; then save. ProtoTap also shows
+the time the tablet recorded, knitting and operations together.
 
 **An Actual is entered, then checked.** On an operation the style uses,
 an empty Actual is yellow. Once the data entry account types it, it is
@@ -925,7 +1052,7 @@ colours, because they follow the style.
 warehouse of its own on the BOM, and this says where they stand before
 you touch anything.
 
-**The Index Matrix has a column per size.** X/S, S/M, M/L and X/L, or
+**The dimensions on Packaging have a column per size.** X/S, S/M, M/L and X/L, or
 X/S to M/L when the X/L box is unticked — it follows that box, so the
 columns and the readout beside it always agree. It used to read the
 weights table instead, where every style in the database has one row
@@ -1010,8 +1137,13 @@ Two things you can say by hand, for the times the names are wrong:
 A link you made survives a rename. Renaming the colour in the box above
 carries it across.
 
+**A colour takes no number.** BLUSH CHAMPAGNE 2 is BLUSH CHAMPAGNE in a
+similar yarn, so typing it gives BLUSH CHAMPAGNE, and what sells under the
+number is counted there too. The numbered colours that were on the styles
+were merged the same way on 29 Dec 2026, and the base kept its own yarns.
+
 There are two Salesforce screens, and they ask different questions.
-**Salesforce Sync**, on the front door under **Misc.**, lists the STYLES of
+**Salesforce Sync**, on the front door under **IM**, lists the STYLES of
 the season — the same rows as Browse, with a tick on each — for saying
 which garments belong in the shop at all. Find narrows the list, and All,
 None and Sample act on what the search is showing, not on the whole season.
@@ -1096,6 +1228,20 @@ not, which the page says at the top and the Send button says on hover. It
 is here so the list can be argued about before anything can write to
 Salesforce. A style with no SKU is told why its variants have no names.
 
+### Before a style is saved
+
+**Save shows what will change**: each figure as it was and as it will be.
+Press **Yes, save** to save or **Go back** to keep editing. When nothing
+changed, it does not ask. **Edit history** on the style lists every change
+with who made it and when.
+
+### Similar styles
+
+A style can name up to six similar styles from earlier seasons, in ProtoTap
+or under Index Matrix. They show on the Matrix card (switch the row on under
+Attributes) and on the IM. They are yellow until a checker presses
+**Approve**.
+
 ### In Tablet View
 
 Press **Tablet View** — on the front door, or the tablet picture in the
@@ -1131,6 +1277,9 @@ right corner, or the switch on the front door — and the editor is exactly
 as it was.
 
 ---
+
+**Ticking a step on a tablet asks first**, such as "Are you sure Discuss is
+done?", and then says what was saved.
 
 ## 6. What lives somewhere else
 
@@ -1168,6 +1317,11 @@ test is *mentions* poodle, so `POODLE + YST` counts too.
 Otherwise there is no field for any of this and nothing to fill in — which
 means **the way to change a badge is usually to change the name**. If a
 style is wrongly badged, its name is wrong.
+
+A style still under its **ProtoTap** name is the exception: the name was
+made up for the time being, so the badge and the chips read the **yarn
+kind** picked on ProtoTap (GRASSY, COTTON, MERCER or POODLE, kept in the style's
+yarn column as `YST`, `YCA`, `YAC` or `YP`). With none picked there is no badge.
 
 Cotton is not written on the card because it is about two thirds of every
 style there is, and a badge on nearly every photograph would stop the other
@@ -1222,7 +1376,7 @@ Things that are empty rather than broken, as of 10 December 2026:
   S27 onward is fine.
 - **Most of the Matrix attribute columns.** Never imported, so many cards
   print with mostly blank rows. Fill them in on the style editor's
-  **Index Matrix** section.
+  **Index Matrix** section, and the weight under **Packaging**.
 - **Measurements and trims.** Both tables exist and both are empty.
 - **Two things on the BOM are held by the screen alone.** The other seven
   sections are shut for an operator twice over: the boxes are dead, and the
@@ -1235,15 +1389,9 @@ Things that are empty rather than broken, as of 10 December 2026:
 - **Checked-and-grey is on Yarn and on the BOM's yarn lines only.** The
   other sections draw yellow for an empty box and have nothing to confirm
   yet.
-- **Two figures are shut for the data entry account by the screen
-  alone.** Pieces per box (Packaging) and the pre-component weight
-  (Costing) are saved in the same rows as the size weights, which that
-  account does type. The server takes every other figure of the five
-  read-only sections out of its save; those two it cannot tell apart yet.
-- **A content code typed for the first time brings no duty category.**
-  The app keeps the code and offers it to the next style, but it does not
-  know yet which duty category goes with it. That comes when the book's
-  list of codes is loaded, and a code already typed is filled in then.
+- **A new yarn may have no duty category.** The app knows four yarns
+  (see Shipping, above). For any other, enter the content code, or report
+  the yarn so its rule can be added.
 - **A content code typed wrongly and saved stays on the list.** Nothing
   on the screen takes a code off. Report it and it is removed by hand.
 - **Tablet View has not been on the tablet yet.** It was checked in a
