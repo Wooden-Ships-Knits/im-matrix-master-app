@@ -2423,6 +2423,23 @@ def write_style(cur, payload: dict, style_id: int | None = None,
     # else is read by name, exactly as before. A client that sends no
     # `was` is read exactly as before too.
     sent = [c for c in (payload.get("colorways") or []) if isinstance(c, dict)]
+    # A numbered colour is its base colour (_unnumbered): a page left open
+    # since before the merge still sends BLUSH CHAMPAGNE 2 beside BLUSH
+    # CHAMPAGNE, and must not bring it back.
+    if "colorways" in payload:
+        names = {_clean(c.get("name")) for c in sent}
+        rows = []
+        for c in sent:
+            name = _clean(c.get("name"))
+            base = _unnumbered(name) if name else name
+            if name and base != name:
+                if base in names:
+                    continue
+                names.add(base)
+                c = {**c, "name": base}
+            rows.append(c)
+        payload = {**payload, "colorways": rows}
+        sent = rows
     sent_names = {_clean(c.get("name")) for c in sent}
     claimed: set = set()
 
@@ -5479,6 +5496,15 @@ def channel_for_zone(zone: str, style_channel: str | None) -> str:
     return OUT_OF_SY
 
 
+def _unnumbered(colour: str) -> str:
+    """The name without its substitute number: BLUSH CHAMPAGNE 2 is BLUSH
+    CHAMPAGNE. The PLM packets have no numbers, so since 29 Dec 2026
+    no colour is added under one (migrations 0063 and 0064 merged those there were)."""
+    # Here and not at the top: the package brings the Salesforce client with it.
+    from .sales.text import base_colour
+    return base_colour(colour)
+
+
 def add_colorway(style_id: int, name: str, zone: str = "main") -> dict:
     """Add a colourway to a style, at the end of its band.
 
@@ -5494,7 +5520,7 @@ def add_colorway(style_id: int, name: str, zone: str = "main") -> dict:
     # Upper-cased here, not only in the browser: the name is the key the pen,
     # the background and the matched sales figures are all filed under, and
     # "Pure Snow" arriving from anywhere else would be a second colourway.
-    colour = (name or "").strip().upper()
+    colour = _unnumbered((name or "").strip().upper())
     if not colour:
         raise ValueError("a colourway needs a name")
     band = (zone or "main").strip() or "main"
@@ -5619,6 +5645,7 @@ def rename_colorway(style_id: int, colour: str, name: str) -> dict:
         raise ValueError("a colourway needs a name")
     if old == new:
         return {"color": new}
+    new = _unnumbered(new)
     with transaction() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("""

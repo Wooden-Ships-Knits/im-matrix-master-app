@@ -1036,6 +1036,11 @@ Two things you can say by hand, for the times the names are wrong:
 A link you made survives a rename. Renaming the colour in the box above
 carries it across.
 
+**A colour takes no number.** BLUSH CHAMPAGNE 2 is BLUSH CHAMPAGNE in a
+similar yarn, so typing it gives BLUSH CHAMPAGNE, and what sells under the
+number is counted there too. The numbered colours that were on the styles
+were merged the same way on 29 Dec 2026, and the base kept its own yarns.
+
 There are two Salesforce screens, and they ask different questions.
 **Salesforce Sync**, on the front door under **Misc.**, lists the STYLES of
 the season — the same rows as Browse, with a tick on each — for saying
