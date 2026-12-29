@@ -226,6 +226,13 @@ def reader(token: str | None) -> str | None:
     return None
 
 
+def time_test(token: str | None) -> bool:
+    """Is this the time test's token (settings.time_test_token)?"""
+    ours = settings.time_test_token.strip()
+    return bool(ours and token) and hmac.compare_digest(
+        token.encode("utf-8", "replace"), ours.encode())
+
+
 def _who(authorization: str | None) -> dict:
     """The signed-in person, or a 401. One place to say "sign in"."""
     who = whoami((authorization or "").removeprefix("Bearer ").strip() or None)
