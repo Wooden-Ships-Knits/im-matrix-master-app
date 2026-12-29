@@ -551,7 +551,8 @@ def _update(cur, style_id: int, style: dict, proto: dict, given: dict, by: str) 
         collection = _text(given["collection"]).upper()
         if not collection:
             raise ValueError("Pick a collection")
-        out["collection"] = collection
+        # A collection is one of its season's: written without it, it is refused.
+        out["collection"], out["season"] = collection, style["season"]
     if "gauge" in given:
         out["gauge"] = gauge_text(given["gauge"])
 

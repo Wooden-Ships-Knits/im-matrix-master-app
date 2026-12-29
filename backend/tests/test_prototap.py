@@ -14,8 +14,40 @@ def test_a_gauge_is_read_however_the_workbook_wrote_it(text, machines):
     assert prototap.machines_of(text) == machines
 
 
-@pytest.mark.skipif(os.environ.get("PROTOTAP_DB_TESTS") != "1",
-                    reason="set PROTOTAP_DB_TESTS=1 to run against the database")
+db = pytest.mark.skipif(os.environ.get("PROTOTAP_DB_TESTS") != "1",
+                        reason="set PROTOTAP_DB_TESTS=1 to run against the database")
+
+
+@db
+def test_one_box_changed_on_a_stored_prototype_leaves_the_others():
+    """In a season of its own, S99, removed after."""
+    pool.open(wait=True)
+
+    def clear():
+        with transaction() as conn, conn.cursor() as cur:
+            season = "(SELECT id FROM seasons WHERE code = 'S99')"
+            cur.execute(f"DELETE FROM styles WHERE season_id IN {season}")
+            cur.execute(f"DELETE FROM products WHERE first_season_id IN {season}")
+            cur.execute(f"DELETE FROM collections WHERE season_id IN {season}")
+            cur.execute("DELETE FROM seasons WHERE code = 'S99'")
+
+    clear()
+    try:
+        with transaction() as conn, conn.cursor() as cur:
+            cur.execute("INSERT INTO seasons (season_type, year_yy) VALUES ('SPRING', 99)")
+        sid = prototap.save({"season": "S99", "temporary_name": "BOXED CREW", "collection": "BEACH",
+                             "yarn_type": "YP", "gauge": ["3GG"], "finished_g": 250}, "test")
+        want = prototap.load(sid)["form"]
+        assert (want["collection"], want["yarn_type"], want["finished_g"]) == ("BEACH", "YP", 250)
+        for change in ({"collection": "HARBOUR"}, {"finished_g": 275}, {"yarn_type": "YCA"}):
+            prototap.save(change, "test", sid)
+            want |= change
+            assert prototap.load(sid)["form"] == want
+    finally:
+        clear()
+
+
+@db
 def test_base_bodies_are_of_two_years_and_of_the_same_kind_of_season():
     """In seasons of its own, F94 to F97 and S96, removed after."""
     pool.open(wait=True)
