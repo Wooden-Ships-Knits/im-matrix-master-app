@@ -254,7 +254,7 @@ export default function Checklist() {
                       <th key={s.code}
                         className={`chk-step${s.auto ? ' is-auto' : ''}`}
                         title={s.auto ? `${serverText(s.label)} — ${s.rule}` : serverText(s.label)}>
-                        {s.code}
+                        {s.short || s.code}
                         {s.auto && <span className="chk-auto-mark" aria-hidden="true">auto</span>}
                       </th>
                     ))}

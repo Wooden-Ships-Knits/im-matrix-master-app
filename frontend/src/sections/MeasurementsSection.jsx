@@ -8,8 +8,6 @@ import { heldIn } from '../held.js';
 // per field: "this is empty" is the box repeating what the box shows, and
 // the only thing worth saying is what READS it.
 const ATTRIBUTES = [
-  ['print_placement', 'Printed',
-    'The Matrix sheet prints this, and the card\u2019s attribute rows read it'],
   ['based_body', 'Base body',
     'The body this style is built on \u2014 printed on the Matrix sheet'],
   ['bottom_type', 'Bottom type', 'Printed on the Matrix sheet'],

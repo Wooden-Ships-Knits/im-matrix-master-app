@@ -138,3 +138,10 @@ export const valuesFor = (rows, columns, filters, textOf = cellText) => {
   }
   return out;
 };
+
+/**
+ * The attributes the filter bar asks about, always in this order. Agreed on
+ * 29 Dec 2026, when "More filters", which offered every column, came off.
+ * The rest can still be filtered on the Attributes grid.
+ */
+export const BAR_ATTRS = ['gauge_detail', 'matrix_construction'];

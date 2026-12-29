@@ -3917,10 +3917,14 @@ def costing(style_id: int) -> list[dict]:
 # so no step is computed any more. Ticks already made against the five are
 # left in style_steps — nothing deletes them — but STEP_CODES keeps them
 # out of every read, and set_step refuses them.
+#
+# Four since 29 Dec 2026: Spec and Pola are one tick, S&P, and C-PB is called
+# Discuss. `short` is what a chip says; `code` is what is stored, and stays
+# as it was. Every style ticked for S was ticked for P too, on both
+# databases, so S alone says what the pair said.
 CHECKLIST_STEPS = [
-    {"code": "P",    "label": "Pola", "auto": False},
-    {"code": "S",    "label": "Spec", "auto": False},
-    {"code": "C-PB", "label": "PB has chosen the colour", "auto": False},
+    {"code": "S",    "short": "S&P", "label": "Spec & Pola", "auto": False},
+    {"code": "C-PB", "short": "Discuss", "label": "Discuss", "auto": False},
     {"code": "SW-S", "label": "Hanging swatch — spec", "auto": False},
     {"code": "SW-R", "label": "Hanging swatch — knit", "auto": False},
 ]
@@ -4027,7 +4031,6 @@ MATRIX_FIELDS = [
     # The Matrix construction, not the knit one on the Yarn screen — that is
     # styles.construction and is MACHINE KNIT on every style (FIXED).
     {"key": "matrix_construction", "label": "Construction"},
-    {"key": "print_placement", "label": "Printed"},
     {"key": "based_body", "label": "Base body"},
     {"key": "sleeve_category", "label": "Sleeve category"},
     {"key": "sleeve_length", "label": "Sleeve length"},

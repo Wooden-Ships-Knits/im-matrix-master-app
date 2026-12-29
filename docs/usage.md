@@ -178,17 +178,20 @@ Then the boards:
 
 | | |
 |---|---|
-| **Matrices** | Master · SY-AV · Pricing · 000-AV · Shoot · Sales Historical · Playground |
+| **Matrices** | Master · SY-AV · Rep Color · Placement · Line Sheet · Shoot Matrix · Pricing · Historical · Playground |
 | **Design** | Yarn — a **separate app**, at color-board.pt-infashion.com · Spec & Pola |
-| **Planning** | Release Plan |
-| **Misc.** | Browse · Margins · Salesforce Sync |
+| **IM** | IM · Parameter · Salesforce Sync · Release Plan · Master Data |
 
 The rows are about what a board is FOR. **Design** is where somebody
 decides what the garment is — the yarn it is knitted from and the spec and
-pola it is cut to. **Planning** is when things happen. **Misc.** is what is
-genuinely none of those. The names changed on 9 Dec 2026: Design was
-called Colour when it held the colour board alone, and Spec & Pola and
-Release Plan were both filed under Misc., which said nothing about either.
+pola it is cut to. **IM** is the workbook, what it is costed with, and
+where a style goes from there, in the order the team gave on 29 Dec 2026.
+Line Sheet, Shoot Matrix and Master Data are places kept: not built yet.
+
+Browse, Margins and Tracking Admin lost their cards the same day. Their
+pages still open at `/browse`, `/margins` and `/checklist`. If you had
+dragged a row into an order of your own, press **Reset** beside its heading
+to see the new one.
 
 Two things worth knowing about this screen:
 
@@ -277,8 +280,9 @@ as well as a season.
 
 The same bar on every sheet. Left to right along the second line:
 
-- **what the cards carry** — on Matrix Master only: *Checklist*,
-  *Attributes*, *Notes*, *Editing*. Turn **Editing** off and the sheet is a
+- **what the cards carry** — on Matrix Master only: *Tracking
+  Admin* (S&P, Discuss and the two hanging swatches), *Attributes*, *Notes*,
+  *Editing*. Turn **Editing** off and the sheet is a
   sheet: no pens, no remove buttons, nothing to knock. That is how to show
   it to somebody who should not be changing it.
 
@@ -296,15 +300,19 @@ The same bar on every sheet. Left to right along the second line:
   because each card is shorter.
 - **the availability switch** — *Only the ones still to shoot* on Shoot,
   *Show colours with no channel recorded* on SY-AV and 000-AV.
-- **the yarn chips** — `COTTON` `MERCER` `GRASSY` `POODLE`. In a fall
-  season (F26, F27…) they stand in fall's order instead: `GRASSY` `COTTON`
-  `POODLE` `MERCER`. None lit means all of them. They can be combined:
-  light MERCER and GRASSY to see everything that is not the house cotton.
-  Read off the style's **name** — see §7.
-- **Filter…** — narrow by any attribute: every 1 Ply, every Raglan, both at
-  once. Type at it rather than scrolling ninety yarn types. It is the same
-  filter the Attributes grid uses, so the two views of Matrix Master never
-  disagree about which styles are being looked at.
+- **Yarn** — `COTTON` `MERCER` `GRASSY` `POODLE`; in a fall season `GRASSY`
+  `COTTON` `POODLE` `MERCER`. Nothing ticked means all of them. Read off the
+  style's **name** — see §7.
+- **Warehouse** — *Shopify only*, *Warehouse 000 only*, *Shopify available*,
+  *Warehouse 000 available*. *Only* is that warehouse and no other;
+  *available* also has the styles both of them sell. It asks about the
+  style, not its colours.
+- **Categories** — cardigans, crewnecks, V-necks, button, full zip and so
+  on, read off the style's name. **Collars is red because it is not accurate
+  yet**: a collared cardigan whose name does not say so is missing from it.
+- **GG (machine)** and **Construction** — tick values, or type a word. They
+  are the same filters the Attributes grid uses, and a column you narrow
+  there shows here as well. Every other attribute is filtered on that grid.
 - **Find a style**, with a count beside it. While anything is narrowing the
   sheet the count reads "23 of 223" instead of "223 styles".
 - **the season and the collection**, then **+** to add a season, then
@@ -315,7 +323,7 @@ The same bar on every sheet. Left to right along the second line:
 Two views: **Layout** (the cards, as they print) and **Attributes** (the
 same styles as a table).
 
-**Neither view types an attribute.** Weight, gauge, construction, base body,
+**Neither view types an attribute.** Gauge, construction, base body,
 sleeve, length, ply and yarn are read on both and entered in one place: the
 style editor's **Index Matrix** section, one style at a time. On the
 Attributes grid, click the style's name to go there. The sheet is for
@@ -1042,7 +1050,7 @@ number is counted there too. The numbered colours that were on the styles
 were merged the same way on 29 Dec 2026, and the base kept its own yarns.
 
 There are two Salesforce screens, and they ask different questions.
-**Salesforce Sync**, on the front door under **Misc.**, lists the STYLES of
+**Salesforce Sync**, on the front door under **IM**, lists the STYLES of
 the season — the same rows as Browse, with a tick on each — for saying
 which garments belong in the shop at all. Find narrows the list, and All,
 None and Sample act on what the search is showing, not on the whole season.

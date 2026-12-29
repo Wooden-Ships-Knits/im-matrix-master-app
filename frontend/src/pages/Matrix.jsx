@@ -6,8 +6,7 @@ import { CheckBox, CheckBoxMenu, ConfirmDialog, Field, useToast }
   from '../components/ui.jsx';
 import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
-import { commaDecimal, roundFixed } from '../format.js';
-import { allColorways, channelCrossings, effectiveChannel, warehouseKept } from '../channel.js';
+import { channelCrossings, effectiveChannel, warehouseKept } from '../channel.js';
 // ⌘Z. The stack is the app's, not this page's — see undo.js. This board was
 // where it started, and it still records the most steps.
 import { forget, record, snapshot, subscribe, undoLast } from '../undo.js';
@@ -80,7 +79,7 @@ import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
  * in the style editor's Index Matrix section, which is the one place these
  * fields are entered. The style name opens that editor.
  *
- * 313 rows x (fields + 2) cells, so the memo stays: every prop is primitive
+ * 313 rows x (fields + 1) cells, so the memo stays: every prop is primitive
  * or identity-stable (the row object is replaced only when patched;
  * onDelete is the page's stable proxy; `fields` is fetched-once state), so
  * the shallow compare holds and a search keystroke re-renders nothing here
@@ -95,12 +94,6 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming,
         <Link to={`/edit/${r.id}`}>{r.name}</Link>
         <span className="chk-code">{r.style_code}</span>
       </th>
-      {/* The S/M weight. The other three sizes are graded from it,
-          which is why it is entered where that grading lives. */}
-      <td className="mx-read num"
-        title="S/M, in kg. The other sizes are graded from it.">
-        {commaDecimal(roundFixed(r.weight_sm, 3))}
-      </td>
       {fields.map((f) => (
         <td key={f.key} className={`mx-read${f.numeric ? ' num' : ''}`}
           title={f.label}>
@@ -210,7 +203,7 @@ function SheetGrid({ children }) {
  * Which blocks the cards carry on the Layout tab.
  *
  * The printed sheet has had these two switches since it was built: the
- * checklist chips (P, S, C-PB, SW-S, SW-R) and the ten attribute rows
+ * checklist chips (S&P, Discuss, SW-S, SW-R) and the attribute rows
  * under them are what makes a card tall, and a sheet read for the
  * arrangement does not need either. The screen is read the same way and
  * had no such switch, so the Layout tab drew every chip and every empty
@@ -369,11 +362,6 @@ export default function Matrix() {
   // a filter that cannot be seen must not be narrowing the sheet.
   const [warehouses, setWarehouses] = useState([]);
   const whsAsked = channelSheet ? null : warehouses;
-  // By colour, a card holds only some of its colours. What changes the
-  // colours is switched off then: the card sends its whole list when one is
-  // moved, and the hidden ones would not be in it.
-  const [whsByColor, setWhsByColor] = useState(false);
-  const someColors = whsByColor && whsAsked?.length > 0;
   // And which garments: cardigans, crewnecks, V-necks. On every sheet.
   const [bodies, setBodies] = useState([]);
   // One file input for the whole sheet, and the cell that opened it.
@@ -548,9 +536,9 @@ export default function Matrix() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const placed = yarnKept((rows || []).filter((r) => !r.matrix_parked), yarns);
-    const here = bodyKept(warehouseKept(placed, whsAsked, whsByColor), bodies);
+    const here = bodyKept(warehouseKept(placed, whsAsked), bodies);
     return q ? here.filter((r) => matches(r, q)) : here;
-  }, [rows, query, yarns, whsAsked, whsByColor, bodies]);
+  }, [rows, query, yarns, whsAsked, bodies]);
 
   // The tray narrows with the sheet. A yarn filter that emptied the
   // grid and left forty cotton styles waiting beside it would be the
@@ -558,14 +546,13 @@ export default function Matrix() {
   const parked = useMemo(() => {
     const q = query.trim().toLowerCase();
     const waiting = yarnKept((rows || []).filter((r) => r.matrix_parked), yarns);
-    const here = bodyKept(warehouseKept(waiting, whsAsked, whsByColor), bodies);
+    const here = bodyKept(warehouseKept(waiting, whsAsked), bodies);
     return q ? here.filter((r) => matches(r, q)) : here;
-  }, [rows, query, yarns, whsAsked, whsByColor, bodies]);
+  }, [rows, query, yarns, whsAsked, bodies]);
 
   const columns = useMemo(
     () => [
       { key: 'name', label: 'Style' },
-      { key: 'weight_sm', label: 'Weight S/M (kg)', numeric: true },
       ...fields.map((f) => ({ key: f.key, label: f.label, numeric: f.numeric })),
     ],
     [fields],
@@ -1426,7 +1413,7 @@ export default function Matrix() {
     readOnlyRef.current.onProto = proxyRef.current.onProto;
   }
   const proxies = mayArrange ? proxyRef.current : readOnlyRef.current;
-  const editColors = blocks.editing && !someColors;
+  const editColors = blocks.editing;
   // Ticking is not arranging: the checklist is everybody's who can write
   // (auth.WRITERS — the API's own rule for a tick), so an editor who may
   // not move a card may still say the spec is done.
@@ -1638,7 +1625,7 @@ export default function Matrix() {
           <div className="mx-bar-shows">
             <CheckBox label="Tracking Admin" checked={blocks.checklist}
               onChange={showBlock('checklist')}
-              title="The prepared-steps chips: P, S, C-PB, SW-S, SW-R" />
+              title="The prepared-steps chips: S&P, Discuss, SW-S, SW-R" />
             {/* "Attributes", the word the sheet uses for those rows —
                 the same word as the tab above, which is the tab that
                 shows nothing but them. The prop stays `details`: it is
@@ -1646,8 +1633,8 @@ export default function Matrix() {
                 not a reason to rename an interface. */}
             <CheckBoxMenu label="Attributes" checked={blocks.details}
               onChange={showBlock('details')}
-              title={'The attribute rows at the foot of the card: weight,'
-                + ' gauge, construction, base body, sleeve, ply, yarn'}
+              title={'The attribute rows at the foot of the card: gauge,'
+                + ' construction, base body, sleeve, ply, yarn'}
               items={ATTRIBUTES}
               picked={blocks.detailKeys}
               onPick={showBlock('detailKeys')} />
@@ -1719,26 +1706,22 @@ export default function Matrix() {
           {/* The filters, a pill each — see FilterPill.jsx. In one box so
               the row wraps between pills and never inside one.
 
-              YARN KIND, on every sheet — "kind", because Yarn is a column
-              too and stands under More filters. The name is the only record of it — a
-              style is a mercer because it says MERCER — so the ticks read
-              the same string the badges on the photographs are printed
-              from. The ORDER is the season's, asked for on 10 Dec 2026: a
-              season whose code starts with F reads GRASSY COTTON POODLE
-              MERCER. yarn.js holds both orders.
+              YARN, on every sheet. The name is the only record of it, so
+              the ticks read the same string the badges on the photographs
+              are printed from. The ORDER is the season's: a season whose
+              code starts with F reads GRASSY first. yarn.js holds both
+              orders.
 
               WAREHOUSE, everywhere but SY-AV and 000-AV, which are the
-              answer to it. BODY TYPE, on all of them.
+              answer to it. CATEGORIES, on all of them.
 
-              Then the attributes, on all of the sheets: SY-AV and 000-AV
-              draw the same styles as columns of colours, and "show me the
-              chunky ones" is the same sentence there. They write the
-              Attributes grid's own filters, so the two views of Matrix
-              Master never disagree about which styles are being looked
-              at. */}
+              Then the agreed attributes, on all of the sheets (attrs.js,
+              BAR_ATTRS). They write the Attributes grid's own filters, so
+              the two views of Matrix Master never disagree about which
+              styles are being looked at. */}
           {season && rows?.length > 0 && (
             <div className="mx-bar-filter">
-              <TickPill label="Yarn kind" picked={yarns} onPick={setYarns}
+              <TickPill label="Yarn" picked={yarns} onPick={setYarns}
                 items={yarnKindsFor(season).map((kind) => ({
                   key: kind,
                   label: YARN_LABEL[kind],
@@ -1749,9 +1732,7 @@ export default function Matrix() {
                   }[kind] || `Styles with ${YARN_LABEL[kind]} in the name`,
                 }))} />
               {!channelSheet && (
-                <WarehousePill picked={warehouses} onPick={setWarehouses}
-                  byColor={whsByColor} onByColor={setWhsByColor}
-                  note="Colors cannot be changed on the cards while some of them are hidden." />
+                <WarehousePill picked={warehouses} onPick={setWarehouses} />
               )}
               <BodyTypePill picked={bodies} onPick={setBodies} />
               <AttrFilter
@@ -1779,7 +1760,6 @@ export default function Matrix() {
                   {query.trim() || filterCount || yarns.length || whsAsked?.length || bodies.length
                     ? `${kept.length} of ${rows.length}`
                     : `${rows.length} styles`}
-                  {someColors && ` · ${kept.reduce((n, r) => n + r.colorways.length, 0)} colors`}
                 </span>
               </span>
             )}
@@ -2042,7 +2022,7 @@ export default function Matrix() {
                   // has nothing on screen to hide.
                   onMarkColour={editColors ? proxies.onMarkColour : null}
                   onHighlightColour={editColors ? proxies.onHighlightColour : null}
-                  onArrange={someColors ? null : proxies.onArrange}
+                  onArrange={proxies.onArrange}
                   minMainRows={bandRows[i]}
                   onRenameColour={editColors ? proxies.onRenameColour : null}
                   onAddColour={editColors ? proxies.onAddColour : null}
@@ -2203,7 +2183,7 @@ export default function Matrix() {
                 // listed is exactly what comes up empty.
                 && (!shoot || !shootLeft
                 || !colorwayPhoto(r.colorway_photos?.[c],
-                  c === allColorways(r)[0], r.image_path))))
+                  c === r.colorways?.[0], r.image_path))))
                 // Alphabetical down the column: ALMOND BUTTER above BLACK.
                 //
                 // Stored order is the CARD's — the sample colour first,
@@ -2219,7 +2199,7 @@ export default function Matrix() {
                 //
                 // filter() already returned a new array, so sorting it
                 // cannot reorder the style's own colourways — which the
-                // photo rule below still reads, by allColorways.
+                // photo rule below still reads.
                 .sort((a, b) => compare(a, b)),
             }))
             .filter((c) => c.colours.length > 0);
@@ -2362,9 +2342,8 @@ export default function Matrix() {
                               // The style's own photo is the FIRST colour's
                               // photo — see colorwayPhoto. First in the style's
                               // list, not first on this sheet: the SY filter can
-                              // drop the real first colour off the top,
-                              // and so can the Warehouse filter by colour.
-                              const firstColour = c === allColorways(r)[0];
+                              // drop the real first colour off the top.
+                              const firstColour = c === r.colorways?.[0];
                               const src = colorwayPhoto(
                                 r.colorway_photos?.[c], firstColour,
                                 r.image_path);

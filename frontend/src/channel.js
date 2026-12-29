@@ -69,36 +69,35 @@ export const sellsOnSy = (channel) => channel === 'SY ONLY' || channel === 'BOTH
 export const sellsOn000 = (channel) => channel === '000 ONLY' || channel === 'BOTH';
 
 /**
- * The styles that sell through one of the picked channels — `kinds` is any
- * of 'SY ONLY', '000 ONLY' and 'BOTH', the words the column itself holds.
+ * What the Warehouse filter offers, in the team's own four terms (29 Dec
+ * 2026). "Available" is that warehouse whether or not the garment sells on
+ * the other one too, so BOTH is an answer to two of them and never a choice
+ * of its own. `keeps` is the stored words each one lets through.
+ */
+export const WAREHOUSE_FILTERS = [
+  { key: 'sy-only', label: 'SHOPIFY ONLY', keeps: ['SY ONLY'],
+    title: 'Styles sold on Shopify (SY) and nowhere else' },
+  { key: '000-only', label: 'WAREHOUSE 000 ONLY', keeps: ['000 ONLY'],
+    title: 'Styles sold from warehouse 000 and nowhere else' },
+  { key: 'sy', label: 'SHOPIFY AVAILABLE', keeps: ['SY ONLY', 'BOTH'],
+    title: 'Every style sold on Shopify (SY), also when warehouse 000 sells it too' },
+  { key: '000', label: 'WAREHOUSE 000 AVAILABLE', keeps: ['000 ONLY', 'BOTH'],
+    title: 'Every style sold from warehouse 000, also when Shopify sells it too' },
+];
+
+/**
+ * The styles any of the picked filters lets through.
  *
  * The STYLE's channel, not its colours': a garment on BOTH with one colour
  * that only goes to Shopify is not a Shopify-only garment. Nothing picked
  * is everything, blank channels included, like yarnKept.
- *
- * `byColor` asks the colours instead: a style stays for the colours that
- * match and is handed on with those alone, so that garment on BOTH is in
- * the Shopify-only answer with its one colour. A blank colour of a
- * one-channel style sells where the style does (effectiveChannel).
  */
-export const warehouseKept = (items, kinds, byColor = false) => {
-  if (!kinds?.length) return items || [];
-  if (!byColor) return (items || []).filter((r) => kinds.includes(r?.whs_channel));
-  return (items || []).flatMap((r) => {
-    const all = r?.colorways || [];
-    const colorways = all.filter((c) => kinds.includes(
-      effectiveChannel(r.colorway_channels?.[c], r.whs_channel)));
-    if (!colorways.length) return [];
-    // Nothing left out is the same row, so its card is not drawn again.
-    return [colorways.length === all.length ? r : { ...r, colorways, all_colorways: all }];
-  });
+export const warehouseKept = (items, picked) => {
+  if (!picked?.length) return items || [];
+  const words = new Set(WAREHOUSE_FILTERS
+    .filter((w) => picked.includes(w.key)).flatMap((w) => w.keeps));
+  return (items || []).filter((r) => words.has(r?.whs_channel));
 };
-
-/**
- * Every colour of a row, the ones the filter above left out too. For what
- * is a fact about the garment: which colour is its first, how much it sold.
- */
-export const allColorways = (row) => row?.all_colorways || row?.colorways || [];
 
 /**
  * What a colour becomes when it is dragged OUT of the SY band and the

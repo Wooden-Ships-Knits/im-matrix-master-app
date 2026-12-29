@@ -30,6 +30,9 @@ const TYPES = [
   { key: 'roll', label: 'ROLLNECKS', says: /\bROLL\s?NECKS?\b/ },
   { key: 'hoodie', label: 'HOODIES', says: /\bHOOD(IE|ED)?S?\b/ },
   { key: 'collar', label: 'COLLARS, POLOS & HALF ZIPS', says: /\bCOLLAR(ED)?\b|\bPOLOS?\b|\bHALF ZIP\b/ },
+  // How it closes, 29 Dec 2026. A half zip is not a full one: it is above.
+  { key: 'button', label: 'BUTTON', closes: true, says: /\bBUTTON(S|ED)?\b/ },
+  { key: 'zip', label: 'FULL ZIP', closes: true, says: /^(?!.*\bHALF ZIP\b).*\bZIP(PERED)?\b/ },
 ];
 
 /** What the filter offers, in this order. */
@@ -38,15 +41,18 @@ export const BODY_TYPES = [...TYPES.map(({ key, label }) => ({ key, label })),
 
 const said = (text) => {
   const t = String(text || '').toUpperCase();
-  return TYPES.filter((b) => b.says.test(t)).map((b) => b.key);
+  return TYPES.filter((b) => b.says.test(t));
 };
+const keys = (types) => types.map((b) => b.key);
 
 /** The types of one style, never none. */
 export const bodyTypesOf = (r) => {
   const named = said(r?.name);
-  if (named.length) return named;
-  const drawn = said(r?.based_body);
-  return drawn.length ? drawn : [OTHER];
+  // BUTTON and FULL ZIP say how it closes and not what it is, so the base
+  // body still answers for a name that says nothing else.
+  if (named.some((b) => !b.closes)) return keys(named);
+  const drawn = said(r?.based_body).filter((b) => !b.closes);
+  return drawn.length + named.length ? keys([...drawn, ...named]) : [OTHER];
 };
 
 /** The styles of any of the picked types; nothing picked is all of them. */

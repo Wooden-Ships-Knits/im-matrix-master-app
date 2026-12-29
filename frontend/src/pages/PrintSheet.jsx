@@ -63,7 +63,7 @@ const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
   // The twelve written out rather than read off ATTRIBUTES: this function is
   // lifted out of the file and run on its own by the tests, where the
   // import does not come with it. A pin there ties the number to the card.
-  const { checklist = true, details = true, detailRows = 12 } = blocks;
+  const { checklist = true, details = true, detailRows = 10 } = blocks;
   const { colorways = true } = blocks;
   const width = cardWidthMm(columns);
   const photo = width * (oneRow ? 3.6 / 3 : 3.4 / 3);
@@ -545,10 +545,10 @@ export default function PrintSheet() {
         <span className="sheet-shows">
           <CheckBox label="Tracking Admin" checked={blocks.checklist}
             onChange={showBlock('checklist')}
-            title="The prepared-steps chips: P, S, C-PB, SW-S, SW-R" />
+            title="The prepared-steps chips: S&P, Discuss, SW-S, SW-R" />
           <CheckBoxMenu label="Details" checked={blocks.details}
             onChange={showBlock('details')}
-            title={'The attribute rows at the foot of the card: weight, gauge,'
+            title={'The attribute rows at the foot of the card: gauge,'
               + ' construction, base body, sleeve, ply, yarn'}
             items={ATTRIBUTES}
             picked={blocks.detailKeys === null

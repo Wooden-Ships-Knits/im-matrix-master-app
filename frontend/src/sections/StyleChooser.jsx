@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, Shirt } from 'lucide-react';
+import { compare } from '../attrs.js';
 import { ALL_PARTS, IMPORT_PARTS, partsLabel, togglePart } from '../importParts.js';
 
 /**
@@ -31,6 +32,9 @@ export function StyleList({
       if (!out.has(key)) out.set(key, []);
       out.get(key).push(r);
     }
+    // A to Z on screen. `rows` keeps the Matrix's order, because the copies
+    // are made in it and the new season's sheet follows that.
+    for (const list of out.values()) list.sort((a, b) => compare(a.name, b.name));
     return [...out];
   }, [rows, query]);
 

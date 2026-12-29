@@ -91,14 +91,14 @@ export function PanelFind({ value, onChange, placeholder }) {
   );
 }
 
-function TickRow({ label, title, checked, blank, onChange }) {
+function TickRow({ label, title, checked, blank, warned, onChange }) {
   return (
     <label className="fpill-row" title={title}>
       <input type="checkbox" className="sr-only" checked={checked} onChange={onChange} />
       <span className={`colf-tick${checked ? ' on' : ''}`} aria-hidden="true">
         {checked && <Check size={11} strokeWidth={3.5} />}
       </span>
-      <span className={`fpill-val${blank ? ' blank' : ''}`}>{label}</span>
+      <span className={`fpill-val${blank ? ' blank' : ''}${warned ? ' is-warned' : ''}`}>{label}</span>
     </label>
   );
 }
@@ -113,14 +113,14 @@ const LONG = 10;
 /**
  * A pill whose panel is ticks.
  *
- * `items` is [{ key, label, title?, blank? }], `picked` the keys ticked, and
+ * `items` is [{ key, label, title?, blank?, warned? }] (warned is drawn in
+ * red: not accurate yet), `picked` the keys ticked, and
  * `onPick` is handed the next list. `words` and `onWords` add the other way
  * of asking — every value with these letters in it, or without them — and
  * only an attribute has it. They are { has, not }: see wordsOf in attrs.js.
- * `head` is drawn above the ticks.
  */
 export default function TickPill({ label, items = [], picked = [], onPick,
-  words = { has: null, not: [] }, onWords, startOpen, onToggle, title, head = null }) {
+  words = { has: null, not: [] }, onWords, startOpen, onToggle, title }) {
   const [find, setFind] = useState('');
   const { has, not } = words;
   const text = find.trim();
@@ -141,7 +141,6 @@ export default function TickPill({ label, items = [], picked = [], onPick,
       onToggle={(is) => { if (!is) setFind(''); onToggle?.(is); }}>
       {() => (
         <>
-          {head}
           {onWords
             ? <PanelFind value={find} onChange={setFind} placeholder="Search, or type a word" />
             : items.length > LONG && (
@@ -167,7 +166,7 @@ export default function TickPill({ label, items = [], picked = [], onPick,
                 onChange={() => ask({ has, not: [...not, text] })} />
             )}
             {listed.map((i) => (
-              <TickRow key={i.key} label={i.label} title={i.title} blank={i.blank}
+              <TickRow key={i.key} label={i.label} title={i.title} blank={i.blank} warned={i.warned}
                 checked={picked.includes(i.key)}
                 onChange={() => onPick(picked.includes(i.key)
                   ? picked.filter((k) => k !== i.key) : [...picked, i.key])} />

@@ -42,6 +42,7 @@ export default {
   'This page is not built yet. It will show each style in its rep sample color, with prices and swatches, in the order arranged on Placement.':
     'Halaman ini belum dibuat. Nanti isinya setiap style dalam warna sample rep, dengan harga dan swatch, menurut urutan yang disusun di Placement.',
   'Open Placement': 'Buka Placement',
+  'This page is not built yet.': 'Halaman ini belum dibuat.',
   'This page is not built yet. It will list the colors to photograph for a shoot.':
     'Halaman ini belum dibuat. Nanti isinya daftar warna yang perlu difoto saat photoshoot.',
   'There is no page here': 'Tidak ada halaman di sini',
@@ -67,9 +68,7 @@ export default {
   'Change it': 'Ganti',
 
   // components/AttrFilter.jsx
-  'More filters': 'Filter lain',
   'Clear all filters': 'Hapus semua filter',
-  'Find an attribute': 'Cari atribut',
 
   // components/FilterPill.jsx
   'Yarn kind': 'Jenis benang',
@@ -243,9 +242,6 @@ export default {
   // pages/BaseBodies.jsx
   '1 style': '1 style',
   '{0} styles': '{0} style',
-  '· {0} colors': '· {0} warna',
-  'Colors cannot be changed on the cards while some of them are hidden.':
-    'Warna di kartu tidak bisa diubah selama ada warna yang disembunyikan.',
   'Wholesale price, lowest to highest': 'Harga wholesale, terendah sampai tertinggi',
   'Also written: {0}': 'Ditulis juga: {0}',
   'No photo': 'Tidak ada foto',
@@ -614,8 +610,6 @@ export default {
   'Data checks': 'Pengecekan data',
 
   // pages/Matrix.jsx
-  'S/M, in kg. The other sizes are graded from it.':
-    'S/M, dalam kg. Size lain dihitung dari sini.',
   'Remove {0} and everything filed under it': 'Hapus {0} beserta semua isinya',
   'Confirm removing {0}': 'Konfirmasi hapus {0}',
   'Keep it': 'Tetap simpan',
@@ -667,10 +661,10 @@ export default {
   'Which view': 'Tampilan yang mana',
   'Layout': 'Tata letak',
   'Attributes': 'Atribut',
-  'The prepared-steps chips: P, S, C-PB, SW-S, SW-R':
-    'Chip langkah persiapan: P, S, C-PB, SW-S, SW-R',
-  'The attribute rows at the foot of the card: weight, gauge, construction, base body, sleeve, ply, yarn':
-    'Baris atribut di bagian bawah kartu: berat, gauge, konstruksi, base body, lengan, ply, benang',
+  'The prepared-steps chips: S&P, Discuss, SW-S, SW-R':
+    'Chip langkah persiapan: S&P, Discuss, SW-S, SW-R',
+  'The attribute rows at the foot of the card: gauge, construction, base body, sleeve, ply, yarn':
+    'Baris atribut di bagian bawah kartu: gauge, konstruksi, base body, lengan, ply, benang',
   'Colorways': 'Colorway',
   'The tag and the color names on each card': 'Tag dan nama warna di setiap kartu',
   'Notes': 'Catatan',
@@ -687,20 +681,24 @@ export default {
   'Show held and discontinued': 'Tampilkan yang ditahan dan dihentikan',
   'Colours pencilled blue (discontinued for SY) or red (held for SY). Off this sheet by default — they are not for sale. Shown here so a hold can be released.':
     'Warna yang ditandai biru (dihentikan untuk SY) atau merah (ditahan untuk SY). Biasanya tidak tampil di sheet ini karena tidak dijual. Ditampilkan supaya yang ditahan bisa dilepas.',
+  'Styles with {0} in the name': 'Style dengan {0} di namanya',
   'Styles whose name says none of the other three':
     'Style yang namanya tidak menyebut ketiga lainnya',
   'Styles with POODLE in the name or in the yarn column':
     'Style dengan POODLE di nama atau di kolom benang',
-  'Styles with {0} in the name': 'Style dengan {0} di namanya',
   'Styles sold on Shopify (SY) and nowhere else': 'Style yang hanya dijual di Shopify (SY)',
   'Styles sold from warehouse 000 and nowhere else': 'Style yang hanya dijual dari warehouse 000',
   'Styles sold on Shopify and from warehouse 000': 'Style yang dijual di Shopify dan dari warehouse 000',
-  'Warehouse by color': 'Warehouse per warna',
-  'Filter by': 'Filter menurut',
-  'Style & color': 'Style & warna',
-  'Styles by their own warehouse, with all their colors': 'Menurut warehouse style, dengan semua warnanya',
-  'Each color by its own warehouse. The other colors are hidden.':
-    'Menurut warehouse tiap warna. Warna lain disembunyikan.',
+  'SHOPIFY AVAILABLE': 'TERSEDIA DI SHOPIFY',
+  'WAREHOUSE 000 AVAILABLE': 'TERSEDIA DI WAREHOUSE 000',
+  'Every style sold on Shopify (SY), also when warehouse 000 sells it too':
+    'Semua style yang dijual di Shopify (SY), termasuk yang juga dijual warehouse 000',
+  'Every style sold from warehouse 000, also when Shopify sells it too':
+    'Semua style yang dijual dari warehouse 000, termasuk yang juga dijual di Shopify',
+  'Categories': 'Kategori',
+  'Read from the style name': 'Dibaca dari nama style',
+  'Not accurate yet: read from the style name, so a collared cardigan can be missing':
+    'Belum akurat: dibaca dari nama style, jadi kardigan berkerah bisa terlewat',
   '{0} of {1}': '{0} dari {1}',
   'e.g. CHRISTMAS COTTON': 'mis. CHRISTMAS COTTON',
   'New collection name': 'Nama koleksi baru',
@@ -1525,8 +1523,6 @@ export default {
   'Open {0}': 'Buka {0}',
 
   // sections/MeasurementsSection.jsx
-  'The Matrix sheet prints this, and the card’s attribute rows read it':
-    'Dicetak di sheet Matrix, dan dibaca baris atribut pada kartu',
   'The body this style is built on — printed on the Matrix sheet':
     'Badan dasar style ini — dicetak di sheet Matrix',
   'Bottom type': 'Jenis bagian bawah',
@@ -2086,8 +2082,6 @@ export default {
   'Unsorted': 'Belum dikelompokkan',
   'Matrices{0}': 'Matriks{0}',
   'Design{0}': 'Desain{0}',
-  'Planning{0}': 'Perencanaan{0}',
-  'Misc.{0}': 'Lain-lain{0}',
 };
 
 /**
@@ -2097,7 +2091,7 @@ export default {
 export const SERVER = {
   // names that come with the data: checklist steps, parameters and their
   // units, and the IM Sheet's bands
-  'PB has chosen the colour': 'PB sudah memilih warna',
+  'Discuss': 'Diskusi',
   'Hanging swatch — spec': 'Hanging swatch — spec',
   'Hanging swatch — knit': 'Hanging swatch — rajut',
   'Labour rate': 'Tarif upah',
@@ -2522,10 +2516,12 @@ export const KEEP = [
   'Base Bodies',
   'ProtoTap',
   'Release Plan',
+  'Master Data',
+  'IM{0}',
   'Tracking Admin',
   'SY ONLY',
   'SHOPIFY ONLY',
-  'Body type',
+  'WAREHOUSE 000 ONLY',
   'CARDIGANS',
   'CREWNECKS',
   'V-NECKS',
@@ -2535,6 +2531,8 @@ export const KEEP = [
   'ROLLNECKS',
   'HOODIES',
   'COLLARS, POLOS & HALF ZIPS',
+  'BUTTON',
+  'FULL ZIP',
   '000 ONLY',
   'error',
   'PT In Fashion',

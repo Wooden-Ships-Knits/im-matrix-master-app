@@ -1932,8 +1932,9 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
    The workbook stacks these under the photo, greying a row when it is done.
    Kept tight because they share the page with the photo the boss is here to
    look at. */
+/* S&P, Discuss, SW-S, SW-R: the second one is the long word. */
 .sheet-steps {
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: 2fr 3fr 2fr 2fr;
   gap: 1px; margin-top: 3px;
   flex-shrink: 0;
 }
@@ -1984,7 +1985,7 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
    into one. Pagination counts it as two places. */
 .sheet-card.is-wide { grid-column: span 2; }
 .sheet-card.is-wide .sheet-photo { aspect-ratio: 6 / 3.4; }
-.sheet-card.is-wide .sheet-steps { grid-template-columns: repeat(10, 1fr); }
+.sheet-card.is-wide .sheet-steps { grid-template-columns: 2fr 3fr 2fr 2fr 9fr; }
 
 /* ---- One row per page, the way the workbook lays it out ----
    The column count comes from the page size, so the cards are only as wide as
@@ -3352,21 +3353,8 @@ button.sheet-shoot.is-on:hover .shoot-tag { border-color: #1b1b1b; }
 }
 .fpill-panel .colf-find { margin: 2px 2px 6px; }
 .fpill-list { max-height: 290px; overflow-y: auto; }
-/* Whose answer the ticks below are about: one of two, always one. */
-.fpill-seg {
-  display: flex; gap: 2px; margin: 2px 2px 6px; padding: 2px;
-  border-radius: 8px; background: var(--inset);
-}
-.fpill-seg button {
-  flex: 1; padding: 5px 8px; border: 0; border-radius: 6px; background: none;
-  font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--muted);
-  white-space: nowrap; cursor: pointer;
-}
-.fpill-seg button[aria-checked="true"] {
-  background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
-}
-.fpill-seg button:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 1px; }
-.fpill-note { margin: 0 8px 6px; font-size: 0.76rem; line-height: 1.35; color: var(--muted); }
+/* An answer not to be relied on yet, its title says why. */
+.fpill-val.is-warned { color: #c62828; font-weight: 700; }
 /* The whole line is the target, not the box at its left. */
 .fpill-row {
   position: relative; display: flex; align-items: center; gap: 9px; width: 100%;
@@ -8142,7 +8130,6 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .fpill-list { max-height: 50vh; }
 :root[data-view="tablet"] .fpill-row, :root[data-view="tablet"] .fpill-clear { min-height: 44px; font-size: 0.95rem; }
 :root[data-view="tablet"] .fpill-off { width: 44px; height: 44px; }
-:root[data-view="tablet"] .fpill-seg button { min-height: 40px; font-size: 0.9rem; }
 :root[data-view="tablet"] .mx-bar-shows { gap: 10px; flex-wrap: wrap; }
 :root[data-view="tablet"] .mx-bar-shows .check { min-height: 44px; font-size: 0.9rem; }
 :root[data-view="tablet"] .mx-bar-shows .check .box { width: 24px; height: 24px; }

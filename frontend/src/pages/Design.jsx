@@ -549,7 +549,6 @@ export default function Design() {
   const [query, setQuery] = useState('');
   // The Matrix's own filter — see WarehousePill.
   const [warehouses, setWarehouses] = useState([]);
-  const [whsByColor, setWhsByColor] = useState(false);
 
   useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
 
@@ -616,11 +615,11 @@ export default function Design() {
     const q = query.trim().toLowerCase();
     // A to Z, which is how a sheet is looked for here. The Matrix's own
     // running order opened the season on its Christmas styles.
-    const here = inOrder(warehouseKept(rows, warehouses, whsByColor), 'name');
+    const here = inOrder(warehouseKept(rows, warehouses), 'name');
     if (!q) return here;
     return here.filter(
       (r) => `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));
-  }, [rows, query, warehouses, whsByColor]);
+  }, [rows, query, warehouses]);
 
   return (
     <>
@@ -658,8 +657,7 @@ export default function Design() {
               </select>
             </Field>
             {rows?.length > 0 && (
-              <WarehousePill picked={warehouses} onPick={setWarehouses}
-                byColor={whsByColor} onByColor={setWhsByColor} />
+              <WarehousePill picked={warehouses} onPick={setWarehouses} />
             )}
             {rows?.length > 0 && (
               <Field label="Find a style">

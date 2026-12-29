@@ -9,7 +9,7 @@ import { useSeason, writeSeason, readSeason, seasonName, openingSeason } from '.
 // not a page to read — so what somebody types has to be matched against
 // words that are not on it.
 import {
-  MATRICES, DESIGN, PLANNING, INDEXES, COLOR_BOARD,
+  MATRICES, DESIGN, INDEXES, COLOR_BOARD,
   matchBoards, orderBoards, moveBoard,
 } from '../boards.js';
 import SheetThumb from '../components/SheetThumb.jsx';
@@ -18,21 +18,18 @@ import ViewSwitch from '../components/ViewSwitch.jsx';
 import AddStyleButton from '../sections/AddStyleButton.jsx';
 import NewSeason from '../sections/NewSeason.jsx';
 import { useToast } from '../components/ui.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, Percent, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes, FlaskConical } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes, FlaskConical, Database } from 'lucide-react';
 
 // One picture each. They shared the magnifier on the reasoning that they
 // are all look-ups, which is true and useless: four identical icons in a
 // row of four is a row with no icons at all, and the eye reads the words
 // instead — which is what the picture was there to save it doing.
 //
-// So: what each one is ABOUT. The release plan is a calendar of drops, the
-// margins are a percentage against a band, Spec & Pola is drawn with a
-// compass and a ruler, the IM Sheet is a spreadsheet. Browse keeps the
-// magnifier, being the one that really is a search.
+// So: what each one is ABOUT. The release plan is a calendar of drops, Spec
+// & Pola is drawn with a compass and a ruler, the IM Sheet is a spreadsheet.
 const INDEX_ICON = {
   'Release Plan': CalendarDays,
-  'Tracking Admin': ListChecks,
-  Margins: Percent,
+  'Master Data': Database,
   'Spec & Pola': DraftingCompass,
   'Salesforce Sync': CloudUpload,
   IM: Sheet,
@@ -73,8 +70,7 @@ const IndexIcon = ({ label }) => {
  * which door you reach for first is personal. Nobody else should find
  * their front door rearranged because somebody tidied theirs.
  *
- * Shaped { matrices: [label…], design: […], planning: […], indexes: […] }
- * — labels,
+ * Shaped { matrices: [label…], design: […], indexes: […] } — labels,
  * because that is what a board is known by in boards.js. Every read is
  * guarded: storage throws in a private window and comes back empty
  * after a clear, and a front door that cannot remember an order must
@@ -124,9 +120,8 @@ export default function Home() {
   // dragged four cards into an order there: this row held ONE card, so
   // there was no order to throw away.
   const design = orderBoards(matchBoards(DESIGN, find), order.design);
-  const planning = orderBoards(matchBoards(PLANNING, find), order.planning);
   const indexes = orderBoards(matchBoards(INDEXES, find), order.indexes);
-  const shown = { matrices, design, planning, indexes };
+  const shown = { matrices, design, indexes };
 
   // Within a section only. Dragging Shoot into Misc. would make the
   // headings lie, and the headings are what the sections are for.
@@ -316,7 +311,7 @@ export default function Home() {
             // Every row on the page. This read `...colour` until 12 Dec
             // 2026 — the name `design` had before 9 Dec — which is not
             // defined, so Enter threw and opened nothing at all.
-            const only = [...matrices, ...design, ...planning, ...indexes];
+            const only = [...matrices, ...design, ...indexes];
             if (only.length !== 1) return;
             if (only[0].href) window.location.href = only[0].href;
             else navigate(hrefFor(only[0]));
@@ -419,43 +414,30 @@ export default function Home() {
           </section>
           )}
 
-          {planning.length > 0 && (
-          <section className="home-section">
-            <h2 className="home-section-title">
-              Planning{resetFor('planning')}
-            </h2>
-            <div className="home-wrap">
-              {planning.map(({ page, label }) => (
-                <Link key={label} {...dragFor('planning', label)} to={page}>
-                  <span className="icon-frame"><IndexIcon label={label} /></span>
-                  <span className="label">{label}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-          )}
-
           {indexes.length > 0 && (
           <section className="home-section">
             <h2 className="home-section-title">
-              {/* "Indexes" until 9 Dec. The row holds a release plan, a
-                  margin board and a Salesforce list now — none of them an
-                  index of anything. The code keeps the old name; see
-                  boards.js for why. */}
-              Misc.{resetFor('indexes')}
+              {/* "Indexes", then "Misc.". The code keeps the first name;
+                  see boards.js for why. */}
+              IM{resetFor('indexes')}
             </h2>
             <div className="home-wrap">
-              {indexes.map(({ page, label }) => (
-                <Link key={label} {...dragFor('indexes', label)} to={page}>
-                  <span className="icon-frame"><IndexIcon label={label} /></span>
-                  <span className="label">{label}</span>
-                </Link>
-              ))}
+              {indexes.map(({ page, label, soon }) => {
+                const drag = dragFor('indexes', label);
+                return (
+                  <Link key={label} {...drag} to={page}
+                    className={`${drag.className}${soon ? ' is-soon' : ''}`}>
+                    <span className="icon-frame"><IndexIcon label={label} /></span>
+                    <span className="label">{label}</span>
+                    {soon && <span className="home-soon">Not built yet</span>}
+                  </Link>
+                );
+              })}
             </div>
           </section>
           )}
 
-          {matrices.length + design.length + planning.length + indexes.length === 0 && (
+          {matrices.length + design.length + indexes.length === 0 && (
             <p className="home-section result-count">
               No board called &ldquo;{find.trim()}&rdquo;.
             </p>
@@ -476,9 +458,8 @@ export default function Home() {
 
               Each of these wants a section of its own when it comes back:
               Add beside the matrices, Report wherever the team puts it,
-              Design likewise. Browse came back on 30 Nov, under Indexes,
-              and Checklist on 22 Dec, in Planning beside the release plan
-              (boards.js).
+              Design likewise. Browse, Margins and Tracking Admin were on
+              the front door until 29 Dec; they are hidden in boards.js.
 
               Uncomment a card to put it back.
               --------------------------------------------------------------- */}

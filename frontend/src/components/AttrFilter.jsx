@@ -1,32 +1,29 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import TickPill, { PanelFind, Pill } from './FilterPill.jsx';
-import { fromWords, wordsOf } from '../attrs.js';
+import TickPill from './FilterPill.jsx';
+import { BAR_ATTRS, fromWords, wordsOf } from '../attrs.js';
 import { BLANK, BLANK_LABEL } from './ColumnFilter.jsx';
 
 /**
- * Narrow a sheet to the garments that answer a question — every 1 Ply,
- * every Raglan, both at once.
+ * Narrow a sheet to the garments that answer a question: every 3GG, every
+ * Jersey, both at once.
  *
  * One bar over six sheets. Matrix Master draws cards, SY-AV and 000-AV
  * draw a column of colours per style, Placement draws what the reps carry
- * and Sales Historical draws figures; all are the same styles, and "show
- * me the chunky ones" is the same sentence on each.
+ * and Sales Historical draws figures; all are the same styles.
  *
- * A pill per attribute being asked about, and "More filters" to ask about
- * another: 1 Ply AND Raglan AND Cropped is the sheet somebody is actually
- * looking for. Inside one pill the ticks are OR — 7GG or 9GG — and a word
- * typed can be asked for or left out: Style name “fair isle”, not “cardi”.
+ * A pill per agreed attribute (BAR_ATTRS), always there. Between pills it is
+ * AND; inside one the ticks are OR — 7GG or 9GG — and a word typed can be
+ * asked for or left out.
  *
  * It owns which pills stand on the bar and in what order, and nothing else.
  * The answers are the page's, because on Matrix Master they are the
  * Attributes grid's column filters too: one filter over two views. So a
- * column narrowed on the grid stands here as a pill as well.
+ * column narrowed on the grid stands here as a pill as well, for as long as
+ * it is narrowed.
  */
 export default function AttrFilter({
   // [{ key, label }] — every column the sheet could be asked about.
-  // `name` is offered first, for what the search box beside this cannot
-  // do: leave a word out.
   columns = [],
   // { [key]: filter } — see attrs.js for the two shapes a filter takes.
   filters = {},
@@ -40,16 +37,16 @@ export default function AttrFilter({
   // Every pill on the row off, the page's own included.
   onClear,
 }) {
-  // The order the pills were asked in, and the one that is open. An open
-  // pill keeps its place with nothing ticked — un-ticking the last value
-  // must not take the panel out from under the pointer — and one shut
-  // with no answer goes.
-  const [asked, setAsked] = useState([]);
+  // The order the pills stand in, and the one that is open. An open pill
+  // keeps its place with nothing ticked: un-ticking the last value must not
+  // take the panel out from under the pointer.
+  const [asked, setAsked] = useState(BAR_ATTRS);
   const [openKey, setOpenKey] = useState(null);
 
   const order = [...asked,
     ...Object.keys(filters).filter((k) => filters[k] && !asked.includes(k))];
-  const pills = order.filter((k) => filters[k] || k === openKey);
+  const pills = order.filter((k) => filters[k] || k === openKey
+    || (BAR_ATTRS.includes(k) && columns.some((c) => c.key === k)));
   const count = Object.values(filters).filter(Boolean).length + others;
 
   const toggled = (key) => (is) => {
@@ -70,10 +67,6 @@ export default function AttrFilter({
     c.key === 'name' ? { ...c, label: 'Style name' } : c));
   const labelOf = (key) => named.find((c) => c.key === key)?.label || key;
 
-  // An attribute already being asked about is not offered again: two pills
-  // on one column would fight, the second winning silently.
-  const offered = named.filter((c) => !pills.includes(c.key));
-
   return (
     <>
       {pills.map((key) => {
@@ -90,45 +83,12 @@ export default function AttrFilter({
         );
       })}
 
-      {offered.length > 0 && (
-        <Pill label="More filters">
-          {(shut) => (
-            <AttrMenu columns={offered} onPick={(key) => {
-              shut();
-              setAsked([...pills, key]);
-              setOpenKey(key);
-            }} />
-          )}
-        </Pill>
-      )}
-
       {count > 0 && (
         <button type="button" className="fpill-off" onClick={onClear}
           title="Clear all filters" aria-label="Clear all filters">
           <X size={14} strokeWidth={2.6} />
         </button>
       )}
-    </>
-  );
-}
-
-/** What else the sheet can be asked about, typed at or picked. */
-function AttrMenu({ columns, onPick }) {
-  const [find, setFind] = useState('');
-  const q = find.trim().toLowerCase();
-  const listed = columns.filter((c) => c.label.toLowerCase().includes(q));
-  return (
-    <>
-      <PanelFind value={find} onChange={setFind} placeholder="Find an attribute" />
-      <div className="fpill-list">
-        {listed.map((c) => (
-          <button type="button" key={c.key} className="fpill-row"
-            onClick={() => onPick(c.key)}>
-            <span className="fpill-val">{c.label}</span>
-          </button>
-        ))}
-        {listed.length === 0 && <p className="colf-none">Nothing matches.</p>}
-      </div>
     </>
   );
 }

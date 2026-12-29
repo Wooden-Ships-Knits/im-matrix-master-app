@@ -49,7 +49,7 @@ export const ASKED = {
   // Not construction, here or on the yarn, nor tension: they are the same
   // on every style (fixed.js) and are never empty.
   measurements: ['gauge', 'matrix_construction',
-    'print_placement', 'based_body', 'bottom_type', 'bottom_rib',
+    'based_body', 'bottom_type', 'bottom_rib',
     'similar_style_past', 'distressed', 'sleeve_category', 'sleeve_length',
     'length_category', 'ply', 'yarn_type'],
   // Packaging asks for the dimensions, the weight and the pieces per box

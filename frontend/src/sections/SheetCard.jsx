@@ -1,7 +1,7 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
 import { Camera, GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen, FlaskConical } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
-import { commaDecimal, roundFixed } from '../format.js';
+import { commaDecimal } from '../format.js';
 import { serverText } from '../i18n/index.js';
 import { effectiveChannel } from '../channel.js';
 import { plyBadge, yarnBadge } from '../yarn.js';
@@ -556,22 +556,20 @@ export const numberCards = (items) => {
 /**
  * The attribute block under the photo, in the order the workbook lists it.
  *
- * All ten rows print whether or not the style has a value, blank where it
+ * Every row prints whether or not the style has a value, blank where it
  * does not. That is what the workbook does, and it is what keeps the block a
  * constant height — so the step chips above it line up across the page
  * however much of this is filled in.
  *
- * Weight is the S/M figure with three other sizes graded from it.
+ * Weight and Printed came off on 29 Dec 2026. The weight is still entered in
+ * the style editor, for the IM.
  *
- * Read only, here and on the Attributes grid. All ten are typed in the style
+ * Read only, here and on the Attributes grid. They are typed in the style
  * editor's Index Matrix section and nowhere else: the sheet is for arranging
- * and reading, and while the same ten fields had two editable homes two
+ * and reading, and while the same fields had two editable homes two
  * people filled in whichever one they happened to be looking at.
  */
 export const ATTRIBUTES = [
-  // Written with a decimal comma, which is how the workbook writes it.
-  { key: 'weight_sm', label: 'Weight S/M',
-    fmt: (v) => `${commaDecimal(roundFixed(v, 3))} kg` },
   // gauge_detail, not gauge: gauge is the character inside the style code.
   // The values already read "3GG", "3B + 3GG", "3GP", so nothing is
   // appended to them.
@@ -580,7 +578,6 @@ export const ATTRIBUTES = [
   // the knit construction on the Yarn screen, which is MACHINE KNIT on
   // nearly every style and says nothing about this one.
   { key: 'matrix_construction', label: 'Construction', fmt: String },
-  { key: 'print_placement', label: 'Printed', fmt: String },
   { key: 'based_body', label: 'Base body', fmt: String },
   { key: 'sleeve_category', label: 'Sleeve category', fmt: String },
   { key: 'sleeve_length', label: 'Sleeve length', fmt: String },
@@ -1770,7 +1767,7 @@ function SheetCard({
                   <span key={st.code}
                     className={`sheet-step${mark ? ' done' : ''}`}
                     title={serverText(st.label)}>
-                    {st.code}
+                    {st.short || st.code}
                   </span>
                 );
               }
@@ -1784,7 +1781,7 @@ function SheetCard({
                     : `${serverText(st.label)} — not done yet. Press when it is.`}
                   onClick={(e) => { e.stopPropagation(); onStep(s, st.code, !mark); }}
                   onDoubleClick={(e) => e.stopPropagation()}>
-                  {st.code}
+                  {st.short || st.code}
                 </button>
               );
             })}
