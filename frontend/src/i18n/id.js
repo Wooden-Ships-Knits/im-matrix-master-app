@@ -288,6 +288,14 @@ export default {
   'Style name': 'Nama style',
   'Find a style': 'Cari style',
   'Viewing as guest': 'Melihat sebagai tamu',
+  'View only': 'Hanya lihat',
+  'No other season linked.': 'Tidak ada season lain yang terhubung.',
+  'No styles match — try clearing a filter.': 'Tidak ada style yang cocok — coba hapus salah satu filter.',
+  'No colorways yet.': 'Belum ada colorway.',
+  'Nothing here yet.': 'Belum ada apa-apa di sini.',
+  'The sales for these dates have not been pulled yet.': 'Penjualan untuk tanggal ini belum diambil.',
+  'Set a period for the figures.': 'Atur periode untuk melihat angkanya.',
+  'Nothing on this page yet.': 'Belum ada apa-apa di halaman ini.',
   'Loading': 'Memuat',
   'No styles match — try clearing a filter, or add a new style.':
     'Tidak ada style yang cocok — coba hapus filter, atau tambah style baru.',
@@ -567,8 +575,8 @@ export default {
   'Sign in': 'Masuk',
   'or': 'atau',
   '{0} Continue as guest': '{0} Lanjut sebagai tamu',
-  'A guest can browse the styles. Adding, editing and the Matrix, Tracking Admin and Historical screens need an account.':
-    'Tamu bisa melihat-lihat style. Menambah, mengubah, serta layar Matrix, Tracking Admin dan Historical memerlukan akun.',
+  'A guest can open every page and change nothing. Adding and editing need an account.':
+    'Tamu bisa membuka semua halaman tanpa mengubah apa pun. Menambah dan mengubah memerlukan akun.',
 
   // pages/Margins.jsx
   'Same as Excel': 'Sama dengan Excel',

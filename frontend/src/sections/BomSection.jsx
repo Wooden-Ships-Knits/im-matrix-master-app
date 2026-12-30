@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link2, ShieldCheck, Unlink, X } from 'lucide-react';
-import { ask, Field, NumberInput, Combo, CheckBox } from '../components/ui.jsx';
+import { ask, Field, NumberInput, Combo, CheckBox, ViewButton } from '../components/ui.jsx';
 import { channelOf, channelParts, effectiveChannel,
          styleAllows } from '../channel.js';
 import { SY_STOPPED_LABEL, stoppedForSy } from '../systop.js';
@@ -113,14 +113,15 @@ export default function BomSection({ form, update, meta,
         ) : (
           <>
             {colorways.length > 1 && (
-              <Field label="Colourway">
-                <select className="input" value={cwIndex}
-                  onChange={(e) => setWhich(Number(e.target.value))}>
-                  {colorways.map((c, i) => (
-                    <option key={i} value={i}>{c.name || `Colorway ${i + 1}`}</option>
-                  ))}
-                </select>
-              </Field>
+              <div className="bp-colours" role="tablist" aria-label="Colourway">
+                {colorways.map((c, i) => (
+                  <ViewButton key={i} role="tab" aria-selected={cwIndex === i}
+                    className={`bp-pick bp-colour${cwIndex === i ? ' on' : ''}`}
+                    onClick={() => setWhich(i)}>
+                    {c.name || `Colorway ${i + 1}`}
+                  </ViewButton>
+                ))}
+              </div>
             )}
 
             <div className="bp-wrap">
@@ -133,14 +134,14 @@ export default function BomSection({ form, update, meta,
                 <ul className="bp-list">
                   {PARTS.map((pt) => (
                     <li key={pt.id}>
-                      <button type="button"
+                      <ViewButton
                         className={`bp-pick${part === pt.id ? ' on' : ''}`}
                         onClick={() => setPart(pt.id)}>
                         <span className="bp-pick-name">{pt.label}</span>
                         <span className={`bp-pick-n${counts[pt.id] ? '' : ' none'}`}>
                           {counts[pt.id] || '—'}
                         </span>
-                      </button>
+                      </ViewButton>
                     </li>
                   ))}
                 </ul>
@@ -580,11 +581,11 @@ function Tabs({ tab, setTab }) {
   return (
     <div className="rep-tabs bom-tabs" role="tablist" aria-label="How to read the BOM">
       {[['bom', 'BOM'], ['blueprint', 'Blueprint']].map(([id, label]) => (
-        <button key={id} type="button" role="tab" aria-selected={tab === id}
+        <ViewButton key={id} role="tab" aria-selected={tab === id}
           className={`card-title tab${tab === id ? ' on' : ''}`}
           onClick={() => setTab(id)}>
           {label}
-        </button>
+        </ViewButton>
       ))}
     </div>
   );

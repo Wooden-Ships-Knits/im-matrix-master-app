@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
 import { inEnglish } from '../i18n/index.js';
+import { canWrite, readSession } from '../session.js';
 
 /**
  * CSAT — the Color Sequence Adjustment Table.
@@ -21,6 +22,8 @@ import { inEnglish } from '../i18n/index.js';
  *
  * Saving is automatic and debounced — a drag is not a form, and nobody
  * should have to remember to press a button after moving a swatch.
+ *
+ * A guest sees every page as it was laid out, and moves nothing.
  */
 
 const SWATCH_FALLBACK = '#D9D6D0';
@@ -35,6 +38,8 @@ export default function CsatBoard({ colors, fmt, onClose }) {
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState('');
   const [dragging, setDragging] = useState(null);  // {y, dx, dy}
+
+  const mayLay = canWrite(readSession());
 
   const area = useRef(null);
   const live = useRef(true);
@@ -105,7 +110,7 @@ export default function CsatBoard({ colors, fmt, onClose }) {
   const remove = (id) => save({ ...page, items: items.filter((i) => i.y !== id) });
 
   const onPointerDown = (e, item) => {
-    if (e.button !== 0) return;
+    if (!mayLay || e.button !== 0) return;
     const box = area.current.getBoundingClientRect();
     setDragging({
       y: item.y,
@@ -163,22 +168,30 @@ export default function CsatBoard({ colors, fmt, onClose }) {
               <i>{p.n}</i>
             </button>
           ))}
-          <button type="button" className="csat-new" onClick={newPage} title="New page">
-            <Plus size={15} />
-          </button>
+          {mayLay && (
+            <button type="button" className="csat-new" onClick={newPage} title="New page">
+              <Plus size={15} />
+            </button>
+          )}
         </div>
-        <input className="input csat-title" value={page.title || ''}
-          placeholder="Name this page…" aria-label="Page name"
-          onChange={(e) => save({ ...page, title: e.target.value })} />
-        <button type="button" className="btn-chip" onClick={dropPage}>
-          <Trash2 size={14} /> {name === 'default' ? 'Clear' : 'Delete page'}
-        </button>
+        {mayLay && (
+          <>
+            <input className="input csat-title" value={page.title || ''}
+              placeholder="Name this page…" aria-label="Page name"
+              onChange={(e) => save({ ...page, title: e.target.value })} />
+            <button type="button" className="btn-chip" onClick={dropPage}>
+              <Trash2 size={14} /> {name === 'default' ? 'Clear' : 'Delete page'}
+            </button>
+          </>
+        )}
         <button type="button" className="btn-chip" onClick={onClose}>Back to the board</button>
       </div>
 
       <div className="csat-add">
-        <input className="input" value={query} placeholder="Add a colour…"
-          onChange={(e) => setQuery(e.target.value)} />
+        {mayLay && (
+          <input className="input" value={query} placeholder="Add a colour…"
+            onChange={(e) => setQuery(e.target.value)} />
+        )}
         <ul>
           {found.map((c) => (
             <li key={c.id}>
@@ -199,9 +212,11 @@ export default function CsatBoard({ colors, fmt, onClose }) {
         onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
         {items.length === 0 && (
           <p className="ct-empty csat-hint">
-            Empty table. Add a colour above, then drag the cards around to
-            compare them — the layout is shared with everyone who opens this
-            page.
+            {mayLay
+              ? 'Empty table. Add a colour above, then drag the cards around to'
+                + ' compare them — the layout is shared with everyone who opens this'
+                + ' page.'
+              : 'Nothing on this page yet.'}
           </p>
         )}
         {items.map((it) => {
@@ -209,7 +224,7 @@ export default function CsatBoard({ colors, fmt, onClose }) {
           if (!c) return null;
           return (
             <div key={it.y}
-              className={`csat-card${dragging?.y === it.y ? ' dragging' : ''}`}
+              className={`csat-card${dragging?.y === it.y ? ' dragging' : ''}${mayLay ? '' : ' is-read'}`}
               style={{ left: `${it.x * 100}%`, top: it.top }}
               onPointerDown={(e) => onPointerDown(e, it)}>
               <span className="csat-chip" style={{ background: c.hex || SWATCH_FALLBACK }} />
@@ -217,11 +232,13 @@ export default function CsatBoard({ colors, fmt, onClose }) {
               <span className="csat-av">
                 {c.qty_with_proj == null ? '—' : `${fmt(c.qty_with_proj)} kg`}
               </span>
-              <button type="button" className="csat-x" aria-label={`Remove ${c.name}`}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => remove(it.y)}>
-                <X size={13} />
-              </button>
+              {mayLay && (
+                <button type="button" className="csat-x" aria-label={`Remove ${c.name}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => remove(it.y)}>
+                  <X size={13} />
+                </button>
+              )}
             </div>
           );
         })}

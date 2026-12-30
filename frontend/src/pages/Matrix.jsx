@@ -1921,7 +1921,7 @@ export default function Matrix() {
                   {/* Hidden rather than disabled before a season is chosen:
                       there is nothing to add it to yet, and a button that
                       refuses every click is worse than no button. */}
-                  {season && (
+                  {season && canWrite(readSession()) && (
                     <button type="button" className="mx-season-add"
                       title={`Add a collection to ${season}`}
                       aria-label={`Add a collection to ${season}`}
@@ -2119,11 +2119,13 @@ export default function Matrix() {
             <div className="mx-layout-head">
               <h3 className="card-title">{g.name}</h3>
               <span className="result-count">{g.items.length} styles</span>
+              {mayArrange && (
               <button type="button" className="btn-chip ghost"
                 onClick={() => resetOrder(g)}
                 title="Back to alphabetical order">
                 <RotateCcw size={15} /> Reset order
               </button>
+              )}
             </div>
             <SheetGrid>
               {(columns) => {
@@ -2817,7 +2819,8 @@ export default function Matrix() {
             Pressing it deletes nothing. It is a place to drop a card, and
             a press says so rather than doing something a press should not
             be able to do. */}
-        {sheet === 'master' && tab === 'layout' && season && groups.length > 0 && (
+        {mayArrange && mayDeleteStyle
+          && sheet === 'master' && tab === 'layout' && season && groups.length > 0 && (
           <button type="button"
             className={`mx-bin${binOver ? ' is-over' : ''}`}
             title="Drag a style here to delete it"

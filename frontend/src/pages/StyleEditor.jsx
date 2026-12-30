@@ -9,7 +9,7 @@ import {
 import { readSeason } from '../season.js';
 import { readView, shortBelow, useView } from '../view.js';
 import { canAddStyle, canConfirm, canEditPanel, canEditSections,
-         canNameColorways,
+         canNameColorways, canWrite,
          cellState, readSession } from '../session.js';
 import { sectionWants } from '../wants.js';
 import { roundFixed } from '../format.js';
@@ -376,6 +376,8 @@ export default function StyleEditor() {
   const [lockBusy, setLockBusy] = useState(false);
   // Who may turn it on and off: the accounts that may delete the style,
   // since that is the thing a lock is there to stop (styles.py, /lock).
+  // A guest reads the style: no Save, no Discard, every box shut.
+  const maySave = canWrite(session);
   const mayLock = canEditPanel(session);
   const mayEditSections = canEditSections(session) && !locked;
   // The mirror, since 9 Dec 2026. The panel is what the garment IS and it
@@ -1510,7 +1512,7 @@ export default function StyleEditor() {
               there is still one of it. Discard stays up here on purpose:
               the button that throws the work away should not be the
               neighbour of the one that keeps it. */}
-          {!tablet && (
+          {!tablet && maySave && (
             <button type="button" className={`btn-ghost ed-save${dirty ? ' is-due' : ''}`}
               disabled={saving || loading || locked}
               title={locked ? STYLE_LOCKED : undefined}
@@ -1518,15 +1520,17 @@ export default function StyleEditor() {
               {saving ? 'Saving…' : 'Save'}
             </button>
           )}
-          <button type="button" className="btn btn-dark" disabled={saving}
-            onClick={discard}>
-            Discard
-          </button>
+          {maySave && (
+            <button type="button" className="btn btn-dark" disabled={saving}
+              onClick={discard}>
+              Discard
+            </button>
+          )}
           {form.status === 'draft' && <span className="badge-draft">DRAFT</span>}
           {/* The lock (22 Dec 2026). Shown to everybody, so anybody can
               see a style is settled; pressed only by the accounts that may
               delete it. On: one press. Off: asks first (askUnlock). */}
-          {id && !loading && (
+          {id && !loading && (maySave || locked) && (
             <button type="button" role="switch" aria-checked={locked}
               className={`lock-switch${locked ? ' on' : ''}`}
               disabled={!mayLock || lockBusy}
@@ -1924,18 +1928,20 @@ export default function StyleEditor() {
                           "Change photo" on a pane that might be showing the
                           garment or one of fourteen colours is an invitation
                           to overwrite the wrong one. */}
-                      <button type="button" className="photo-btn"
-                        disabled={!mayEditPhoto}
-                        title={mayEditPhoto ? undefined : PANEL_LOCKED}
-                        onClick={() => fileRef.current?.click()}>
-                        <Camera size={16} />
-                        {/* Named by the colour on screen. The first colour is
-                            the garment's photo, so it says so rather than
-                            pretending to be a second picture. */}
-                        {' '}{hasShot ? 'Change' : 'Add'}
-                        {' '}{activeColor && !isMainColor
-                          ? `photo of ${activeColor}` : 'photo'}
-                      </button>
+                      {maySave && (
+                        <button type="button" className="photo-btn"
+                          disabled={!mayEditPhoto}
+                          title={mayEditPhoto ? undefined : PANEL_LOCKED}
+                          onClick={() => fileRef.current?.click()}>
+                          <Camera size={16} />
+                          {/* Named by the colour on screen. The first colour is
+                              the garment's photo, so it says so rather than
+                              pretending to be a second picture. */}
+                          {' '}{hasShot ? 'Change' : 'Add'}
+                          {' '}{activeColor && !isMainColor
+                            ? `photo of ${activeColor}` : 'photo'}
+                        </button>
+                      )}
                       <input ref={fileRef} type="file" accept="image/*" hidden
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -1960,27 +1966,31 @@ export default function StyleEditor() {
                         one flag for the photographer, the Matrix raises and
                         clears the garment's the same way, and a flag waiting
                         on a Save is a flag nobody else can see yet. */}
-                    <div className={`ed-shot${wantsShot ? ' on' : ''}`}>
-                      <span className="ed-shot-text">
-                        {wantsShot
-                          ? <><Camera size={14} aria-hidden="true" /> NEED NEW PHOTO</>
-                          : 'Needs a new photo?'}
-                      </span>
-                      <button type="button" className="ed-shot-btn"
-                        disabled={!mayEditPanel || !canFlag || flagging}
-                        title={!mayEditPanel ? PANEL_LOCKED
-                          : !canFlag
-                          ? 'Save the style first — this colour has no row yet'
-                          : (wantsShot
-                            ? `Clear NEED NEW PHOTO on ${mainShot
-                              ? 'the garment\u2019s photo' : activeColor}`
-                            : `Flag ${mainShot
-                              ? 'the garment\u2019s photo' : activeColor}`
-                              + ' for the photographer')}
-                        onClick={() => flagPhoto(!wantsShot)}>
-                        {wantsShot ? 'Clear' : 'Mark'}
-                      </button>
-                    </div>
+                    {(maySave || wantsShot) && (
+                      <div className={`ed-shot${wantsShot ? ' on' : ''}`}>
+                        <span className="ed-shot-text">
+                          {wantsShot
+                            ? <><Camera size={14} aria-hidden="true" /> NEED NEW PHOTO</>
+                            : 'Needs a new photo?'}
+                        </span>
+                        {maySave && (
+                          <button type="button" className="ed-shot-btn"
+                            disabled={!mayEditPanel || !canFlag || flagging}
+                            title={!mayEditPanel ? PANEL_LOCKED
+                              : !canFlag
+                              ? 'Save the style first — this colour has no row yet'
+                              : (wantsShot
+                                ? `Clear NEED NEW PHOTO on ${mainShot
+                                  ? 'the garment\u2019s photo' : activeColor}`
+                                : `Flag ${mainShot
+                                  ? 'the garment\u2019s photo' : activeColor}`
+                                  + ' for the photographer')}
+                            onClick={() => flagPhoto(!wantsShot)}>
+                            {wantsShot ? 'Clear' : 'Mark'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                   {activeCw && (
                     <ul className="cw-yarns">
@@ -2361,6 +2371,7 @@ export default function StyleEditor() {
 
                   <PastSeasons styleId={id ? Number(id) : null} styleName={form.name}
                     onRows={setLinked}
+                    mayLink={maySave}
                     onToast={showToast}
                     onOpen={(other) => navigate(`/edit/${other}`)} />
 
@@ -2400,7 +2411,7 @@ export default function StyleEditor() {
                   typed here, the breakdown in the Costing section follows. */}
               {costingCard && (
                 <section className="card card-pad costing-input-card">
-                  <fieldset className="sec-body" disabled={locked}>
+                  <fieldset className="sec-body" disabled={locked || !maySave}>
                     <CostingInput form={form} update={update} meta={meta} chain={shownChain}
                       live={!!liveChain} dirty={dirty} onSection={pickSection} />
                   </fieldset>
@@ -2523,11 +2534,13 @@ export default function StyleEditor() {
               </button>
             ))}
           </div>
-          <button type="button" className={`dock-save${dirty ? ' is-due' : ''}`}
-            disabled={saving || locked}
-            onClick={() => checkedSave()}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
+          {maySave && (
+            <button type="button" className={`dock-save${dirty ? ' is-due' : ''}`}
+              disabled={saving || locked}
+              onClick={() => checkedSave()}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+          )}
         </nav>
       )}
 

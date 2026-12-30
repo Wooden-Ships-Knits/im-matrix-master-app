@@ -4,6 +4,7 @@ import Account from './Account.jsx';
 import LangSwitch from './LangSwitch.jsx';
 import ViewSwitch from './ViewSwitch.jsx';
 import { useToast } from './ui.jsx';
+import { canWrite, readSession } from '../session.js';
 import { redoLast, snapshot, subscribe, undoLast } from '../undo.js';
 
 /**
@@ -25,6 +26,9 @@ import { redoLast, snapshot, subscribe, undoLast } from '../undo.js';
  * that" for the person who asks and nobody else. A button that greys out
  * also says the other half — that there is nothing to take back — which no
  * keystroke can.
+ *
+ * A guest has nothing to take back, and is told so in the same place: every
+ * page opens for them and none of it can be changed (30 Dec 2026).
  */
 export default function BandRight({ viewSwitch = true }) {
   const { steps, undone } = useSyncExternalStore(subscribe, snapshot);
@@ -45,6 +49,9 @@ export default function BandRight({ viewSwitch = true }) {
     <div className="band-right">
       <LangSwitch />
       {viewSwitch && <ViewSwitch compact />}
+      {!canWrite(readSession()) ? (
+        <span className="band-guest" title="Viewing as guest">View only</span>
+      ) : (
       <div className="band-undo" role="group" aria-label="Undo and redo">
         <button type="button" className="band-undo-btn"
           disabled={!back}
@@ -61,6 +68,7 @@ export default function BandRight({ viewSwitch = true }) {
           <Redo2 size={19} />
         </button>
       </div>
+      )}
       <Account />
     </div>
   );

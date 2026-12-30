@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useNavigationType } from 'react-router-dom';
-import { CirclePlus, Play, Pencil, Shirt, Trash2, Download, ClipboardList, ListChecks, Palette, SwatchBook } from 'lucide-react';
+import { CirclePlus, Eye, Play, Pencil, Shirt, Trash2, Download, ClipboardList, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
 import { inEnglish } from '../i18n/index.js';
 import { ConfirmDialog, useToast } from '../components/ui.jsx';
 import { useSeason, writeSeason, readSeason, applySeasonTheme } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
-import { canEditPanel, readSession } from '../session.js';
+import { canEditPanel, canWrite, readSession } from '../session.js';
 import { skuOf } from '../sku.js';
 import BandRight from '../components/BandRight.jsx';
 import ColumnPicker from '../components/ColumnPicker.jsx';
@@ -119,17 +119,18 @@ let leftAt = null;
 /**
  * The style list.
  *
- * `readOnly` is what a guest sees: the same search and the same details, with
- * nothing that changes anything. The API refuses a guest's writes anyway —
- * this is so the screen does not offer a button that would only fail.
+ * A guest (`readOnly`) has the same search and the same details, with nothing
+ * that changes anything. The API refuses a guest's writes anyway — this is so
+ * the screen does not offer a button that would only fail.
  */
-export default function Browse({ readOnly = false }) {
+export default function Browse() {
+  const readOnly = !canWrite(readSession());
   const navigate = useNavigate();
   const showToast = useToast();
   // Whether a style exists at all is the operator's (session.js). The data
   // entry and checking accounts had a bin on every row, which asked "are
   // you sure?" and then was refused by the server.
-  const mayDelete = !readOnly && canEditPanel(readSession());
+  const mayDelete = canEditPanel(readSession());
   const cameBack = useNavigationType() === 'POP';
   const [was] = useState(() => (cameBack ? leftAt : null));
   const returnTo = useRef(null);
@@ -482,10 +483,6 @@ export default function Browse({ readOnly = false }) {
                 search(next);
               }} />
           </div>
-          {readOnly && <span className="band-guest">Viewing as guest</span>}
-          {/* Here as well as on the front door, because a guest never
-              sees the front door: this is the whole app for them, and
-              without it "Continue as guest" lasts twelve hours. */}
           <BandRight />
         </div>
       </header>
@@ -494,7 +491,10 @@ export default function Browse({ readOnly = false }) {
         {/* -------- Results -------- */}
         {results === null && <div className="spinner" aria-label="Loading" />}
         {results?.length === 0 && (
-          <p className="result-count">No styles match — try clearing a filter, or add a new style.</p>
+          <p className="result-count">
+            {readOnly ? 'No styles match — try clearing a filter.'
+              : 'No styles match — try clearing a filter, or add a new style.'}
+          </p>
         )}
         {results?.length > 0 && (
           <div className="result-bar">
@@ -573,12 +573,11 @@ export default function Browse({ readOnly = false }) {
               {/* Single click opens the colours, double click opens the
                   style — the pair the Matrix cards and the Salesforce list
                   already use, so the hand knows it before it is told. The
-                  pencil is still there for the hand that does not.
-                  A guest is sent nowhere: the editor is not theirs, which
-                  is also why the pencil is not drawn for them. */}
+                  pencil is still there for the hand that does not, and is
+                  an eye for a guest, who opens the style to read it. */}
               <span className="acc-name"
-                title={readOnly ? undefined : `${s.name} — double-click to open it`}
-                onDoubleClick={readOnly ? undefined : (ev) => {
+                title={`${s.name} — double-click to open it`}
+                onDoubleClick={(ev) => {
                   ev.stopPropagation();
                   openStyle(s.id);
                 }}>
@@ -589,7 +588,13 @@ export default function Browse({ readOnly = false }) {
               {s.sku && <span className="acc-sku">{s.sku}</span>}
             </button>
               <span className="acc-actions">
-                {!readOnly && (
+                {readOnly ? (
+                  <button type="button" className="icon-btn" title="Open style"
+                    aria-label={`Open ${s.name}`}
+                    onClick={() => openStyle(s.id)}>
+                    <Eye size={18} />
+                  </button>
+                ) : (
                   <button type="button" className="icon-btn" title="Edit style"
                     aria-label={`Edit ${s.name}`}
                     onClick={() => openStyle(s.id)}>
@@ -650,7 +655,9 @@ export default function Browse({ readOnly = false }) {
                   </div>
                 ))}
                 {details[s.id]?.colorways.length === 0 && (
-                  <p className="muted">No colorways yet — open Edit to add them.</p>
+                  <p className="muted">
+                    {readOnly ? 'No colorways yet.' : 'No colorways yet — open Edit to add them.'}
+                  </p>
                 )}
               </div>
             )}
@@ -698,14 +705,10 @@ export default function Browse({ readOnly = false }) {
                           {/* The column is capped so it can stay put while
                               you read across, so a long name is cut — the
                               whole of it is on hover either way. */}
-                          {readOnly
-                            ? <span className="sheetview-name" title={r.style}>{r.style}</span>
-                            : (
-                              <Link className="sheetview-name" to={`/edit/${r.style_id}`}
-                                title={`${r.style} — open this style`}>
-                                {r.style}
-                              </Link>
-                            )}
+                          <Link className="sheetview-name" to={`/edit/${r.style_id}`}
+                            title={`${r.style} — open this style`}>
+                            {r.style}
+                          </Link>
                           {first && r.status === 'draft'
                             && <span className="badge-draft">DRAFT</span>}
                         </td>

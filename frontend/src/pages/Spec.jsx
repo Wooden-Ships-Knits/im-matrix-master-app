@@ -6,6 +6,7 @@ import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
 import BandRight from '../components/BandRight.jsx';
 import { ConfirmDialog } from '../components/ui.jsx';
+import { canWrite, readSession } from '../session.js';
 import { mountSpecBuilder, scratchPolaDoc, exampleState } from '../spec/builder.js';
 
 /**
@@ -21,6 +22,9 @@ import { mountSpecBuilder, scratchPolaDoc, exampleState } from '../spec/builder.
  * the style's SPEC sticker, and saves the sheet whole a moment after each
  * change. Every save names the version it started from, so two people
  * cannot silently overwrite each other (migration 0040).
+ *
+ * A guest opens the sheets there are, to read, print or export. Nothing is
+ * drawn, so nothing is saved.
  */
 
 const SAVE_AFTER_MS = 700;
@@ -68,6 +72,7 @@ function SpecList() {
   const [show, setShow] = useState('all');
   const [busy, setBusy] = useState(false);
   const [dropping, setDropping] = useState(null);
+  const mayDraw = canWrite(readSession());
 
   const load = useCallback(() => {
     setError('');
@@ -114,15 +119,17 @@ function SpecList() {
                 by the Grading St2 standard, the notes, and the pola pieces. Sheets save as you work.
               </p>
             </div>
-            <div className="sp-actions">
-              <button type="button" className="btn btn-save" disabled={busy} onClick={() => startLoose(false)}>
-                New pola from scratch
-              </button>
-              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => startLoose(true)}
-                title="A copy of the AUTUMN LEAF CREW CHUNKY paper spec, to see how a finished sheet looks">
-                Open the worked example
-              </button>
-            </div>
+            {mayDraw && (
+              <div className="sp-actions">
+                <button type="button" className="btn btn-save" disabled={busy} onClick={() => startLoose(false)}>
+                  New pola from scratch
+                </button>
+                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => startLoose(true)}
+                  title="A copy of the AUTUMN LEAF CREW CHUNKY paper spec, to see how a finished sheet looks">
+                  Open the worked example
+                </button>
+              </div>
+            )}
           </div>
           {error && <p className="sp-error">{error}</p>}
           {!season ? (
@@ -161,9 +168,11 @@ function SpecList() {
                           <td>{r.last_revision || <span className="muted">–</span>}</td>
                           <td>{r.updated_at ? timeOf(r.updated_at) : <span className="muted">–</span>}</td>
                           <td className="sp-go">
-                            <Link to={`/spec/style/${r.style_id}`} className="btn-ghost sp-open">
-                              {r.sheet_id ? 'Open' : 'Start'}
-                            </Link>
+                            {(r.sheet_id || mayDraw) && (
+                              <Link to={`/spec/style/${r.style_id}`} className="btn-ghost sp-open">
+                                {r.sheet_id ? 'Open' : 'Start'}
+                              </Link>
+                            )}
                           </td>
                         </tr>,
                       ];
@@ -189,7 +198,9 @@ function SpecList() {
                     <td>{timeOf(r.updated_at)}</td>
                     <td className="sp-go">
                       <Link to={`/spec/sheet/${r.sheet_id}`} className="btn-ghost sp-open">Open</Link>
-                      <button type="button" className="btn-ghost danger sp-open" onClick={() => setDropping(r)}>Delete</button>
+                      {mayDraw && (
+                        <button type="button" className="btn-ghost danger sp-open" onClick={() => setDropping(r)}>Delete</button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -214,6 +225,7 @@ function SpecEditor({ styleId, sheetId }) {
   const [conflict, setConflict] = useState(false);
   const [draft, setDraft] = useState(null);
   const [reload, setReload] = useState(0);
+  const mayDraw = canWrite(readSession());
   const saver = useRef({ id: null, version: null, timer: 0, saving: false, dirty: false, changes: 0, conflict: false });
   const draftKey = DRAFT + (styleId ? `style-${styleId}` : `sheet-${sheetId}`);
 
@@ -239,7 +251,7 @@ function SpecEditor({ styleId, sheetId }) {
 
   const save = useCallback(async (force = false) => {
     const s = saver.current; const engine = engineRef.current;
-    if (!engine || s.saving || (s.conflict && !force) || (!s.dirty && !force)) return;
+    if (!mayDraw || !engine || s.saving || (s.conflict && !force) || (!s.dirty && !force)) return;
     s.saving = true; s.dirty = false;
     const seen = s.changes;
     const doc = engine.getDoc();
@@ -296,18 +308,26 @@ function SpecEditor({ styleId, sheetId }) {
       tab: params.get('tab') === 'pola' ? 'pola' : 'spec',
       loose: !meta.style,
       related: meta.related || [],
+      readOnly: !mayDraw,
       onChange: schedule,
       onStartFrom: startFrom,
     });
     engineRef.current = engine;
-    engine.setSaveState(s.id ? `Saved ${timeOf(meta.sheet.updated_at)}` : 'Saves with your first change');
+    engine.setSaveState(s.id ? `Saved ${timeOf(meta.sheet.updated_at)}`
+      : mayDraw ? 'Saves with your first change' : 'No sheet yet');
     mark('saved');
+    document.body.classList.add('sb-full');
+    if (!mayDraw) {
+      return () => {
+        engine.destroy(); engineRef.current = null;
+        document.body.classList.remove('sb-full');
+      };
+    }
     try {
       const d = JSON.parse(localStorage.getItem(draftKey) || 'null');
       const newer = d && (!meta.sheet || new Date(d.at) > new Date(meta.sheet.updated_at));
       if (newer) setDraft(d); else if (d) clearDraft();
     } catch { /* unreadable draft: ignore */ }
-    document.body.classList.add('sb-full');
     const warn = (e) => { if (s.dirty || s.saving) { e.preventDefault(); e.returnValue = ''; } };
     // A tab closed or reloaded inside the wait before a save: send it anyway.
     // keepalive lets the request outlive the page (up to 64KB, which a sheet

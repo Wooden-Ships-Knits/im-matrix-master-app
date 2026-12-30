@@ -22,6 +22,7 @@ import { bodyKept } from '../bodytype.js';
 import SheetCard, { sum, numberCards, repeatVerdict } from '../sections/SheetCard.jsx';
 import LegendKey, { SALES_LEGEND } from '../sections/LegendKey.jsx';
 import { useSeason, writeSeason, seasonName } from '../season.js';
+import { canWrite, readSession } from '../session.js';
 
 // The other five matrices, so the row at the top of this page is the row
 // at the top of theirs and the last tab is not a one-way door. They are
@@ -83,6 +84,8 @@ export default function Report() {
   const [toDelete, setToDelete] = useState(null);
   const [fetching, setFetching] = useState(false);
   const [preparedBy, setPreparedBy] = useState('');
+  // A guest reads the figures already pulled and the reports already run.
+  const mayRun = canWrite(readSession());
   // The attribute columns the bar can ask about, and what it is
   // asking. Fetched rather than read off the rows: a column with no
   // value filled in anywhere is still a column, and the list has to
@@ -254,6 +257,7 @@ export default function Report() {
 
   async function run(e) {
     e.preventDefault();
+    if (!mayRun) return;
     // Without a season there is nothing to fetch and no report to file it
     // against. A blank collection is a real choice — the sheet then covers
     // the whole season, one section per collection.
@@ -478,15 +482,19 @@ export default function Report() {
                   onChange={(v) => setSales((s) => ({ ...s, whsThreshold: v }))}
                   placeholder="e.g. 10" />
               </Field>
-              <Field label="Prepared by">
-                <TextInput value={preparedBy} onChange={setPreparedBy}
-                  placeholder="Your name" />
-              </Field>
-              <div className="rep-submit">
-                <button type="submit" className="btn btn-save" disabled={fetching}>
-                  {fetching ? 'Fetching sales…' : 'Run'}
-                </button>
-              </div>
+              {mayRun && (
+                <>
+                  <Field label="Prepared by">
+                    <TextInput value={preparedBy} onChange={setPreparedBy}
+                      placeholder="Your name" />
+                  </Field>
+                  <div className="rep-submit">
+                    <button type="submit" className="btn btn-save" disabled={fetching}>
+                      {fetching ? 'Fetching sales…' : 'Run'}
+                    </button>
+                  </div>
+                </>
+              )}
           </form>
         </section>
 
@@ -501,9 +509,12 @@ export default function Report() {
         )}
         {sheetRows?.length > 0 && !fetched && (
           <p className="result-count">
-            {from && to
-              ? 'These dates have not been pulled yet — press Run.'
-              : 'Set a period and press Run for the figures.'}
+            {!mayRun
+              ? (from && to ? 'The sales for these dates have not been pulled yet.'
+                : 'Set a period for the figures.')
+              : from && to
+                ? 'These dates have not been pulled yet — press Run.'
+                : 'Set a period and press Run for the figures.'}
           </p>
         )}
 
@@ -585,12 +596,12 @@ export default function Report() {
                 </Link>
                 <a className="icon-btn" href={exportHref(r)} title="Export this report as CSV"
                   aria-label={`Export ${r.title}`}><Download size={18} /></a>
-                {r.status === 'draft' && (
+                {mayRun && r.status === 'draft' && (
                   <button type="button" className="btn-chip" onClick={() => move(r, 'submitted')}>
                     <Send size={15} /> Submit
                   </button>
                 )}
-                {r.status === 'submitted' && (
+                {mayRun && r.status === 'submitted' && (
                   <>
                     <button type="button" className="btn-chip ok"
                       onClick={() => move(r, 'approved')}><Check size={15} /> Approve</button>
@@ -598,15 +609,17 @@ export default function Report() {
                       onClick={() => move(r, 'rejected')}><Undo2 size={15} /> Send back</button>
                   </>
                 )}
-                {(r.status === 'approved' || r.status === 'rejected') && (
+                {mayRun && (r.status === 'approved' || r.status === 'rejected') && (
                   <button type="button" className="btn-chip ghost" onClick={() => move(r, 'draft')}>
                     <Undo2 size={15} /> Reopen
                   </button>
                 )}
-                <button type="button" className="icon-btn danger" title="Delete report"
-                  aria-label={`Delete ${r.title}`} onClick={() => setToDelete(r)}>
-                  <Trash2 size={18} />
-                </button>
+                {mayRun && (
+                  <button type="button" className="icon-btn danger" title="Delete report"
+                    aria-label={`Delete ${r.title}`} onClick={() => setToDelete(r)}>
+                    <Trash2 size={18} />
+                  </button>
+                )}
               </span>
             </div>
 

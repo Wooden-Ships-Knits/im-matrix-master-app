@@ -17,6 +17,8 @@
  *     opts.tab         'spec' or 'pola', the tab to open on
  *     opts.loose       a sheet with no style: offers the worked example
  *     opts.related     the same garment's sheets in other seasons, to start from
+ *     opts.readOnly    the sheet to look at: the sizes, the two tabs, the zoom,
+ *                      Export and Print answer, and nothing else does
  *     opts.onChange()  after every change; the page reads getDoc() to save
  *     opts.onStartFrom(sheetId)  "start from another season's sheet"
  *
@@ -237,12 +239,13 @@ export function mountSpecBuilder(root, opts = {}) {
     pen: '#1d4ed8', zoom: 0, bannerHidden: false,
   };
   const locked = !!opts.sticker;
+  const readOnly = !!opts.readOnly;
   const hist = { past: [], future: [] };
   let drag = null; let dragSpec = null; let typingCk = false; let statusT = 0;
   let printRoot = null; let printPage = null;
 
   root.innerHTML = `
-<div class="sb">
+<div class="sb${readOnly ? ' sb-read' : ''}">
   <header class="sb-top">
     <div class="sb-sticker" title="${locked ? 'The SPEC sticker, read from the style. Change the style to change it.' : 'The SPEC sticker'}">
       <input data-hk="cat" placeholder="CAT" style="width:42px">
@@ -298,7 +301,7 @@ export function mountSpecBuilder(root, opts = {}) {
   applySticker();
 
   /* ---- saving is the page's; this only says something changed ---- */
-  function changed() { if (opts.onChange) opts.onChange(); }
+  function changed() { if (opts.onChange && !readOnly) opts.onChange(); }
   function status(msg, bad) {
     E.status.textContent = msg;
     E.status.className = `sb-status${bad ? ' sb-bad' : ''}`;
@@ -637,7 +640,7 @@ export function mountSpecBuilder(root, opts = {}) {
   }
   function renderHeader() {
     for (const el of $$('[data-hk]')) {
-      if (locked) { if (el.tagName === 'SELECT') el.disabled = true; else el.readOnly = true; }
+      if (locked || readOnly) { if (el.tagName === 'SELECT') el.disabled = true; else el.readOnly = true; }
       if (document.activeElement !== el) el.value = state.header[el.dataset.hk] ?? '';
     }
     E.stickerSize.textContent = `- ${ui.size}`;
@@ -739,6 +742,8 @@ export function mountSpecBuilder(root, opts = {}) {
     let h = '';
     if (state.example && !ui.bannerHidden) {
       h = `<div class="sb-banner"><span>Example copied from the photo of the <b>AUTUMN LEAF CREW CHUNKY · S/M</b> paper spec. The numbers were read off a phone photo, so check them against the paper.</span><span class="sb-banner-act">${btn('hide-banner', 'Hide')}</span></div>`;
+    } else if (readOnly) {
+      h = '';
     } else if (ui.tab === 'spec' && !state.items.some((i) => i.tab === 'spec' && i.kind !== 'stroke')) {
       const rel = (opts.related || []).slice(0, 3).map((r) => btn('from', `Start from ${esc(r.season || '')} · ${esc(r.name || r.title)}`, ` data-sheet="${r.sheet_id}"`)).join('');
       h = `<div class="sb-banner sb-info"><span>Empty spec. Pick the parts on the left, then drag measurements onto the drawing and type the S/M sizes.${rel ? ' Or start from the same garment in another season:' : ''}</span><span class="sb-banner-act">${rel}${opts.loose ? btn('example', 'Load the worked example') : ''}</span></div>`;
@@ -872,7 +877,7 @@ export function mountSpecBuilder(root, opts = {}) {
   /* ---- the tables on the right ---- */
   function tableHTML(print) {
     const c = ctx(); const rows = state.items.filter((i) => i.kind === 'pom').sort((a, b) => cmpLetter(a.letter, b.letter));
-    if (!rows.length) return print ? '' : '<p class="sb-muted sb-small">No measurements yet. Drag one from the left onto the drawing.</p>';
+    if (!rows.length) return print ? '' : `<p class="sb-muted sb-small">No measurements yet.${readOnly ? '' : ' Drag one from the left onto the drawing.'}</p>`;
     let h = `${print ? '<h4>Measurements (cm)</h4>' : ''}<table class="sb-mt"><thead><tr><th></th><th class="sb-l">Measure</th>${SIZES.map((s) => `<th class="${s === ui.size ? 'sb-cur' : ''}${s === 'S/M' ? ' sb-base' : ''}">${s}</th>`).join('')}<th>Tol</th></tr></thead><tbody>`;
     for (const it of rows) {
       const r = RULES[it.type];
@@ -893,7 +898,7 @@ export function mountSpecBuilder(root, opts = {}) {
     for (const it of state.items.filter((i) => i.kind === 'piece')) {
       groups.push({ key: it.id, auto: false, title: it.name, qty: it.qty, at: (s) => customModel(it, s, c), tpl: it.tpl });
     }
-    if (!groups.length) return print ? '' : '<p class="sb-muted sb-small">No pieces yet. Drag one from the left onto the sheet.</p>';
+    if (!groups.length) return print ? '' : `<p class="sb-muted sb-small">No pieces yet.${readOnly ? '' : ' Drag one from the left onto the sheet.'}</p>`;
     const cell = (mv, s) => {
       if (!mv) return `<td class="${s === ui.size ? 'sb-cur' : ''}">–</td>`;
       const cls = mv.src === 'd' ? ' sb-dflt' : mv.src === 'x' ? ' sb-man' : '';
@@ -1153,7 +1158,7 @@ export function mountSpecBuilder(root, opts = {}) {
     renderCanvas();
   }
   function onDown(e) {
-    if (e.button !== 0) return;
+    if (readOnly || e.button !== 0) return;
     // Every press re-renders the canvas, so the browser never fires dblclick:
     // a second press close in time and place counts as the double-click.
     const dbl = lastDown && e.timeStamp - lastDown.t < 400
@@ -1370,6 +1375,7 @@ export function mountSpecBuilder(root, opts = {}) {
       ui.zoom = z.dataset.zoom === 'fit' ? 0 : Math.min(2.5, Math.max(0.5, cur * (z.dataset.zoom === '+' ? 1.2 : 1 / 1.2)));
       renderTools(); renderCanvas(); return;
     }
+    if (readOnly && !t.closest('[data-act=export], [data-act=print], [data-act=hide-banner]')) return;
     const tool = t.closest('[data-tool]');
     if (tool) { ui.tool = tool.dataset.tool; ui.placing = null; renderTools(); renderCanvas(); return; }
     const pen = t.closest('.sb-trow [data-pen]');
@@ -1449,13 +1455,14 @@ export function mountSpecBuilder(root, opts = {}) {
   const onDragOver = (e) => { if (dragSpec) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } };
   function onDrop(e) {
     e.preventDefault();
+    if (readOnly) return;
     let spec = dragSpec;
     try { const t = e.dataTransfer.getData('text/plain'); if (t) spec = JSON.parse(t); } catch { /* keep dragSpec */ }
     dragSpec = null;
     if (spec && spec.kind) place(spec, svgPt(e));
   }
   function onKey(e) {
-    if (!root.isConnected) return;
+    if (readOnly || !root.isConnected) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
     const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
     if (mod && k === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }

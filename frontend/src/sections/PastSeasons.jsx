@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link2, Unlink } from 'lucide-react';
 import { api } from '../api.js';
+import { ViewButton } from '../components/ui.jsx';
 
 /**
  * The same garment in other seasons.
@@ -11,7 +12,7 @@ import { api } from '../api.js';
  * a wrong link matters: it would merge two garments' sales silently.
  */
 export default function PastSeasons({
-  styleId, styleName, onOpen, onToast, onRows = null,
+  styleId, styleName, onOpen, onToast, onRows = null, mayLink = true,
 }) {
   const [rows, setRows] = useState(null);
   // Past this many the list is folded. A garment that ran six seasons
@@ -116,13 +117,14 @@ export default function PastSeasons({
 
       {rows?.length === 0 && (
         <p className="muted past-empty">
-          No other season linked. If this style ran before under any name, link it.
+          {mayLink ? 'No other season linked. If this style ran before under any name, link it.'
+            : 'No other season linked.'}
         </p>
       )}
 
       {(allShown ? rows : rows?.slice(0, SHOWN))?.map((r) => (
         <div className="past-row-wrap" key={r.id}>
-        <button type="button" className="past-row"
+        <ViewButton className="past-row"
           onClick={() => onOpen(r.id)}
           title={`Open ${r.name} (${r.season})`}>
           <span className="acc-season">{r.season}</span>
@@ -134,26 +136,28 @@ export default function PastSeasons({
             title={r.sku_tail ? 'Last three of the style code' : 'No style number yet'}>
             {r.sku_tail || '—'}
           </span>
-        </button>
-        <button type="button" className="past-unlink"
-          onClick={() => unlinkOne(r)}
-          aria-label={`Unlink ${r.name} (${r.season})`}
-          title={`Unlink ${r.season} — the other seasons stay linked`}>
-          <Unlink size={14} />
-        </button>
+        </ViewButton>
+        {mayLink && (
+          <button type="button" className="past-unlink"
+            onClick={() => unlinkOne(r)}
+            aria-label={`Unlink ${r.name} (${r.season})`}
+            title={`Unlink ${r.season} — the other seasons stay linked`}>
+            <Unlink size={14} />
+          </button>
+        )}
         </div>
       ))}
 
       {rows?.length > SHOWN && (
-        <button type="button" className="past-more"
+        <ViewButton className="past-more"
           aria-expanded={allShown}
           onClick={() => setAllShown((was) => !was)}>
           {allShown ? 'Show fewer' : `${rows.length - SHOWN} more season${
             rows.length - SHOWN === 1 ? '' : 's'}`}
-        </button>
+        </ViewButton>
       )}
 
-      {!adding ? (
+      {!mayLink ? null : !adding ? (
         <div className="past-actions">
           <button type="button" className="btn-chip" onClick={() => setAdding(true)}>
             <Link2 size={15} /> Link a past style

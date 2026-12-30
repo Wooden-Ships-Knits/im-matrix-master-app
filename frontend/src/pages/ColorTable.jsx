@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import CsatBoard from '../sections/CsatBoard.jsx';
+import { canWrite, readSession } from '../session.js';
 
 /**
  * The Color Table: the yarn colours as a swatch board.
@@ -152,6 +153,7 @@ function Swatch({ color, selected, ghosted, changed, draggable, onPick, onHover,
  * do not stock.
  */
 function ReviewDialog({ open, colors, onClose, onAnswered }) {
+  const mayEdit = canWrite(readSession());
   const [items, setItems] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(null);
@@ -228,7 +230,7 @@ function ReviewDialog({ open, colors, onClose, onAnswered }) {
                   our master has it as {item.detail.code_belongs_to.map((c) => c.name).join(', ')}.
                 </p>
               )}
-              <div className="rev-acts">
+              {mayEdit && <div className="rev-acts">
                 {candidates(item).map((c) => (
                   <button key={c.id} type="button" className="btn btn-small"
                     disabled={busy === item.id}
@@ -246,7 +248,7 @@ function ReviewDialog({ open, colors, onClose, onAnswered }) {
                   onClick={() => answer(item, { dismiss: true })}>
                   Not ours
                 </button>
-              </div>
+              </div>}
               {pickFor === item.id && (
                 <div className="rev-pick">
                   <input className="input" autoFocus placeholder="Search our colours…"
@@ -283,6 +285,7 @@ function ReviewDialog({ open, colors, onClose, onAnswered }) {
  * in the shape the team already circulates (NOTE PERUBAHAN).
  */
 function ChangesDialog({ open, colors, onClose, onChanged }) {
+  const mayEdit = canWrite(readSession());
   const [data, setData] = useState(null);
   const [history, setHistory] = useState(null);
   const [err, setErr] = useState('');
@@ -338,7 +341,9 @@ function ChangesDialog({ open, colors, onClose, onChanged }) {
         {err && <p className="ct-error">{err}</p>}
         {data === null && <p className="ct-empty">Reading…</p>}
         {data && !data.subs.length && !data.proposals.length && (
-          <p className="ct-empty">Nothing open. Propose a swap from a colour’s panel.</p>
+          <p className="ct-empty">
+            {mayEdit ? 'Nothing open. Propose a swap from a colour’s panel.' : 'Nothing open.'}
+          </p>
         )}
 
         {Boolean(data?.proposals?.length) && (
@@ -359,13 +364,15 @@ function ChangesDialog({ open, colors, onClose, onChanged }) {
                     {p.kg ? <em>{fmtQty(p.kg)} kg moved</em>
                       : <em className="chg-nokg">no kilos stated — AV unchanged</em>}
                   </p>
-                  <div className="rev-acts">
-                    <button type="button" className="btn btn-small btn-ghost"
-                      disabled={busy === p.id}
-                      onClick={() => close(api.withdrawProposal(p.id), p.id)}>
-                      Withdraw
-                    </button>
-                  </div>
+                  {mayEdit && (
+                    <div className="rev-acts">
+                      <button type="button" className="btn btn-small btn-ghost"
+                        disabled={busy === p.id}
+                        onClick={() => close(api.withdrawProposal(p.id), p.id)}>
+                        Withdraw
+                      </button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -384,13 +391,15 @@ function ChangesDialog({ open, colors, onClose, onChanged }) {
                   </div>
                   <p className="chg-nums"><Av id={s.short_id} /><Av id={s.sub_id} /></p>
                   {s.note && <p className="rev-note">{s.note}</p>}
-                  <div className="rev-acts">
-                    <button type="button" className="btn btn-small btn-ghost"
-                      disabled={busy === s.id}
-                      onClick={() => close(api.withdrawColorSub(s.id), s.id)}>
-                      Withdraw
-                    </button>
-                  </div>
+                  {mayEdit && (
+                    <div className="rev-acts">
+                      <button type="button" className="btn btn-small btn-ghost"
+                        disabled={busy === s.id}
+                        onClick={() => close(api.withdrawColorSub(s.id), s.id)}>
+                        Withdraw
+                      </button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -426,6 +435,9 @@ function ChangesDialog({ open, colors, onClose, onChanged }) {
 }
 
 export default function ColorTable() {
+  // A guest reads the board, the figures and the open changes, and is
+  // offered nothing that writes: the backend refuses it either way.
+  const mayEdit = canWrite(readSession());
   const [table, setTable] = useState(null);
   const [error, setError] = useState('');
   const [palOpen, setPalOpen] = useState(false);
@@ -719,12 +731,14 @@ export default function ColorTable() {
                       <button type="button" onClick={() => jumpTo({ id: null })}>Unsorted</button>
                     </li>
                   </ul>
-                  <div className="ct-addpal">
-                    <input className="input" placeholder="New palette…" value={newPal}
-                      onChange={(e) => setNewPal(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') addPalette(); }} />
-                    <button type="button" onClick={addPalette}>+</button>
-                  </div>
+                  {mayEdit && (
+                    <div className="ct-addpal">
+                      <input className="input" placeholder="New palette…" value={newPal}
+                        onChange={(e) => setNewPal(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') addPalette(); }} />
+                      <button type="button" onClick={addPalette}>+</button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -765,7 +779,9 @@ export default function ColorTable() {
                     {sec.colors.length === 0 ? (
                       <p className="ct-empty">
                         {palQuery ? 'No colour here matches the search.'
-                          : 'Nothing here yet — drag a colour in, or set its palette in the panel.'}
+                          : mayEdit
+                            ? 'Nothing here yet — drag a colour in, or set its palette in the panel.'
+                            : 'Nothing here yet.'}
                       </p>
                     ) : (
                       <div className="ct-grid">
@@ -774,7 +790,7 @@ export default function ColorTable() {
                             selected={selected?.id === c.id}
                             ghosted={dragSrc === c.id}
                             changed={delta[String(c.id)] || 0}
-                            draggable={groupBy === 'palette'}
+                            draggable={mayEdit && groupBy === 'palette'}
                             onPick={pick} onHover={hover}
                             onLeave={() => setTip(null)}
                             onDragStart={dragStart} onDragEnd={dragEnd} />
@@ -798,6 +814,7 @@ export default function ColorTable() {
                 {/* The styles list that used to sit here said less than the
                     colourway list below and took more room; the hover card
                     still answers "which styles" at a glance. */}
+                {mayEdit && (
                 <div className="ct-detail-card ct-form">
                   <h4>Board facts</h4>
                   <label>Swatch
@@ -823,6 +840,7 @@ export default function ColorTable() {
                     {saving ? 'Saving…' : 'Save'}
                   </button>
                 </div>
+                )}
 
                 {/* Stated, not typed: these are the file's figures, and the
                     file is named under them. Nothing here is an input. */}
@@ -885,17 +903,20 @@ export default function ColorTable() {
                   )}
                   {Boolean(cand?.candidates?.length) && (
                     <>
-                      <label>Kilos to take from the colour that stands in
-                        <input className="input" type="number" step="any" min="0"
-                          placeholder="e.g. 48.1" value={subKg}
-                          onChange={(e) => setSubKg(e.target.value)} />
-                      </label>
+                      {mayEdit && (
+                        <label>Kilos to take from the colour that stands in
+                          <input className="input" type="number" step="any" min="0"
+                            placeholder="e.g. 48.1" value={subKg}
+                            onChange={(e) => setSubKg(e.target.value)} />
+                        </label>
+                      )}
                       <ul className="ct-candlist">
                         {cand.candidates.map((c) => (
                           <li key={c.id}>
                             <button type="button" disabled={!subKg}
-                              title={subKg ? `Use ${subKg} kg of ${c.name}`
-                                : 'Type the kilos first'}
+                              title={!mayEdit ? undefined
+                                : subKg ? `Use ${subKg} kg of ${c.name}`
+                                  : 'Type the kilos first'}
                               onClick={() => afterChange(api.saveColorSub({
                                 short_id: selected.id, sub_id: c.id, kg: Number(subKg),
                               })).then(() => setSubKg(''))}>
@@ -934,23 +955,27 @@ export default function ColorTable() {
                             {cw.colorway_name ? ` · ${cw.colorway_name}` : ''}
                             <i> {(cw.slots || []).map((s) => `C${s}`).join(' ')}</i>
                           </span>
-                          <button type="button" className="btn-chip"
-                            onClick={() => {
-                              setSwapFor(swapFor === cw.colorway_id ? null : cw.colorway_id);
-                              setSwapQuery(''); setSwapKg('');
-                            }}>
-                            {cw.proposal ? 'Change' : 'Swap'}
-                          </button>
+                          {mayEdit && (
+                            <button type="button" className="btn-chip"
+                              onClick={() => {
+                                setSwapFor(swapFor === cw.colorway_id ? null : cw.colorway_id);
+                                setSwapQuery(''); setSwapKg('');
+                              }}>
+                              {cw.proposal ? 'Change' : 'Swap'}
+                            </button>
+                          )}
                         </div>
                         {cw.proposal && (
                           <p className="ct-proposed">
                             proposed: {cw.proposal.to_label}
                             {cw.proposal.kg ? ` · ${fmtQty(cw.proposal.kg)} kg` : ''}
-                            <button type="button" className="btn-chip"
-                              onClick={() => afterChange(
-                                api.withdrawProposal(cw.proposal.id))}>
-                              Withdraw
-                            </button>
+                            {mayEdit && (
+                              <button type="button" className="btn-chip"
+                                onClick={() => afterChange(
+                                  api.withdrawProposal(cw.proposal.id))}>
+                                Withdraw
+                              </button>
+                            )}
                           </p>
                         )}
                         {swapFor === cw.colorway_id && (

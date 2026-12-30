@@ -914,8 +914,9 @@ function Thumb({ url }) {
 // double photos it is in.
 function LibraryItem({ s, times, onDragStart }) {
   return (
-    <li className={`rpb-item${times ? ' is-placed' : ''}`} draggable onDragStart={onDragStart}
-      title={`Drag ${s.name} onto a release`}>
+    <li className={`rpb-item${times ? ' is-placed' : ''}`}
+      draggable={!!onDragStart} onDragStart={onDragStart || undefined}
+      title={onDragStart ? `Drag ${s.name} onto a release` : s.name}>
       <div className="rpb-item-photo"><Thumb url={cardPhoto(s).url} /></div>
       <div className="rpb-item-body">
         <div className="rpb-item-name">{s.name}</div>

@@ -17,6 +17,7 @@ import BandRight from '../components/BandRight.jsx';
 import ViewSwitch from '../components/ViewSwitch.jsx';
 import AddStyleButton from '../sections/AddStyleButton.jsx';
 import NewSeason from '../sections/NewSeason.jsx';
+import { canWrite, readSession } from '../session.js';
 import { useToast } from '../components/ui.jsx';
 import { CirclePlus, ClipboardList, TextSearch, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes, FlaskConical, Database } from 'lucide-react';
 
@@ -274,13 +275,15 @@ export default function Home() {
             {/* Beside the picker, not an entry inside it — an "add"
                 option in a select reads as a season right up until
                 somebody picks it by mistake. */}
-            <button type="button" className="mx-season-add"
-              title="Make a new season, empty or as a copy of a past one"
-              aria-label="New season"
-              disabled={seasons === null}
-              onClick={() => setAdding(true)}>
-              <Plus size={15} strokeWidth={2.6} />
-            </button>
+            {canWrite(readSession()) && (
+              <button type="button" className="mx-season-add"
+                title="Make a new season, empty or as a copy of a past one"
+                aria-label="New season"
+                disabled={seasons === null}
+                onClick={() => setAdding(true)}>
+                <Plus size={15} strokeWidth={2.6} />
+              </button>
+            )}
           </div>
           {adding && createPortal(
             <NewSeason codes={seasons || []} onClose={() => setAdding(false)}

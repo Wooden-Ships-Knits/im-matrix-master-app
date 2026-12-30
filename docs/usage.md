@@ -29,7 +29,7 @@ and which one you have decides what you can change:
 | **editor**     | the eight sections — the figures about it            |
 | **checker**    | that, and confirming a figure somebody else entered  |
 | **superadmin** | all three of those at once                           |
-| **guest**      | nothing — a read-only Browse                         |
+| **guest**      | nothing — reads every page                           |
 
 **superadmin** (12 Dec 2026) is not a fourth job. It is the operator, the
 editor and the checker in one account — what the single shared password was
@@ -93,7 +93,7 @@ confirms a gauge.
 
 | | operator | editor | checker | superadmin | guest |
 |---|---|---|---|---|---|
-| Read every board and sheet | ✓ | ✓ | ✓ | ✓ | Browse only |
+| Read every board and sheet | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Make a style · delete one | ✓ | — | — | ✓ | — |
 | The style card, and its photo | ✓ | — | — | ✓ | — |
 | Link a past season | ✓ | — | — | ✓ | — |
@@ -104,10 +104,11 @@ confirms a gauge.
 | BOM — name a colour · add one · link a past one | ✓ | ✓ | ✓ | ✓ | — |
 | Confirm a figure (yellow → grey) | — | — | ✓ | ✓ | — |
 | **Arrange the Matrix** — order, pens, bands, notes, AV columns | ✓ | — | — | ✓ | — |
-| Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | ✓ | — |
+| Read the Matrix sheets, and print them | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Keep the release plan** — dates, notes, the board, its photos | ✓ | — | — | ✓ | — |
-| Read the release plan | ✓ | ✓ | ✓ | ✓ | — |
-| Spec & Pola · Checklist · Reports · Salesforce list | ✓ | ✓ | ✓ | ✓ | — |
+| Read the release plan | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Spec & Pola · Checklist · Reports · Salesforce list | ✓ | ✓ | ✓ | ✓ | read only |
+| Color Sequence labels · Colors · a new season or collection | ✓ | ✓ | ✓ | ✓ | read only |
 | Change own password | ✓ | ✓ | ✓ | ✓ | — |
 | Create or change other accounts | — | — | — | — | — |
 
@@ -126,10 +127,14 @@ courtesy; a request that gets round it is answered 403.
 Ask whoever set the machine up for an account. Nobody shares one: the point
 of them is that a confirmed figure can name the person who confirmed it.
 
-**Continue as guest** gives a read-only Browse and nothing else, and lasts
-twelve hours. It is for showing somebody the range without giving them an
-account. The check is on the server, so a guest cannot change anything by
-finding a hidden button.
+**Continue as guest** opens every page and changes nothing, and lasts
+twelve hours (30 Dec 2026; before that it was Browse alone). Where the others
+have undo and redo, a guest reads "View only", and the buttons that
+save, add, tick or delete are not there. The check is on the server too, so a
+guest cannot change anything by finding a hidden button.
+
+It asks for no password. Whoever can reach the address can read everything
+in the app this way, prices and sales figures included.
 
 Signing in lasts twelve hours, then asks again. The season you picked stays.
 
@@ -774,8 +779,8 @@ colour. The sheet keeps every style the count line names.
 **Double-click a style name to open it.** One click opens the colours
 under it, two open the style in the editor — the same pair as a card on the
 Matrix Master layout. The pencil at the right of the row does the same
-thing for the hand that would rather press a button. A guest is sent
-nowhere: the editor is not theirs.
+thing for the hand that would rather press a button. A guest has an eye in
+its place, and opens the style to read it.
 
 ---
 

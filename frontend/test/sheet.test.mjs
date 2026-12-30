@@ -1820,7 +1820,7 @@ is([palKey('CORE PERMANENT GD EMBRO ONLY'), palKey('CORE PERMANENT'), palKey('RE
    ['coregd', 'core', 'regular', 'sellout', 'tbd', 'none', 'other'],
    'the season palette groups as PPIC writes it, typos included');
 is(/draggable=\{draggable\}/.test(ctSrc)
-   && /draggable=\{groupBy === 'palette'\}/.test(ctSrc)
+   && /draggable=\{mayEdit && groupBy === 'palette'\}/.test(ctSrc)
    && /if \(dragId\.current == null \|\| !sec\.drop\) return;/.test(ctSrc), true,
    'dragging is off in the O4 and season views — they are not ours to rearrange');
 
@@ -2847,7 +2847,7 @@ is(/sessionStorage\.removeItem\(RELOADED\)/.test(auApp)
    && /sessionStorage\.getItem\(RELOADED\) === '1'/.test(auApp), true,
    'the one-shot reload re-arms after any successful load');
 is(/class ChunkBoundary extends Component/.test(auApp)
-   && (auApp.match(/<ChunkBoundary>/g) || []).length === 2, true,
+   && (auApp.match(/<ChunkBoundary>/g) || []).length === 1, true,
    'and a chunk that still fails lands on words and a button, not a white page');
 
 console.log('\n-- an SY-only card has no 000 half --');
@@ -7184,8 +7184,8 @@ is(/writing and role not in WRITERS/.test(gateMain), true,
 is(/writing and role != OPERATOR/.test(gateMain), false,
    'not by its not being the operator');
 const appSrc = fs.readFileSync('frontend/src/App.jsx', 'utf8');
-is(/if \(!canWrite\(session\)\)/.test(appSrc), true,
-   'the editor screens open for anyone who may write');
+is(/const orHome = \(page\) => \(canWrite\(session\) \? page : <Navigate to="\/" replace \/>\);/.test(appSrc), true,
+   'the page that makes a style opens for anyone who may write');
 is(/isOperator/.test(appSrc + sessGate), false,
    'and the old one-role question is gone from the app and the session');
 
@@ -7560,19 +7560,18 @@ for (const [from, to] of [['@router.get("")', '@router.get("/rows")'],
 
 // Single click opens the colours, double click opens the style — the pair
 // the Matrix cards and the Salesforce list already use.
-is(/onDoubleClick=\{readOnly \? undefined : \(ev\) => \{\n\s*ev\.stopPropagation\(\);\n\s*openStyle\(s\.id\);/
+is(/onDoubleClick=\{\(ev\) => \{\n\s*ev\.stopPropagation\(\);\n\s*openStyle\(s\.id\);/
   .test(sheetBrowse), true,
    'double-clicking a name on the card list opens the style');
 // 28 Dec 2026: through openStyle, which notes the row on the way out so
 // that Back lands on it again.
 is(/const openStyle = \(id\) => \{\n\s*leftAt = \{ id, filters: applied \};\n\s*navigate\(`\/edit\/\$\{id\}`\);/
   .test(sheetBrowse), true, 'and the list remembers which one it was');
-is(/title=\{readOnly \? undefined : `\$\{s\.name\} — double-click to open it`\}/
+is(/title=\{`\$\{s\.name\} — double-click to open it`\}/
   .test(sheetBrowse), true, 'and the name says so');
-// A guest is sent nowhere: the editor is not theirs, which is also why the
-// pencil is not drawn for them.
-is(/readOnly \? undefined :/.test(sheetBrowse), true,
-   'except for a guest, who has no editor to be sent to');
+// A guest opens it too since 30 Dec 2026, to read: an eye, not a pencil.
+is(/\{readOnly \? \(\n\s*<button type="button" className="icon-btn" title="Open style"/.test(sheetBrowse), true,
+   'a guest is offered Open where the others have Edit');
 
 console.log('\n-- which columns the sheet draws --');
 // 9 Dec 2026. 24 columns is the whole IM and most days somebody is
@@ -9909,7 +9908,7 @@ is(tvFold.indexOf('=== null') < tvFold.indexOf("=== '1'"), true,
 // The band: one line, one Save.
 is(/<header className="band ed-band">/.test(tvEd), true,
    'the editor band has a name the view can find it by');
-is(/\{!tablet && \(\n\s*<button type="button" className=\{`btn-ghost ed-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => checkedSave\(\)\}>/
+is(/\{!tablet && maySave && \(\n\s*<button type="button" className=\{`btn-ghost ed-save\$\{dirty \? ' is-due' : ''\}`\}\n\s*disabled=\{saving \|\| loading \|\| locked\}\n\s*title=\{locked \? STYLE_LOCKED : undefined\}\n\s*onClick=\{\(\) => checkedSave\(\)\}>/
   .test(tvEd), true, 'the band’s Save is not drawn in Tablet View');
 is((tvEd.match(/onClick=\{\(\) => checkedSave\(\)\}/g) || []).length, 2,
    'there are two Saves in the file');
@@ -10022,8 +10021,8 @@ is(/\{!mayEditSections && \(\n\s*<span className=\{`sec-locked\$\{locked \? ' is
   .test(efEd), true, 'the Read only chip is on it, with the reason');
 // The Costing section's typing is in a card BESIDE the section, outside
 // the fieldset.
-is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{locked\}>\n\s*<CostingInput /
-  .test(efEd), true, 'the costing card is shut on a locked style, and open to the data entry account');
+is(/<section className="card card-pad costing-input-card">[\s\S]{0,420}?<fieldset className="sec-body" disabled=\{locked \|\| !maySave\}>\n\s*<CostingInput /
+  .test(efEd), true, 'the costing card is shut on a locked style and to a guest, and open to the data entry account');
 
 // The server. The screen is the courtesy; this is the control.
 const efOwned = (cut(efAuth, 'SECTION_FIELDS = frozenset({', '})')
@@ -10659,13 +10658,10 @@ for (const f of vsInner) {
   is(/viewSwitch=/.test(src), false, `${f} does not turn the switch off`);
 }
 // And every route is one of those screens, so none is reached without it.
-// `Navigate` is the guest's catch-all: it sends them to Browse and draws
-// nothing of its own, so it is a way to a screen and not one.
 const vsRoutes = [...vsApp.matchAll(/<Route path="[^"]+" element=\{<(\w+)/g)]
-  .map((m) => m[1]).filter((name) => name !== 'Navigate');
+  .map((m) => m[1]);
 is(vsRoutes.length >= 15, true, 'every route was read');
-is(/<Route path="\/browse" element=\{<Browse readOnly \/>\} \/>/.test(vsApp), true,
-   'the guest’s one screen is Browse, which has the corner like the rest');
+is((vsApp.match(/<Routes>/g) || []).length, 1, 'one set of routes, a guest’s included');
 is([...new Set(vsRoutes)].filter((name) => !vsPages.includes(`${name}.jsx`)), [],
    'each route draws a screen from the pages folder');
 is([...new Set(vsRoutes)].filter((name) => name !== 'Home' && !vsInner.includes(`${name}.jsx`)), [],
@@ -11623,7 +11619,7 @@ is(/const ADD_LOCKED = 'Only the checker and superadmin accounts/.test(asBtn), t
 is(/onClick=\{\(\) => navigate\('\/new'\)\}/.test(
      fs.readFileSync('frontend/src/sections/NewOrImport.jsx', 'utf8')), true,
    'a blank style is one press further on');
-is(/<Route path="\/new" element=\{<StyleEditor key="new" \/>\} \/>/
+is(/<Route path="\/new" element=\{orHome\(<StyleEditor key="new" \/>\)\} \/>/
   .test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true, 'which is a page that exists');
 is(/\.home-bar \.band-add \{[^}]*white-space: nowrap;/.test(asCss), true,
    'the label stays on one line, so the bar stays one row');
@@ -13358,7 +13354,7 @@ console.log('\n-- ProtoTap wired in --');
 
   // Browse.
   const br = read('frontend/src/pages/Browse.jsx');
-  is(/const mayDelete = !readOnly && canEditPanel\(readSession\(\)\);/.test(br)
+  is(/const mayDelete = canEditPanel\(readSession\(\)\);/.test(br)
      && /\{mayDelete && \(\n\s*<button type="button" className="icon-btn danger" title="Delete style"/.test(br), true,
      'the bin is drawn for the accounts the server will take it from');
   const head = cut(br, '<button type="button" className="acc-head"', '<span className="acc-actions">');
@@ -13700,6 +13696,50 @@ console.log('\n-- save check, repeats, similar styles, Master Data --');
   is(/for \(const key of \['photo_tbd', 'needs_photo', 'photo_extend'\]\)/.test(read('frontend/src/pages/Matrix.jsx')), true, 'the third box is saved with the other two');
   is((read('frontend/src/pages/PrintSheet.jsx').match(/isWide\((card\.style|s)\)/g) || []).length, 2, 'and paper counts it as two places');
   is(/\.sheet-card\.is-wide \{ grid-column: span 2; \}/.test(read('frontend/src/styles.css')), true, 'the card is two columns');
+}
+
+// 30 Dec 2026: "guest can see all but have no access to edit at all".
+console.log('\n-- a guest sees every page and changes nothing --');
+{
+  const src = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
+  const app = src('App.jsx');
+  is(/orHome\(<StyleEditor key="new" \/>\)/.test(app) && /path="\/prototap\/new" element=\{orHome\(<ProtoTap \/>\)\}/.test(app), true,
+     'only the two empty forms send a guest home');
+  // Every page and section that writes asks who is there. What writes is read
+  // off api.js, so a new one is asked about the day it is added.
+  const calls = [...src('api.js').matchAll(/^  (\w+): (?:async )?\([\s\S]*?(?=^  \w+: |^\};)/gm)];
+  const writes = calls.filter((m) => /method: '(POST|PUT|PATCH|DELETE)'/.test(m[0])).map((m) => m[1]);
+  is(writes.length > 50, true, 'the calls that write were read');
+  // Drawn only by a page that has asked already, or their own account's.
+  const askedAbove = {
+    'sections/ApproveRepeats.jsx': ['pages/Matrix.jsx', 'mayApprove && ('],
+    'sections/BulkEdit.jsx': ['pages/Matrix.jsx', 'mayRepeat && ('],
+    'sections/SeasonLock.jsx': ['pages/Matrix.jsx', '{canEditPanel(readSession()) && <SeasonLock'],
+    'sections/ImportMany.jsx': ['sections/AddStyleButton.jsx', 'disabled={!mayAdd}'],
+    'sections/ImportStyle.jsx': ['pages/Matrix.jsx', '{mayArrange && (\n              <div className="sheet-card mx-add">'],
+    'sections/NewSeason.jsx': ['pages/Home.jsx', '{canWrite(readSession()) && ('],
+    'sections/PastSeasons.jsx': ['pages/StyleEditor.jsx', '<fieldset className="style-form" disabled={!mayEditPanel}>'],
+    'sections/ReleaseBoard.jsx': ['pages/ReleasePlan.jsx', 'readOnly={!mayKeepPlan()}'],
+    'sections/ReleasePhotoUpload.jsx': ['pages/ReleasePlan.jsx', 'mayKeepPlan() ? ('],
+    'components/Account.jsx': ['components/Account.jsx', '{!guest && ('],
+    'pages/Login.jsx': ['pages/Login.jsx', 'api.guest()'],
+  };
+  const files = ['pages', 'sections', 'components'].flatMap((d) => fs.readdirSync(`frontend/src/${d}`)
+    .filter((f) => f.endsWith('.jsx')).map((f) => `${d}/${f}`));
+  const unasked = files.filter((f) => {
+    const s = src(f);
+    if (!writes.some((w) => new RegExp(`\\bapi\\.${w}\\(`).test(s))) return false;
+    if (askedAbove[f]) return !src(askedAbove[f][0]).includes(askedAbove[f][1]);
+    return !/\bcan(Write|Edit\w+|Confirm|AddStyle)\(/.test(s);
+  });
+  is(unasked, [], 'and every file that writes asks first, or is drawn by one that did');
+  is(/<Sheet key=\{s\.id\} style=\{s\} onMarks=\{mayMark \? setMarks : null\} \/>/.test(src('pages/Design.jsx')), true, 'the labels on a photo stay put');
+  is(/draggable=\{mayEdit && groupBy === 'palette'\}/.test(src('pages/ColorTable.jsx')), true, 'so do the colours');
+  is(/if \(!mayDraw \|\| !engine/.test(src('pages/Spec.jsx')) && /readOnly: !mayDraw/.test(src('pages/Spec.jsx')), true, 'a spec opens to look at, and never saves');
+  is(/\{mayArrange && \(\n\s*<button type="button" className="btn-chip ghost"\n\s*onClick=\{\(\) => resetOrder\(g\)\}/.test(src('pages/Matrix.jsx')), true, 'Reset order is for who may arrange');
+  is(/if \(!mayTick\) return;/.test(src('pages/Checklist.jsx')), true, 'a tick is read, not pressed');
+  // A shut <fieldset> stops a <button>; the tabs in it are not one.
+  is(/export function ViewButton/.test(src('components/ui.jsx')) && /<ViewButton key=\{id\} role="tab"/.test(src('sections/BomSection.jsx')), true, 'the BOM’s two tabs still turn on a section that is shut');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

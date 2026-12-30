@@ -282,6 +282,24 @@ export function PriceInput({ value, onChange, ...rest }) {
  * Checked is still a fill against an outline, so it does not rest on telling
  * red from pink.
  */
+/**
+ * A press that only changes what is SHOWN: a tab, a part of a drawing.
+ *
+ * Not a <button>, on purpose. The style editor shuts a section with one
+ * <fieldset disabled>, which stops every real button inside it, and somebody
+ * who may only read still has to be able to turn the page.
+ */
+export function ViewButton({ onClick, role = 'button', children, ...rest }) {
+  return (
+    <span role={role} tabIndex={0} onClick={onClick} {...rest}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(e); }
+      }}>
+      {children}
+    </span>
+  );
+}
+
 export function CheckBox({ label, checked, onChange, tone = null,
   disabled = false, title = undefined, small = false, className = '' }) {
   return (

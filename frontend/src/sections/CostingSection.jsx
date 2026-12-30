@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ViewButton } from '../components/ui.jsx';
 import {
   usd, idr, kg, num, pct, ESTIMATED, fieldLabel, basisText, recipeText, chosenText,
 } from '../costing.js';
@@ -162,12 +163,12 @@ export default function CostingSection({ chain }) {
               const r = rows.find((x) => x.variant === v);
               const said = chosenText(r || {});
               return (
-                <button key={v} type="button" role="tab" aria-selected={variant === v}
+                <ViewButton key={v} role="tab" aria-selected={variant === v}
                   className={`seg-btn${variant === v ? ' on' : ''}`} onClick={() => setVariant(v)}
                   title={v === 'FAH' ? 'Finished at home: no FINISHING operation, the take-home price instead'
                     : 'Finished at the factory: every operation'}>
                   {v}{said ? <span className="seg-note"> · {said.replace(/^sold \w+ /, '')}</span> : null}
-                </button>
+                </ViewButton>
               );
             })}
           </div>

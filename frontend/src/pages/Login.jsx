@@ -80,8 +80,8 @@ export default function Login({ onSignedIn }) {
           <Eye size={15} /> Continue as guest
         </button>
         <p className="login-note">
-          A guest can browse the styles. Adding, editing and the Matrix,
-          Tracking Admin and Historical screens need an account.
+          A guest can open every page and change nothing. Adding and
+          editing need an account.
         </p>
       </form>
     </main>

@@ -9,7 +9,7 @@ import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useSeason } from '../season.js';
 import { CHECKLIST_ORDERS, inOrder } from '../checklistorder.js';
-import { readSession } from '../session.js';
+import { canWrite, readSession } from '../session.js';
 import SeasonTag from '../components/SeasonTag.jsx';
 
 // Who ticked it. The API records this against every tick. It opens on the
@@ -70,7 +70,9 @@ export default function Checklist() {
       .catch(() => setRows([]));
   }, [season, collection]);
 
-  const named = who.trim().length > 0;
+  // A guest reads the ticks and makes none, so is not asked for a name.
+  const mayTick = canWrite(readSession());
+  const named = !mayTick || who.trim().length > 0;
 
   // Collections belong to a season — S26's COTTON and F26's COTTON are
   // different blocks — so only this season's are offered, and one carried
@@ -152,6 +154,7 @@ export default function Checklist() {
   const tablet = useView() === 'tablet';
   const [asking, setAsking] = useState(null);
   const press = (row, step) => {
+    if (!mayTick) return;
     if (tablet && !step.auto) setAsking({ row, step, on: !done(row, step.code) });
     else toggle(row, step.code, step.auto);
   };
@@ -204,11 +207,13 @@ export default function Checklist() {
                 recorded against a person, and a grid of ticks nobody is
                 attached to is worth less than no grid at all. The browser
                 remembers it, so this is a one-off on most days. */}
-            <Field label="Your name" hint="Recorded against each tick">
-              <input className="input" value={who} placeholder="e.g. Putri"
-                required aria-required="true"
-                onChange={(e) => { setWho(e.target.value); keepWho(e.target.value); }} />
-            </Field>
+            {mayTick && (
+              <Field label="Your name" hint="Recorded against each tick">
+                <input className="input" value={who} placeholder="e.g. Putri"
+                  required aria-required="true"
+                  onChange={(e) => { setWho(e.target.value); keepWho(e.target.value); }} />
+              </Field>
+            )}
             <Field label="Collection"
               hint={season ? `${collections.length} in ${season}` : 'Pick a season first'}>
               <select className="input" value={collection} disabled={!season}
@@ -312,9 +317,9 @@ export default function Checklist() {
                           <td key={s.code} className="chk-cell">
                             <button
                               type="button"
-                              className={`chk-box${on ? ' on' : ''}${s.auto ? ' is-auto' : ''}`}
+                              className={`chk-box${on ? ' on' : ''}${s.auto ? ' is-auto' : ''}${mayTick ? '' : ' is-read'}`}
                               aria-pressed={on}
-                              aria-disabled={s.auto || undefined}
+                              aria-disabled={s.auto || !mayTick || undefined}
                               aria-label={`${serverText(s.label)} — ${r.name}`}
                               title={title}
                               onClick={() => press(r, s)}

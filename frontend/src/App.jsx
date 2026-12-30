@@ -144,29 +144,15 @@ export default function App() {
     );
   }
 
-  // A guest gets the browse screen and nothing else. The API refuses guest
-  // writes regardless; this is so the app does not offer what it cannot do.
+  // A guest opens every page and changes nothing (30 Dec 2026). The API
+  // refuses a guest's writes regardless; each page asks canWrite, or the
+  // narrower question its own controls ask, so it does not offer what it
+  // cannot do. The two pages that are only a form for making something have
+  // nothing on them to read, so a guest is sent to the front door instead.
   //
-  // canWrite, not "is the operator": there are three signed-in roles now and
-  // two of them are not called operator. Reading it as a name sent dani and
-  // wayan to the guest screen.
-  if (!canWrite(session)) {
-    return (
-      <ToastProvider>
-        <DevBanner />
-        <ChunkBoundary>
-          {/* fallback={null}: the page keeps its background while a chunk
-              loads, which on a LAN is a handful of milliseconds. */}
-          <Suspense fallback={null}>
-            <Routes>
-              <Route path="/browse" element={<Browse readOnly />} />
-              <Route path="*" element={<Navigate to="/browse" replace />} />
-            </Routes>
-          </Suspense>
-        </ChunkBoundary>
-      </ToastProvider>
-    );
-  }
+  // canWrite, not "is the operator": there are several signed-in roles and
+  // most of them are not called operator.
+  const orHome = (page) => (canWrite(session) ? page : <Navigate to="/" replace />);
 
   return (
     <ToastProvider>
@@ -174,11 +160,13 @@ export default function App() {
       {/* ⌘Z. One binding for every screen that can name its own opposite. */}
       <UndoKeys />
       <ChunkBoundary>
+        {/* fallback={null}: the page keeps its background while a chunk
+            loads, which on a LAN is a handful of milliseconds. */}
         <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/browse" element={<Browse />} />
-            <Route path="/new" element={<StyleEditor key="new" />} />
+            <Route path="/new" element={orHome(<StyleEditor key="new" />)} />
             <Route path="/report" element={<Report />} />
             <Route path="/checklist" element={<Checklist />} />
             <Route path="/matrix" element={<Matrix />} />
@@ -195,7 +183,7 @@ export default function App() {
             <Route path="/parameters" element={<Parameter />} />
             <Route path="/base-bodies" element={<BaseBodies />} />
             <Route path="/prototap" element={<ProtoTap list />} />
-            <Route path="/prototap/new" element={<ProtoTap />} />
+            <Route path="/prototap/new" element={orHome(<ProtoTap />)} />
             <Route path="/prototap/:id" element={<ProtoTap />} />
             <Route path="/line-sheet" element={<ComingSoon board="line-sheet" />} />
             <Route path="/shoot-matrix" element={<ComingSoon board="shoot-matrix" />} />

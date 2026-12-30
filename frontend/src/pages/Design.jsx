@@ -12,6 +12,7 @@ import WarehousePill, { WarehouseName } from '../components/WarehousePill.jsx';
 import { inOrder } from '../checklistorder.js';
 import { warehouseKept } from '../channel.js';
 import { readSeason, writeSeason, useSeason } from '../season.js';
+import { canWrite, readSession } from '../session.js';
 
 /**
  * The design sheets: which yarn sits in each knit slot, per colourway.
@@ -547,6 +548,8 @@ export default function Design() {
   const season = useSeason();
   const [collection, setCollection] = useState(params.get('collection') || '');
   const [query, setQuery] = useState('');
+  // A guest sees where each label sits and moves none of them.
+  const mayMark = canWrite(readSession());
   // The Matrix's own filter — see WarehousePill.
   const [warehouses, setWarehouses] = useState([]);
 
@@ -696,7 +699,7 @@ export default function Design() {
         )}
 
         {shown.map((s) => (
-          <Sheet key={s.id} style={s} onMarks={setMarks} />
+          <Sheet key={s.id} style={s} onMarks={mayMark ? setMarks : null} />
         ))}
       </main>
     </>
