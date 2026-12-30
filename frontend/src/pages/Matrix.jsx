@@ -19,7 +19,7 @@ import { colorwayPhoto } from '../photo.js';
 // How one style's colours are shared out down short columns, so a
 // style with nine of them is not one tall column beside a row of
 // stubs with a sideways scrollbar under the lot.
-import { spread } from '../lanes.js';
+import { PER_COLUMN, spread } from '../lanes.js';
 import {
   MAX_PER_ROW, fullFor, numberOf, placesIn, placesOf, putInRow, resized, rowsOf,
 } from '../placement.js';
@@ -345,6 +345,9 @@ export default function Matrix() {
   // Rep Color as photos or as text (29 Dec 2026), kept in the address.
   const [asText, setAsText] = useState(() => params.get('view') === 'text');
   const repText = av === '000' && asText;
+  // Its photos say the colour alone: the style is named once, over them
+  // (30 Dec 2026: "we dont have to restate the name of the style").
+  const nameOnce = av === '000' && !asText;
   // The row field this sheet arranges by, or null where the sheet has no
   // order of its own (Master, Pricing, Shoot). Having it as a key rather
   // than a flag is what lets one sort and one mover serve all three.
@@ -884,17 +887,18 @@ export default function Matrix() {
   };
 
   /**
-   * Extend on a Placement box: twice as wide, so a front and a back in one
-   * picture are drawn as big as the other sweaters. The same box as Extend
-   * behind the camera on the Matrix card. A full row is not pushed over: the
-   * person makes the room, by the row's own number.
+   * Extend on a Placement box or a Rep Color style: twice as wide, so a front
+   * and a back in one picture are drawn as big as the other sweaters. The same
+   * box as Extend behind the camera on the Matrix card. On Placement, which
+   * gives its `ids`, a full row is not pushed over: the person makes the room,
+   * by the row's own number.
    */
-  const extendPlaced = (row, ids, sizes, wide) => {
+  const extendPhoto = (row, ids, sizes, wide) => {
     if (row.locked) {
       toast?.(`${row.name} is locked. Unlock it to change it.`, 'error');
       return;
     }
-    const full = row.photo_extend ? -1 : fullFor(ids, sizes, row.id, wide);
+    const full = !ids || row.photo_extend ? -1 : fullFor(ids, sizes, row.id, wide);
     if (full >= 0) {
       toast?.(`Row ${full + 1} is full. An extended picture takes two places,`
         + ' so reduce the number of the row first.', 'error');
@@ -2462,16 +2466,25 @@ export default function Matrix() {
                     && ' Held and discontinued colours are hidden too.'}
                 </p>
               ) : repText ? (
-                <RepText cols={cols} onOpen={proxies.onOpen} />
+                <RepText cols={cols} sampleOf={(r) => byZone(r).sample} onOpen={proxies.onOpen} />
               ) : (
-                <div className={rep ? 'sy-grid pl-grid' : 'sy-grid'}>
+                <div className={`sy-grid${rep ? ' pl-grid' : ''}${nameOnce ? ' is-named-once' : ''}`}>
                   {cols.map(({ row: r, colours }, at) => {
                     // One style, however many columns its colours need.
                     // The number sits over the lot of them rather than
                     // over the first, so a style that runs on is read as
                     // one thing and not as two numbered the same.
-                    const isWide = rep && !!r.photo_extend;
-                    const lanes = isWide ? [colours] : spread(colours);
+                    const isWide = (rep || nameOnce) && !!r.photo_extend;
+                    // Rep Color puts the Rep Sample at the very top, in a row
+                    // of its own, two of them side by side (30 Dec 2026).
+                    // The rest run down the columns under it, one shorter so
+                    // that no style is taller for it.
+                    const samples = av === '000'
+                      ? colours.filter((c) => byZone(r).sample.includes(c)) : [];
+                    const rest = colours.filter((c) => !samples.includes(c));
+                    const lanes = spread(rest, samples.length ? PER_COLUMN - 1 : PER_COLUMN);
+                    const blocks = [samples.map((c) => [c]), lanes]
+                      .filter((b) => b.some((lane) => lane.length));
                     // Arrangeable on the two availability sheets and on
                     // Placement, not on
                     // Shoot: Shoot shows the Master's numbers, and dragging
@@ -2513,7 +2526,7 @@ export default function Matrix() {
                       data-style-id={r.id}
                       style={rep
                         ? { gridRow: seat.get(r.id)?.[0], gridColumnStart: seat.get(r.id)?.[1] }
-                        : { '--lanes': lanes.length }}
+                        : { '--lanes': Math.max(...blocks.map((b) => b.length)) * (isWide ? 2 : 1) }}
                       draggable={rep && drag ? true : undefined}
                       onDragStart={rep ? drag?.handlers.onDragStart : undefined}
                       onDragEnd={rep ? drag?.handlers.onDragEnd : undefined}
@@ -2525,11 +2538,12 @@ export default function Matrix() {
                           <GripVertical size={13} />
                         </span>
                       )}
-                      {rep && mayArrange && (
+                      {(rep || nameOnce) && mayArrange && (
                         <button type="button" className="pl-extend" aria-pressed={isWide}
-                          title={isWide ? `Put ${r.name} back to one place`
+                          title={isWide ? (rep ? `Put ${r.name} back to one place`
+                            : `Put the photos of ${r.name} back to one column`)
                             : `Extend ${r.name}: twice as wide, for a front and back photo`}
-                          onClick={() => extendPlaced(r, plIds, sizes, wide)}>
+                          onClick={() => (rep ? extendPhoto(r, plIds, sizes, wide) : extendPhoto(r))}>
                           {isWide ? <FoldHorizontal size={13} /> : <UnfoldHorizontal size={13} />}
                         </button>
                       )}
@@ -2550,8 +2564,17 @@ export default function Matrix() {
                         )}
                       </div>
                       )}
-                      <div className="sy-lanes">
-                        {lanes.map((lane) => (
+                      {nameOnce && (
+                        <div className="sy-style sy-title can-open"
+                          title={`Double-click to open ${r.name}`}
+                          onDoubleClick={() => proxies.onOpen(r)}>
+                          {nameOn(r, av)}
+                        </div>
+                      )}
+                      {blocks.map((block) => (
+                      <div key={block[0][0]}
+                        className={`sy-lanes${samples.includes(block[0][0]) ? ' is-samples' : ''}`}>
+                        {block.map((lane) => (
                           // The first colour of the column names it:
                           // these are a stable slice of an ordered list,
                           // so the key does not move when another style's
@@ -2691,6 +2714,7 @@ export default function Matrix() {
                                         both read by, so there has to be a way
                                         back to it from the name that replaced
                                         it. See nameOn. */}
+                                    {!nameOnce && (
                                     <span className="sy-style can-open"
                                       title={[
                                         avName !== r.name && `Line sheet: ${r.name}`,
@@ -2699,6 +2723,7 @@ export default function Matrix() {
                                       onDoubleClick={() => proxies.onOpen(r)}>
                                       {avName}
                                     </span>
+                                    )}
                                     {/* Marked where it is read. A colour
                                         called TBD is a decision somebody
                                         still owes, and on a sheet of forty
@@ -2725,6 +2750,7 @@ export default function Matrix() {
                           </div>
                         ))}
                       </div>
+                      ))}
                     </div>
                     );
                   })}
@@ -2804,10 +2830,10 @@ export default function Matrix() {
           <PhotoViewer src={peek.shot.src} label={peek.shot.label} onClose={peek.close}
             crop={mayArrange && !peek.shot.style.locked ? {
               styleId: peek.shot.style.id,
-              // A colour's own photo is in a wide frame on Placement, and on
-              // the Matrix only on a split card.
+              // A colour's own photo is in a wide frame on Placement and Rep
+              // Color, and on the Matrix only on a split card.
               wide: !!peek.shot.style.photo_extend
-                && (rep || !peek.shot.colour || isSplit(peek.shot.style)),
+                && (rep || nameOnce || !peek.shot.colour || isSplit(peek.shot.style)),
               onSave: (box, was) => cropPhoto(peek.shot.style, peek.shot.colour,
                 peek.shot.src, box, was),
             } : null} />

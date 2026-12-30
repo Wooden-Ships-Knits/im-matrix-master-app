@@ -1533,8 +1533,9 @@ input.home-find-input::-webkit-search-cancel-button { margin-right: 2px; }
   .sheet:last-child { break-after: auto; }
   .sheet-card, .sheet-photo { break-inside: avoid; }
 }
-.sheet-pick { width: auto; min-width: 110px; min-height: 38px; padding: 6px 30px 6px 11px; font-size: 0.88rem; }
-.sheet-pick.wide { max-width: 260px; }
+/* By way of the bar: `select.input` says width 100% and outranks one class. */
+.sheet-bar .sheet-pick { width: auto; min-width: 110px; min-height: 38px; padding: 6px 30px 6px 11px; font-size: 0.88rem; }
+.sheet-bar .sheet-pick.wide { max-width: 260px; }
 
 /* ================= Report tabs & lookup ================= */
 .rep-tabs { display: flex; gap: 22px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
@@ -5158,9 +5159,35 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
    as a line under all of the last row but its final column, which
    reads as a bug rather than as a finished block. */
 .sy-lanes { display: flex; align-items: flex-start; gap: 10px; }
+/* Rep Color's top row: the Rep Sample, or two side by side, each as wide as
+   a column under it, over the thin black line the Matrix card has there. */
+.sy-lanes.is-samples { justify-content: center; }
+.sy-lanes.is-samples:not(:last-child) { padding-bottom: 8px; border-bottom: 1px solid #1b1b1b; }
+.sy-group .sy-lanes.is-samples .sy-col {
+  flex: 0 0 calc((100% - (var(--lanes, 1) - 1) * 10px) / var(--lanes, 1));
+}
+.sy-group.is-wide .sy-lanes.is-samples .sy-col {
+  flex-basis: calc((100% - (var(--lanes, 2) / 2 - 1) * 10px) / (var(--lanes, 2) / 2));
+}
+/* An extended style's photos are two columns wide each, on Rep Color and on
+   Placement, and as tall as their neighbours': a column's width x 3.4 / 3,
+   where the frame is two columns and the 10px gap between them. */
+.sy-group.is-wide .sy-cell { container-type: inline-size; }
+.sy-group.is-wide .sy-shot {
+  aspect-ratio: auto; height: calc((100cqw - 10px) / 2 * 3.4 / 3);
+}
 .sy-col {
   flex: 0 0 132px; display: flex; flex-direction: column; gap: 8px;
   min-width: 0;
+}
+/* Equal shares of the columns the style spans, which is what it is given. */
+.is-named-once .sy-group.is-wide .sy-lanes:not(.is-samples) .sy-col { flex: 1 1 0; }
+/* A phone fits one extended photo across, so the columns go under each other. */
+@media (max-width: 600px) {
+  .is-named-once .sy-group.is-wide { grid-column: span 2; }
+  .is-named-once .sy-group.is-wide .sy-lanes { flex-wrap: wrap; }
+  .is-named-once .sy-group.is-wide .sy-lanes.is-samples .sy-col,
+  .is-named-once .sy-group.is-wide .sy-lanes:not(.is-samples) .sy-col { flex: 0 0 100%; }
 }
 /* The sheet's own number for the style. Over the WHOLE group, so a
    style whose colours run into a second column is read as one style
@@ -5207,15 +5234,8 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 .pl-grid { grid-template-columns: repeat(8, minmax(0, 1fr)) 34px; }
 .pl-grid .sy-group { grid-column: auto / span 1; min-width: 0; }
 .pl-grid .sy-col { flex: 1 1 0; }
-/* An extended style: two places, its picture as tall as its neighbours'.
-   Their height is a place's width x 3.4 / 3, and the frame is two places
-   and the 10px gap between them. */
 .pl-grid .sy-group.is-wide { grid-column-end: span 2; }
-.pl-grid .sy-group.is-wide .sy-cell { container-type: inline-size; }
-.pl-grid .sy-group.is-wide .sy-shot {
-  aspect-ratio: auto; height: calc((100cqw - 10px) / 2 * 3.4 / 3);
-}
-.pl-grid .sy-group { position: relative; }
+.pl-grid .sy-group, .is-named-once .sy-group { position: relative; }
 .pl-extend {
   position: absolute; top: 2px; left: 2px; z-index: 2;
   display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
@@ -5273,6 +5293,13 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
 }
 .sy-style { font-weight: 800; text-transform: uppercase; }
 .sy-color { color: var(--muted); text-transform: uppercase; }
+/* Rep Color's photos: the style once over them, the colour under each. Room
+   for three lines whatever the name, so the photos of a row stay level. */
+.sy-title {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 3.75em; font-size: 0.68rem; line-height: 1.25;
+}
+.is-named-once .sy-color { color: var(--text); font-weight: 700; }
 /* Discontinued for SY (blue) and held for SY (red). Only ever on screen
    when the sheet has been asked to show them — they are off it otherwise
    — and then the pen is the only thing saying which of the two it is.
@@ -7126,6 +7153,9 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
    half in force is white, on a light bar it is the pine. Only the print
    sheet's bar holds the corner today. */
 .sheet-bar .view-switch { border-color: var(--border); }
+/* The account button too: white words, made for the dark band. */
+.sheet-bar .band-out { color: var(--muted); border-color: var(--border); background: #fff; }
+.sheet-bar .band-out:hover { color: var(--text); border-color: var(--border-strong); }
 .sheet-bar .view-switch-btn { color: var(--muted); }
 .sheet-bar .view-switch-btn:hover { color: var(--text); }
 .sheet-bar .view-switch-btn.on { background: var(--band-dark); color: #fff; }
@@ -7982,10 +8012,29 @@ select.ims-cell { padding: 0 5px; }
 .eh-item .chg-list li { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 5px 0; font-size: 0.76rem; }
 
 .sim-boxes { display: grid; gap: 8px; }
-.sim-box { display: flex; gap: 8px; align-items: center; }
-.sim-box .combo { flex: 1 1 auto; min-width: 0; }
+/* A list needs the room: across the section and last in it, over the
+   matches it can be filled from. */
+.form-grid > .field.sim-field { grid-column: 1 / -1; order: 1; }
+.sim-picked {
+  list-style: none; margin: 0; padding: 0 4px 0 12px; background: #fff;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.sim-picked li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 4px 0; }
+.sim-picked .icon-btn { width: 30px; height: 30px; min-height: 0; }
+.sim-picked li + li { border-top: 1px solid var(--border); }
+.sim-picked span { min-width: 0; overflow-wrap: anywhere; font-size: 0.94rem; font-weight: 600; }
+.is-temporary .sim-picked, .is-temporary .sim-picked li { border-color: #E0C200; }
+.is-temporary .sim-picked { background: #FFFF00; color: #1b1b1b; }
+/* The box under it is for searching, and holds nothing to approve. */
+.field.is-temporary .sim-boxes .input { background: #fff; border-color: var(--border); }
 .sim-box-drop { flex: none; }
-.sim-box-add { justify-self: start; }
+.sim-option { display: flex; align-items: center; gap: 10px; }
+.sim-option-box {
+  flex: none; width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--border-strong);
+  display: flex; align-items: center; justify-content: center; color: #fff;
+}
+.sim-option.hl .sim-option-box { background: var(--green-deep); border-color: var(--green-deep); }
+.sim-unadded { margin: 0; font-size: 0.85rem; color: var(--danger); }
 .btn-chip.sim-approve { min-height: 0; padding: 2px 10px; font-size: 0.76rem; }
 .pt-grid > .field.pt-similar { grid-column: 1 / -1; }
 
@@ -8000,19 +8049,22 @@ select.ims-cell { padding: 0 5px; }
 .rep-into { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-weight: 600; }
 .rep-into .input { width: auto; min-width: 110px; }
 .rep-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
-.sheet-pick {
+/* Over a card while styles are being picked for the bulk edit. Not
+   .sheet-pick: that is a dropdown on the print page's bar, and sharing the
+   name laid all four of them over the whole bar (30 Dec 2026). */
+.sheet-tick {
   position: absolute; inset: 0; z-index: 5; padding: 0; cursor: pointer;
   background: transparent; border: 2px solid transparent; border-radius: 4px;
 }
-.sheet-pick:hover { border-color: var(--border-strong); }
-.sheet-pick.on { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.12); }
-.sheet-pick:focus-visible { outline: 3px solid var(--green-deep); outline-offset: -3px; }
-.sheet-pick-box {
+.sheet-tick:hover { border-color: var(--border-strong); }
+.sheet-tick.on { border-color: var(--green-deep); background: rgba(var(--accent-rgb), 0.12); }
+.sheet-tick:focus-visible { outline: 3px solid var(--green-deep); outline-offset: -3px; }
+.sheet-tick-box {
   position: absolute; top: 30px; left: 6px; width: 26px; height: 26px; border-radius: 6px;
   display: flex; align-items: center; justify-content: center;
   background: #fff; border: 2px solid var(--green-deep); color: #fff;
 }
-.sheet-pick.on .sheet-pick-box { background: var(--green-deep); }
+.sheet-tick.on .sheet-tick-box { background: var(--green-deep); }
 .rep-list {
   list-style: none; margin: 0 0 16px; padding: 0 12px; max-height: 34vh; overflow-y: auto;
   border: 1px solid var(--border); border-radius: 10px;
@@ -8047,6 +8099,8 @@ select.ims-cell { padding: 0 5px; }
 .rt-tag { margin: 0 0 5px; font-size: 0.78rem; font-weight: 700; }
 .rt-tag.is-empty { color: var(--muted); font-weight: 400; }
 .rt-colors { list-style: none; margin: 0; padding: 5px 0 0; border-top: 1px solid var(--border); font-size: 0.8rem; line-height: 1.5; }
+.rt-colors.is-samples { display: flex; flex-wrap: wrap; gap: 0 14px; padding-bottom: 4px; font-weight: 700; }
+.rt-colors.is-samples + .rt-colors { border-top-color: #1b1b1b; }
 
 .ml-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 14px; }
 .ml-bar .card-title { margin: 0; }
@@ -8499,6 +8553,7 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .pl-grid { grid-template-columns: repeat(8, minmax(0, 1fr)) 48px; }
 :root[data-view="tablet"] .pl-size button { width: 44px; height: 44px; }
 :root[data-view="tablet"] .pl-extend { top: 29px; width: 36px; height: 36px; }
+:root[data-view="tablet"] .is-named-once .pl-extend { top: 0; left: 0; }
 :root[data-view="tablet"] .pl-grid .sheet-next { justify-content: flex-start; gap: 5px; }
 :root[data-view="tablet"] .pl-grid .sheet-next-dot { width: 17px; height: 17px; }
 :root[data-view="tablet"] .sy-num { min-height: 34px; }
@@ -9067,4 +9122,5 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .rep-bar .btn-ghost,
 :root[data-view="tablet"] .dialog .rep-into .input,
 :root[data-view="tablet"] .mx-bar-as button,
-:root[data-view="tablet"] .sim-box-add { min-height: 46px; }
+:root[data-view="tablet"] .sim-picked li { min-height: 46px; }
+:root[data-view="tablet"] .sim-picked .icon-btn { width: 42px; height: 42px; }

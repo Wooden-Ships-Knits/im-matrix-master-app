@@ -131,7 +131,8 @@ def read(cur, style_id: int) -> dict | None:
             continue
         value = cols[col]
         if col == "similar_style_past" and value:
-            value = value.replace("\n", ", ")
+            from . import repo  # noqa: PLC0415 — as in the save below
+            value = ", ".join(repo.similar_said(n) for n in value.split("\n"))
         out[LABELS.get(col) or col.replace("_", " ").capitalize()] = (
             bool(value) if col == "locked_at" else value)
     # Nothing written there means both, and a save writes the word.

@@ -2057,7 +2057,7 @@ is(/\.sy-grid \{\n\s*display: grid;\n\s*grid-template-columns: repeat\(auto-fill
    .test(lnCss), true, 'the grid wraps to the next row, in real rows');
 is(/\.sy-group \{\n\s*grid-column: span var\(--lanes, 1\);/.test(lnCss), true,
    'a style spans as many tracks as it has columns');
-is(/: \{ '--lanes': lanes\.length \}\}/
+is(/: \{ '--lanes': Math\.max\(\.\.\.blocks\.map\(\(b\) => b\.length\)\) \* \(isWide \? 2 : 1\) \}\}/
    .test(fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8')), true,
    'and tells the grid how many that is');
 // The rule itself — thin, under every row including the last.
@@ -2076,17 +2076,17 @@ const lnMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 // Whitespace collapsed, because the group grew drag props and the last
 // pin here broke on the reindentation rather than on anything changing.
 const lnFlat = lnMx.replace(/\s+/g, ' ');
-is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\}[^>]*style=\{rep \? \{ gridRow: [^}]*\} : \{ '--lanes': lanes\.length \}\}/
+is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\}[^>]*style=\{rep \? \{ gridRow: [^}]*\} : \{ '--lanes': Math\.max\([^}]*\}\}/
    .test(lnFlat), true, 'drawn as one group per style');
-is(/const lanes = isWide \? \[colours\] : spread\(colours\);/.test(lnMx), true,
+is(/const lanes = spread\(rest, samples\.length \? PER_COLUMN - 1 : PER_COLUMN\);/.test(lnMx), true,
    'whose colours are shared out down columns');
-is(/\{lanes\.map\(\(lane\) => \(/.test(lnMx), true,
+is(/\{block\.map\(\(lane\) => \(/.test(lnMx), true,
    'worked out once, so the markup and the span cannot disagree');
 is(/\{lane\.map\(\(c\) => \{/.test(lnMx), true, 'and the cells come off the column');
 // The number is a sibling of the lanes, not inside one, or a style
 // that runs on would be two columns numbered the same.
-is(/<div className="sy-num"[\s\S]{0,400}?<\/div> \)\} <div className="sy-lanes">/
-   .test(lnFlat), true, 'with the number over the whole group');
+is(/<div className="sy-num"[\s\S]{0,400}?<\/div> \)\} \{nameOnce && \( <div className="sy-style sy-title[\s\S]{0,200}?<\/div> \)\} \{blocks\.map\(\(block\) => \( <div key=\{block\[0\]\[0\]\} className=\{`sy-lanes/
+   .test(lnFlat), true, 'with the number over the whole group, and the name where it is said once');
 
 // The rule itself, run. Five is the case worth naming: filled to the
 // cap it is 4 + 1, and what is wanted is 3 + 2.
@@ -3261,7 +3261,7 @@ is(/sheet === 'master' \? '' : sheet/.test(syMx), true,
    'master stays out of the URL, so the other three can be linked to');
 // One body for the two availability sheets. Written twice, they drift:
 // a fix to the photo frame lands on one sheet and not the other.
-is((syMx.match(/className=\{rep \? 'sy-grid pl-grid' : 'sy-grid'\}/g) || []).length, 1,
+is((syMx.match(/className=\{`sy-grid\$\{/g) || []).length, 1,
    'and the two AV sheets are one body, not two');
 is(/const av = AV_OF\[sheet\] \|\| null;/.test(syMx), true,
    'which knows which channel it is being asked about');
@@ -4662,7 +4662,7 @@ is(/<div className="sy-num" title=\{drag \? drag\.title : r\.name\} draggable=\{
    .test(avFlat), true, 'the number is the handle');
 is(/<div className=\{`sy-group[\s\S]{0,700}?onDragOver=\{drag\?\.handlers\.onDragOver\} onDragLeave=\{drag\?\.handlers\.onDragLeave\} onDrop=\{drag\?\.handlers\.onDrop\}>/
    .test(avFlat), true, 'and the whole style is the place to drop one');
-is(/draggable=\{drag \? true : undefined\}[\s\S]{0,200}?<div className="sy-lanes">/
+is(/draggable=\{drag \? true : undefined\}[\s\S]{0,200}?className=\{`sy-lanes/
    .test(avFlat), false, 'the frames themselves are never draggable');
 // Which list a dragged card belongs to is the sheet's question, so it is
 // read live — a handler cached on one sheet must not drop into another.
@@ -12673,9 +12673,42 @@ console.log('\n-- Export as .xlsx --');
   is(/\bwidths: \[/.test(imsPage.slice(imsPage.indexOf('const exportAs'), imsPage.indexOf('const exportAs') + 1600)), false,
      'the IM Sheet lets the workbook fit itself');
 
+  // The highlights go with it (30 Dec 2026).
+  const lit = xl.xlsxFiles(['NAME', 'MARGIN'], [['A', '46.5%'], ['B', '50.0%'], ['C', '46.5%']], {
+    headPaint: [undefined, ims.HEAD_PAINT.grey],
+    paint: (ri, i) => (i === 1 && ri !== 1 ? ims.LOW_PAINT : i === 0 && ri === 1 ? ims.TEMPORARY_PAINT : null) });
+  const litSheet = lit['xl/worksheets/sheet1.xml'];
+  const xfs = lit['xl/styles.xml'].split('<cellXfs')[1].split('</cellXfs>')[0].match(/<xf [^>]*>/g);
+  const fillsOf = lit['xl/styles.xml'].match(/<fill>.*?<\/fill>/g);
+  const styleAt = (ref) => Number(new RegExp(`<c r="${ref}"[^>]*? s="(\\d+)"`).exec(litSheet)?.[1] || 0);
+  const fillAt = (ref) => /fgColor rgb="FF([0-9A-F]{6})"/.exec(fillsOf[Number(/fillId="(\d+)"/.exec(xfs[styleAt(ref)])[1])])?.[1] || '';
+  is(['A1', 'B1', 'A2', 'B2', 'A3', 'B3', 'B4'].map(fillAt),
+     ['2E5E46', 'C8CCC9', '', 'F5C9C4', 'FFFF00', '', 'F5C9C4'], 'each cell keeps its own highlight, and the rest have none');
+  is(/numFmtId="164"/.test(xfs[styleAt('B2')]) && /<v>0\.465<\/v>/.test(litSheet), true, 'and a red margin is still a percentage');
+  const hex = (s) => (s.length === 3 ? s.replace(/./g, '$&$&') : s).toUpperCase();
+  Object.entries(ims.HEAD_PAINT).forEach(([k, p]) => {
+    const m = new RegExp(`th\\.ims-tint-${k} +\\{ background: #(\\w+); color: #(\\w+); \\}`).exec(imsCss);
+    is([hex(m[1]), hex(m[2])], [p.fill, p.ink], `${k} is the same in the workbook as on the sheet`);
+  });
+  is(imsCss.includes(`td.is-low { background: #${ims.LOW_PAINT.fill}; color: #${ims.LOW_PAINT.ink};`)
+     && imsCss.includes(`background: #${ims.TEMPORARY_PAINT.fill}; color: #${ims.TEMPORARY_PAINT.ink.toLowerCase()};`), true, 'and so are the red and the yellow');
+
   is(/exportAs\('xlsx'\)/.test(imsPage) && /exportAs\('csv'\)/.test(imsPage), true, 'Export offers Excel and CSV');
   is(/rowIdOf\(r\)/.test(imsPage) && /const heads = \[\.\.\.cols\.map\(\(c\) => c\.label\), ROW_ID\]/.test(imsPage), true,
      'both carry the ROW ID, so either can be imported');
+}
+
+// ---- The print page's dropdowns (30 Dec 2026) ----
+// The tick laid over a card had the dropdowns' class, and its "position:
+// absolute; inset: 0" piled all four over the whole bar.
+{
+  const css = fs.readFileSync('frontend/src/styles.css', 'utf8');
+  const printPage = fs.readFileSync('frontend/src/pages/PrintSheet.jsx', 'utf8');
+  const card = fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8');
+  is((printPage.match(/<select className="input sheet-pick/g) || []).length, 4, 'the print bar has its four dropdowns');
+  is((css.match(/^(\.sheet-bar )?\.sheet-pick \{[^}]*\}/gm) || []).filter((r) => /position|inset/.test(r)).length, 0, 'and nothing takes them out of the bar');
+  is(/^\.sheet-bar \.sheet-pick \{ width: auto;/m.test(css), true, 'each as wide as its words, not a row each');
+  is(/`sheet-tick\$\{isPicked/.test(card) && !/sheet-pick/.test(card), true, 'the tick over a card has a name of its own');
 }
 
 // ---- Similar styles and base bodies (23 Dec 2026) ----
@@ -12985,7 +13018,8 @@ console.log('\n-- ProtoTap --');
   is(/EXECUTE FUNCTION style_child_lock_guard\('style_id'\)/.test(
        read('backend/migrations/versions/0056_prototap.py')), true, 'a locked style’s prototype is locked too');
   is(/\(s\.name_temporary \|\| s\.repeat_pending\) && !nameMark[\s\S]{0,400}?<span className="is-temporary-name"[\s\S]{0,120}?>\{s\.name\}/.test(read('frontend/src/sections/SheetCard.jsx'))
-     && /r\.style\.name_temporary \|\| r\.style\.repeat_pending \?/.test(read('frontend/src/pages/ImSheet.jsx')), true,
+     && /isTemporary\(FROZEN\[0\]\.key, r\) \? <span className=\"is-temporary-name\">/.test(read('frontend/src/pages/ImSheet.jsx'))
+     && /r\.style\.name_temporary \|\| r\.style\.repeat_pending/.test(read('frontend/src/imsheet.js')), true,
      'a temporary name is yellow on the Matrix and in the IM Sheet, and so is a repeat');
 }
 
@@ -13369,7 +13403,20 @@ console.log('\n-- save check, repeats, similar styles, Master Data --');
   const sim = await import('../src/similarlist.js');
   is(sim.similarNames(' F26 - A \n\nf26 - a\nB'), ['F26 - A', 'B'], 'similar styles are one to a line, no blank and none twice');
   is(sim.addSimilar('A', 'B'), 'A\nB', 'Use adds to them');
-  is(sim.addSimilar('1\n2\n3\n4\n5\n6', '7'), '1\n2\n3\n4\n5\n6', 'up to six');
+  const twenty = Array.from({ length: sim.SIMILAR_MAX }, (_, i) => `S${i}`).join('\n');
+  is(sim.addSimilar(twenty, 'ONE MORE'), twenty, 'up to the limit');
+  // The list as the IM has it (30 Dec 2026): "F26 ..., F25 ...".
+  is(sim.similarText('F26 Chunky Crew Cotton\nF25 - Serbia Crew Cotton\nINEZ CARDI'),
+     'F26 Chunky Crew Cotton, F25 Serbia Crew Cotton, INEZ CARDI', 'season and name, a comma between');
+  is([sim.hasSimilar('F25 - A', 'f25 a'), sim.addSimilar('F25 - A', 'F25 A'), sim.dropSimilar('F25 - A\nB', 'F25 A')],
+     [true, 'F25 - A', 'B'], 'with the dash or without, it is one style');
+  is([sim.addSimilar('-', 'F26 A'), sim.addSimilar('F26 A', '-'), sim.addSimilar('', '-')], ['F26 A', 'F26 A', '-'],
+     'a first style replaces a dash, and a dash never joins a style');
+  const simCell = ims.buildColumns({}).find((c) => c.key === 'similar_style');
+  const simRow = { style: { similar_style_past: 'F26 A\nF25 - B' } };
+  is([simCell.cell(simRow), simCell.note(simRow)], ['F26 A, F25 B', 'F26 A,\nF25 B'], 'the IM Sheet lists them all');
+  const boxes = fs.readFileSync('frontend/src/sections/SimilarBoxes.jsx', 'utf8');
+  is(/aria-multiselectable="true"/.test(boxes) && /preventDefault\(\); toggle\(o\); \}\}/.test(boxes), true, 'the options stay open while several are ticked');
   is([sim.similarShort('A\nB\nC'), sim.similarShort('A'), sim.similarShort(null)], ['A +2', 'A', ''], 'a card has one line for them');
   is(['-', 'n', '?', '', 'A'].map(sim.similarAnswered), [false, false, false, false, true], 'a dash has nothing to approve');
   is(Number(/SIMILAR_MAX = (\d+)/.exec(fs.readFileSync('backend/app/repo.py', 'utf8'))[1]), sim.SIMILAR_MAX, 'the server takes as many');
@@ -13415,6 +13462,14 @@ console.log('\n-- save check, repeats, similar styles, Master Data --');
   is(/const mayApprove = canConfirm\(/.test(mx) && /canEditPanel\(readSession\(\)\) && <SeasonLock/.test(mx), true,
      'approving is the checking accounts’, the season lock the accounts’ that lock a style');
   is(/const repText = av === '000' && asText;/.test(mx), true, 'text or images is Rep Color’s choice alone');
+  is(/const samples = av === '000'\s*\? colours\.filter\(\(c\) => byZone\(r\)\.sample\.includes\(c\)\) : \[\];/.test(mx)
+     && /const blocks = \[samples\.map\(\(c\) => \[c\]\), lanes\]/.test(mx), true,
+     'the Rep Sample is over the other colours, two of them side by side');
+  is(/sampleOf=\{\(r\) => byZone\(r\)\.sample\}/.test(mx) && /is-samples/.test(read('sections/RepText.jsx')), true, 'in the text too');
+  is(/const nameOnce = av === '000' && !asText;/.test(mx)
+     && /\{nameOnce && \(\s*<div className="sy-style sy-title can-open"/.test(mx)
+     && /\{!nameOnce && \(\s*<span className="sy-style can-open"/.test(mx), true,
+     'as images it names the style once, and only the colour under each photo');
   is(/yarn(Badge|Word)|plyBadge/.test(read('sections/RepText.jsx')), false, 'and the text has no yarn on it');
   const sc = read('sections/SheetCard.jsx');
   is(Number(/detailRows = (\d+)/.exec(read('pages/PrintSheet.jsx'))[1]),
@@ -13470,7 +13525,11 @@ console.log('\n-- save check, repeats, similar styles, Master Data --');
   is([1, 2, 3, 4, 5, 6, 7, 8].every((n) => pl.rowsOf(ids, Array(30).fill(n), (id) => id % 3 === 0)
     .every((r) => pl.placesIn(r, (id) => id % 3 === 0) <= 8)), true, 'no row is ever wider than eight places');
   const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
-  is(/\{rep && mayArrange && \(\n\s*<button type="button" className="pl-extend"/.test(mx), true, 'the button is for who may arrange');
+  is(/\{\(rep \|\| nameOnce\) && mayArrange && \(\n\s*<button type="button" className="pl-extend"/.test(mx), true, 'the button is for who may arrange');
+  // "also add the extension button in reps color matrix as well" (30 Dec 2026)
+  is(/const isWide = \(rep \|\| nameOnce\) && !!r\.photo_extend;/.test(mx)
+    && /const full = !ids \|\| row\.photo_extend/.test(mx)
+    && /rep \|\| nameOnce \|\| !peek\.shot\.colour/.test(mx), true, 'and Rep Color has it too, with no row to be full');
   is(/if \(full >= 0\) \{\n\s*toast\?\.\([^;]*reduce the number of the row first[^;]*;\n\s*return;/.test(mx), true, 'a full row says so and is left as it is');
   is(/const all = reseated\(block, ids\)\.map\(\(r\) => r\.id\);/.test(mx), true, 'styles Placement does not draw keep their places on the Matrix');
   const rp = fs.readFileSync('backend/app/repo.py', 'utf8');

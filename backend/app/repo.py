@@ -107,11 +107,12 @@ BODY_TEMPORARY = """EXISTS (
        AND sp.detail->'temporary'->>'based_body' = s.based_body)"""
 
 # The similar styles, one to a line of styles.similar_style_past. Several
-# since 29 Dec 2026: a repeat, a neckline variant, a swapped base body. They
+# since 29 Dec 2026, a list that grows since the 30th (the limit only stops a
+# runaway paste): a repeat, a neckline variant, a swapped base body. They
 # are yellow on every screen until a checking account approves them, and
 # again when they are changed: the approval is a field_mark, which is taken
 # at a value. A box somebody filled with a dash has nothing to approve.
-SIMILAR_MAX = 6
+SIMILAR_MAX = 20
 SIMILAR_PENDING = """(btrim(coalesce(s.similar_style_past, '')) NOT IN ('', '-', 'N', '?')
     AND NOT EXISTS (
         SELECT 1 FROM field_marks fm
@@ -120,14 +121,21 @@ SIMILAR_PENDING = """(btrim(coalesce(s.similar_style_past, '')) NOT IN ('', '-',
            AND fm.value = s.similar_style_past))"""
 
 
+def similar_said(name: str) -> str:
+    """A similar style as it is written out: "F26 CHUNKY CREW COTTON". The
+    ones stored before 30 Dec 2026 have a dash after the season."""
+    return re.sub(r"^([SF]\d\d)\s*-\s*(?=\S)", lambda m: f"{m[1].upper()} ", name, flags=re.I)
+
+
 def similar_list(value) -> str | None:
     """The similar styles as they are stored: one to a line, none twice."""
     lines = value if isinstance(value, (list, tuple)) else str(value or "").split("\n")
     out, seen = [], set()
     for line in lines:
         name = " ".join(str(line or "").split())
-        if name and name.upper() not in seen:
-            seen.add(name.upper())
+        key = similar_said(name).upper()
+        if name and key not in seen:
+            seen.add(key)
             out.append(name)
     if len(out) > SIMILAR_MAX:
         raise ValueError(f"A style takes up to {SIMILAR_MAX} similar styles")

@@ -42,7 +42,7 @@
 import { ESTIMATED, band, idr, num, pct, usd } from './costing.js';
 import { compare, passesFilters } from './attrs.js';
 import { minutesIdr } from './parameters.js';
-import { similarNames } from './similarlist.js';
+import { similarText } from './similarlist.js';
 
 /** One row per size x colour, sizes outermost, in the order they arrive. */
 export const expandRows = (styles) => {
@@ -360,9 +360,11 @@ export const buildColumns = (data) => {
       { num: true, edit: eZ('pcs_per_box', 'int') }),
     col('based_body', 'BASED BODY', 'pack', 'style', S((s) => text(s.based_body)),
       { edit: eS('based_body') }),
-    // Typed in ProtoTap and the style editor, several of them, so not here.
+    // Picked in ProtoTap and the style editor, several of them, so not here.
+    // All on one line, "F26 A, F25 B"; one to a line under the pointer.
     col('similar_style', 'SIMILAR STYLE', 'pack', 'style',
-      S((s) => similarNames(s.similar_style_past).join(', ')), { w: W.long }),
+      S((s) => similarText(s.similar_style_past)),
+      { w: 440, note: S((s) => similarText(s.similar_style_past, ',\n')) }),
     col('box_wt', 'EMPTY BOX WT', 'pack', 'size', Z((z) => fKg(z.empty_box_wt)), { num: true }),
     col('gross', 'GROSS KG / FULL BOX', 'pack', 'size', Z((z) => fNum(z.gross_kg)), { num: true }),
     col('lbs', 'ACTUAL WT LBS / ITEM', 'pack', 'size', Z((z) => fKg(z.lbs_per_item)), { num: true }),
@@ -935,4 +937,30 @@ export const planImport = (table, columns, rows) => {
   // person's to say, in the file.
   out.changes = out.changes.filter((c) => !c.clash);
   return out;
+};
+
+/* ---- the highlights, for the export ---------------------------------- */
+// The colours styles.css draws them in, so the workbook matches the sheet
+// (sheet.test.mjs holds the two against each other).
+export const HEAD_PAINT = {
+  yellow: { fill: 'F2CB45', ink: '2B2410' },
+  grey: { fill: 'C8CCC9', ink: '1F2421' },
+  red: { fill: 'C0392B', ink: 'FFFFFF' },
+  blue: { fill: '2463B0', ink: 'FFFFFF' },
+  pink: { fill: 'F4B1C8', ink: '3A1622' },
+  black: { fill: '141414', ink: 'FFFFFF' },
+};
+export const LOW_PAINT = { fill: 'F5C9C4', ink: '9B2C22', bold: true };
+export const TEMPORARY_PAINT = { fill: 'FFFF00', ink: '1B1B1B' };
+
+/** Whether the cell holds a name that is only temporary, drawn yellow. */
+export const isTemporary = (key, r) => Boolean(
+  (key === FROZEN[0].key && (r.style.name_temporary || r.style.repeat_pending))
+  || (key === 'based_body' && r.style.body_temporary)
+  || (key === 'similar_style' && r.style.similar_pending));
+
+/** The highlight a cell has on the sheet, or null. */
+export const paintOf = (c, r) => {
+  if (c.low && c.low(r)) return LOW_PAINT;
+  return isTemporary(c.key, r) ? TEMPORARY_PAINT : null;
 };

@@ -5,7 +5,7 @@ import { commaDecimal } from '../format.js';
 import { serverText } from '../i18n/index.js';
 import { effectiveChannel } from '../channel.js';
 import { plyBadge, yarnBadge } from '../yarn.js';
-import { similarNames, similarShort } from '../similarlist.js';
+import { similarShort, similarText } from '../similarlist.js';
 
 /**
  * One style, as the Matrix Master and Sales History sheets draw it.
@@ -1042,10 +1042,10 @@ function SheetCard({
       )}
 
       {onPick && (
-        <button type="button" className={`sheet-pick${isPicked ? ' on' : ''}`}
+        <button type="button" className={`sheet-tick${isPicked ? ' on' : ''}`}
           aria-pressed={isPicked} aria-label={`Pick ${s.name}`}
           onClick={() => onPick(s)}>
-          <span className="sheet-pick-box">{isPicked && <Check size={16} strokeWidth={3} />}</span>
+          <span className="sheet-tick-box">{isPicked && <Check size={16} strokeWidth={3} />}</span>
         </button>
       )}
 
@@ -1828,7 +1828,7 @@ function SheetCard({
               className={[a.value ? '' : 'empty', a.swatchClass]
                 .filter(Boolean).join(' ') || undefined}
               title={a.key === 'similar_style_past' && a.value
-                ? `${similarNames(s.similar_style_past).join(', ')}${s.similar_pending ? ' (waiting for approval)' : ''}`
+                ? `${similarText(s.similar_style_past)}${s.similar_pending ? ' (waiting for approval)' : ''}`
                 : a.typed ? `${a.label} — typed in the style editor, Pieces per Box`
                 : `${a.label} — typed in the style editor, Index Matrix`}>
               {/* Yellow while it is still what ProtoTap brought in. */}

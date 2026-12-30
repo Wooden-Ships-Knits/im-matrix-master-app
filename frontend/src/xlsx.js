@@ -11,7 +11,9 @@
  *     shown grouped. Anything else stays text exactly as printed: a code
  *     like "000" keeps its zeros, "X/S" is not a date.
  *   - the heading row is bold, has a filter, and stays put with the frozen
- *     columns, the way the team freezes panes.
+ *     columns, the way the team freezes panes;
+ *   - a highlighted cell keeps its colour (30 Dec 2026: "make the export
+ *     follow the highlight color"). Which cells those are is the caller's.
  *
  * No library. An .xlsx is a zip of a few XML files; this writes them and
  * zips them, compressed where the browser can (CompressionStream), stored
@@ -116,25 +118,51 @@ export const fitColumns = (headers, rows) => {
  * `widths` are in Excel's character units, one per column — left out, each
  * column is fitted to what is in it (fitColumns); `freeze` is how many
  * columns on the left stay put (the heading row always does).
+ *
+ * A colour is { fill, ink, bold }, the first two as "F5C9C4". `headPaint`
+ * holds one per heading, or nothing for the heading's own green; `paint`
+ * is asked for each cell, by row and column, and answers one or null.
  */
-export const xlsxFiles = (headers, rows, { sheet = 'Sheet1', widths: given = null, freeze = 0 } = {}) => {
+export const xlsxFiles = (headers, rows, { sheet = 'Sheet1', widths: given = null, freeze = 0,
+  headPaint = [], paint = null } = {}) => {
   const fitted = fitColumns(headers, rows);
   const widths = given && given.length ? given : fitted.widths;
   // 15 points a line, and a little air above and below the heading.
   const headHeight = fitted.lines * 15 + 6;
-  // Styles: 0 plain, 1 the heading, then one per number format met.
+  // Styles: 0 plain, 1 the heading, then one per look met: a number format,
+  // a colour, or the two together. Each part is listed once.
   const formats = [];
-  const styleOf = (fmt) => {
-    if (!fmt) return 0;
-    let i = formats.indexOf(fmt);
-    if (i < 0) { formats.push(fmt); i = formats.length - 1; }
-    return i + 2;
+  const fonts = [
+    '<font><sz val="11"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'];
+  const solid = (rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
+    solid('2E5E46')];
+  // The heading: bold white on the sheet's green, wrapped, centred down.
+  const headXf = (font, fill) => `<xf numFmtId="0" fontId="${font}" fillId="${fill}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1">`
+    + '<alignment vertical="center" wrapText="1"/></xf>';
+  const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>', headXf(1, 2)];
+  const placeOf = (list, xml) => {
+    const i = list.indexOf(xml);
+    return i < 0 ? list.push(xml) - 1 : i;
   };
-  const cellXml = (ref, value, style) => {
+  const colours = (look) => [
+    placeOf(fonts, `<font>${look.bold ? '<b/>' : ''}<sz val="11"/><color rgb="FF${look.ink}"/><name val="Calibri"/></font>`),
+    placeOf(fills, solid(look.fill))];
+  const styleOf = (fmt, look) => {
+    if (!fmt && !look) return 0;
+    const num = fmt ? 164 + placeOf(formats, fmt) : 0;
+    const [font, fill] = look ? colours(look) : [0, 0];
+    return placeOf(xfs, `<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="0" xfId="0"${
+      fmt ? ' applyNumberFormat="1"' : ''}${look ? ' applyFont="1" applyFill="1"' : ''}/>`);
+  };
+  const headStyle = (look) => (look ? placeOf(xfs, headXf(...colours({ ...look, bold: true }))) : 1);
+  const cellXml = (ref, value, look) => {
     const c = cellOf(value);
+    const style = styleOf(null, look);
     if (!c) return style ? `<c r="${ref}" s="${style}"/>` : '';
     if ('n' in c) {
-      const s = style || styleOf(c.fmt);
+      const s = styleOf(c.fmt, look);
       return `<c r="${ref}"${s ? ` s="${s}"` : ''}><v>${c.n}</v></c>`;
     }
     return `<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t xml:space="preserve">${esc(c.s)}</t></is></c>`;
@@ -144,11 +172,11 @@ export const xlsxFiles = (headers, rows, { sheet = 'Sheet1', widths: given = nul
   const lastRow = rows.length + 1;
   const data = [`<row r="1" ht="${headHeight}" customHeight="1">${headers.map((h, i) => {
     const ref = `${colName(i)}1`;
-    return `<c r="${ref}" t="inlineStr" s="1"><is><t xml:space="preserve">${esc(h ?? '')}</t></is></c>`;
+    return `<c r="${ref}" t="inlineStr" s="${headStyle(headPaint[i])}"><is><t xml:space="preserve">${esc(h ?? '')}</t></is></c>`;
   }).join('')}</row>`];
   rows.forEach((row, ri) => {
     const r = ri + 2;
-    data.push(`<row r="${r}">${row.map((v, i) => cellXml(`${colName(i)}${r}`, v, 0)).join('')}</row>`);
+    data.push(`<row r="${r}">${row.map((v, i) => cellXml(`${colName(i)}${r}`, v, paint ? paint(ri, i) : null)).join('')}</row>`);
   });
 
   const top = `${colName(freeze)}2`;
@@ -172,19 +200,12 @@ export const xlsxFiles = (headers, rows, { sheet = 'Sheet1', widths: given = nul
     + (formats.length
       ? `<numFmts count="${formats.length}">${formats.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${esc(f)}"/>`).join('')}</numFmts>`
       : '')
-    + '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
-    + '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'
-    + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
-    + '<fill><patternFill patternType="solid"><fgColor rgb="FF2E5E46"/><bgColor indexed="64"/></patternFill></fill></fills>'
+    + `<fonts count="${fonts.length}">${fonts.join('')}</fonts>`
+    + `<fills count="${fills.length}">${fills.join('')}</fills>`
     + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
     + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-    + `<cellXfs count="${formats.length + 2}">`
-    + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-    // The heading: bold white on the sheet's green, wrapped, centred down.
-    + '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1">'
-    + '<alignment vertical="center" wrapText="1"/></xf>'
-    + formats.map((_, i) => `<xf numFmtId="${164 + i}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`).join('')
-    + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+    + `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>`
+    + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
     + '</styleSheet>';
 
   return {

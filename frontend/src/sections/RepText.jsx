@@ -7,9 +7,11 @@ import { Shirt } from 'lucide-react';
  * sheet as it was.
  *
  * No yarn words and no codes. `cols` is what the images are drawn from:
- * [{ row, colours }], the colors already the channel's and in order.
+ * [{ row, colours }], the colors already the channel's and in order. The Rep
+ * Sample (`sampleOf`) is listed first, over a line, as on the images.
  */
-export default function RepText({ cols, onOpen }) {
+export default function RepText({ cols, sampleOf, onOpen }) {
+  const samplesOf = ({ row, colours }) => colours.filter((c) => sampleOf(row).includes(c));
   return (
     <div className="rt-grid">
       {cols.map(({ row: r, colours }) => (
@@ -24,9 +26,12 @@ export default function RepText({ cols, onOpen }) {
           <p className={`rt-tag${r.colorway_tag ? '' : ' is-empty'}`}>
             TAG: {r.colorway_tag || 'none'}
           </p>
-          <ul className="rt-colors">
-            {colours.map((c) => <li key={c}>{c}</li>)}
-          </ul>
+          {[samplesOf({ row: r, colours }),
+            colours.filter((c) => !sampleOf(r).includes(c))].map((list, i) => list.length > 0 && (
+            <ul key={i === 0 ? 'samples' : 'rest'} className={`rt-colors${i === 0 ? ' is-samples' : ''}`}>
+              {list.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+          ))}
         </article>
       ))}
     </div>

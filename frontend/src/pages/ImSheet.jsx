@@ -18,8 +18,8 @@ import ColumnFilter from '../components/ColumnFilter.jsx';
 import { csvOf, download } from '../csv.js';
 import { xlsxOf } from '../xlsx.js';
 import {
-  FROZEN, IM_GROUPS, ROW_ID, bareColumns, buildColumns, canEditCell, cellTarget, draftOf,
-  expandRows, filterRows, markRows, mergeStyle, nextEditable, optionsFor, planImport, reachOf,
+  FROZEN, HEAD_PAINT, IM_GROUPS, ROW_ID, bareColumns, buildColumns, canEditCell, cellTarget, draftOf,
+  expandRows, filterRows, isTemporary, markRows, mergeStyle, nextEditable, optionsFor, paintOf, planImport, reachOf,
   rowIdOf,
   reader, sizesOf, sortRows, suggestionsFor, whyLocked, windowOf,
 } from '../imsheet.js';
@@ -259,7 +259,7 @@ const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
       className={`${m.newStyle ? 'is-style ' : ''}${m.newSize ? 'is-size ' : ''}${m.shade ? 'is-shade ' : ''}${found ? 'is-found' : ''}`.trim() || undefined}>
       <td className="ims-frozen ims-desc" style={{ left: 0 }} data-k={FROZEN[0].key}>
         <Link to={`/edit/${r.style.id}`} title={`${name} — open this style`}>
-          {r.style.name_temporary || r.style.repeat_pending ? <span className="is-temporary-name">{name}</span> : name}
+          {isTemporary(FROZEN[0].key, r) ? <span className="is-temporary-name">{name}</span> : name}
         </Link>
         {m.newStyle && r.style.status === 'draft'
           && <span className="badge-draft">DRAFT</span>}
@@ -288,8 +288,7 @@ const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
             title={least ? `${least[0]} is below the margin threshold, ${least[1]}` : can
               ? `${long ? `${long} — ` : ''}Double-click to type${c.edit.says ? ` ${c.edit.says}` : ''} · changes ${reachOf(c)}`
               : long || undefined}>
-            {(c.key === 'based_body' && r.style.body_temporary)
-              || (c.key === 'similar_style' && r.style.similar_pending)
+            {isTemporary(c.key, r)
               ? <span className="is-temporary-name">{said}</span> : said}
           </td>
         );
@@ -666,7 +665,14 @@ function Sheet({ season, focusId }) {
     setExporting(true);
     try {
       // No widths: each column is fitted to what is in it (xlsx.js).
-      const blob = await xlsxOf(heads, body, { sheet: season, freeze: FROZEN.length });
+      const blob = await xlsxOf(heads, body, {
+        sheet: season,
+        freeze: FROZEN.length,
+        // The highlights as the sheet has them: the headings' colours, a
+        // margin under its threshold, a temporary name. ROW ID has none.
+        headPaint: cols.map((c) => HEAD_PAINT[tints[c.key]]),
+        paint: (ri, i) => (cols[i] ? paintOf(cols[i], rows[ri]) : null),
+      });
       download(`${name}.xlsx`, blob);
     } catch (e) {
       showToast(e.message || 'The workbook could not be made', 'error');

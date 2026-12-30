@@ -367,7 +367,7 @@ def past_styles(season: str) -> list[str]:
     writes one into the same box (SimilarStyles.jsx, similarLabel)."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute("""
-            SELECT se.code || ' - ' || s.style_name AS label
+            SELECT se.code || ' ' || s.style_name AS label
               FROM styles s JOIN seasons se ON se.id = s.season_id
              WHERE s.status <> 'draft'
                AND se.season_number < (SELECT season_number FROM seasons WHERE code = %s)

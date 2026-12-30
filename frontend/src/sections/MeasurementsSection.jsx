@@ -83,7 +83,7 @@ export default function MeasurementsSection({ form, update, meta, temporary = {}
           /* Several since 29 Dec 2026, yellow until a checking account
              approves them, and again once they are changed. */
           <Field key={key} label={label} wanted={ask(form[key], why)}
-            className={waits ? 'is-temporary' : ''}
+            className={`sim-field${waits ? ' is-temporary' : ''}`}
             aside={waits && onConfirm ? (
               <button type="button" className="btn-chip sim-approve"
                 onClick={() => onConfirm(key, similarNames(form[key]).join('\n'), true, 'measurements')}>

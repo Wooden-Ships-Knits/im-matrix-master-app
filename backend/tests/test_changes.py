@@ -46,6 +46,10 @@ def test_values_as_a_person_reads_them():
 def test_similar_styles_are_one_to_a_line():
     assert repo.similar_list([" F26 -  A ", "", "f26 - a", "B"]) == "F26 - A\nB"
     assert repo.similar_list("A\nB") == "A\nB"
+    # The dash is the older way of writing the same style.
+    assert repo.similar_list(["F26 - A", "F26 A"]) == "F26 - A"
+    assert [repo.similar_said(n) for n in ("F26 - A", "s25 -A", "JACK-O-LANTERN", "-")] == [
+        "F26 A", "S25 A", "JACK-O-LANTERN", "-"]
     assert repo.similar_list("") is None and repo.similar_list(None) is None
     with pytest.raises(ValueError):
         repo.similar_list([str(i) for i in range(repo.SIMILAR_MAX + 1)])

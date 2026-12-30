@@ -521,7 +521,8 @@ button. A colour with a photo of its own is cropped on its own.
 Press the camera at the bottom right of a photo on Matrix Master and tick
 **Extend**. The card becomes two columns wide, on the screen and on the
 printed sheet. **Crop** then uses the wide frame too, so the two garments
-can be made to fill it. Untick it to go back.
+can be made to fill it. Untick it to go back. Rep Color and Placement have a
+button for it on the style itself.
 
 A wide card that does not fit at the end of a row starts the next one. The
 other sheets keep their own frame, and show the whole photo inside it.
@@ -663,9 +664,19 @@ channels are filled in, so a sheet that looks empty is usually unfilled
 rather than broken.
 
 **Rep Color has two views, Images and Text.** Images shows a photo of every
-colour. Text shows one photo of the style, its name, its Tag and its colour
+colour, with the style's name once over them and the colour's name under each.
+Text shows one photo of the style, its name, its Tag and its colour
 names from A to Z, with no yarn on it. Both read the same data, so neither
 has to be updated by hand.
+
+In both, the **Rep Sample** comes first, over a thin black line, and two of
+them sit side by side. It is the colour above the black line on the Matrix
+Master card; move it there and Rep Color follows.
+
+**The button in the corner of a style extends its photos** in Images. Each
+photo becomes two columns wide, so a front and a back show as big as the other
+sweaters. Press it again to go back. This is the same setting as **Extend** on
+the Matrix card, so the card and the Placement box change too.
 
 ### Shoot
 
@@ -695,7 +706,9 @@ season's lowest. The lowest is set on **Parameter**, under **Margin
 threshold**, one figure for WHLS and one for retail. A season with none
 filled in colours nothing. Hold the pointer over a red cell to see the
 exact margin and the threshold: 46.49% reads 46.5% in the cell, and is still
-below 46.5%. The downloaded Excel and CSV are not coloured.
+below 46.5%. The Excel download keeps the
+highlights: red margins, the heading colours and yellow temporary names. A
+CSV cannot hold colours.
 
 ### Master Data
 
@@ -1243,9 +1256,15 @@ with who made it and when.
 
 ### Similar styles
 
-A style can name up to six similar styles from earlier seasons, in ProtoTap
-or under Index Matrix. They show on the Matrix card (switch the row on under
-Attributes) and on the IM. They are yellow until a checker presses
+A style can name several similar styles from earlier seasons, in ProtoTap or
+under Index Matrix. Search in the box and tick as many as you need, up to 20;
+each one joins the list over the box, and the **X** beside it takes it out.
+Several words can be in any order: "crew F26" finds the crews of Fall 26. A
+name that is not offered can be typed and added. Save when the list is done.
+
+They show on the Matrix card (switch the row on under Attributes) and in the
+**Similar style** column of the IM, all in one cell: "F26 CHUNKY CREW COTTON,
+F25 SERBIA CREW COTTON". Hold the pointer over the cell to read a long list. They are yellow until a checker presses
 **Approve**.
 
 ### In Tablet View
