@@ -10,6 +10,7 @@ import os
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.rows import dict_row
 
 from app import repo, time_test
 from app.db import pool, transaction
@@ -62,7 +63,9 @@ def test_without_a_token_set_it_is_shut(client, monkeypatch):
 
 @pytest.mark.parametrize("payload", [
     [], {"minutes": {}}, {"panels": []}, {"panels": {"sleeve": 3}}, {"panels": {"kantong": -1}}, {"weights": {"S/M": "250 g"}},
-    {"operations": {"LINK": "abc"}}, {"operations": {"LINK": True}}, {"operations": {"LINK": float("nan")}}])
+    {"operations": {"LINK": "abc"}}, {"operations": {"LINK": True}}, {"operations": {"LINK": float("nan")}},
+    {"recording": []}, {"recording": {"LINK": 3}}, {"recording": {"recording": {}}}, {"recording": {"panels": {"sleeve": 3}}},
+    {"recording": {"weights": {"S/M": -1}}}])
 def test_a_wrong_shape_is_refused_before_the_database(payload):
     with pytest.raises(ValueError):
         time_test.save(7, payload)
@@ -166,10 +169,34 @@ def test_the_weight_stands_beside_the_one_that_costs(style):
         assert time_test.save(style, {"weights": {"S/M": None}})["changed"] == 1 and weights(style) == {}
 
 
+def recording(sid):
+    with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        return {p: {k: float(v) for k, v in x.items()} for p, x in time_test.recording_of(cur, sid).items() if x}
+
+
+@db
+def test_a_time_recording_is_no_actual(style):
+    """28 Dec 2026: "it's not really a time test, it's just time recording"."""
+    test = {"panels": {"penel_depan": 14.2}, "operations": {"LINK": 21.46}}
+    first = {"panels": {"penel_depan": 11.17}, "operations": {"LINK": 22.05, "SOSOK": 0}, "weights": {"S/M": 0.25}}
+    time_test.save(style, test)
+    before = repo.load_style(style)
+    assert time_test.save(style, {"recording": {**first, "operations": {**first["operations"], "NEVER HEARD OF": 1}}}) == {
+        "id": style, "changed": 4, "unknown": ["NEVER HEARD OF"]}
+    assert recording(style) == first and repo.load_style(style) == before     # neither over the other, nor beside a target
+    at = saved_at(style)
+    assert time_test.save(style, {"recording": first})["changed"] == 0 and saved_at(style) == at
+    assert time_test.save(style, {"operations": {"LINK": None}, "recording": {"operations": {"SOSOK": None}}})["changed"] == 2
+    assert actuals(style) == ({"penel_depan": 14.2}, {}) and recording(style)["operations"] == {"LINK": 22.05}
+    with pytest.raises(ValueError, match="No size is called"):
+        time_test.save(style, {"recording": {"weights": {"M": 0.25}}})
+
+
 @db
 def test_a_locked_style_refuses(style):
     repo.set_style_lock(style, True, "test")
-    for part in ({"panels": {"kantong": 3}}, {"operations": {"LINK": 1}}, {"weights": {"S/M": 0.25}}):
+    for part in ({"panels": {"kantong": 3}}, {"operations": {"LINK": 1}}, {"weights": {"S/M": 0.25}},
+                 {"recording": {"weights": {"S/M": 0.25}}}):
         with pytest.raises(psycopg.Error, match="is locked"):
             time_test.save(style, part)
     with pytest.raises(LookupError):

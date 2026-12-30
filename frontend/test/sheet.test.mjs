@@ -13116,11 +13116,11 @@ console.log('\n-- ProtoTap --');
   is([/panel_g/.test(page), /figure\('finished_g', 'Finished weight', 'g', /.test(page)], [false, true],
      'the finished weight is asked again since 28 Dec 2026, and still not Panel + BS');
   // 28 Dec 2026: "in prototype, you should have a weight and you should have the time that the prototype took to make".
-  is(/label="Time \(min\)">\n\s*<input className="input" value=\{saved\?\.actual\.minutes \?\? ''\} disabled/.test(page)
+  is(/label="Time \(min\)">\n\s*<input className="input" value=\{saved\?\.recorded\.minutes \?\? ''\} disabled/.test(page)
      && page.indexOf('label="Time (min)"') < page.indexOf("figure('finished_g'"), true,
      'the time the tablet recorded is shown before the weight, and is not typed');
-  is(/value=\{saved\.actual\.finished_g\} unit="g" now=\{form\.finished_g\}\n\s*onUse=\{\(\) => set\(\{ finished_g: saved\.actual\.finished_g \}\)\}/.test(page), true,
-     'and what the tablet weighed goes into the box with Use');
+  is(/<ActualWeight recorded value=\{saved\.recorded\.finished_g\} unit="g" now=\{form\.finished_g\}\n\s*onUse=\{\(\) => set\(\{ finished_g: saved\.recorded\.finished_g \}\)\}/.test(page), true,
+     'and what the tablet weighed goes into the box with Use, named Recorded: it is one garment, no Actual');
   const weighed = read('frontend/src/components/ActualWeight.jsx');
   const boxes = read('frontend/src/sections/PackagingSection.jsx');
   is([/Number\(now\) !== Number\(value\) && \(\n\s*<button type="button" className="ci-use" onClick=\{onUse\}>Use</.test(weighed),

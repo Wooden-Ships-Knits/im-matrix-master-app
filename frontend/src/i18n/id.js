@@ -70,6 +70,7 @@ export default {
 
   // components/ActualWeight.jsx
   'Actual {0} {1}': 'Aktual {0} {1}',
+  'Recorded {0} {1}': 'Tercatat {0} {1}',
 
   // components/AttrFilter.jsx
   'Clear all filters': 'Hapus semua filter',

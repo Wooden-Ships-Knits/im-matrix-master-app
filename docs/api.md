@@ -29,7 +29,7 @@ Four kinds of token, all sent as `Authorization: Bearer <token>`:
 | operator | `POST /api/auth/login` with the team password. Reads and writes. Expires in `SESSION_HOURS`. |
 | guest | `POST /api/auth/guest`, no password. Reads; every write is 403. Expires the same way. |
 | read-only | an entry in `READ_TOKENS`, for another system that syncs. Reads; every write is 403. Never expires — revoked by removing the entry and restarting. |
-| time test | `TIME_TEST_TOKEN`. Writes Actual minutes and weights through `/api/time-test`, and opens nothing else, reads included. No other token opens that path. |
+| time test | `TIME_TEST_TOKEN`. Writes Actual minutes and weights, and those of a Time Recording, through `/api/time-test`, and opens nothing else, reads included. No other token opens that path. |
 
 Without one, a read is `401 {"error": "Sign in to read this"}`.
 

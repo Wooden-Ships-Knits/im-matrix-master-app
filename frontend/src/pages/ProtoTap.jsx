@@ -36,6 +36,8 @@ import {
  * prototype, you should have a weight and you should have the time that the
  * prototype took to make", and it is weighed when it is finished. The time is
  * what the tablet recorded, knitting and steps together, and is only shown.
+ * Both are of the first sample, its Time Recording: the time test that comes
+ * later is the style's Actual, in the style editor.
  * The weight is the style's S/M weight, the one Packaging has; what the
  * tablet weighed stands beside it, and Use puts it in. Not Panel + BS, which
  * nothing in the app reads: the server still takes it, and a save from here
@@ -420,11 +422,11 @@ function ProtoTapForm({ id }) {
           <h2 className="card-title">Time and weight</h2>
           <div className="pt-grid is-made">
             <Field label="Time (min)">
-              <input className="input" value={saved?.actual.minutes ?? ''} disabled aria-label="Time, min" />
+              <input className="input" value={saved?.recorded.minutes ?? ''} disabled aria-label="Time, min" />
             </Field>
-            {figure('finished_g', 'Finished weight', 'g', saved?.actual.finished_g != null && (
-              <ActualWeight value={saved.actual.finished_g} unit="g" now={form.finished_g}
-                onUse={() => set({ finished_g: saved.actual.finished_g })} />
+            {figure('finished_g', 'Finished weight', 'g', saved?.recorded.finished_g != null && (
+              <ActualWeight recorded value={saved.recorded.finished_g} unit="g" now={form.finished_g}
+                onUse={() => set({ finished_g: saved.recorded.finished_g })} />
             ))}
           </div>
         </section>

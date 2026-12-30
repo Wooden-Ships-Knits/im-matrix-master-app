@@ -44,10 +44,14 @@ def test_one_box_changed_on_a_stored_prototype_leaves_the_others():
             want |= change
             assert prototap.load(sid)["form"] == want
         # what the tablet records of it (app/time_test.py) stands beside the form
-        assert prototap.load(sid)["actual"] == {"minutes": None, "finished_g": None}
-        time_test.save(sid, {"panels": {"penel_depan": 16.5}, "operations": {"LINK": 28.25, "EMBRO": 0}, "weights": {"S/M": 0.255}})
+        nothing = {"minutes": None, "finished_g": None}
+        assert prototap.load(sid)["recorded"] == nothing
+        time_test.save(sid, {"panels": {"penel_depan": 15}, "operations": {"LINK": 20}, "weights": {"S/M": 0.24}})
+        assert prototap.load(sid)["recorded"] == nothing          # a time test is the style's Actual
+        time_test.save(sid, {"recording": {"panels": {"penel_depan": 16.5}, "operations": {"LINK": 28.25, "EMBRO": 0},
+                                           "weights": {"S/M": 0.255}}})
         got = prototap.load(sid)
-        assert (got["actual"], got["form"]) == ({"minutes": 44.75, "finished_g": 255}, want)
+        assert (got["recorded"], got["form"]) == ({"minutes": 44.75, "finished_g": 255}, want)
     finally:
         clear()
 
