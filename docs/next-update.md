@@ -235,7 +235,7 @@ gone: 38 styles. Do not import it again.
 - **Unfinished hanging swatches (not now):** when it is wanted, it is a
   filter on the Checklist's HANGING SWATCH SPEC tick (done or not done),
   showing style and collection names. No new list.
-- **Send to PB:** Wayan uses it to track styles sent to PB for a decision on
+- **Discuss with PB** (the note was SEND TO PB until 30 Dec 2026): Wayan uses it to track styles sent to PB for a decision on
   sampling; the PB note holds design instructions, such as adding an anchor.
   Nothing to build for now.
 

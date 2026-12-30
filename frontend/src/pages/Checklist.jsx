@@ -189,8 +189,8 @@ export default function Checklist() {
 
       <ConfirmDialog open={!!asking}
         title={!asking ? '' : asking.on
-          ? `Are you sure ${serverText(asking.step.label)} is done?`
-          : `Are you sure ${serverText(asking.step.label)} is not done?`}
+          ? `Are you sure ${asking.step.short || asking.step.code} (${serverText(asking.step.label)}) is done?`
+          : `Are you sure ${asking.step.short || asking.step.code} (${serverText(asking.step.label)}) is not done?`}
         message={asking?.row.name || ''} confirmLabel="Yes" cancelLabel="No"
         onConfirm={sayYes} onCancel={() => setAsking(null)} />
       <main className="page">

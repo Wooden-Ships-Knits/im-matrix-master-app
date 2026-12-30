@@ -4140,14 +4140,15 @@ def costing(style_id: int) -> list[dict]:
 # left in style_steps — nothing deletes them — but STEP_CODES keeps them
 # out of every read, and set_step refuses them.
 #
-# Four since 29 Dec 2026: Spec and Pola are one tick, S&P, and C-PB is called
-# Discuss. `short` is what a chip says; `code` is what is stored, and stays
-# as it was. Every style ticked for S was ticked for P too, on both
-# databases, so S alone says what the pair said.
+# On 29 Dec 2026 they were four for a day, Spec and Pola as one S&P and C-PB
+# called Discuss. Taken back on 30 Dec: the five below are the ones to keep.
+# `short` is what a chip says when that is not its code: SW-S reads SW-S/P
+# since 30 Dec 2026, and is still stored as SW-S.
 CHECKLIST_STEPS = [
-    {"code": "S",    "short": "S&P", "label": "Spec & Pola", "auto": False},
-    {"code": "C-PB", "short": "Discuss", "label": "Discuss", "auto": False},
-    {"code": "SW-S", "label": "Hanging swatch — spec", "auto": False},
+    {"code": "P",    "label": "Pola", "auto": False},
+    {"code": "S",    "label": "Spec", "auto": False},
+    {"code": "C-PB", "label": "PB has chosen the colour", "auto": False},
+    {"code": "SW-S", "short": "SW-S/P", "label": "Hanging swatch — spec / pola", "auto": False},
     {"code": "SW-R", "label": "Hanging swatch — knit", "auto": False},
 ]
 
@@ -4286,8 +4287,8 @@ BAND_COLOURS = ["purple"]
 
 # The hand-applied marks a season can record a meaning for (mark_notes).
 #
-# These five are the marks nothing in the app derives: the band, the star that
-# comes with it, and the three highlighter colours. Everything else a card
+# These four are the marks nothing in the app derives: the band, whose star is
+# part of it, and the three highlighter colours. Everything else a card
 # draws — the number's channel colour, the repeat circles, a colourway's pen —
 # is read off the data, so its meaning is fixed and lives in LegendKey.jsx.
 # These mean whatever the team decided this season, and until somebody writes
@@ -4296,7 +4297,6 @@ BAND_COLOURS = ["purple"]
 # Kept in step with MARK_KEYS in frontend/src/sections/SheetCard.jsx.
 MARK_KEYS = (
     [f"band-{c}" for c in BAND_COLOURS]
-    + ["band-star"]
     + [f"hl-{c}" for c in HIGHLIGHT_COLOURS]
 )
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 
 /**
@@ -113,8 +113,10 @@ const LONG = 10;
 /**
  * A pill whose panel is ticks.
  *
- * `items` is [{ key, label, title?, blank?, warned? }] (warned is drawn in
- * red: not accurate yet), `picked` the keys ticked, and
+ * `items` is [{ key, label, title?, blank?, warned?, typed?, said? }] (warned
+ * is drawn in red: not accurate yet; `typed`, { value, onChange, placeholder },
+ * puts a box to write in under the row while it is ticked, and `said` is what
+ * the pill then calls it), `picked` the keys ticked, and
  * `onPick` is handed the next list. `words` and `onWords` add the other way
  * of asking — every value with these letters in it, or without them — and
  * only an attribute has it. They are { has, not }: see wordsOf in attrs.js.
@@ -122,6 +124,9 @@ const LONG = 10;
 export default function TickPill({ label, items = [], picked = [], onPick,
   words = { has: null, not: [] }, onWords, startOpen, onToggle, title }) {
   const [find, setFind] = useState('');
+  // The row ticked just now, whose box takes the cursor. Not on opening the
+  // panel again: that is the search's.
+  const [fresh, setFresh] = useState(null);
   const { has, not } = words;
   const text = find.trim();
   const listed = text
@@ -129,7 +134,10 @@ export default function TickPill({ label, items = [], picked = [], onPick,
   const asking = has !== null || not.length > 0;
   const names = asking
     ? [...(has !== null ? [`“${has}”`] : []), ...not.map((t) => `not “${t}”`)]
-    : picked.map((k) => items.find((i) => i.key === k)?.label ?? k);
+    : picked.map((k) => {
+      const i = items.find((x) => x.key === k);
+      return i?.said ?? i?.label ?? k;
+    });
   // A question typed is a question asked: the box empties for the next one.
   const ask = (next) => { onWords(next); setFind(''); };
 
@@ -138,8 +146,8 @@ export default function TickPill({ label, items = [], picked = [], onPick,
       on={asking || picked.length > 0}
       // Words are said in full: "+1" would hide which way the second one asks.
       said={asking ? names.join(', ') : saidOf(names)}
-      onToggle={(is) => { if (!is) setFind(''); onToggle?.(is); }}>
-      {() => (
+      onToggle={(is) => { if (!is) { setFind(''); setFresh(null); } onToggle?.(is); }}>
+      {(shut) => (
         <>
           {onWords
             ? <PanelFind value={find} onChange={setFind} placeholder="Search, or type a word" />
@@ -165,12 +173,26 @@ export default function TickPill({ label, items = [], picked = [], onPick,
                 title="Leave out every value with this in it"
                 onChange={() => ask({ has, not: [...not, text] })} />
             )}
-            {listed.map((i) => (
-              <TickRow key={i.key} label={i.label} title={i.title} blank={i.blank} warned={i.warned}
-                checked={picked.includes(i.key)}
-                onChange={() => onPick(picked.includes(i.key)
-                  ? picked.filter((k) => k !== i.key) : [...picked, i.key])} />
-            ))}
+            {listed.map((i) => {
+              const on = picked.includes(i.key);
+              return (
+                <Fragment key={i.key}>
+                  <TickRow label={i.label} title={i.title} blank={i.blank} warned={i.warned}
+                    checked={on}
+                    onChange={() => {
+                      setFresh(on ? null : i.key);
+                      onPick(on ? picked.filter((k) => k !== i.key) : [...picked, i.key]);
+                    }} />
+                  {i.typed && on && (
+                    <input className="fpill-typed" value={i.typed.value}
+                      placeholder={i.typed.placeholder} aria-label={i.typed.placeholder}
+                      autoFocus={fresh === i.key}
+                      onChange={(e) => i.typed.onChange(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') shut(); }} />
+                  )}
+                </Fragment>
+              );
+            })}
             {listed.length === 0 && <p className="colf-none">Nothing matches.</p>}
           </div>
           {/* Nothing picked is no answer of either kind, words included. */}

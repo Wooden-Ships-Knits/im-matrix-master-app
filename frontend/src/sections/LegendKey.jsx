@@ -176,8 +176,8 @@ export const LEGEND = [
   { swatch: '#fff', label: 'Step not done yet' },
 
   // ------------------------------------------------------------------
-  // The five hand marks — the band, its star and the three highlighter
-  // colours — are NOT written here, and were five blank rows waiting to
+  // The four hand marks — the band and the three highlighter
+  // colours — are NOT written here, and were blank rows waiting to
   // be filled in for as long as this file has existed.
   //
   // They cannot be: they mean whatever the team decided this season, and
@@ -196,8 +196,8 @@ export const LEGEND = [
  * server will accept a note for.
  */
 export const MARKED_BY_HAND = [
-  { key: 'band-purple', token: 'band-purple', label: 'Purple band' },
-  { key: 'band-star', mark: '\u2605', label: 'Star on the band' },
+  // One row, not two: the star is drawn on every band and on nothing else.
+  { key: 'band-purple', token: 'band-purple', mark: '\u2605', label: 'Purple star band' },
   { key: 'hl-green', token: 'hl-green', label: 'Green highlight' },
   { key: 'hl-amber', token: 'hl-amber', label: 'Amber highlight' },
   { key: 'hl-blue', token: 'hl-blue', label: 'Blue highlight' },
@@ -539,10 +539,8 @@ export default function LegendKey({ title = 'Key', rows = LEGEND, flow = false,
               <span className="legend-group">Marked by hand</span>
               {MARKED_BY_HAND.map((m) => (
                 <label className="legend-hand-row" key={m.key}>
-                  {m.mark
-                    ? <span className="legend-mark" aria-hidden="true">{m.mark}</span>
-                    : <span className="legend-swatch" aria-hidden="true"
-                        style={{ background: colourOf(m.token) }} />}
+                  <span className={`legend-swatch${m.mark ? ' starred' : ''}`} aria-hidden="true"
+                    style={{ background: colourOf(m.token) }}>{m.mark}</span>
                   <span className="legend-label">{m.label}</span>
                   {onMarkNote ? (
                     <input type="text" className="legend-hand-note"

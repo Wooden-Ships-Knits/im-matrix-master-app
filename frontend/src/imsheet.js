@@ -39,7 +39,7 @@
  * cell in the database to type into (backend/app/im_sheet_edit.py, whose
  * list of columns the tests hold against this one).
  */
-import { ESTIMATED, idr, num, pct, usd } from './costing.js';
+import { ESTIMATED, band, idr, num, pct, usd } from './costing.js';
 import { compare, passesFilters } from './attrs.js';
 import { minutesIdr } from './parameters.js';
 import { similarNames } from './similarlist.js';
@@ -149,9 +149,15 @@ export const IM_GROUPS = [
 // wider than a figure needs, so the heading still fits beside it.
 const W = { tiny: 84, num: 116, short: 124, text: 170, long: 250 };
 
-const col = (key, label, group, of, cell, { num: isNum = false, w, edit = null, note = null } = {}) => ({
-  key, label, group, of, cell, num: isNum, w: w || (isNum ? W.num : W.text), edit, note,
+const col = (key, label, group, of, cell, { num: isNum = false, w, edit = null, note = null, low = null } = {}) => ({
+  key, label, group, of, cell, num: isNum, w: w || (isNum ? W.num : W.text), edit, note, low,
 });
+// `low` answers the row's margin and the season's threshold when the one is
+// under the other, and null when it is not, or when either is missing. The
+// margin to two places: 46.49% is under 46.5%, and the cell says 46.5%. Set
+// on the Parameter page, "Margin threshold" (30 Dec 2026).
+const under = (pick, least) => (r) => (
+  r.size && band(pick(r.size), least) === 'low' ? [fPct2(pick(r.size)), fPct(least)] : null);
 // Three readers, one per table. A row with no size or no colour answers
 // blank rather than throwing.
 const S = (pick) => (r) => pick(r.style);
@@ -430,13 +436,15 @@ export const buildColumns = (data) => {
       { num: true, edit: ed('style', 'num', (r) => r.size?.whls ?? r.style.whls_line_price_usd) }),
     col('whls_reps', 'WHLS AFTER REPS COMMISSION', 'price', 'size',
       Z((z) => fUsd(z.whls_after_commission)), { num: true, w: 146 }),
-    col('whls_margin', 'WHLS MARGIN', 'price', 'size', Z((z) => fPct(z.margin_whls)), { num: true }),
+    col('whls_margin', 'WHLS MARGIN', 'price', 'size', Z((z) => fPct(z.margin_whls)),
+      { num: true, low: under((z) => z.margin_whls, season.min_whls_margin) }),
     col('retail', 'FINAL RETAIL PRICE', 'price', 'size',
       (r) => fUsd(r.size?.retail ?? r.style.whls_retail_price_usd),
       { num: true, edit: ed('style', 'num', (r) => r.size?.retail ?? r.style.whls_retail_price_usd) }),
     col('markup', 'FINAL MARK UP', 'price', 'size', Z((z) => fNum(z.final_mark_up)), { num: true }),
     col('retail_margin', 'RETAIL MARGIN (SY, 1 PC)', 'price', 'size',
-      Z((z) => fPct(z.margin_retail_1pc)), { num: true, w: 136 }),
+      Z((z) => fPct(z.margin_retail_1pc)),
+      { num: true, w: 136, low: under((z) => z.margin_retail_1pc, season.min_retail_margin) }),
     col('sy_retail', 'SY RETAIL PRICE', 'price', 'style', S((s) => fUsd(s.sy_retail_price_usd)),
       { num: true, edit: eS('sy_retail_price_usd', 'num') }),
     col('sale', 'SALE PRICE', 'price', 'style', S((s) => fUsd(s.final_sale_price_usd)),

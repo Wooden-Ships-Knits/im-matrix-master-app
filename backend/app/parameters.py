@@ -89,17 +89,23 @@ GROUPS = (
         ("sy_duty_rate", "SY duty rate", "%", "In place of the category's rate on SY",
          {"pct": True, "zero": True, "empty": True, "role": "duty_sy"}),
     )),
-    ("price", "Prices and margins", (
+    ("price", "Prices", (
         ("selling_factor", "Receiving cost to selling price", "×", "", {}),
         ("landed_offset_usd", "Landed cost adjustment", "USD", "As this season's IM MASTER has it",
          {"zero": True, "signed": True, "role": "offset"}),
         ("reps_commission_factor", "WHLS for reps", "×", "0.88 in the S27 IM MASTER", {"empty": True}),
         ("retail_markup", "Retail markup", "×", "WHLS price × this", {"empty": True}),
+    )),
+    # The lowest is the threshold: under it the IM Sheet turns the margin
+    # red (im_sheet.SEASON sends it, frontend/src/imsheet.js compares).
+    ("margin", "Margin threshold", (
+        ("min_whls_margin", "WHLS margin, lowest", "%", "Below this, the margin turns red on the IM Sheet",
+         {"pct": True, "empty": True}),
         ("target_whls_margin", "WHLS margin, target", "%", "", {"pct": True, "empty": True}),
-        ("min_whls_margin", "WHLS margin, lowest", "%", "", {"pct": True, "empty": True}),
         ("max_whls_margin", "WHLS margin, highest", "%", "", {"pct": True, "empty": True}),
+        ("min_retail_margin", "Retail margin, lowest", "%", "Below this, the margin turns red on the IM Sheet",
+         {"pct": True, "empty": True}),
         ("target_retail_margin", "Retail margin, target", "%", "", {"pct": True, "empty": True}),
-        ("min_retail_margin", "Retail margin, lowest", "%", "", {"pct": True, "empty": True}),
         ("max_retail_margin", "Retail margin, highest", "%", "", {"pct": True, "empty": True}),
     )),
 )

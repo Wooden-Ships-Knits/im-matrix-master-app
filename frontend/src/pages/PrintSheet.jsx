@@ -547,7 +547,7 @@ export default function PrintSheet() {
         <span className="sheet-shows">
           <CheckBox label="Tracking Admin" checked={blocks.checklist}
             onChange={showBlock('checklist')}
-            title="The prepared-steps chips: S&P, Discuss, SW-S, SW-R" />
+            title="The prepared-steps chips: P, S, C-PB, SW-S/P, SW-R" />
           <CheckBoxMenu label="Details" checked={blocks.details}
             onChange={showBlock('details')}
             title={'The attribute rows at the foot of the card: gauge,'

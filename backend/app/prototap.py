@@ -80,7 +80,7 @@ TEXTS = {SIMILAR: "similar style", "based_body": "base body",
          "sleeve_category": "sleeve category",
          # Grassy, cotton, mercer or poodle, as the code the Matrix's Yarn row
          # has (YST, YCA, YAC, YP: frontend/src/yarn.js, YARN_CODE).
-         "yarn_type": "yarn kind"}
+         "yarn_type": "yarn"}
 # Measured across and down, at S/M. The point of measure is the wording the
 # Index Matrix has (frontend/src/wants.js, POMS).
 MEASURES = {"lebar_cm": ("Lebar / Width", "Lebar"),

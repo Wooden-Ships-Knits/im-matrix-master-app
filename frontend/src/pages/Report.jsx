@@ -548,7 +548,7 @@ export default function Report() {
                   style={r}
                   index={g.numbers[r.id]}
                   view="sales"
-                  // SEND TO PB and the like are for the Matrix (28 Dec 2026).
+                  // DISCUSS WITH PB and the like are for the Matrix (28 Dec 2026).
                   notes={false}
                   frameMark={syMark(r)}
                   nameMark={whsMark(r)}

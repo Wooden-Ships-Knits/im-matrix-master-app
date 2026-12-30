@@ -36,7 +36,7 @@ import OperationsSection from '../sections/OperationsSection.jsx';
 import PastSeasons from '../sections/PastSeasons.jsx';
 import { BOX } from '../fixed.js';
 import { dutyBasis } from '../customs.js';
-import { knitSummed, withTypedActuals } from '../ops.js';
+import { knitSummed } from '../ops.js';
 import { isTbd } from '../tbd.js';
 import { applyPacking, restorePacking } from '../packing.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
@@ -323,13 +323,10 @@ function toForm(s) {
     code: o.code, name: o.name, default_minutes: o.default_minutes,
     applies_by_default: !!o.applies_by_default,
     minutes: o.minutes ?? '',
-    // What the operation took when it was timed (11 Dec 2026). Sent back
-    // only when it was changed here (ops.js, withTypedActuals): the server
-    // leaves the stored figure of a row WITHOUT this key.
-    actual_minutes: o.actual_minutes ?? '',
+    // Not `actual_minutes`, what the operation took when it was timed: it is
+    // the Time Testing page's, and the server leaves the stored figure of a
+    // row WITHOUT that key.
   }));
-  // What the time test timed of the knitting: shown under Operations.
-  f.knit_actuals = s.knit_actuals || [];
   f.weight_actuals = s.weight_actuals || [];
   f.measurements = (s.measurements || []).map((m) => ({
     pom: m.pom, size: m.size ?? '', value_cm: m.value_cm ?? '',
@@ -917,8 +914,6 @@ export default function StyleEditor() {
   const payloadOf = (asDraft) => ({
     ...form,
     status: asDraft ? 'draft' : 'active',
-    operations: withTypedActuals(
-      form.operations, JSON.parse(snapshot.current || '{}').operations),
   });
 
   /* Every save of a style on the sheets shows the exact changes first

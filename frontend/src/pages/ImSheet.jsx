@@ -280,11 +280,12 @@ const Row = memo(function Row({ r, m, drawn, textOf, mayEdit, typing, found }) {
         const can = mayEdit && canEditCell(c, r);
         // Only where a cell can be cut short: a figure always fits its
         // column, a sentence may not.
+        const least = c.low ? c.low(r) : null;
         const long = c.note ? c.note(r) : !c.num && said.length > 18 ? said : '';
         return (
           <td key={c.key} data-k={c.key}
-            className={`${c.num ? 'num' : ''}${can ? ' can-edit' : ''}`.trim() || undefined}
-            title={can
+            className={`${c.num ? 'num' : ''}${can ? ' can-edit' : ''}${least ? ' is-low' : ''}`.trim() || undefined}
+            title={least ? `${least[0]} is below the margin threshold, ${least[1]}` : can
               ? `${long ? `${long} — ` : ''}Double-click to type${c.edit.says ? ` ${c.edit.says}` : ''} · changes ${reachOf(c)}`
               : long || undefined}>
             {(c.key === 'based_body' && r.style.body_temporary)

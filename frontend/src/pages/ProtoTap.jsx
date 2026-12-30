@@ -9,7 +9,6 @@ import {
   baseBodies, blankForm, blankYarn, changes, missing, problems, tapMachine, toForm,
 } from '../prototap.js';
 import { YARN_CODE, YARN_LABEL } from '../yarn.js';
-import ActualWeight from '../components/ActualWeight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useLeaveGuard } from '../leaveGuard.js';
 import BandRight from '../components/BandRight.jsx';
@@ -32,16 +31,13 @@ import {
  * with the costing. The server still takes `knit` and `operations`, and a
  * save from this screen never touches them.
  *
- * The time and the weight come last since the meeting of 28 Dec 2026: "in
- * prototype, you should have a weight and you should have the time that the
- * prototype took to make", and it is weighed when it is finished. The time is
- * what the tablet recorded, knitting and steps together, and is only shown.
- * The weight is the style's S/M weight, the one Packaging has; what the
- * tablet weighed stands beside it, and Use puts it in. Not Panel + BS, which
- * nothing in the app reads: the server still takes it, and a save from here
- * never touches one already stored. A yarn is not weighed before and after
- * either (off on 26 Dec): its share is typed in the BOM, and one already
- * there stays with its yarn.
+ * No time and no weight either, since 30 Dec 2026 ("remove this. we dont
+ * need this"): the card that showed what the tablet recorded came on 28 Dec.
+ * The tablet still sends both, and Pieces per Box in the style editor has
+ * the weight. The server still takes a finished weight and a Panel + BS, and
+ * a save from here never touches one already stored. A yarn is not weighed before
+ * and after either (off on 26 Dec): its share is typed in the BOM, and one
+ * already there stays with its yarn.
  *
  * The similar styles are asked again since 29 Dec 2026, several of them now:
  * a repeat, a neckline variant, a swapped base body. They stay yellow until
@@ -51,7 +47,7 @@ import {
  * screen. it doesnt have to be in row like this"), with Final and Input in the
  * bar at the top. Filled in down the left and then down the right, in the
  * order given on 29 Dec 2026: name, grassy/cotton/mercer, collection, test
- * color, BOM; then gauge and body, and the weight. The yarn and the gauge come
+ * color, BOM; then gauge and body. The yarn and the gauge come
  * before the base body because they decide which are offered. The season
  * comes already answered, so it sits by the name; the collections offered
  * depend on it. The BOM is last on the left, the only card that grows.
@@ -236,8 +232,8 @@ function ProtoTapForm({ id }) {
   const bad = problems(form);
   const need = (k) => (open && lacking.has(k) ? 'is-refused' : '');
   // A prototype is always S/M, so the size is not asked and not shown.
-  const figure = (key, label, unit, aside) => (
-    <Field label={`${label} (${unit})`} aside={aside}>
+  const figure = (key, label, unit) => (
+    <Field label={`${label} (${unit})`}>
       <NumberInput min="0" value={form[key]} aria-label={`${label}, ${unit}`}
         className={bad.has(key) ? 'is-refused' : ''} onChange={(v) => set({ [key]: v })} />
     </Field>
@@ -339,8 +335,8 @@ function ProtoTapForm({ id }) {
                 {meta.seasons.map((s) => <option key={s.code} value={s.code}>{seasonName(s.code)}</option>)}
               </select>
             </Field>
-            <Field label="Yarn kind" className="pt-kind">
-              <div className="pt-machines" role="group" aria-label="Yarn kind">
+            <Field label="Yarn" className="pt-kind">
+              <div className="pt-machines" role="group" aria-label="Yarn">
                 {kinds.map(([code, label]) => (
                   <button type="button" key={code} aria-pressed={form.yarn_type === code}
                     className={`pt-machine${form.yarn_type === code ? ' on' : ''}`}
@@ -413,19 +409,6 @@ function ProtoTapForm({ id }) {
               <SimilarBoxes value={form.similar_style_past} season={form.season}
                 onChange={(v) => set({ similar_style_past: v })} />
             </Field>
-          </div>
-        </section>
-
-        <section className="card card-pad">
-          <h2 className="card-title">Time and weight</h2>
-          <div className="pt-grid is-made">
-            <Field label="Time (min)">
-              <input className="input" value={saved?.actual.minutes ?? ''} disabled aria-label="Time, min" />
-            </Field>
-            {figure('finished_g', 'Finished weight', 'g', saved?.actual.finished_g != null && (
-              <ActualWeight value={saved.actual.finished_g} unit="g" now={form.finished_g}
-                onUse={() => set({ finished_g: saved.actual.finished_g })} />
-            ))}
           </div>
         </section>
         </div>

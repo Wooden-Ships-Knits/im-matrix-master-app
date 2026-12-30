@@ -26,7 +26,7 @@ import { similarNames, similarShort } from '../similarlist.js';
  * How many characters of note fit on a card before it is folded away.
  *
  * At the Matrix's 160px a line holds about thirty, so this is two
- * lines and a bit — enough that most notes ("SEND TO PB", "Repeat 000
+ * lines and a bit — enough that most notes ("DISCUSS WITH PB", "Repeat 000
  * + SY") are never folded, and the paragraphs always are.
  */
 const LONG_NOTE = 64;
@@ -165,7 +165,6 @@ export const ONE_KEY_PENS = ['red', 'purple', 'blue', 'magenta', 'lightpink'];
 
 export const MARK_KEYS = [
   ...BAND_COLOURS.map((c) => `band-${c}`),
-  'band-star',
   ...HIGHLIGHTS.map((c) => `hl-${c}`),
 ];
 
@@ -173,7 +172,6 @@ export const MARK_KEYS = [
 // colour and a bar nobody says out loud, and not the meaning, which is the
 // thing being looked up.
 export const MARK_LABEL = {
-  'band-star': 'Star on the band',
   ...Object.fromEntries(BAND_COLOURS.map(
     (c) => [`band-${c}`, `${c[0].toUpperCase()}${c.slice(1)} band`])),
   ...Object.fromEntries(HIGHLIGHTS.map(
@@ -1092,17 +1090,12 @@ function SheetCard({
           stay on both sheets — those are about where the garment is going,
           which is exactly what a sales sheet is being read to decide. */}
       {view !== 'sales' && (<>
-      {/* The second bar, with its own star. Always rendered, like everything
+      {/* The second bar, with its star. Always rendered, like everything
           else stacked above the photo, so a marked card and an unmarked one
-          stay level. The star is a separate mark on the same bar, not a
-          state of it — a style can carry either, or both. */}
+          stay level. Band and star are one mark with one meaning. */}
       <div className={`sheet-band${s.matrix_band ? ` band-${s.matrix_band}` : ''}`}
         title={s.matrix_band ? 'Banded' : undefined}
-        // The star rides on the band, so one hover covers both: at 9pt the
-        // star is too small to aim at, and a reader who wants one wants the
-        // other. The caller draws whichever notes exist.
-        {...peekAt(s.matrix_band && `band-${s.matrix_band}`,
-                   s.matrix_band && 'band-star')}>
+        {...peekAt(s.matrix_band && `band-${s.matrix_band}`)}>
         {onEdit && (
           <button type="button" className="sheet-band-hit"
             title={s.matrix_band ? 'Click to clear this band' : 'Click to band this style'}

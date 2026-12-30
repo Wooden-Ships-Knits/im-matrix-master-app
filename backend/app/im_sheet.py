@@ -57,7 +57,8 @@ SEASON = """
 SELECT se.code, se.name, se.season_number, se.cat_code, se.style_letter,
        se.default_production_vendor, se.default_lining, se.default_spec,
        r.exchange_rate_idr_usd AS fx,
-       r.labour_rate_idr_per_hour * r.labour_multiplier AS labour_idr_per_hour
+       r.labour_rate_idr_per_hour * r.labour_multiplier AS labour_idr_per_hour,
+       r.min_whls_margin, r.min_retail_margin
   FROM seasons se LEFT JOIN season_rates r ON r.season_id = se.id
  WHERE se.code = %s
 """

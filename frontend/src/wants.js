@@ -23,20 +23,19 @@
  *   MORE     everything that is not one key — a box per size, a box per
  *            colour, a price that is only asked where the style sells
  *
- * And two that are NOT mirrors: a colour's yarn lines (bomState, below)
- * and an operation's Actual minutes (actualState, ops.js). Each section
- * draws its boxes from that function itself, so the button and the boxes
- * read one answer and there is nothing to drift.
+ * And one that is NOT a mirror: a colour's yarn lines (bomState, below).
+ * The section draws its boxes from that function itself, so the button and
+ * the boxes read one answer and there is nothing to drift.
  *
  * Costing and Salesforce Sync ask for nothing: the costing is worked out,
- * and the Salesforce list stores nothing. Operations asked for nothing
- * until 11 Dec 2026 — an empty Target still means "use the standard" and
- * is never yellow; it is the Actual that asks.
+ * and the Salesforce list stores nothing. Nor do an operation's minutes: an
+ * empty box means "use the standard" and is never yellow. Its Actual asked
+ * from 11 to 30 Dec 2026, while it was typed here.
  */
 import { canConfirm, canEditSections, canNameColorways, cellState } from './session.js';
 import { gradedSizes } from './grading.js';
 import { similarAnswered, similarNames } from './similarlist.js';
-import { KNIT_PANELS, actualState, panelMissing } from './ops.js';
+import { KNIT_PANELS, panelMissing } from './ops.js';
 
 // 0 is an answer. The same reading as `ask`: a box weighing 0 kg has
 // been filled in.
@@ -155,12 +154,8 @@ const MORE = {
   bom: (form, session, marks) => (form.colorways || []).some(
     (cw) => blank(cw.name) || (!!cw.sub_to && blank(cw.sub_reason))
       || bomState(cw, session, marks) === 'wanted'),
-  // An operation's Actual minutes: empty on an operation the style uses,
-  // or entered and not yet checked by the account that checks. And a panel
-  // the knitting minutes are still short of.
-  operations: (form, session, marks) => (form.operations || []).some(
-    (o) => actualState(o, session, marks) === 'wanted')
-    || KNIT_PANELS.some(([key]) => panelMissing(form, key)),
+  // A panel the knitting minutes are still short of.
+  operations: (form) => KNIT_PANELS.some(([key]) => panelMissing(form, key)),
   // The dimensions and the weight, and pieces per box, a box per size.
   packaging: (form) => unmeasured(form)
     || (form.sizes || []).some((x) => blank(x.pcs_per_box)),

@@ -2078,7 +2078,7 @@ const lnMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 const lnFlat = lnMx.replace(/\s+/g, ' ');
 is(/className=\{`sy-group\$\{[^`]*`\} key=\{r\.id\}[^>]*style=\{rep \? \{ gridRow: [^}]*\} : \{ '--lanes': lanes\.length \}\}/
    .test(lnFlat), true, 'drawn as one group per style');
-is(/const lanes = spread\(colours\);/.test(lnMx), true,
+is(/const lanes = isWide \? \[colours\] : spread\(colours\);/.test(lnMx), true,
    'whose colours are shared out down columns');
 is(/\{lanes\.map\(\(lane\) => \(/.test(lnMx), true,
    'worked out once, so the markup and the span cannot disagree');
@@ -6061,7 +6061,7 @@ is(/@media print \{ \.checkmenu-caret, \.checkmenu-list \{ display: none !import
    .test(css), true, 'none of the control goes on paper');
 
 // -- what a hand mark means, under the pointer --
-// The band, its star and the three highlighter colours are the only marks
+// The band with its star and the three highlighter colours are the only marks
 // the app derives nothing for: they mean whatever the team decided this
 // season. LegendKey carried five blank rows waiting for those words since
 // the file was written, and a blank row in a key explains nothing.
@@ -6074,9 +6074,9 @@ const mkApi = fs.readFileSync('frontend/src/api.js', 'utf8');
 
 // Both ends build the list the same way, off the same two colour lists, so
 // a second band colour is one line in each and never a list that drifted.
-is(/export const MARK_KEYS = \[\n\s*\.\.\.BAND_COLOURS\.map\(\(c\) => `band-\$\{c\}`\),\n\s*'band-star',\n\s*\.\.\.HIGHLIGHTS\.map\(\(c\) => `hl-\$\{c\}`\),\n\];/
+is(/export const MARK_KEYS = \[\n\s*\.\.\.BAND_COLOURS\.map\(\(c\) => `band-\$\{c\}`\),\n\s*\.\.\.HIGHLIGHTS\.map\(\(c\) => `hl-\$\{c\}`\),\n\];/
    .test(mkCard), true, 'the card builds the mark list off its own colours');
-is(/MARK_KEYS = \(\n\s*\[f"band-\{c\}" for c in BAND_COLOURS\]\n\s*\+ \["band-star"\]\n\s*\+ \[f"hl-\{c\}" for c in HIGHLIGHT_COLOURS\]\n\)/
+is(/MARK_KEYS = \(\n\s*\[f"band-\{c\}" for c in BAND_COLOURS\]\n\s*\+ \[f"hl-\{c\}" for c in HIGHLIGHT_COLOURS\]\n\)/
    .test(mkRepo), true, 'and the server builds the same one off its own');
 is(/export const MARK_LABEL = \{/.test(mkCard), true,
    'each mark has a name for the popup to head itself with');
@@ -6084,8 +6084,12 @@ is(/export const MARK_LABEL = \{/.test(mkCard), true,
 // Only where there IS a mark. An empty bar means nothing was marked, which
 // needs no explaining — and a popup on every blank bar of 300 cards would
 // follow the pointer across the whole sheet.
-is(/\{\.\.\.peekAt\(s\.matrix_band && `band-\$\{s\.matrix_band\}`,\n\s*s\.matrix_band && 'band-star'\)\}/
-   .test(mkCard), true, 'the band bar offers its own key and the star’s');
+is(/\{\.\.\.peekAt\(s\.matrix_band && `band-\$\{s\.matrix_band\}`\)\}/
+   .test(mkCard), true, 'the band bar offers its own key');
+// 30 Dec 2026: "purple band and star should be one not separated".
+is(/band-star/.test(mkCard + mkLeg + mkRepo), false, 'and the star has none of its own');
+is(/\{ key: 'band-purple', token: 'band-purple', mark: '\\u2605', label: 'Purple star band' \}/.test(mkLeg), true,
+   'the key draws them as one, the star on its colour');
 is((mkCard.match(/\{\.\.\.peekAt\(s\.matrix_highlight && `hl-\$\{s\.matrix_highlight\}`\)\}/g)
    || []).length, 2,
    'and BOTH highlight bars do — the editable one and the read-only one');
@@ -6111,8 +6115,6 @@ is(/const showPeek = useCallback\(/.test(mkMx), true,
    'the handler is identity-stable, so 300 memoised cards stay memoised');
 is(/onMarkPeek=\{showPeek\}/.test(mkMx), true, 'and every card gets that one');
 
-// The star rides on the band and is drawn on every banded card, so its
-// line would be there whether or not anybody gave it a meaning.
 is(/\? markPeek\.keys\.filter\(\n\s*\(k\) => !MARK_KEYS\.includes\(k\) \|\| markNotes\[k\]\)\n\s*: markPeek\.keys\.slice\(0, 1\)/
    .test(mkMx), true,
    'an unexplained HAND mark is dropped; a fixed legend row never is');
@@ -6151,7 +6153,7 @@ is(/setMarkNote: \(season, mark, note\) =>/.test(mkApi), true, 'and writes one a
 
 // The key is where they are set down; the sheet is where they are read.
 is(/export const MARKED_BY_HAND = \[/.test(mkLeg), true,
-   'the key lists the five hand marks');
+   'the key lists the four hand marks');
 is(/STILL TO SAY/.test(mkLeg), false,
    'and the five blank rows that waited for them are gone');
 is(/markNotes = null, onMarkNote = null \}\)/.test(mkLeg), true,
@@ -6181,7 +6183,7 @@ is(/<span className="legend-label">\{row\?\.label \|\| key\}<\/span>/.test(mkMx)
    'and prints that row’s own words');
 // The panel's classes, so the chip is the panel's chip: round, crossed,
 // ringed, and filled from the palette the cards draw from.
-is(/className=\{`legend-swatch\$\{row\?\.round \? ' round' : ''\}`\n\s*\+ `\$\{row\?\.cross \? ' crossed' : ''\}`\}/
+is(/className=\{`legend-swatch\$\{row\?\.round \? ' round' : ''\}`\n\s*\+ `\$\{row\?\.cross \? ' crossed' : ''\}\$\{row\?\.mark \? ' starred' : ''\}`\}/
    .test(mkMx), true, 'drawn with the panel’s own chip');
 is(/export const markFill = \(row\) => \(row\?\.token \? colourOf\(row\.token\) : row\?\.swatch\);/
    .test(mkLeg), true, 'filled from the palette, so a tuned colour follows');
@@ -10923,14 +10925,11 @@ is(/"DELETE FROM field_marks WHERE style_id = %s"\n\s*" AND section = 'bom' AND 
 is(/^SECTION_COLORWAY_FIELDS = frozenset\(\)$/m.test(efAuth), true,
    'nothing on a colour is struck from the operator’s save: the yarn is kept, not refused');
 
-console.log('\n-- Operations: Actual beside Target --');
-// Asked for on 11 Dec 2026, on the Operations section: "make two columns on
-// each parts. name it Actual and Target. the flow is the team set the actual
-// target first then later in time testing they will input it."
-//
-// Target is the figure the section always held, and what the labour cost is
-// built from. Actual is new, typed in after the time test, and nothing that
-// costs may read it.
+console.log('\n-- Operations: one box of minutes --');
+// "we dont need target and actual. just need one and we dont have to explicit
+// mention wether it's actual or a target" (30 Dec 2026). The Actual is on the
+// Time Testing page: the server still keeps it, and no save from here may
+// touch it.
 const atOps = await import('../src/ops.js');
 const atSec = fs.readFileSync('frontend/src/sections/OperationsSection.jsx', 'utf8');
 const atEd = fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8');
@@ -10941,122 +10940,40 @@ const atMig = fs.readFileSync(`${atMigDir}/0051_operation_actuals.py`, 'utf8');
 const atCount = (text, piece) => text.split(piece).length - 1;
 
 // -- the arithmetic, run --
-const atRow = (code, minutes, actual = '', std = null) => (
-  { code, minutes, actual_minutes: actual, default_minutes: std });
-const atRows = [atRow('CEK', 16, 14.5, 16), atRow('LINK', 26, '27', 26), atRow('QC', 4, '', 4),
-  atRow('FIN', 22, 20, 22), atRow('SOSOK', '', '', null), atRow('STEAM', 0, '', 5)];
-is(atOps.opsTotals(atRows), { target: 68, actual: 61.5, timed: 3, due: 4 },
-   'two totals, and how many of the operations in use have been timed');
-is(atOps.opsTotals([]), { target: 0, actual: 0, timed: 0, due: 0 }, 'no operations is nothing');
-is(atOps.opsTotals(null), { target: 0, actual: 0, timed: 0, due: 0 }, 'and so is no list');
-is(atOps.opsTotals([atRow('A', 10, 99)]), { target: 10, actual: 99, timed: 1, due: 1 },
-   'an actual is never added to the target, nor a target to the actual');
-is(atOps.opsTotals([atRow('A', 5, 0)]), { target: 5, actual: 0, timed: 1, due: 1 },
-   '0 is a figure: timed, and it took nothing');
-is(atOps.opsTotals([atRow('A', 5, null)]).timed, 0, 'null is not timed');
-is(atOps.opsTotals([atRow('A', 5, '')]).timed, 0, 'nor is blank');
-is(atOps.opsTotals([atRow('SOSOK', '', 3.25)]), { target: 0, actual: 3.25, timed: 1, due: 1 },
-   'an operation timed without a target counts as one that could be');
-is(atOps.opsTotals([atRow('A', 0, ''), atRow('B', '', ''), atRow('C', null, '')]).due, 0,
-   'an operation the style does not use is not waiting to be timed');
-is(atOps.opsTotals([atRow('A', 5, ''), atRow('B', 6, 7)]), { target: 11, actual: 7, timed: 1, due: 2 },
-   'one of two timed is one of two');
-is(atOps.targetChanged(atRow('LINK', 30, '', 26)), true, 'a target away from the standard is flagged');
-is(atOps.targetChanged(atRow('LINK', '26.0', '', 26)), false, 'one on it is not, typed or stored');
-is(atOps.targetChanged(atRow('LINK', '', '', 26)), false, 'an empty target is the standard');
-is(atOps.targetChanged(atRow('SOSOK', 3, '', null)), false, 'and with no standard there is nothing to differ from');
-is(atOps.targetChanged(atRow('LINK', 26, 31, 26)), false,
-   'the flag is about the target: an actual off the standard does not raise it');
-is(atOps.OPS_COLUMNS, 4, 'the grid is four columns at its widest');
+const atRow = (code, minutes, std = null) => ({ code, minutes, default_minutes: std });
+is(atOps.opsTotal([atRow('CEK', 16, 16), atRow('LINK', '30', 26), atRow('FIN', '', '22.00'), atRow('STEAM', 0, 5), atRow('SOSOK', '')]), 68,
+   'the total takes the standard for an empty box, and nothing for 0 or for neither');
+is([atOps.opsTotal([]), atOps.opsTotal(null)], [0, 0], 'no operations is nothing');
+is(atOps.opsTotal([{ ...atRow('LINK', 26), actual_minutes: 99 }]), 26, 'and a timed figure is never in it');
+is([atRow('L', 30, 26), atRow('L', '26.0', 26), atRow('L', '', 26), atRow('L', 3)].map(atOps.targetChanged), [true, false, false, false],
+   'minutes away from the standard are flagged');
 
 // -- the section --
-// The import grew on 11 Dec 2026, when the Actual began to be checked.
-// And on 28 Dec 2026, with the knitted panels; the day after with their timed minutes.
-is(/import \{\n\s*KNIT_PANELS, OPS_COLUMNS, actualGap, actualState, actualValue, knitPatch, knitSummed, knitTimed,\n\s*opsTotals, panelMissing, targetChanged,\n\} from '\.\.\/ops\.js';/.test(atSec), true,
-   'the section draws from ops.js rather than from a copy of it');
-is(/\{Array\.from\(\{ length: OPS_COLUMNS \}, \(_, k\) => \(\n\s*<div className="ops-row ops-head" key=\{`head-\$\{k\}`\} aria-hidden="true">\n\s*<span className="ops-name" \/>\n\s*<span className="ops-col">Actual<\/span>\n\s*<span className="ops-col">Target<\/span>\n\s*<\/div>\n\s*\)\)\}/
-  .test(atSec), true, 'one caption row per column, named as asked: Actual, then Target');
-is(atSec.indexOf('ops-head') < atSec.indexOf('{rows.map((o) => {'), true,
-   'the captions are the grid’s first items, so they stand in its first row');
-// The grid alone: the knitting minutes stand above it since 28 Dec 2026.
+is(/\b(actual|target)\b/i.test(atSec.slice(atSec.indexOf('export default'))), false, 'neither word is on the screen');
 const atGrid = atSec.slice(atSec.indexOf('<div className="ops-grid">'));
-is(atCount(atGrid, '<NumberInput'), 2, 'two boxes to an operation');
-is(/<div>\n\s*\{knitting\}\n\s*<div className="ops-grid">/.test(atSec)
-   && atCount(atSec, '{knitting}') === 2, true,
+is(atCount(atGrid, '<NumberInput'), 1, 'one box to an operation');
+is(/aria-label=\{`\$\{o\.name\}, minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setMinutes\(o\.code\)\}/.test(atGrid)
+   && /\{ \.\.\.o, minutes: v \}/.test(atSec), true, 'which writes what the costing reads');
+is(/placeholder=\{\n\s*o\.default_minutes != null \? String\(o\.default_minutes\) : undefined\n\s*\}/.test(atGrid), true,
+   'and shows the standard in grey where there is one');
+is(/<div>\n\s*\{knitting\}\n\s*<div className="ops-grid">/.test(atSec) && atCount(atSec, '{knitting}') === 2, true,
    'under the knitting minutes, which a style not saved yet can be given too');
-is(/data-col="actual"\n\s*aria-label=\{`\$\{o\.name\}, actual minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setCell\(o\.code, 'actual_minutes'\)\}/
-  .test(atSec), true, 'the Actual box writes the actual');
-is(/data-col="target"\n\s*aria-label=\{`\$\{o\.name\}, target minutes`\}\n\s*onKeyDown=\{down\}\n\s*onChange=\{setCell\(o\.code, 'minutes'\)\}/
-  .test(atSec), true, 'the Target box writes what the costing reads, as the one box did');
-is(atSec.indexOf('data-col="actual"') < atSec.indexOf('data-col="target"'), true,
-   'and they are written in the order of their captions');
-is(/value=\{o\.actual_minutes \?\? ''\}\n\s*min="0"\n\s*className=\{`ops-actual-box is-\$\{state\}`\}\n\s*data-col="actual"/.test(atSec)
-   && /value=\{o\.minutes \?\? ''\}\n\s*min="0"\n\s*data-col="target"/.test(atSec), true,
-   'each shows its own figure');
-is(/operations: rows\.map\(\(o\) => \(o\.code === code \? \{ \.\.\.o, \[key\]: v \} : o\)\),/.test(atSec), true,
-   'typing in one leaves the other, and the rest of the row');
-is(atCount(atGrid, 'placeholder='), 1, 'one grey hint');
-is(atGrid.indexOf('placeholder=') > atGrid.indexOf('data-col="target"'), true,
-   'on the Target, where empty means the standard: an empty Actual means nothing and says nothing');
-is(/placeholder=\{\n\s*o\.default_minutes != null \? String\(o\.default_minutes\) : undefined\n\s*\}/.test(atSec), true,
-   'and it still shows the standard in grey where there is one, as a figure that fits a two-digit box');
-// "remove the placeholder 'not used' text" — asked for on 11 Dec 2026, with
-// the two columns on screen. The note under the grid still says what 0 means.
-is(/'not used'|"not used"|>not used</.test(atSec), false,
-   'an operation without a standard has an empty box, not one that says “not used”');
-is(/const \{ target, actual, timed, due \} = opsTotals\(rows\);/.test(atSec), true, 'the totals are the tested ones');
-is(/\.reduce\(|const blank|Number\(o\./.test(atSec), false,
-   'with no arithmetic of the section’s own beside them');
-is(/Target \{target\.toFixed\(2\)\} min of operations/.test(atSec)
-   && /<b>\{\(target \+ knit\)\.toFixed\(2\)\} min total<\/b>/.test(atSec), true,
-   'the total the costing follows is the target’s, with the knitting');
-is(/\{timed > 0 && \(\n\s*<div className="ops-total ops-actual">\n\s*<span>\n\s*Actual \{actual\.toFixed\(2\)\} min of operations, \{timed\} of \{due\} timed/
-  .test(atSec), true, 'the actual’s total is drawn once something has been timed, and says how much of the style that is');
-is(/follows Target\./.test(atSec), true, 'and the note says which column the cost follows');
-// Enter. The two columns are filled weeks apart, so the next box is the
-// next operation's of the same kind — not the one beside it.
-is(/const down = \(e\) => \{\n\s*if \(e\.key !== 'Enter'\) return;\n\s*const boxes = \[\.\.\.e\.currentTarget\.closest\('\.ops-grid'\)\n\s*\.querySelectorAll\(`input\[data-col="\$\{e\.currentTarget\.dataset\.col\}"\]`\)\];\n\s*const next = boxes\[boxes\.indexOf\(e\.currentTarget\) \+ 1\];\n\s*e\.preventDefault\(\);\n\s*if \(!next\) \{ e\.currentTarget\.blur\(\); return; \}\n\s*next\.focus\(\);\n\s*next\.select\(\);/
-  .test(atSec), true, 'Enter goes on to the same column of the next operation, and off the last one');
-is(/if \(e\.key !== 'Enter' \|\| e\.defaultPrevented\) return;/.test(atEd), true,
-   'and the editor’s own Enter stands down for it, as it does for a Combo');
-is(/minutes: o\.minutes \?\? '',\n(\s*\/\/[^\n]*\n)*\s*actual_minutes: o\.actual_minutes \?\? '',\n\s*\}\)\);/.test(atEd), true,
-   'the form loads the actual and always sends it back, blank or not');
-// Turned round on 11 Dec 2026: "when empty is yellow." An operation the
-// style uses, not yet timed, is a yellow box like any other.
-is(efYellow(efWith({ operations: [{ code: 'LINK', minutes: 26, actual_minutes: '' }] }), 'checker',
-  efAllMarks(efFull())), ['operations'], 'an operation in use and not timed yet is a yellow box');
+is(/<b>\{\(total \+ knit\)\.toFixed\(2\)\} min total<\/b>/.test(atSec), true, 'the total is with the knitting');
+is(/const down = \(e\) => \{\n\s*if \(e\.key !== 'Enter'\) return;/.test(atSec)
+   && /if \(e\.key !== 'Enter' \|\| e\.defaultPrevented\) return;/.test(atEd), true,
+   'Enter goes on to the next operation, and the editor’s own stands down for it');
+const atForm = atEd.slice(atEd.indexOf('f.operations = (s.operations'), atEd.indexOf('f.measurements = '));
+is(/^\s*actual_minutes:|knit_actuals/m.test(atForm), false, 'the form does not load what was timed, so a save cannot send it');
+is(efYellow(efWith({ operations: [{ code: 'LINK', minutes: 26 }, { code: 'QC', minutes: '', default_minutes: 4 }] }), 'checker',
+  efAllMarks(efFull())), [], 'and no operation turns the button yellow');
 
 // -- the grid --
-// A counted grid, so each column can have its caption. Every rule that
-// narrows it has to hide the captions it has no column for.
-is(Number((atCss.match(/\n\.ops-grid \{ display: grid; grid-template-columns: repeat\((\d), minmax\(0, 1fr\)\); gap: 10px 28px; \}/) || [])[1]),
-   atOps.OPS_COLUMNS, 'the grid at its widest has the columns the section wrote captions for');
-is(/\.ops-grid \{[^}]*auto-fit/.test(atCss), false, 'nowhere is it “as many as fit”: a caption cannot follow that');
-// 11 Dec 2026, with the boxes narrowed to two digits: a column more in
-// each view, which is where the height is saved.
-is(/@media \(max-width: 1439px\) \{\n  \.ops-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}\n  \.ops-head:nth-child\(n\+4\) \{ display: none; \}\n\}/
-  .test(atCss), true, 'three columns under 1440px, and the fourth caption goes');
-is(/@media \(max-width: 1099px\) \{\n  \.ops-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}\n  \.ops-head:nth-child\(n\+3\) \{ display: none; \}\n\}/
-  .test(atCss), true, 'two under 1100px, and two captions');
-is(/@media \(max-width: 759px\) \{\n  \.ops-grid \{ grid-template-columns: minmax\(0, 1fr\); \}\n  \.ops-head:nth-child\(n\+2\) \{ display: none; \}\n\}/
-  .test(atCss), true, 'one under 760px, and one caption');
-is(/:root\[data-view="tablet"\] \.ops-grid \{\n  grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 0 28px;\n\}\n:root\[data-view="tablet"\] \.ops-head:nth-child\(n\+4\) \{ display: none; \}/
-  .test(atCss), true, 'Tablet View is three columns on its side');
-is(/@media \(max-width: 1239px\) \{\n  :root\[data-view="tablet"\] \.ops-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}\n  :root\[data-view="tablet"\] \.ops-head:nth-child\(n\+3\) \{ display: none; \}\n\}/
-  .test(atCss), true, 'two held upright');
-is(/@media \(max-width: 779px\) \{\n  :root\[data-view="tablet"\] \.ops-grid \{ grid-template-columns: minmax\(0, 1fr\); \}\n  :root\[data-view="tablet"\] \.ops-head:nth-child\(n\+2\) \{ display: none; \}\n\}/
-  .test(atCss), true, 'and one on anything narrower');
-is(atCount(atCss, '.ops-head:nth-child('), 6, 'six rules narrow the grid and each hides its captions');
-// A caption is as wide as the box under it, or it is over something else.
-is(/\.ops-row \.input, \.ops-row input \{ width: 72px; flex: 0 0 auto; font-variant-numeric: tabular-nums; \}/.test(atCss)
-   && /\n\.ops-col \{ width: 72px; flex: 0 0 auto; padding-left: 14px; \}/.test(atCss), true,
-   'a box is two digits wide, and a caption is the width of its box');
+is(/\n\.ops-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); gap: 10px 28px; \}/.test(atCss), true, 'four columns at its widest');
+is([1439, 1099].map((w) => new RegExp(`@media \\(max-width: ${w}px\\) \\{\\n  \\.ops-grid \\{ grid-template-columns: repeat\\((\\d)`).exec(atCss)?.[1]), ['3', '2'], 'then three, then two');
+is(/\.ops-(head|col|gap|check|actual)/.test(atCss), false, 'with no caption, shield or gap left over');
 is(/\.ops-row input\[type="number"\]::-webkit-inner-spin-button \{ -webkit-appearance: none; margin: 0; \}/.test(atCss)
    && /\.ops-row input\[type="number"\] \{ -moz-appearance: textfield; appearance: textfield; \}/.test(atCss), true,
    'with no spinner taking the room the digits need');
-is(/:root\[data-view="tablet"\] \.section-card \.ops-row \.input \{\n  width: 88px; text-align: right;/.test(atCss)
-   && /:root\[data-view="tablet"\] \.ops-col \{ width: 88px; padding: 0 15px 0 0; text-align: right; \}/.test(atCss), true,
-   'in Tablet View too, and over the figure, which is written from the right there');
 is(/\.ops-name \{ flex: 1 1 auto; min-width: 0;/.test(atCss), true,
    'the name gives way before a box is pushed out of its column');
 
@@ -11091,135 +11008,6 @@ is(/\("timed operations",\n\s*"SELECT count\(\*\) FROM style_operation_actuals W
    'a delete says how many go with the style');
 is(atCount(atRepo, 'style_operation_actuals'), 4,
    'read, taken away, written and counted — and not copied: a style carried to another season starts untimed');
-
-console.log('\n-- Operations: the Actual is entered, then checked --');
-// Asked for on 11 Dec 2026: "when empty is yellow. when it fills by role
-// editor, it goes white. then the checker/reviewer screen is yellow to do
-// the confirmation." Yellow only on an operation the style uses (answered
-// the same day), and a line under the name: over wants a review, faster is
-// green, both with the minutes.
-const acWho = (role) => (role ? { role, token: 't' } : null);
-const acRow = (code, minutes, actual = '', std = null) => (
-  { code, name: code, minutes, actual_minutes: actual, default_minutes: std });
-const acMark = (code, value) => [{ section: 'operations', field: code, value, confirmed_by: 'wayan' }];
-const acState = (o, role, marks = []) => atOps.actualState(o, acWho(role), marks);
-
-// -- in use --
-is(atOps.targetOf(acRow('L', 30, '', 26)), 30, 'the target is the style’s own where it has one');
-is(atOps.targetOf(acRow('L', '', '', 26)), 26, 'the standard while it is empty');
-is(atOps.targetOf(acRow('L', '', '', null)), null, 'and nothing where there is neither');
-is(atOps.targetOf(acRow('L', 0, '', 26)), 0, '0 is a target: the operation is not used');
-is([acRow('A', 5), acRow('B', '', '', 4), acRow('C', 0, '', 4), acRow('D', ''), acRow('E', null, '', 0)]
-  .map(atOps.inUse), [true, true, false, false, false], 'in use is given more than 0 minutes, by its own or the standard');
-is(atOps.opsTotals([acRow('LINK', '', '', 26), acRow('FIN', '', 20, 22)]).due, 2,
-   'an operation on the standard is waiting to be timed like one with its own target');
-
-// A cleared Target is on the standard (the note under the grid says so, and
-// the costing reads it that way), so the total counts it.
-is(atOps.opsTotals([acRow('LINK', '', '', 26), acRow('FIN', 20, '', 22)]).target, 46,
-   'an empty Target adds its standard to the total');
-is(atOps.opsTotals([acRow('LINK', '', '', '26.00'), acRow('STEAM', 0, '', 5), acRow('SOSOK', '')]).target, 26,
-   'a standard sent as text is a number; 0 and no standard add nothing');
-
-// -- whose turn --
-const acEmpty = acRow('LINK', 26, '');
-is(acState(acEmpty, 'editor'), 'wanted', 'empty, in use: yellow for the data entry account');
-is(acState(acEmpty, 'checker'), 'wanted', 'and for the checking account, which may type it too');
-is(['operator', 'guest', null].map((r) => acState(acEmpty, r)), ['empty', 'empty', 'empty'],
-   'and for nobody who cannot type in the section');
-is(acState(acRow('LINK', '', '', 26), 'editor'), 'wanted', 'in use by the standard is in use');
-is(acState(acRow('SOSOK', '', ''), 'editor'), 'empty', 'an operation with no target and no standard asks for nothing');
-is(acState(acRow('STEAM', 0, '', 5), 'editor'), 'empty', 'nor one set to 0');
-const acTyped = acRow('LINK', 26, 30);
-is(acState(acTyped, 'editor'), 'entered', 'typed: white for the data entry account');
-is(acState(acTyped, 'checker'), 'wanted', 'and the checking account’s turn');
-is(acState(acTyped, 'guest'), 'entered', 'plain for a reader');
-is(acState(acRow('SOSOK', '', 3), 'checker'), 'wanted', 'a time typed on an operation not in use is still checked');
-is(acState(acTyped, 'checker', acMark('LINK', '30')), 'confirmed', 'confirmed at the figure it says');
-is(acState(acTyped, 'editor', acMark('LINK', '30')), 'confirmed', 'grey whoever is looking');
-is(acState(acRow('LINK', 26, '30.00'), 'checker', acMark('LINK', '30')), 'confirmed',
-   'the figure as the server hands it back is the same answer');
-is(acState(acRow('LINK', 26, 31), 'checker', acMark('LINK', '30')), 'wanted', 'edited since: a look again');
-is(acState(acEmpty, 'editor', acMark('LINK', '30')), 'wanted', 'emptied: the data entry account’s turn again');
-is(acState(acTyped, 'checker', [{ ...acMark('LINK', '30')[0], section: 'yarn' }]), 'wanted',
-   'a mark filed under another section is not this one');
-is(acState(acTyped, 'checker', acMark('FIN', '30')), 'wanted', 'nor one on another operation');
-is(acState(acTyped, 'checker', null), 'wanted', 'marks on their way read as none');
-is(atOps.actualValue(acRow('L', 1, '12.50')), '12.5', 'what is confirmed is the figure, not its spelling');
-is(atOps.actualValue(acRow('L', 1, '')), '', 'and nothing is nothing');
-
-// -- the button --
-const acForm = (ops) => efWith({ operations: ops });
-is(efYellow(acForm([acRow('LINK', 26, 30)]), 'editor'), [], 'typed: the data entry account has nothing left');
-is(efYellow(acForm([acRow('LINK', 26, 30)]), 'checker', efAllMarks(efFull())), ['operations'],
-   'and the checking account has the operations to confirm');
-is(efYellow(acForm([acRow('LINK', 26, 30)]), 'checker', [...efAllMarks(efFull()), ...acMark('LINK', '30')]), [],
-   'confirmed: nobody has');
-is(efYellow(acForm([acRow('SOSOK', '', ''), acRow('STEAM', 0, '', 5)]), 'editor'), [],
-   'operations not used light nothing');
-is(efYellow(acForm([acRow('LINK', 26, '')]), 'operator'), [], 'the operator never sees it lit: the section is shut to it');
-const acWantsSrc = fs.readFileSync('frontend/src/wants.js', 'utf8');
-is(/operations: \(form, session, marks\) => \(form\.operations \|\| \[\]\)\.some\(\n\s*\(o\) => actualState\(o, session, marks\) === 'wanted'\)\n\s*\|\| KNIT_PANELS\.some\(\(\[key\]\) => panelMissing\(form, key\)\),/
-  .test(acWantsSrc), true, 'the button reads the very function the boxes are drawn from');
-
-// -- how far from the target --
-is(atOps.actualGap(acRow('LINK', 26, 30)), 4, 'took longer: above 0');
-is(atOps.actualGap(acRow('FIN', 22, 20)), -2, 'faster: below 0');
-is(atOps.actualGap(acRow('LINK', '', 27.5, 26)), 1.5, 'against the standard while the target is empty');
-is(atOps.actualGap(acRow('LINK', 26, 26)), null, 'on the target: nothing to say');
-is(atOps.actualGap(acRow('LINK', 26, '26.00')), null, 'however it is spelt');
-is(atOps.actualGap(acRow('LINK', 26, '')), null, 'not timed: nothing to say');
-is(atOps.actualGap(acRow('SOSOK', '', 3)), null, 'no target: nothing to compare with');
-is(atOps.actualGap(acRow('STEAM', 0, 3, 5)), 3, 'set to 0 and timed anyway: over');
-is(atOps.actualGap(acRow('A', 0.1, 0.3)), 0.2, 'to two places, not 0.19999999999999998');
-
-// -- the section --
-is(/const state = actualState\(o, session, marks\);/.test(atSec), true, 'each row asks ops.js whose turn it is');
-is(/className=\{`ops-actual-box is-\$\{state\}`\}/.test(atSec), true, 'and the Actual box wears it');
-is(/["` ]ops-actual[ "`]/.test(atSec.replace('ops-total ops-actual"', '')), false,
-   'under its own name: ops-actual is the line of the actual’s total');
-// The time test writes Actuals while an editor stands open (29 Dec 2026).
-is(atOps.withTypedActuals([{ code: 'LINK', minutes: 30, actual_minutes: '' }], [{ code: 'LINK', actual_minutes: '' }]),
-   [{ code: 'LINK', minutes: 30 }], 'an Actual not touched on this screen is not sent, so the stored one stays');
-is(atOps.withTypedActuals([{ code: 'LINK', actual_minutes: '28' }], [{ code: 'LINK', actual_minutes: '28.00' }]),
-   [{ code: 'LINK' }], 'nor one that is only spelt otherwise');
-is(atOps.withTypedActuals([{ code: 'LINK', actual_minutes: '' }, { code: 'STEAM', actual_minutes: 2 }],
-                          [{ code: 'LINK', actual_minutes: '28.00' }]),
-   [{ code: 'LINK', actual_minutes: '' }, { code: 'STEAM', actual_minutes: 2 }], 'one emptied or typed here is');
-is(/operations: withTypedActuals\(/.test(fs.readFileSync('frontend/src/pages/StyleEditor.jsx', 'utf8')), true,
-   'and the save goes through it');
-is(atOps.knitTimed({}), null, 'no panel timed: nothing is said');
-is(atOps.knitTimed({ knit_actuals: [{ name: 'PANEL DEPAN', minutes: '16.50' }, { name: 'KANTONG', minutes: '3.25' }] }),
-   { minutes: '19.75', panels: 'PANEL DEPAN 16.5, KANTONG 3.25' }, 'the panels the time test timed, added up');
-is(atCount(atSec, 'is-${state}'), 1, 'the Actual alone: the Target is never marked');
-is(/\{gap > 0\n\s*\? `\$\{gap\} min over\$\{state === 'confirmed' \? '' : ', review'\}`\n\s*: `\$\{-gap\} min faster`\}/
-  .test(atSec), true, 'over says review until it is confirmed; faster says faster');
-is(/className=\{`ops-gap \$\{gap > 0 \? 'is-over' : 'is-under'\}`\}/.test(atSec), true, 'each in its own colour');
-is(atSec.indexOf('ops-gap') > atSec.indexOf('<span className="ops-label">')
-   && atSec.indexOf('ops-gap') < atSec.indexOf('data-col="actual"'), true,
-   'under the name, so the two boxes stay level with every other row');
-is(/\{onConfirm && value !== '' \? \(/.test(atSec), true, 'the confirm is handed to the checking account, and only for a typed time');
-is(/onClick=\{\(\) => onConfirm\(o\.code,\n\s*state === 'confirmed' \? null : value, true, 'operations'\)\}/.test(atSec), true,
-   'filed under operations with the operation’s code, at the figure as it reads; pressed again it comes off');
-is(/export default function OperationsSection\(\{\n\s*form, update, marks = null, session = null, onConfirm = null,\n\}\)/.test(atSec), true,
-   'the section takes the marks, the account and the confirm the editor hands every section');
-is(/marks, session,/.test(atEd) && /onConfirm: id && !locked && canConfirm\(session\) \? confirmField : null,/.test(atEd), true,
-   'which the editor does, the confirm to a checker on a saved style only');
-is(/'not used'|"not used"|>not used</.test(atSec), false, 'and still no box says “not used”');
-
-// -- the look --
-is(/\.ops-row \.input\.ops-actual-box\.is-confirmed \{ background: var\(--inset\); border-color: var\(--border-strong\); \}/.test(atCss), true,
-   'confirmed is the grey every checked figure is');
-is(/\.ops-actual-box\.is-wanted|\.ops-row \.input\.is-wanted/.test(atCss), false,
-   'the yellow is the app’s one yellow, not a second copy of it');
-is(/\.ops-gap\.is-over \{ color: var\(--danger\); \}/.test(atCss)
-   && /\.ops-gap\.is-under \{ color: #1E7F4A; \}/.test(atCss), true, 'over is red, faster is green');
-is(/\.ops-gap\.is-under \{ color: var\(--green-deep\)/.test(atCss), false,
-   'a green no theme turns terracotta');
-is(/:root\[data-view="tablet"\] \.ops-check \{ width: 40px; height: 40px; \}/.test(atCss), true,
-   'and a shield a finger can press in Tablet View');
-is(/\.ops-name \{ flex: 1 1 auto; min-width: 0; font-size: 0\.94rem; display: flex; flex-direction: column;/.test(atCss), true,
-   'the name stacks over its line');
 
 // -- the server --
 is(/^MARKABLE_SECTIONS = \("yarn", "sku", "bom", "operations", "measurements"\)$/m.test(atRepo), true,
@@ -11277,6 +11065,21 @@ const imsCols = ims.buildColumns(imsData);
 const imsAt = (key) => [...ims.FROZEN, ...imsCols].find((c) => c.key === key);
 const imsSay = (key, row) => imsAt(key).cell(row);
 const imsFirst = (r) => r.cw.ws_tag_color.split('/')[0];
+
+// -- a margin under the season's threshold is red (30 Dec 2026) --
+{
+  const cols = ims.buildColumns({ season: { min_whls_margin: '0.4650', min_retail_margin: '0.5800' } });
+  const low = (key, size) => cols.find((c) => c.key === key).low({ style: {}, size });
+  is(low('whls_margin', { margin_whls: '0.4649' }), ['46.49%', '46.5%'], 'under the threshold: red, and it says which');
+  is(low('whls_margin', { margin_whls: '0.4650' }), null, 'on the threshold is not under it');
+  is(low('retail_margin', { margin_retail_1pc: '0.55' }), ['55.00%', '58.0%'], 'retail has a threshold of its own');
+  is(low('whls_margin', { margin_whls: null }), null, 'no margin, no colour');
+  is(low('whls_margin', null), null, 'no size, no colour');
+  const none = ims.buildColumns({ season: {} }).find((c) => c.key === 'whls_margin');
+  is(none.low({ style: {}, size: { margin_whls: '0.01' } }), null, 'a season with no threshold colours nothing');
+  is(/r\.min_whls_margin, r\.min_retail_margin/.test(imsPy), true, 'the server sends both thresholds');
+  is(/least \? ' is-low' : ''/.test(imsPage) && /tr td\.is-low \{ background/.test(imsCss), true, 'and the cell is drawn red');
+}
 
 // -- the rows --
 is(imsRows.length, 4 * 2 + 1 + 1, 'sizes times colours, and a row each for the half entered');
@@ -11484,7 +11287,7 @@ is(/\.ims \.ims-bands th\.ims-band \{ overflow: clip; \}/.test(imsCss), true,
    'and its cell clips without becoming the thing the title sticks to');
 
 // -- nothing is worked out twice --
-is(/import \{ ESTIMATED, idr, num, pct, usd \} from '\.\/costing\.js';/.test(imsSrc), true,
+is(/import \{ ESTIMATED, band, idr, num, pct, usd \} from '\.\/costing\.js';/.test(imsSrc), true,
    'the figures are formatted by the costing screens’ own formatters');
 is(/LEFT JOIN v_style_costing v ON/.test(imsPy) && /FROM v_sku_costing/.test(imsPy), true,
    'and every calculated one is read from the costing views');
@@ -12505,9 +12308,8 @@ is(/th:is\(\.ims-tint-yellow, \.ims-tint-grey, \.ims-tint-pink\) \.colf-btn:not\
 
 // ---- the checklist, back on the front door ----
 // Asked for on 22 Dec 2026: a card beside Release Plan, and only the five
-// steps the Matrix Masters still carry. Since 29 Dec 2026 the card is hidden
-// and there are four: Spec and Pola are one, and C-PB is called Discuss.
-console.log('\n-- the checklist and its four steps --');
+// steps the Matrix Masters still carry. The card is hidden since 29 Dec 2026.
+console.log('\n-- the checklist and its five steps --');
 const ckBoards = fs.readFileSync('frontend/src/boards.js', 'utf8');
 const ckHome = fs.readFileSync('frontend/src/pages/Home.jsx', 'utf8');
 const ckRepo = fs.readFileSync('backend/app/repo.py', 'utf8');
@@ -12517,12 +12319,11 @@ is(/<Link to="\/checklist" className="home-card">/.test(ckHome), false,
 
 const ckSteps = cut(ckRepo, 'CHECKLIST_STEPS = [', 'STEP_CODES = ');
 is([...ckSteps.matchAll(/"code": "([^"]+)"/g)].map((m) => m[1]),
-   ['S', 'C-PB', 'SW-S', 'SW-R'], 'four steps, stored under the codes they had');
-is([...ckSteps.matchAll(/"short": "([^"]+)"/g)].map((m) => m[1]), ['S&P', 'Discuss'],
-   'two of them written another way');
+   ['P', 'S', 'C-PB', 'SW-S', 'SW-R'], 'five steps, in the workbook order');
+is(/S&P|Discuss/.test(ckSteps), false, 'called what they were before 29 Dec (rolled back 30 Dec 2026)');
+is([...ckSteps.matchAll(/"code": "([^"]+)", "short": "([^"]+)"/g)].map((m) => [m[1], m[2]]), [['SW-S', 'SW-S/P']], 'but SW-S, which reads SW-S/P');
 is((fs.readFileSync('frontend/src/sections/SheetCard.jsx', 'utf8').match(/\{st\.short \|\| st\.code\}/g) || []).length
-   + (fs.readFileSync('frontend/src/pages/Checklist.jsx', 'utf8').match(/\{s\.short \|\| s\.code\}/g) || []).length, 3,
-   'on the card, on paper and on the Checklist');
+   + (fs.readFileSync('frontend/src/pages/Checklist.jsx', 'utf8').match(/\{s\.short \|\| s\.code\}/g) || []).length, 3, 'on the card, on paper and on the Checklist');
 is(/"auto": True/.test(ckSteps), false, 'all of them ticked by hand');
 is(/AUTO_STEPS|_IM_P_RULE|_C_IM_RULE|\{IM_P\}|\{C_IM\}/.test(ckRepo), false,
    'the computed IM-P and C-IM are gone with the IM tick they hung off');
@@ -13113,14 +12914,9 @@ console.log('\n-- ProtoTap --');
 
   const page = read('frontend/src/pages/ProtoTap.jsx');
   is(/\(minutes\)|opts\.(steps|panels)/.test(page), false, 'no minutes are asked: a prototype is not a time test');
-  is([/panel_g/.test(page), /figure\('finished_g', 'Finished weight', 'g', /.test(page)], [false, true],
-     'the finished weight is asked again since 28 Dec 2026, and still not Panel + BS');
-  // 28 Dec 2026: "in prototype, you should have a weight and you should have the time that the prototype took to make".
-  is(/label="Time \(min\)">\n\s*<input className="input" value=\{saved\?\.actual\.minutes \?\? ''\} disabled/.test(page)
-     && page.indexOf('label="Time (min)"') < page.indexOf("figure('finished_g'"), true,
-     'the time the tablet recorded is shown before the weight, and is not typed');
-  is(/value=\{saved\.actual\.finished_g\} unit="g" now=\{form\.finished_g\}\n\s*onUse=\{\(\) => set\(\{ finished_g: saved\.actual\.finished_g \}\)\}/.test(page), true,
-     'and what the tablet weighed goes into the box with Use');
+  // 30 Dec 2026, of the Time and weight card: "remove this. we dont need this".
+  is(/panel_g|finished_g'|Time and weight|Time \(min\)|ActualWeight/.test(page), false,
+     'nor a time or a weight: no Panel + BS, and nothing the tablet recorded');
   const weighed = read('frontend/src/components/ActualWeight.jsx');
   const boxes = read('frontend/src/sections/PackagingSection.jsx');
   is([/Number\(now\) !== Number\(value\) && \(\n\s*<button type="button" className="ci-use" onClick=\{onUse\}>Use</.test(weighed),
@@ -13142,11 +12938,11 @@ console.log('\n-- ProtoTap --');
       page.indexOf('className="pt-actions"') < page.indexOf('<fieldset className="pt-form"')], [2, false, true],
      'two columns of cards, with Final and Input in the bar above them');
   // 29 Dec 2026: "so the order in filling this should be".
-  const order = ['label="Temporary name"', 'label="Yarn kind"', 'label="Collection"', 'label="Test color"',
+  const order = ['label="Temporary name"', 'label="Yarn" className="pt-kind"', 'label="Collection"', 'label="Test color"',
     '<h2 className="card-title">BOM</h2>', '<h2 className="card-title">Gauge</h2>',
-    '<h2 className="card-title">Body</h2>', '<h2 className="card-title">Time and weight</h2>'].map((w) => page.indexOf(w));
+    '<h2 className="card-title">Body</h2>'].map((w) => page.indexOf(w));
   is(order.every((at, i) => at > (i ? order[i - 1] : 0)), true,
-     'filled in as name, grassy/cotton/mercer, collection, color, BOM, gauge, body, and the weight last');
+     'filled in as name, grassy/cotton/mercer, collection, color, BOM, gauge and body last');
   // 29 Dec 2026: "if the data ... right now in Fall so only show the base body that is from Fall".
   is(/api\.baseBodiesFor\(form\.season\)/.test(page) && /title="Base body"/.test(page) && /options=\{baseBodies\(bodies, form\)\}/.test(page)
      && /left\(se\.code, 1\) = left\(me\.code, 1\)/.test(read('backend/app/prototap.py')), true,
@@ -13156,7 +12952,7 @@ console.log('\n-- ProtoTap --');
      && /BETWEEN me\.season_number - %s AND me\.season_number/.test(read('backend/app/prototap.py')), true,
      'of its own season and the same one a year earlier: two years');
   is(read('backend/app/routers/prototap.py').indexOf('"/base-bodies"') < read('backend/app/routers/prototap.py').indexOf('"/{style_id}"'), true, 'asked by a route that is not read as an id');
-  is(/"yarn_type": "yarn kind"/.test(read('backend/app/prototap.py')), true, 'and the server keeps the yarn kind');
+  is(/"yarn_type": "yarn"/.test(read('backend/app/prototap.py')), true, 'and the server keeps the yarn');
   // 26 Dec 2026: "can we just add it by click enter instead of choosing the
   // Add Color by scrolling down?"
   is(/title="Test color"\n\s*enterAdds/.test(page)
@@ -13478,6 +13274,13 @@ console.log('\n-- the body type filter, and the order of the Checklist --');
   is([bodyKept(book, ['v']), bodyKept(book, ['cardigan', 'crew']), bodyKept(book, ['other']), bodyKept(book, []), bodyKept(null, ['v'])].map(names),
      ['A', 'AB', 'C', 'ABC', ''], 'any of the ticked kinds, and none ticked is all of it');
   is(new Set(BODY_TYPES.map((b) => b.key)).size, 12, 'twelve kinds, each once');
+  // "for other when is clicked then the user can enter the word themselves" (30 Dec 2026)
+  const { otherKey, otherWord } = await import('../src/bodytype.js');
+  const typed = [{ name: 'A LOBSTER  BACK CREW' }, { name: 'B LOBSTER TOP' }, { name: 'C TOP' }, { name: 'D VEST' }];
+  is([[otherKey('lobster')], [otherKey(' lobster back ')], ['vest', otherKey('lobster')], [otherKey('   ')], [otherKey('')], [otherKey('zebra')]]
+    .map((k) => names(bodyKept(typed, k))), ['AB', 'A', 'ABD', 'BC', 'BC', ''],
+     'a word under OTHER is a category of its own, over every style; empty is OTHER as it was');
+  is([otherWord([otherKey('half zip ')]), otherWord(['v', 'other']), otherWord([])], ['half zip ', '', ''], 'and it is kept as it was typed');
   // 29 Dec 2026: Button and Zip, meaning the full zip.
   is([of('AMORY ZIP HOODIE CHUNKY'), of('MARTA CABLE HALF ZIP CHUNKY'), of('BAY ZIP JACKET COTTON')],
      [['hoodie', 'zip'], ['collar'], ['zip']], 'a half zip is not a full one');
@@ -13652,7 +13455,23 @@ console.log('\n-- save check, repeats, similar styles, Master Data --');
   is(pl.putInRow(ids, null, 9, 0), null, 'a full row takes no more');
   const b = pl.putInRow([1, 2, 3], [1, 2], 1, 1);
   is([b.ids, len(b.ids, b.sizes)], [[2, 3, 1], [3]], 'and a row left empty is gone');
+  // "add a button to extend the image ... since is max to be 8, then it gives
+  // notification to reduce the number first" (30 Dec 2026)
+  const wide = (id) => id === 3;
+  is(pl.fullFor(ids, null, 3), 0, 'a row of eight has no place to extend one in');
+  is(pl.fullFor(ids, [7], 3), -1, 'with the number at seven it does');
+  is(pl.rowsOf(ids, [7], wide), pl.rowsOf(ids, [7]), 'and extending it then moves nobody');
+  is([pl.fullFor(ids, [7], 4, wide), pl.fullFor(ids, [6], 4, wide)], [0, -1], 'a second one in the row needs one less again');
+  is(pl.rowsOf(ids, null, wide)[0], [1, 2, 3, 4, 5, 6, 7], 'one extended on the Matrix sends the last of a full row on');
+  is([pl.numberOf(ids, null, 0, wide), pl.numberOf(ids, null, 1, wide), pl.numberOf([1, 2, 3], null, 0, wide)], [7, 8, 7], 'the number counts styles');
+  is(pl.putInRow(ids, [7], 9, 0, wide), null, 'a row full of places takes no more');
+  is(pl.putInRow(ids, [8, 7], 3, 1, wide), null, 'nor does one place take an extended style');
+  is(pl.putInRow(ids, [8, 6], 3, 1, wide).sizes, [6, 7], 'two places do, and the row it left had seven');
+  is([1, 2, 3, 4, 5, 6, 7, 8].every((n) => pl.rowsOf(ids, Array(30).fill(n), (id) => id % 3 === 0)
+    .every((r) => pl.placesIn(r, (id) => id % 3 === 0) <= 8)), true, 'no row is ever wider than eight places');
   const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  is(/\{rep && mayArrange && \(\n\s*<button type="button" className="pl-extend"/.test(mx), true, 'the button is for who may arrange');
+  is(/if \(full >= 0\) \{\n\s*toast\?\.\([^;]*reduce the number of the row first[^;]*;\n\s*return;/.test(mx), true, 'a full row says so and is left as it is');
   is(/const all = reseated\(block, ids\)\.map\(\(r\) => r\.id\);/.test(mx), true, 'styles Placement does not draw keep their places on the Matrix');
   const rp = fs.readFileSync('backend/app/repo.py', 'utf8');
   const w = rp.split('def set_placement(')[1].split('\ndef ')[0];

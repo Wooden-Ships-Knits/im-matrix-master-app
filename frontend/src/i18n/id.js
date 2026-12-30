@@ -75,7 +75,6 @@ export default {
   'Clear all filters': 'Hapus semua filter',
 
   // components/FilterPill.jsx
-  'Yarn kind': 'Jenis benang',
   'Contains “{0}”': 'Berisi “{0}”',
   'Does not contain “{0}”': 'Tidak berisi “{0}”',
   'not “{0}”': 'bukan “{0}”',
@@ -182,6 +181,7 @@ export default {
 
   // costing.js
   'Below the minimum': 'Di bawah minimum',
+  '{0} is below the margin threshold, {1}': '{0} di bawah batas margin, {1}',
   'Within the band': 'Dalam rentang',
   'Above the maximum': 'Di atas maksimum',
   'distribution weight': 'berat distribusi',
@@ -263,6 +263,7 @@ export default {
   'A to Z by collection': 'A sampai Z per koleksi',
   'Same as the Matrix': 'Sama dengan Matrix',
   'OTHER': 'LAINNYA',
+  'Type a word, such as poncho': 'Ketik satu kata, misalnya poncho',
   'Neither the style name nor the base body says which': 'Nama style dan base body tidak menyebut jenisnya',
   '1 base body': '1 base body',
   '{0} base bodies': '{0} base body',
@@ -687,8 +688,8 @@ export default {
   'Which view': 'Tampilan yang mana',
   'Layout': 'Tata letak',
   'Attributes': 'Atribut',
-  'The prepared-steps chips: S&P, Discuss, SW-S, SW-R':
-    'Chip langkah persiapan: S&P, Discuss, SW-S, SW-R',
+  'The prepared-steps chips: P, S, C-PB, SW-S/P, SW-R':
+    'Chip langkah persiapan: P, S, C-PB, SW-S/P, SW-R',
   'The attribute rows at the foot of the card: gauge, construction, base body, sleeve, ply, yarn':
     'Baris atribut di bagian bawah kartu: gauge, konstruksi, base body, lengan, ply, benang',
   'Colorways': 'Colorway',
@@ -759,6 +760,13 @@ export default {
   'Put it here': 'Taruh di sini',
   'Styles in row {0}': 'Style di baris {0}',
   'Row {0} holds up to {1}': 'Baris {0} memuat paling banyak {1}',
+  'Row {0} is full. An extended picture takes two places, so reduce the number of the row first.':
+    'Baris {0} penuh. Gambar yang diperlebar memakai dua tempat, jadi kurangi dulu angka barisnya.',
+  'Row {0} has one place left, and the next style takes two.':
+    'Baris {0} tinggal satu tempat, dan style berikutnya memakai dua.',
+  'Extend {0}: twice as wide, for a front and back photo':
+    'Perlebar {0}: dua kali lebar, untuk foto depan dan belakang',
+  'Put {0} back to one place': 'Kembalikan {0} ke satu tempat',
   'One more': 'Tambah satu',
   'One less': 'Kurangi satu',
   'Undo the last move in {0} — ⌘Z, and only while this page is open':
@@ -872,9 +880,6 @@ export default {
   'Nothing to print for this selection.': 'Tidak ada yang bisa dicetak untuk pilihan ini.',
 
   // pages/ProtoTap.jsx
-  'Time and weight': 'Waktu dan berat',
-  'Time (min)': 'Waktu (menit)',
-  'Time, min': 'Waktu, menit',
   'Only the data entry, checker and superadmin accounts fill in ProtoTap':
     'Hanya akun data entry, checker dan superadmin yang mengisi ProtoTap',
   'Could not load ProtoTap': 'ProtoTap tidak bisa dimuat',
@@ -1528,7 +1533,7 @@ export default {
   'At the foot': 'Di bagian bawah',
   'Step done': 'Langkah sudah selesai',
   'Step not done yet': 'Langkah belum selesai',
-  'Star on the band': 'Bintang pada band',
+  'Purple star band': 'Band bintang ungu',
   'Green highlight': 'Highlight hijau',
   'Amber highlight': 'Highlight kuning',
   'Blue highlight': 'Highlight biru',
@@ -1652,23 +1657,13 @@ export default {
   // sections/OperationsSection.jsx
   'Save the style to set its operation minutes.':
     'Simpan style untuk mengisi menit operasinya.',
-  'Actual': 'Aktual',
   'changed': 'berubah',
-  '{0} min over{1}': 'lebih {0} menit{1}',
-  ', review': ', perlu dicek',
-  '{0} min faster': '{0} menit lebih cepat',
-  'Confirm {0}, actual minutes': 'Konfirmasi {0}, menit aktual',
-  'Confirm this time is right': 'Konfirmasi waktu ini sudah benar',
-  '{0}, actual minutes': '{0}, menit aktual',
-  '{0}, target minutes': '{0}, menit target',
-  'Target {0} min of operations{1}': 'Target {0} menit operasi{1}',
   '+ {0} min knitting': '+ {0} menit rajut',
   '{0} min total': 'total {0} menit',
-  'Actual {0} min knitting: {1}': 'Aktual {0} menit rajut: {1}',
-  'Actual {0} min of operations, {1} of {2} timed':
-    'Aktual {0} menit operasi, {1} dari {2} sudah diukur',
-  'An empty Target uses the season standard shown in grey. 0 means the operation is not used on this style. The labour cost on the Pricing screen follows Target.':
-    'Target yang kosong memakai standar season, tampil abu-abu. 0 berarti operasi itu tidak dipakai di style ini. Biaya upah di layar Pricing mengikuti Target.',
+  '{0}, minutes': '{0}, menit',
+  '{0} min of operations{1}': '{0} menit operasi{1}',
+  'An empty box uses the season standard shown in grey. 0 means the operation is not used on this style. The labour cost on the Pricing screen follows these minutes.':
+    'Kotak yang kosong memakai standar season, tampil abu-abu. 0 berarti operasi itu tidak dipakai di style ini. Biaya upah di layar Pricing mengikuti menit ini.',
 
   // sections/PackagingSection.jsx
   'Dimensions and weight': 'Dimensi dan berat',
@@ -2116,6 +2111,8 @@ export default {
   'Style code': 'Kode style',
   'Saved: {0} is done on {1}': 'Tersimpan: {0} sudah selesai untuk {1}',
   'Saved: {0} is not done on {1}': 'Tersimpan: {0} belum selesai untuk {1}',
+  'Are you sure {0} ({1}) is done?': 'Yakin {0} ({1}) sudah selesai?',
+  'Are you sure {0} ({1}) is not done?': 'Yakin {0} ({1}) belum selesai?',
   'Are you sure {0} is done?': 'Yakin {0} sudah selesai?',
   'Are you sure {0} is not done?': 'Yakin {0} belum selesai?',
   'Yes': 'Ya',
@@ -2218,8 +2215,8 @@ export default {
 export const SERVER = {
   // names that come with the data: checklist steps, parameters and their
   // units, and the IM Sheet's bands
-  'Discuss': 'Diskusi',
-  'Hanging swatch — spec': 'Hanging swatch — spec',
+  'PB has chosen the colour': 'PB sudah memilih warna',
+  'Hanging swatch — spec / pola': 'Hanging swatch — spec / pola',
   'Hanging swatch — knit': 'Hanging swatch — rajut',
   'Labour rate': 'Tarif upah',
   'Labour multiplier': 'Pengali upah',
@@ -2598,7 +2595,9 @@ export const SERVER = {
   'Weight': 'Berat',
   'Admin, labels and packing': 'Admin, label dan kemasan',
   'Duty and customs': 'Duty dan bea cukai',
-  'Prices and margins': 'Harga dan margin',
+  'Prices': 'Harga',
+  'Margin threshold': 'Batas margin',
+  'Below this, the margin turns red on the IM Sheet': 'Di bawah angka ini, margin menjadi merah di IM Sheet',
   'In the IM MASTER: monthly wage ÷ 173 hours × 1.6': 'Di IM MASTER: upah bulanan ÷ 173 jam × 1.6',
   'Every operation and the knitting are multiplied by this': 'Semua operasi dan rajut dikalikan angka ini',
   'Turns every rupiah cost into dollars': 'Mengubah semua biaya rupiah menjadi dolar',

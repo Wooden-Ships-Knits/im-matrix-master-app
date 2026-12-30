@@ -286,12 +286,12 @@ as well as a season.
 The same bar on every sheet. Left to right along the second line:
 
 - **what the cards carry** — on Matrix Master only: *Tracking
-  Admin* (S&P, Discuss and the two hanging swatches), *Attributes*, *Notes*,
+  Admin* (P, S, C-PB and the two hanging swatches), *Attributes*, *Notes*,
   *Editing*. Turn **Editing** off and the sheet is a
   sheet: no pens, no remove buttons, nothing to knock. That is how to show
   it to somebody who should not be changing it.
 
-  **Notes** is the strip under each photograph — *SEND TO PB* and the rest.
+  **Notes** is the strip under each photograph — *DISCUSS WITH PB* and the rest.
   It is drawn on every card whether or not that style has a note, because
   taking it off the empty ones would leave the names in a row sitting at
   different heights. On a sheet where a handful of styles carry a note,
@@ -315,6 +315,9 @@ The same bar on every sheet. Left to right along the second line:
 - **Categories** — cardigans, crewnecks, V-necks, button, full zip and so
   on, read off the style's name. **Collars is red because it is not accurate
   yet**: a collared cardigan whose name does not say so is missing from it.
+  **Other** opens a box for a word of your own, such as *poncho*: it shows
+  every style with that word in its name. Left empty, Other is the styles
+  that fit none of the categories.
 - **GG (machine)** and **Construction** — tick values, or type a word. They
   are the same filters the Attributes grid uses, and a column you narrow
   there shows here as well. Every other attribute is filtered on that grid.
@@ -402,8 +405,8 @@ It works on everything the Legend explains:
 ### What the hand marks mean
 
 Everything above is worked out from the data, so its meaning is fixed and
-written into the app. Five marks are not: the **band**, the **star** on it,
-and the three **highlight** colours. Those mean whatever the team decided
+written into the app. Four marks are not: the purple **star band** and the
+three **highlight** colours. Those mean whatever the team decided
 this season — and until somebody writes it down, only the person who marked
 the card can read it.
 
@@ -542,6 +545,13 @@ row. The Matrix Master does not follow the row sizes, only the order.
 - **Drop it on "Put it here"** at the end of a shorter row and that row gets
   one more, while the row it came from gets one less.
 
+**The button in the corner of a box extends it.** The box becomes two places
+wide, so a photo of a front and a back shows its sweaters as big as the
+others. Press it again to go back. A row has eight places: when it is full,
+the page asks you to reduce the number of the row first. Seven styles with
+one of them extended is a full row. This is the same setting as **Extend** on
+the Matrix card, so the card there changes too.
+
 The row sizes are per collection, everybody sees the same ones, and **Undo**
 takes the last change back. They are hidden while a search or a filter is
 on.
@@ -677,6 +687,15 @@ below, each with print, export and delete.
 
 Dates are written with the month by name, such as 01 - July - 2026. Press
 one to open the calendar, or type over it.
+
+### Margins in red on the IM
+
+On **IM**, a WHLS margin or a retail margin turns red when it is below the
+season's lowest. The lowest is set on **Parameter**, under **Margin
+threshold**, one figure for WHLS and one for retail. A season with none
+filled in colours nothing. Hold the pointer over a red cell to see the
+exact margin and the threshold: 46.49% reads 46.5% in the cell, and is still
+below 46.5%. The downloaded Excel and CSV are not coloured.
 
 ### Master Data
 
@@ -974,33 +993,15 @@ button yellow. Renaming a colour here — for any account — keeps its
 photograph, its pen and band on the Matrix, its links, its yarn lines
 and their check, and the rename is recorded as it is on the Matrix.
 
-**On Operations each operation has two boxes: Actual and Target.**
-Target is the minutes the operation is given, and is the figure that was
-always there. Set it first: leave the season's standard, type the
-style's own, or type 0 where the operation is not used. The labour cost
-follows Target. Actual is typed in later, from the time test. It is
-empty until then, it is kept beside the target, and it changes no cost.
-Under the grid the Target total is the one the costing uses; once
-anything has been timed, an Actual line says how many minutes and how
-many of the operations in use have been timed. **Enter** goes to the
-same box of the next operation, so one column can be filled without
-touching the other.
+**On Operations each operation has one box: its minutes.** Leave it empty
+for the season's standard, type the style's own, or type 0 where the
+operation is not used. The labour cost follows it. **Enter** goes to the
+next operation. What an operation took when it was timed is on the Time
+Testing page and not here.
 
 **The time test weighs the garment too.** What it weighed stands as
-Actual on the line of the finished weight, under Pieces per Box and on
-ProtoTap. The style stays costed on the weight in the box until somebody
-presses **Use**, which types the Actual in; then save. ProtoTap also shows
-the time the tablet recorded, knitting and operations together.
-
-**An Actual is entered, then checked.** On an operation the style uses,
-an empty Actual is yellow. Once the data entry account types it, it is
-white for them and yellow for the checking account, which presses the
-shield beside the box to confirm it; then it is grey for everybody.
-Press the shield again to take the confirmation off. A time changed
-after it was confirmed is yellow again. Under the operation's name, a
-red line says how many minutes over the Target it took and asks for a
-review (`4 min over, review`), or a green one says how much faster
-(`2 min faster`).
+Actual on the line of the finished weight, under Pieces per Box. The style stays costed on the weight in the box until somebody
+presses **Use**, which types the Actual in; then save.
 
 Three things are deliberately **not** asked, because an empty one is an
 answer rather than a gap:
@@ -1283,7 +1284,7 @@ as it was.
 
 ---
 
-**Ticking a step on a tablet asks first**, such as "Are you sure Discuss is
+**Ticking a step on a tablet asks first**, such as "Are you sure P (Pola) is
 done?", and then says what was saved.
 
 ## 6. What lives somewhere else
@@ -1324,8 +1325,8 @@ means **the way to change a badge is usually to change the name**. If a
 style is wrongly badged, its name is wrong.
 
 A style still under its **ProtoTap** name is the exception: the name was
-made up for the time being, so the badge and the chips read the **yarn
-kind** picked on ProtoTap (GRASSY, COTTON, MERCER or POODLE, kept in the style's
+made up for the time being, so the badge and the chips read the **Yarn**
+picked on ProtoTap (GRASSY, COTTON, MERCER or POODLE, kept in the style's
 yarn column as `YST`, `YCA`, `YAC` or `YP`). With none picked there is no badge.
 
 Cotton is not written on the card because it is about two thirds of every

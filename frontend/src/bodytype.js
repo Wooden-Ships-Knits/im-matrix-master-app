@@ -55,8 +55,24 @@ export const bodyTypesOf = (r) => {
   return drawn.length + named.length ? keys([...drawn, ...named]) : [OTHER];
 };
 
+/**
+ * OTHER with a word typed under it is a category of the person's own: the
+ * styles with that word in their name, whatever else they are (30 Dec 2026).
+ * It is ticked as `other=PONCHO`, so a page keeps one list and no second
+ * answer. OTHER with nothing typed is still what no category could name.
+ */
+export const otherKey = (word) => (word ? `${OTHER}=${word}` : OTHER);
+export const isOther = (key) => key === OTHER || String(key).startsWith(`${OTHER}=`);
+export const otherWord = (kinds) => (
+  (kinds || []).find(isOther) || '').slice(OTHER.length + 1);
+
+const plain = (text) => String(text || '').toUpperCase().replace(/\s+/g, ' ').trim();
+
 /** The styles of any of the picked types; nothing picked is all of them. */
-export const bodyKept = (items, kinds) => (
-  kinds?.length
-    ? (items || []).filter((r) => bodyTypesOf(r).some((k) => kinds.includes(k)))
-    : items || []);
+export const bodyKept = (items, kinds) => {
+  if (!kinds?.length) return items || [];
+  const word = plain(otherWord(kinds));
+  const asked = kinds.map((k) => (isOther(k) ? OTHER : k)).filter((k) => !word || k !== OTHER);
+  return (items || []).filter((r) => (word && plain(r?.name).includes(word))
+    || bodyTypesOf(r).some((k) => asked.includes(k)));
+};

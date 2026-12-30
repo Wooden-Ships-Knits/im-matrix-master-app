@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2, Minus } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, ListChecks, Printer, RotateCcw, Plus, Trash2, Check, X, Palette, SwatchBook, Filter, ImagePlus, Shirt, GripVertical, Undo2, Minus, FoldHorizontal, UnfoldHorizontal } from 'lucide-react';
 import { CheckBox, CheckBoxMenu, ConfirmDialog, Field, useToast }
   from '../components/ui.jsx';
 import { api } from '../api.js';
@@ -20,7 +20,9 @@ import { colorwayPhoto } from '../photo.js';
 // style with nine of them is not one tall column beside a row of
 // stubs with a sideways scrollbar under the lot.
 import { spread } from '../lanes.js';
-import { MAX_PER_ROW, putInRow, resized, rowsOf, sizeAt } from '../placement.js';
+import {
+  MAX_PER_ROW, fullFor, numberOf, placesIn, placesOf, putInRow, resized, rowsOf,
+} from '../placement.js';
 import { AV_ORDER_KEY, avOrdered, avPlaced, moved, reseated } from '../avorder.js';
 // Mercer, cotton or grassy, and chunky or 1 ply — all four read off
 // the style's name, which is the only place any of them is written.
@@ -210,7 +212,7 @@ function SheetGrid({ children }) {
  * Which blocks the cards carry on the Layout tab.
  *
  * The printed sheet has had these two switches since it was built: the
- * checklist chips (S&P, Discuss, SW-S, SW-R) and the attribute rows
+ * checklist chips (P, S, C-PB, SW-S/P, SW-R) and the attribute rows
  * under them are what makes a card tall, and a sheet read for the
  * arrangement does not need either. The screen is read the same way and
  * had no such switch, so the Layout tab drew every chip and every empty
@@ -881,6 +883,26 @@ export default function Matrix() {
     writePlacement(name, all, sizes);
   };
 
+  /**
+   * Extend on a Placement box: twice as wide, so a front and a back in one
+   * picture are drawn as big as the other sweaters. The same box as Extend
+   * behind the camera on the Matrix card. A full row is not pushed over: the
+   * person makes the room, by the row's own number.
+   */
+  const extendPlaced = (row, ids, sizes, wide) => {
+    if (row.locked) {
+      toast?.(`${row.name} is locked. Unlock it to change it.`, 'error');
+      return;
+    }
+    const full = row.photo_extend ? -1 : fullFor(ids, sizes, row.id, wide);
+    if (full >= 0) {
+      toast?.(`Row ${full + 1} is full. An extended picture takes two places,`
+        + ' so reduce the number of the row first.', 'error');
+      return;
+    }
+    save(row, 'photo_extend', String(!row.photo_extend));
+  };
+
   /** The button beside the block head. ⌘Z runs the same step. */
   const undoAv = async () => {
     const label = await undoLast();
@@ -1168,7 +1190,10 @@ export default function Matrix() {
      (29 Dec 2026): a thumb lands on the wrong chip, a mouse seldom does. */
   const tablet = useView() === 'tablet';
   const [stepAsk, setStepAsk] = useState(null);
-  const stepName = (code) => serverText(steps.find((st) => st.code === code)?.label || code);
+  const stepName = (code) => {
+    const st = steps.find((x) => x.code === code);
+    return st ? `${st.short || code} (${serverText(st.label)})` : code;
+  };
   const askStep = (row, code, on) => {
     if (tablet) setStepAsk({ row, code, on }); else tickStep(row, code, on);
   };
@@ -1728,7 +1753,7 @@ export default function Matrix() {
           <div className="mx-bar-shows">
             <CheckBox label="Tracking Admin" checked={blocks.checklist}
               onChange={showBlock('checklist')}
-              title="The prepared-steps chips: S&P, Discuss, SW-S, SW-R" />
+              title="The prepared-steps chips: P, S, C-PB, SW-S/P, SW-R" />
             {/* "Attributes", the word the sheet uses for those rows —
                 the same word as the tab above, which is the tab that
                 shows nothing but them. The prop stays `details`: it is
@@ -2322,7 +2347,10 @@ export default function Matrix() {
           // Placement's rows, over the whole block (placement.js).
           const sizes = rep ? g.items[0]?.placement_rows || null : null;
           const plIds = rep ? placedOf(g.name) : [];
-          const plRows = rowsOf(plIds, sizes);
+          const extended = new Set(rep
+            ? blockOf(g.name).filter((r) => r.photo_extend).map((r) => r.id) : []);
+          const wide = (id) => extended.has(id);
+          const plRows = rowsOf(plIds, sizes, wide);
           const cols = avOrdered(g.items, avKey)
             .map((r) => ({
               row: r,
@@ -2373,7 +2401,8 @@ export default function Matrix() {
           // A filter that empties a row takes the row with it.
           const drawn = plRows.map((ids, at) => ({ at, ids: ids.filter((id) => seen.has(id)) }))
             .filter((x) => x.ids.length);
-          drawn.forEach((x, y) => x.ids.forEach((id, i) => seat.set(id, [y + 1, i + 1])));
+          drawn.forEach((x, y) => x.ids.forEach((id, i) => seat.set(id,
+            [y + 1, placesIn(x.ids.slice(0, i), wide) + 1])));
           // Rows are changed with every style in view, or not at all.
           const maySize = rep && mayArrange && g.name !== 'No collection'
             && seen.size === plIds.length;
@@ -2441,7 +2470,8 @@ export default function Matrix() {
                     // The number sits over the lot of them rather than
                     // over the first, so a style that runs on is read as
                     // one thing and not as two numbered the same.
-                    const lanes = spread(colours);
+                    const isWide = rep && !!r.photo_extend;
+                    const lanes = isWide ? [colours] : spread(colours);
                     // Arrangeable on the two availability sheets and on
                     // Placement, not on
                     // Shoot: Shoot shows the Master's numbers, and dragging
@@ -2473,7 +2503,8 @@ export default function Matrix() {
                     <div
                       className={`sy-group${
                         dragging === r.id ? ' dragging' : ''}${
-                        over === r.id && dragging !== r.id ? ' is-over' : ''}`}
+                        over === r.id && dragging !== r.id ? ' is-over' : ''}${
+                        isWide ? ' is-wide' : ''}`}
                       key={r.id}
                       // Same attribute the layout card carries: it is what
                       // ?style= scrolls to, and without it "Show in Matrix
@@ -2481,7 +2512,7 @@ export default function Matrix() {
                       // style yourself.
                       data-style-id={r.id}
                       style={rep
-                        ? { gridRow: seat.get(r.id)?.[0], gridColumn: seat.get(r.id)?.[1] }
+                        ? { gridRow: seat.get(r.id)?.[0], gridColumnStart: seat.get(r.id)?.[1] }
                         : { '--lanes': lanes.length }}
                       draggable={rep && drag ? true : undefined}
                       onDragStart={rep ? drag?.handlers.onDragStart : undefined}
@@ -2493,6 +2524,14 @@ export default function Matrix() {
                         <span className="sheet-drag" aria-hidden="true" title={drag.title}>
                           <GripVertical size={13} />
                         </span>
+                      )}
+                      {rep && mayArrange && (
+                        <button type="button" className="pl-extend" aria-pressed={isWide}
+                          title={isWide ? `Put ${r.name} back to one place`
+                            : `Extend ${r.name}: twice as wide, for a front and back photo`}
+                          onClick={() => extendPlaced(r, plIds, sizes, wide)}>
+                          {isWide ? <FoldHorizontal size={13} /> : <UnfoldHorizontal size={13} />}
+                        </button>
                       )}
                       {/* Once per style, over its photos. */}
                       {rep && <RepeatDots s={r} />}
@@ -2692,10 +2731,14 @@ export default function Matrix() {
                   {/* Room at the end of a row, while one of its block is
                       being dragged. */}
                   {maySize && plIds.includes(dragging) && drawn.map((x, y) => (
-                    x.ids.length < MAX_PER_ROW && !x.ids.includes(dragging) && (
+                    placesIn(x.ids, wide) + placesOf(dragging, wide) <= MAX_PER_ROW
+                    && !x.ids.includes(dragging) && (
                       <div className={`pl-slot${over === `slot-${x.at}` ? ' is-over' : ''}`}
                         key={`slot-${x.at}`}
-                        style={{ gridRow: y + 1, gridColumn: x.ids.length + 1 }}
+                        style={{
+                          gridRow: y + 1,
+                          gridColumn: `${placesIn(x.ids, wide) + 1} / span ${placesOf(dragging, wide)}`,
+                        }}
                         onDragOver={(e) => {
                           e.preventDefault();
                           if (over !== `slot-${x.at}`) setOver(`slot-${x.at}`);
@@ -2703,7 +2746,7 @@ export default function Matrix() {
                         onDragLeave={() => setOver(null)}
                         onDrop={(e) => {
                           e.preventDefault();
-                          const next = putInRow(plIds, sizes, dragging, x.at);
+                          const next = putInRow(plIds, sizes, dragging, x.at, wide);
                           setDragging(null); setOver(null);
                           if (next) changePlacement(g.name, next.ids, next.sizes);
                         }}>
@@ -2711,15 +2754,24 @@ export default function Matrix() {
                       </div>
                     )))}
                   {maySize && drawn.map((x, y) => {
-                    const size = sizeAt(sizes, x.at);
-                    const set = (n) => changePlacement(g.name, plIds,
-                      resized(plIds, sizes, x.at, n));
+                    const size = numberOf(plIds, sizes, x.at, wide);
+                    const most = MAX_PER_ROW - x.ids.filter(wide).length;
+                    const set = (n) => {
+                      const next = resized(plIds, sizes, x.at, n, wide);
+                      if (n > size && numberOf(plIds, next, x.at, wide) <= size) {
+                        // The next style is extended and one place is left.
+                        toast?.(`Row ${x.at + 1} has one place left, and the next style`
+                          + ' takes two.', 'error');
+                        return;
+                      }
+                      changePlacement(g.name, plIds, next);
+                    };
                     return (
                       <div className="pl-size" key={`size-${x.at}`} role="group"
                         aria-label={`Styles in row ${x.at + 1}`}
                         title={`Row ${x.at + 1} holds up to ${size}`}
                         style={{ gridRow: y + 1 }}>
-                        <button type="button" aria-label="One more" disabled={size >= MAX_PER_ROW}
+                        <button type="button" aria-label="One more" disabled={size >= most}
                           onClick={() => set(size + 1)}><Plus size={14} /></button>
                         <b>{size}</b>
                         <button type="button" aria-label="One less" disabled={size <= 1}
@@ -2752,9 +2804,10 @@ export default function Matrix() {
           <PhotoViewer src={peek.shot.src} label={peek.shot.label} onClose={peek.close}
             crop={mayArrange && !peek.shot.style.locked ? {
               styleId: peek.shot.style.id,
-              // A colour's own photo is in a wide frame only on a split card.
+              // A colour's own photo is in a wide frame on Placement, and on
+              // the Matrix only on a split card.
               wide: !!peek.shot.style.photo_extend
-                && (!peek.shot.colour || isSplit(peek.shot.style)),
+                && (rep || !peek.shot.colour || isSplit(peek.shot.style)),
               onSave: (box, was) => cropPhoto(peek.shot.style, peek.shot.colour,
                 peek.shot.src, box, was),
             } : null} />
@@ -2861,11 +2914,10 @@ export default function Matrix() {
               left: Math.min(Math.max(markPeek.x, 130), window.innerWidth - 130),
               top: markPeek.y,
             }}>
-            {/* The star always comes with the band, so an unexplained line
-                for it would be on every banded card. Of the HAND marks,
-                only the explained ones are listed — unless none of them
-                is, which is the thing worth saying. The rest of the key is
-                always shown: those rows say what they mean already. */}
+            {/* Of the HAND marks, only the explained ones are listed —
+                unless none of them is, which is the thing worth saying. The
+                rest of the key is always shown: those rows say what they
+                mean already. */}
             {(markPeek.keys.filter((k) => !MARK_KEYS.includes(k)).length
               || markPeek.keys.some((k) => markNotes[k])
                 ? markPeek.keys.filter(
@@ -2879,17 +2931,17 @@ export default function Matrix() {
                   {/* The panel's own chip and the panel's own words: this
                       IS the legend row, not a second copy of it. */}
                   <span className="legend-item">
-                    {row?.mark
+                    {row?.mark && !row.token
                       ? <span className="legend-mark" aria-hidden="true">{row.mark}</span>
                       : <span
                           className={`legend-swatch${row?.round ? ' round' : ''}`
-                            + `${row?.cross ? ' crossed' : ''}`}
+                            + `${row?.cross ? ' crossed' : ''}${row?.mark ? ' starred' : ''}`}
                           aria-hidden="true"
                           style={{
                             background: markFill(row) || 'transparent',
                             ...(markRing(row)
                               ? { boxShadow: `0 0 0 2px ${markRing(row)}` } : null),
-                          }} />}
+                          }}>{row?.mark}</span>}
                     <span className="legend-label">{row?.label || key}</span>
                   </span>
                   {hand && (
