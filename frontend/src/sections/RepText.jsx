@@ -1,4 +1,5 @@
 import { Shirt } from 'lucide-react';
+import TagMore, { TAG_ROOM, tagIsLong } from './TagMore.jsx';
 
 /**
  * Rep Color as text: one photo of the garment, its name, its Tag, and the
@@ -23,9 +24,11 @@ export default function RepText({ cols, sampleOf, onOpen }) {
               : <Shirt size={28} strokeWidth={1.3} aria-hidden="true" />}
           </div>
           <h4 className="rt-name">{r.name}</h4>
-          <p className={`rt-tag${r.colorway_tag ? '' : ' is-empty'}`}>
+          <p className={`rt-tag${r.colorway_tag ? '' : ' is-empty'}${
+            tagIsLong(r.colorway_tag, TAG_ROOM.text) ? ' is-long' : ''}`}>
             TAG: {r.colorway_tag || 'none'}
           </p>
+          {tagIsLong(r.colorway_tag, TAG_ROOM.text) && <TagMore name={r.name} tag={r.colorway_tag} />}
           {[samplesOf({ row: r, colours }),
             colours.filter((c) => !sampleOf(r).includes(c))].map((list, i) => list.length > 0 && (
             <ul key={i === 0 ? 'samples' : 'rest'} className={`rt-colors${i === 0 ? ' is-samples' : ''}`}>

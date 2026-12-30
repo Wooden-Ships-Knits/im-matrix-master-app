@@ -6814,7 +6814,7 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
    element, because it is one place — two things pinned to the same corner
    by two rules is two rules to keep in step. */
 .band-right {
-  position: relative; display: flex; align-items: center; gap: 16px;
+  position: relative; display: flex; align-items: center; gap: 10px;
   margin-left: auto; order: 99;
 }
 .acct { position: relative; }
@@ -6842,8 +6842,12 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
    no switch (that bar draws its own, in the row), which is 234, and 8. */
 /* 74 more on every one of these since 25 Dec 2026, when EN / ID joined the
    corner: that switch is 64 and stands 10 from its neighbour. */
+/* No more since the season summary joined it on 30 Dec 2026, or the Matrix's
+   bar and the Checklist's each ran to a line more than they had. The corner
+   closed up instead: the gaps went from 16 and 10 to 10 and 4, and undo and
+   redo from 42 to 32. The door's, with one gap fewer to give, is 6 more. */
 .band .band-row:first-child { padding-right: 408px; }
-.home-bar .band-row:first-child { padding-right: 316px; }
+.home-bar .band-row:first-child { padding-right: 322px; }
 /* EN / ID in the corner: two letters need less than a picture does, so 28px
    a half. The pill itself is the view switch's, further down. */
 .view-switch.lang-switch.is-compact .view-switch-btn { width: 28px; padding: 0; justify-content: center; font-size: 0.74rem; letter-spacing: 0.02em; }
@@ -6857,7 +6861,7 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
   .home-bar .view-switch .view-switch-btn { padding: 0 12px; }
   .band .acct-name { display: none; }
   .band .band-row:first-child { padding-right: 334px; }
-  .home-bar .band-row:first-child { padding-right: 242px; }
+  .home-bar .band-row:first-child { padding-right: 248px; }
 }
 /* What pays for it is the wordmark's long form. The rule at the top of
    this sheet already says the abbreviation has to survive on its own once
@@ -7116,7 +7120,7 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 }
 .band-undo-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 42px; height: 34px; padding: 0;
+  width: 32px; height: 34px; padding: 0;
   border: 0; background: transparent;
   color: rgba(240, 243, 238, 0.82); cursor: pointer;
   transition: background 0.18s var(--ease), color 0.18s var(--ease);
@@ -7162,6 +7166,63 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 .sheet-bar .view-switch-btn:focus-visible { outline-color: var(--band-dark); }
 
 @media print { .band-right { display: none !important; } }
+
+/* The season summary (30 Dec 2026): its button, a pill of one beside undo
+   and redo, and the panel it opens. */
+.band-sum { margin-right: -6px; }
+.dialog.sum {
+  max-width: 920px; max-height: calc(100dvh - 48px); padding: 20px 22px;
+  display: flex; flex-direction: column; gap: 12px; overflow: hidden;
+}
+.dialog.panel { outline: none; }
+.sum-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.sum-head h3 { margin: 0; }
+.sum-head .input { width: auto; min-width: 88px; }
+.sum-close { margin-left: auto; }
+.dialog .sum-note { margin: 0; font-size: 0.8rem; }
+.sum-scroll { overflow: auto; min-height: 0; border: 1px solid var(--border); border-radius: 10px; }
+/* Separate, not collapsed: collapsed borders stay behind when the head sticks. */
+.sum-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.sum-table th, .sum-table td { padding: 5px 12px; text-align: right; white-space: nowrap; }
+.sum-table th:first-child { text-align: left; }
+.sum-table tbody th { font-weight: 500; padding-left: 34px; color: var(--muted); }
+.sum-table thead th { position: sticky; top: 0; z-index: 2; height: 30px; background: #fff; font-size: 0.76rem; }
+.sum-table thead tr:first-child th[colspan] { text-align: center; }
+.sum-table thead tr + tr th, .sum-table thead tr + tr th:first-child { top: 30px; text-align: right; }
+.sum-table thead tr + tr th, .sum-table thead th[rowspan] { border-bottom: 1px solid var(--border-strong); }
+.sum-table .is-edge { border-left: 1px solid var(--border); }
+.sum-table .is-start > * { border-top: 1px dashed var(--border); }
+.sum-table .is-none { color: var(--muted); opacity: 0.6; }
+.sum-block > * { border-top: 1px solid var(--border); background: var(--inset); font-weight: 700; }
+.sum-block .is-none { opacity: 1; font-weight: 500; }
+.sum-table tbody .sum-block th { padding: 0; color: var(--text); font-weight: 700; }
+.sum-block.is-all > * { border-top: 2px solid var(--border-strong); font-size: 0.95rem; }
+/* HALLOWEEN inside FALL. */
+.sum-block.is-part > * { background: #fff; font-weight: 600; }
+.sum-block.is-part button { padding-left: 30px; }
+.sum-block button {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 5px 12px;
+  border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.sum-block button:focus-visible { outline: none; box-shadow: var(--focus); }
+.sum-block svg { flex: none; transition: transform 0.15s var(--ease); }
+.sum-block button[aria-expanded="true"] svg { transform: rotate(90deg); }
+@media (max-width: 640px) {
+  .panel-back { padding: 10px; }
+  .dialog.sum { max-height: calc(100dvh - 20px); padding: 14px 12px; }
+  .sum-table th, .sum-table td { padding: 5px 7px; }
+  .sum-head h3 { font-size: 1.1rem; }
+  .sum-head { gap: 8px; }
+  .sum-table tbody th:first-child, .sum-table thead th[rowspan] {
+    position: sticky; left: 0; z-index: 1; min-width: 118px; max-width: 118px; white-space: normal; background: #fff;
+  }
+  .sum-table thead th[rowspan] { z-index: 3; }
+  .sum-table tbody th { padding-left: 12px; }
+  .sum-table tbody .sum-block th { background: var(--inset); }
+  .sum-table tbody .sum-block.is-part th { background: #fff; }
+  .sum-block.is-part button { padding-left: 20px; }
+}
+@media print { .panel-back { display: none !important; } }
 
 /* The rep sample mark on the editor’s variant list, beside the colour. */
 .sf-table .sf-rep { margin-left: 10px; vertical-align: middle; }
@@ -8097,6 +8158,22 @@ select.ims-cell { padding: 0 5px; }
 .rt-photo img { width: 100%; height: 100%; object-fit: contain; }
 .rt-name { margin: 7px 0 2px; font-size: 0.84rem; font-weight: 800; line-height: 1.25; }
 .rt-tag { margin: 0 0 5px; font-size: 0.78rem; font-weight: 700; }
+/* A tag spelled out at length: two lines of it, and the rest behind "See
+   more". On paper there is nothing to press, so it is written out there. */
+.rt-tag.is-long { margin-bottom: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rt-style .tag-more-in { display: block; margin-bottom: 5px; }
+.tag-more {
+  padding: 2px 0; border: 0; background: none; font: inherit; font-size: 0.74rem; font-weight: 700;
+  color: var(--green-deep); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.tag-more:focus-visible { outline: none; box-shadow: var(--focus); }
+.sheet-tag .tag-more-in { flex: none; }
+.sheet-tag .tag-more { padding: 0; font-size: inherit; white-space: nowrap; }
+.dialog .tag-whole { color: var(--text); white-space: pre-line; overflow-wrap: anywhere; max-height: 60vh; overflow-y: auto; }
+@media print {
+  .rt-tag.is-long { display: block; margin-bottom: 5px; }
+  .tag-more-in { display: none !important; }
+}
 .rt-tag.is-empty { color: var(--muted); font-weight: 400; }
 .rt-colors { list-style: none; margin: 0; padding: 5px 0 0; border-top: 1px solid var(--border); font-size: 0.8rem; line-height: 1.5; }
 .rt-colors.is-samples { display: flex; flex-wrap: wrap; gap: 0 14px; padding-bottom: 4px; font-weight: 700; }
@@ -8203,13 +8280,13 @@ select.ims-cell { padding: 0 5px; }
 /* The bar is one line at 800px, and the search is what gives: it is the
    only thing on it that works at any width. */
 :root[data-view="tablet"] .home-bar .home-bar-season { min-width: 0; width: 150px; }
-:root[data-view="tablet"] .home-bar .home-find { flex: 1 1 96px; min-width: 0; justify-content: flex-end; }
+:root[data-view="tablet"] .home-bar .home-find { flex: 1 1 80px; min-width: 0; justify-content: flex-end; }
 :root[data-view="tablet"] .home-bar .home-find-box { width: 100%; max-width: 210px; }
 :root[data-view="tablet"] .home-bar input.home-find-input {
-  width: 100%; padding-left: 34px;
+  width: 100%; padding-left: 32px; padding-right: 4px;
 }
 :root[data-view="tablet"] .home-bar .mx-season-add { width: 44px; height: 44px; }
-:root[data-view="tablet"] .home-bar .btn-chip { min-height: 44px; padding: 6px 16px; }
+:root[data-view="tablet"] .home-bar .btn-chip { min-height: 44px; padding: 6px 10px; }
 /* Named, like the corner under it: only the two bars this view redraws
    have room for a 44px control. On the Matrix's bar the switch keeps the
    height of the undo pill it stands beside. */
@@ -8219,11 +8296,22 @@ select.ims-cell { padding: 0 5px; }
    upright that band is one line with 8px to spare, and the 8 is this. */
 :root[data-view="tablet"] .ed-band .view-switch.is-compact .view-switch-btn { padding: 0 12px; }
 :root[data-view="tablet"] .home-bar .band-right { top: 8px; right: 14px; }
-/* 256: the corner at finger size, 8 clear. It held the longest name; since
-   25 Dec 2026 it holds EN / ID instead, and the name is in its menu. */
+/* 284 since 30 Dec 2026, when the season summary joined it (256 before):
+   the corner is 262 at most and stands 14 from the edge, 8 clear. What pays
+   for the 28 is the gaps, the search and the button beside it. The name went
+   to its menu on 25 Dec 2026, when EN / ID came. */
 :root[data-view="tablet"] .home-bar .acct-name,
 :root[data-view="tablet"] .ed-band .acct-name { display: none; }
-:root[data-view="tablet"] .home-bar .band-row:first-child { padding-right: 256px; }
+:root[data-view="tablet"] .home-bar .band-row:first-child { padding-right: 284px; }
+/* Under a finger the editor's bar is one full line with 8px to spare, and
+   the screen is for typing one style in: the summary is a step back from it. */
+:root[data-view="tablet"] .ed-band .band-sum,
+:root[data-view="tablet"] .sheet-bar .band-sum { display: none; }
+:root[data-view="tablet"] .home-bar .band-right { gap: 6px; }
+:root[data-view="tablet"] .home-bar .band-sum,
+:root[data-view="tablet"] .home-bar .view-switch.is-compact { margin-right: 0; }
+:root[data-view="tablet"] .home-bar .band-right .band-undo-btn { width: 44px; }
+:root[data-view="tablet"] .tag-more { min-height: 34px; }
 /* The corner — undo, redo, and who is signed in — on the two bars this
    view redraws. Named, not `.band`: the Matrix's bar is 52px tall and
    keeps its 34px controls. */
@@ -8450,6 +8538,9 @@ select.ims-cell { padding: 0 5px; }
 
 /* Dialogs: adding a style, importing one. */
 :root[data-view="tablet"] .dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+:root[data-view="tablet"] .sum-block button { min-height: 44px; }
+:root[data-view="tablet"] .dialog .icon-btn { width: 46px; height: 46px; }
+:root[data-view="tablet"] .dialog.sum { overflow: hidden; }
 :root[data-view="tablet"] .import-hit { min-height: 52px; }
 :root[data-view="tablet"] .import-hit-name { font-size: 0.95rem; }
 :root[data-view="tablet"] .import-part { min-height: 44px; }

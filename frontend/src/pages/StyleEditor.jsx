@@ -40,6 +40,7 @@ import { knitSummed } from '../ops.js';
 import { isTbd } from '../tbd.js';
 import { applyPacking, restorePacking } from '../packing.js';
 import { orderCollections, SY_TAG, WHS_TAG } from '../collections.js';
+import { pagesOf, partsOf } from '../summary.js';
 import StyleJump from '../sections/StyleJump.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useLeaveGuard } from '../leaveGuard.js';
@@ -228,7 +229,7 @@ const emptyForm = (season = '') => ({
   season, collection: '', sub_group: '',
   // Where the garment sits on the web store, when that is not where
   // it sits in the season. Locked shut unless the style sells on SY.
-  collection_sy: '',
+  collection_sy: '', collection_part: '',
   // The name it is sold under on the web store, when that is not
   // the one everything else matches on. Behind a tick box: the two
   // names are the same on nearly every style.
@@ -1139,9 +1140,7 @@ export default function StyleEditor() {
   // what is saved, like the addresses above.
   //
   // It is the sheet's default view that is answered here. A colour with no
-  // warehouse recorded counts for neither channel, which is what the sheet
-  // does until "Show colours with no warehouse recorded" is ticked — so the
-  // sheet can still be wider than this menu, never narrower. Held and
+  // warehouse recorded counts for neither channel, as on the sheet. Held and
   // discontinued colours are not asked about: the SY sheet hides them by
   // default too, but hiding the sheet would take away the only way back to
   // them.
@@ -1386,10 +1385,15 @@ export default function StyleEditor() {
       meta?.collections_by_season?.[form.season] || meta?.collections || [],
       form.season),
     [meta, form.season]);
+  // The names in use, then the rest of the season summary's pages.
   const syCollections = useMemo(
-    () => orderCollections(
-      meta?.collections_sy_by_season?.[form.season] || [], form.season),
+    () => [...new Set([
+      ...orderCollections(
+        meta?.collections_sy_by_season?.[form.season] || [], form.season),
+      ...pagesOf(form.season)])],
     [meta, form.season]);
+  const smaller = useMemo(
+    () => partsOf(form.season, form.collection), [form.season, form.collection]);
 
   // Joining two colours, or breaking a name match. The reply is the whole
   // answer for the style, so the panel is filled from it rather than asked
@@ -2236,6 +2240,18 @@ export default function StyleEditor() {
                         tagOf={() => SY_TAG}
                         placeholder="Pick or type new" />
                     </Field>
+                    {/* HALLOWEEN in FALL, SKI & SNOW in LUXE: the page of the
+                        season summary it is counted on. Only where the season's
+                        collection has pages inside it. */}
+                    {smaller.length > 0 && (
+                      <Field label="Smaller collection">
+                        <Combo value={form.collection_part}
+                          onChange={field('collection_part')}
+                          options={smaller}
+                          title="Where the season summary counts it. For two, put a comma between them."
+                          placeholder="Pick one" />
+                      </Field>
+                    )}
                   </div>
 
                   {/* <Field label="Color" hint="First colorway — add more in the BOM section below">

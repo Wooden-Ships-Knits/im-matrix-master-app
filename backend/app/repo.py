@@ -26,6 +26,8 @@ FLAT = [
     # sits in the season (migration 0034). The season collection is
     # collection_id and is handled apart from these, being a link.
     "collection_sy",
+    # The collection inside the season's: HALLOWEEN in FALL (migration 0071).
+    "collection_part",
     # The name it is sold under on the web store, when that is not the
     # one everything else matches on (migration 0035).
     "style_name_sy",
@@ -3217,6 +3219,9 @@ def matrix_rows(season=None, collection=None, q=None,
                -- one garment, and the status to know what it is looking at.
                s.product_id, s.status,
                se.code AS season, col.name AS collection,
+               -- The pages of the SUMMARY MASTER it is counted on, for the
+               -- season summary: 000's, and the store's.
+               s.collection_part, s.collection_sy,
                s.gauge_detail, s.whs_channel,
                concat(se.cat_code, se.season_number, cc.code, s.gauge,
                       se.style_letter, s.style_number) AS style_code,
@@ -3968,14 +3973,16 @@ def _sy_collections_by_season(cur) -> dict:
     Read off the styles rather than from a table of its own: there is no
     collections table for the store side, and `collection_sy` is free
     text. A name becomes an option the moment somebody uses it, which is
-    the same way the first collection of a new season appears.
+    the same way the first collection of a new season appears. A style on
+    two of the store's pages has both, with a comma between: two options.
     """
     cur.execute("""
-        SELECT DISTINCT se.code, s.collection_sy AS name
+        SELECT DISTINCT se.code, btrim(part) AS name
           FROM styles s
           JOIN seasons se ON se.id = s.season_id
-         WHERE s.collection_sy IS NOT NULL AND s.collection_sy <> ''
-         ORDER BY se.code, s.collection_sy
+         CROSS JOIN LATERAL regexp_split_to_table(s.collection_sy, ',') AS part
+         WHERE s.collection_sy IS NOT NULL AND btrim(part) <> ''
+         ORDER BY 1, 2
     """)
     out: dict = {}
     for row in cur.fetchall():

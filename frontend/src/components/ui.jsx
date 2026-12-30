@@ -37,6 +37,52 @@ export function ToastProvider({ children }) {
 
 export const useToast = () => useContext(ToastContext);
 
+/* ---------------- A panel to read ---------------- */
+
+/**
+ * Something to look at over the page, with nothing to answer. As every
+ * dialog here: Escape or a press outside is the way out, Tab stays inside,
+ * and what opened it has the focus again afterwards.
+ */
+export function Panel({ label, onClose, className = '', children }) {
+  const box = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const [before] = useState(() => document.activeElement);
+  useEffect(() => {
+    box.current?.focus();
+    const key = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        close.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      if (!box.current) return;
+      const all = [...box.current.querySelectorAll('button:not([disabled]), select')];
+      const at = all.indexOf(document.activeElement);
+      const leaves = e.shiftKey ? at <= 0 : at === all.length - 1;
+      if (!all.length || !leaves) return;
+      e.preventDefault();
+      all[e.shiftKey ? all.length - 1 : 0].focus();
+    };
+    document.addEventListener('keydown', key, true);
+    return () => {
+      document.removeEventListener('keydown', key, true);
+      if (before?.isConnected) before.focus?.();
+    };
+  }, [before]);
+  return (
+    <div className="dialog-backdrop panel-back"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`dialog panel${className ? ` ${className}` : ''}`} ref={box} tabIndex={-1}
+        role="dialog" aria-modal="true" aria-label={label}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Confirm dialog ---------------- */
 
 export function ConfirmDialog({ open, ...rest }) {

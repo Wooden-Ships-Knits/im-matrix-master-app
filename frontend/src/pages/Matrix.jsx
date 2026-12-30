@@ -356,11 +356,6 @@ export default function Matrix() {
   // colours with no photograph. Untick to see the whole season.
   const [shootLeft, setShootLeft] = useState(true);
 
-  // Shown on the availability sheets only. A colour with no warehouse
-  // recorded has not been said to sell on SY, so it is off by default — but
-  // every one of the imported colourways is in that state until somebody
-  // fills them in, and an empty sheet looks broken rather than unfilled.
-  const [syUnset, setSyUnset] = useState(false);
   // SY-AV only. A colour pencilled blue (discontinued for SY) or red (held
   // for SY) is not for sale, so it is off the availability sheet — which is
   // the whole point of the mark. Shown when this asks, because a hold that
@@ -491,7 +486,6 @@ export default function Matrix() {
       include_parked: true,
       ...(AV_OF[sheet] === 'sy' || AV_OF[sheet] === '000'
         ? { channel: AV_OF[sheet],
-            ...(syUnset ? { with_unset: true } : {}),
             ...(syStopped ? { with_stopped: true } : {}) }
         : {}),
     })
@@ -514,7 +508,7 @@ export default function Matrix() {
   // different content, and showing the old one underneath while the new
   // one loads would be showing the wrong colours.
   useEffect(() => { load(); },
-    [season, collection, sheet, syUnset, syStopped]); // eslint-disable-line
+    [season, collection, sheet, syStopped]); // eslint-disable-line
 
   // Only this season's blocks. A collection carried over from the previous
   // season would silently match nothing, so it is dropped when the season
@@ -1820,25 +1814,16 @@ export default function Matrix() {
                 title={'A colour with no photograph of its own. The first'
                   + ' colour of a style counts the style photo as its own,'
                   + ' because that is the one the team shoots.'} />
-            ) : (
-              <>
-                <CheckBox label="Show colours with no warehouse recorded"
-                  checked={syUnset} onChange={setSyUnset}
-                  title={'A colour with no warehouse has not been said to sell'
-                    + ` on ${AV_LABEL[av]}. Every imported colourway is in that`
-                    + ' state until the warehouses are filled in.'} />
-                {/* SY only. The two pens are about SY, and a colour
-                    stopped for SY may still be selling on 000 — so
-                    000-AV never hides anything and has no box to tick. */}
-                {av === 'sy' && (
-                  <CheckBox label="Show held and discontinued"
-                    checked={syStopped} onChange={setSyStopped}
-                    title={'Colours pencilled blue (discontinued for SY) or'
-                      + ' red (held for SY). Off this sheet by default —'
-                      + ' they are not for sale. Shown here so a hold can'
-                      + ' be released.'} />
-                )}
-              </>
+            ) : av === 'sy' && (
+              // SY only. The two pens are about SY, and a colour
+              // stopped for SY may still be selling on 000 — so
+              // 000-AV never hides anything and has no box to tick.
+              <CheckBox label="Show held and discontinued"
+                checked={syStopped} onChange={setSyStopped}
+                title={'Colours pencilled blue (discontinued for SY) or'
+                  + ' red (held for SY). Off this sheet by default —'
+                  + ' they are not for sale. Shown here so a hold can'
+                  + ' be released.'} />
             )}
           </div>
           )}
@@ -2459,9 +2444,8 @@ export default function Matrix() {
                         + ' Drag one there on the Matrix Master card.'
                       : `No colour in ${g.name} is recorded as selling on `
                         + `${AV_LABEL[av]}.`}
-                  {channelSheet && !syUnset
-                    && ' Tick the box above to show the colours whose'
-                    + ' channel nobody has filled in yet.'}
+                  {channelSheet
+                    && ' A colour with no warehouse is not on this sheet.'}
                   {channelSheet && av === 'sy' && !syStopped
                     && ' Held and discontinued colours are hidden too.'}
                 </p>

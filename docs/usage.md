@@ -147,6 +147,41 @@ Two sites look identical:
 If you are typing real work into a page with a red band, stop and move.
 ---
 
+### The season summary
+
+**The small chart button in the top right corner opens the season summary**,
+on every screen but the tablet's style editor and print sheet. It is the
+SUMMARY MASTER workbook counted from the app's own rows, so it is as up to
+date as the Matrix: the season you are on against the same season one and two
+years before (F27, F26, F25), **000 - AV** on one side and **SY - AV** on the
+other. Picking another season in it does not move the app there.
+
+The blocks are the workbook's, in its order: FALL and LUXE are the sums of the
+smaller collections under them (HALLOWEEN, COZY, SKI & SNOW…), SPRING ONE and
+SPRING TWO likewise, and the **Grand total** is last. S26 and S25 had other
+names (TRANSITION, SPRING DAYS) and are read into this spring's blocks, as the
+workbook does. A collection it has no block for (a spring's GAME DAY) comes
+after them. **SALE and YR are left out**, of the grand total too. Press a name to open or close its rows, or **Open all**. The number
+beside a name is its styles, and under it:
+
+| Row | What it counts |
+|---|---|
+| Repeat, New | a style that ran in an earlier season, and one that did not |
+| Grassy / Poodle, Cotton / Mercer, Mixed yarns | the yarns on the style; the name when none is typed in |
+| Pullover, Vest, Tank, Tee, Cardigan | the name, then the sleeve. A zip hoodie, a jacket and a blazer are cardigans, a shell is a tank |
+| Styles, SKU not in other collections | a style standing in two collections counted once, in the upper one. In the grand total these are Unique styles and Unique SKU |
+| All SKU, Average SKU per style | the colours sold on that side |
+
+A style sold both ways is counted on both sides. A dash is something the app
+cannot know: it starts at S25, so there is no F24, and nobody can say what in
+S25 or F25 was a repeat.
+
+**Which smaller collection a style is in** is on its page in the style editor:
+**Smaller collection** for 000 (it shows when the collection has any) and
+**Collection-SY** for the store. For two, put a comma between them. F25 to S27
+were filled in from the matrix workbooks. A new style with none is in the FALL
+or LUXE total and under none of its parts.
+
 ### Who you are signed in as
 
 **Your name is in the top right corner of the band, on every screen and
@@ -371,8 +406,7 @@ to a colour nobody has filled in.
 
 So a style sold both ways whose colours have no warehouse recorded is
 offered neither availability sheet — those colours are not on either sheet
-until **Show colours with no warehouse recorded** is ticked there. The
-sheet can be wider than the menu, never narrower.
+until each colour is given a warehouse on the style's BOM.
 
 **Matrix Master**, **Pricing Matrix** and **Shoot** are always offered:
 they carry every style. A style already photographed is still not among
@@ -382,7 +416,7 @@ Unsaved work still stops you first, whichever sheet you pick — the sheets
 read the database, so leaving without saving would open one that does not
 have your change on it.
 | **EXACT REPEAT** or **NEW** | whether this product ran in an earlier season |
-| **TAG: C1** | how this style's colourways are named — `C1`, `C1/C2`, `C1 STRIPE` |
+| **TAG: C1** | how this style's colourways are named — `C1`, `C1/C2`, `C1 STRIPE`. One too long for its place is cut short, and **See more** opens the whole of it |
 | the colourways | each in the pen its own history gives it — see below |
 | the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section (the weight under **Packaging**), and narrowed to a few by the caret beside **Attributes** |
 | the checklist chips | IM, IM-P, Y%, P, S … — hover one for what it is |

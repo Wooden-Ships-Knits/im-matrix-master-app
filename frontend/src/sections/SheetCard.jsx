@@ -1,6 +1,7 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
 import { Camera, GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen, FlaskConical } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
+import TagMore, { TAG_ROOM, oneLine, tagIsLong } from './TagMore.jsx';
 import { commaDecimal } from '../format.js';
 import { serverText } from '../i18n/index.js';
 import { effectiveChannel } from '../channel.js';
@@ -1486,7 +1487,7 @@ function SheetCard({
                 // Keyed on the stored value so a save made elsewhere — or one
                 // the server normalised — reaches an uncontrolled field.
                 key={s.colorway_tag || ''}
-                defaultValue={s.colorway_tag || ''}
+                defaultValue={oneLine(s.colorway_tag)}
                 aria-label={`Colourway tag of ${s.name}`}
                 placeholder="C1"
                 // A list, not a <select>: the five known schemes are offered
@@ -1510,13 +1511,16 @@ function SheetCard({
                 // request per character would race itself.
                 onBlur={(e) => {
                   const next = e.target.value.trim().toUpperCase();
-                  if (next === (s.colorway_tag || '')) return;
+                  // Against what the box was given, not what is stored: a tag
+                  // of several lines is one line in here, and only passing
+                  // through it must not save it as one.
+                  if (next === oneLine(s.colorway_tag).toUpperCase()) return;
                   onEdit(s, 'colorway_tag', next);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') e.target.blur();
                   if (e.key === 'Escape') {
-                    e.target.value = s.colorway_tag || '';
+                    e.target.value = oneLine(s.colorway_tag);
                     e.target.blur();
                   }
                 }}
@@ -1528,6 +1532,7 @@ function SheetCard({
               {' '}{breakable(s.colorway_tag)}
             </span>
           ) : null}
+          {tagIsLong(s.colorway_tag, TAG_ROOM.card) && <TagMore name={s.name} tag={s.colorway_tag} />}
         </div>
         )}
 

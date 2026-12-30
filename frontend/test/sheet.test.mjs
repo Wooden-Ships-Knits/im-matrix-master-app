@@ -3216,13 +3216,7 @@ const syRow = {
 };
 is(syColorways(syRow), ['AZURE SLATE', 'BLACK'],
    'SY ONLY and BOTH are on the sheet, 000 ONLY is not');
-is(syColorways(syRow, true), ['AZURE SLATE', 'BLACK', 'PLUM'],
-   'and the unset colour joins them only when asked for');
-is(syColorways(syRow, true).includes('KHAKI'), false,
-   'the toggle shows what is UNSAID, never what was ruled out');
 is(syColorways({}), [], 'a row with no colours is empty, not an error');
-// Every one of the 3,582 imported colourways has a null channel, which is
-// why the toggle exists at all — without it the sheet opens empty.
 is(syColorways({ colorways: ['A', 'B'] }), [],
    'a sheet of unset colours is empty by default, and says so');
 
@@ -3238,8 +3232,6 @@ is(avColorways(avRow, '000'), ['BLACK', 'KHAKI'],
    '000 ONLY and BOTH are on the 000-AV sheet, SY ONLY is not');
 is(avColorways(avRow, 'sy'), syColorways(avRow),
    'and the SY sheet is the same function asked the other way');
-is(avColorways(avRow, '000', true), ['BLACK', 'KHAKI', 'PLUM'],
-   'the unset colour joins that sheet too, only when asked for');
 // A colour of a one-channel style inherits it, on either sheet.
 is(avColorways({ colorways: ['A'], whs_channel: '000 ONLY' }, '000'), ['A'],
    'a colour of a wholesale-only style is on 000-AV without being told');
@@ -3270,12 +3262,13 @@ is(/const av = AV_OF\[sheet\] \|\| null;/.test(syMx), true,
 // the SY list under the other name, which nothing else would catch.
 is(/channel: AV_OF\[sheet\],/.test(syMx), true,
    'and asks for the channel it is on, not always SY');
-is(/\.\.\.\(syUnset \? \{ with_unset: true \} : \{\}\)/.test(syMx), true,
-   'carrying the unset switch with it');
+// The box that added colours with no warehouse went on 30 Dec 2026.
+is(/with_unset|no warehouse recorded/.test(syMx), false,
+   'and never for the colours nobody has given a warehouse');
 // The sheet is part of the question now, so changing it asks again — and
 // so is each switch, because both are answered by the query and not by
 // the browser filtering what it was already given.
-is(/\[season, collection, sheet, syUnset, syStopped\]\);/.test(syMx), true,
+is(/\[season, collection, sheet, syStopped\]\);/.test(syMx), true,
    'and asks again when the sheet or either switch changes');
 // Master, Pricing and Shoot want every colour: no channel, no filter.
 is(/AV_OF\[sheet\] && AV_OF\[sheet\] !== 'all'/.test(syMx), true,
@@ -3320,7 +3313,7 @@ is(/className="card card-pad sy-head"/.test(syMx), false,
 is(/\.sy-head/.test(cssSrcEarly), false, 'with nothing left styling it');
 // It is still the thing that decides what is FETCHED, not just what is
 // drawn — a colour with no channel is left out by the query.
-is(/\.\.\.\(syUnset \? \{ with_unset: true \} : \{\}\)/.test(syMx), true,
+is(/\.\.\.\(syStopped \? \{ with_stopped: true \} : \{\}\)/.test(syMx), true,
    'and it still reaches the query it steers');
 
 // Colourway names contain slashes — "KHAKI/BREAKER WHITE" is ordinary — so
@@ -5189,9 +5182,9 @@ is(/with_stopped: bool = Query\(False\)/.test(stopRoute), true,
 // gone from the only sheet that would have shown it.
 is(/label="Show held and discontinued"/.test(stopMx), true,
    'the sheet can be asked to show them');
-is(/\{av === 'sy' && \(/.test(stopMx), true,
+is(/\) : av === 'sy' && \(/.test(stopMx), true,
    'on SY-AV alone — 000-AV never hid anything and needs no box');
-is(/\[season, collection, sheet, syUnset, syStopped\]/.test(stopMx), true,
+is(/\[season, collection, sheet, syStopped\]/.test(stopMx), true,
    'and ticking it fetches again, rather than filtering what is already here');
 is(/with_stopped: true/.test(stopMx), true, 'asking the server, not the browser');
 // Shown, the pen is the only thing saying WHICH of the two it is.
@@ -5729,8 +5722,8 @@ is(/<div className="checks-row">[\s\S]{0,1800}?<output className="chan-readout"/
    .test(tcEd), true, 'it sits on the row of boxes it reads');
 is(/\.checks-row \.chan-readout \{/.test(css), true,
    'sized for that row rather than for a field');
-is(/label="Show colours with no warehouse recorded"/.test(tcMx), true,
-   'the AV sheets ask about warehouses');
+is(/A colour with no warehouse is not on this sheet/.test(tcMx), true,
+   'the AV sheets speak of warehouses');
 is(/no channel recorded/.test(tcMx), false, 'and not about channels');
 is(/aria-label="Warehouse"/.test(
      fs.readFileSync('frontend/src/pages/Margins.jsx', 'utf8')), true,
@@ -6617,7 +6610,7 @@ is(/onMouseDown=\{\(e\) => \{ e\.preventDefault\(\); pick\(o\); \}\}/.test(rvUi)
    'what is picked is the bare name');
 // The store has no collections table of its own — collection_sy is free
 // text — so the options are read off the styles that use them.
-is(/FROM styles s\n\s*JOIN seasons se ON se\.id = s\.season_id\n\s*WHERE s\.collection_sy IS NOT NULL/
+is(/FROM styles s\n\s*JOIN seasons se ON se\.id = s\.season_id\n[^\n]*regexp_split_to_table\(s\.collection_sy, ','\) AS part\n\s*WHERE s\.collection_sy IS NOT NULL/
    .test(rvRepo), true, 'the store list is read off the styles');
 is(/"collections_sy_by_season": _sy_collections_by_season\(cur\),/.test(rvRepo), true,
    'and meta carries it');
@@ -7933,7 +7926,7 @@ is(/\.band \.band-row:first-child \{ padding-right: 408px; \}/.test(cssSrcEarly)
    + ' that the corner holds five things');
 // The bars that are not the band — the print toolbar, Margins, Spec — hold
 // it the way a flex row does.
-is(/\.band-right \{\n\s*position: relative; display: flex; align-items: center; gap: 16px;\n\s*margin-left: auto; order: 99;/
+is(/\.band-right \{\n\s*position: relative; display: flex; align-items: center; gap: 10px;\n\s*margin-left: auto; order: 99;/
   .test(cssSrcEarly), true,
    'elsewhere the auto margin takes the free space, and the order keeps a'
    + ' control added after it from pushing the corner inboard');
@@ -8703,7 +8696,7 @@ is(/\.band-undo-btn:disabled \{ opacity: 0\.3; cursor: default; \}/.test(cssSrcE
 // else on the band speaks.
 is(/\.band-undo \{\n\s*display: inline-flex; align-items: center;\n\s*border: 1px solid rgba\(255, 255, 255, 0\.2\); border-radius: 999px;/
   .test(cssSrcEarly), true, 'the pair is one pill, bordered like the name');
-is(/width: 42px; height: 34px; padding: 0;/.test(cssSrcEarly), true,
+is(/width: 32px; height: 34px; padding: 0;/.test(cssSrcEarly), true,
    'and each end is a target rather than a glyph');
 is(/\.band-undo-btn \+ \.band-undo-btn \{ box-shadow: inset 1px 0 0 rgba\(255, 255, 255, 0\.2\); \}/
   .test(cssSrcEarly), true, 'with one rule between them, so it reads as one'
@@ -10641,6 +10634,8 @@ is(/export default function BandRight\(\{ viewSwitch = true \}\) \{/.test(vsBr),
 is(/\{viewSwitch && <ViewSwitch compact \/>\}/.test(vsBr), true,
    'in its compact form');
 is((vsLive(vsBr).match(/<ViewSwitch\b/g) || []).length, 1, 'once');
+is(/\{viewSwitch && <ViewSwitch compact \/>\}\n\s*<SummaryButton \/>/.test(vsBr), true,
+   'the season summary beside it, on every screen that has the corner');
 const vsCorner = cut(vsBr, '<div className="band-right">', '<Account />');
 is(vsCorner.indexOf('<ViewSwitch compact />') < vsCorner.indexOf('className="band-undo"'), true,
    'before undo and redo, with the name last as it always was');
@@ -10687,7 +10682,7 @@ is(/\.view-switch\.is-compact \.view-switch-word \{ display: none; \}/.test(vsCs
 is(/\.view-switch\.is-compact \.view-switch-btn \{ padding: 0 10px; \}/.test(vsCss), true,
    'each half 37px across');
 is(/\.view-switch\.is-compact \{ margin-right: -6px; \}/.test(vsCss), true,
-   'and 10px from undo, not the corner’s 16');
+   'and 4px from its neighbour, not the corner’s 10');
 is(/\.view-switch\.is-compact[^{]*\{[^}]*display: none/.test(
   vsCss.replace(/\.view-switch\.is-compact \.view-switch-word \{ display: none; \}/, '')), false,
    'the compact switch itself is hidden nowhere');
@@ -10702,24 +10697,28 @@ is(/\.band \.band-row:first-child \{ padding-right: 408px; \}/.test(vsCss), true
    'the first row keeps 408px clear');
 // EN / ID joined it on 25 Dec 2026: two 28px halves, and 10 to its neighbour.
 const vsLang = 2 * 28 + 2 + 2 * 2 + 2 * 1;
-// Undo and redo are 42px each inside a 1px border; the longest of the four
+// Undo and redo are 32px each inside a 1px border; the longest of the four
 // names — OPERATOR — draws a 132px chip. Measured in a browser, not guessed.
-const vsUndo = 2 * 42 + 2;
-is(vsLang + 10 + vsPill + 10 + vsUndo + 16 + 132 + 8, 408,
+// 42, with gaps of 10 and 16, until the season summary joined on 30 Dec 2026:
+// the corner closed up for it, so that no bar runs to a line more.
+const vsUndo = 2 * 32 + 2;
+const vsSum = 32 + 2;
+is(/\.band-undo-btn \{[^}]*width: 32px;/.test(vsCss) && /\.band-sum \{ margin-right: -6px; \}/.test(vsCss),
+   true, 'undo, redo and the summary are 32px each');
+is(vsLang + 4 + vsPill + 4 + vsSum + 4 + vsUndo + 10 + 132 + 8, 408,
    'which is the language, the view, undo and redo, the longest name, the gaps between, and 8px clear');
-is(/\.home-bar \.band-row:first-child \{ padding-right: 316px; \}/.test(vsCss), true,
-   'the door’s row keeps 316, its corner having no view switch in it');
-is(vsLang + 10 + vsUndo + 16 + 132 + 8, 316, 'the same sum without the view');
+is(/\.home-bar \.band-row:first-child \{ padding-right: 322px; \}/.test(vsCss), true,
+   'the door’s row keeps 322, its corner having no view switch in it');
+is(vsLang + 4 + vsSum + 4 + vsUndo + 10 + 132 + 8, 322, 'the same sum without the view');
 is(/@media \(max-width: 1560px\) \{[\s\S]{0,700}\.band \.acct-name \{ display: none; \}\s*\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(vsCss),
    true, 'on a narrower screen the name makes the room, and the row is as wide as it was');
-is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 316px; }')
+is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 322px; }')
    > vsCss.indexOf('.band .band-row:first-child { padding-right: 408px; }'), true,
    'written after the general rule, which is what lets it win at equal weight');
 is(/padding-right: 230px/.test(vsCss), false,
    'and the 230 that was 4px short of that name is gone from both');
-is(/:root\[data-view="tablet"\] \.home-bar \.band-row:first-child \{ padding-right: 256px; \}/.test(vsCss),
-   true, 'at finger size the door’s corner is 248, and its row keeps 256');
-is(98 + 16 + 134 + 8, 256, 'undo and redo at 48px each, the name at 44px tall, and 8 clear');
+is(/:root\[data-view="tablet"\] \.home-bar \.band-row:first-child \{ padding-right: 284px; \}/.test(vsCss),
+   true, 'at finger size the door’s row keeps 284, its corner holding the summary too');
 // What pays for it.
 is(/@media \(max-width: 1600px\) \{\n  \.band:not\(\.home-bar\) \.logo-expand \{ display: none; \}\n\}/
   .test(vsCss), true, 'the wordmark’s long form steps aside under 1600px, behind the door');
@@ -13618,6 +13617,109 @@ console.log('\n-- a guest sees every page and changes nothing --');
   is(/if \(!mayTick\) return;/.test(src('pages/Checklist.jsx')), true, 'a tick is read, not pressed');
   // A shut <fieldset> stops a <button>; the tabs in it are not one.
   is(/export function ViewButton/.test(src('components/ui.jsx')) && /<ViewButton key=\{id\} role="tab"/.test(src('sections/BomSection.jsx')), true, 'the BOM’s two tabs still turn on a section that is shut');
+}
+
+// ---- The season summary, and a tag too long for its place (30 Dec 2026) ----
+console.log('\n-- the season summary --');
+{
+  const s = await import(new URL('../src/summary.js', import.meta.url));
+  is(s.yearsBack('F27'), ['F27', 'F26', 'F25'], 'a fall is read against the falls before it');
+  is(s.yearsBack('S00'), ['S00', 'S99', 'S98'], 'and the years go round');
+  is(s.yearsBack(''), [], 'no season is no columns');
+  const yarn = (yarn_type, name = 'X') => s.yarnOf({ yarn_type, name });
+  is([yarn('YST 80'), yarn('YCA'), yarn('YST + YCA'), yarn('POODLE'), yarn('YP + YAC')],
+     ['grassy', 'cotton', 'mixed', 'grassy', 'mixed'], 'the yarn is read from the yarn');
+  is([yarn('', 'MIA CREW COTTON'), yarn(null, 'FLAG SHELL MERCER'), yarn(null, 'MIA CREW CHUNKY')],
+     ['cotton', 'cotton', 'grassy'], 'and from the name when none is typed in');
+  const garment = (name, sleeve_length = null) => s.garmentOf({ name, sleeve_length });
+  is(['TARA ZIP VEST CHUNKY', 'LEOPARD WAISTCOAT COTTON'].map((n) => garment(n, 'Sleeveless')),
+     ['vest', 'vest'], 'a vest is a vest, zip or no zip');
+  is(['WRAP CARDIGAN COTTON', 'BEACH BACK ZIP CARDI COTTON', 'BAY ZIP JACKET COTTON',
+    'CAMDEN CROCHET BLAZER COTTON', 'SAILING ZIP HOODIE COTTON'].map((n) => garment(n, 'Long Sleeve')),
+     Array(5).fill('cardigan'), 'what opens down the front is a cardigan');
+  is(['MERIBEL HALF ZIP HOODIE', 'SUN BACK HOODIE COTTON', 'PETRA STRIPED ZIP TOP COTTON', 'SMITTEN CREW'].map((n) => garment(n)),
+     Array(4).fill('pullover'), 'and what does not is a pullover');
+  is([garment('MAUI SHELL CHUNKY COTTON', 'Sleeveless'), garment('RIBBED V TANK COTTON', 'Sleeveless')],
+     ['tank', 'tank'], 'a shell is a tank');
+  is([garment('SHAMROCK TEE COTTON'), garment('KERRY STRIPED POLO', 'Half Sleeve'), garment('SLOANE TOP', 'Short Sleeve')],
+     ['tee', 'tee', 'tee'], 'a tee by its name or by its sleeve');
+
+  const row = (name, collection, colours, more = {}) => ({ name, collection, whs_channel: 'BOTH',
+    colorways: Object.keys(colours), colorway_channels: colours, yarn_type: 'YCA', ...more });
+  // The workbook's pages, and which of them a style is on.
+  const fall = s.sheetOf('F27');
+  const on = (r, side = '000', season = 'F27') => s.pagesFor(r, side, s.sheetOf(season));
+  is(on({ collection: 'FALL', collection_part: 'HALLOWEEN' }), ['HALLOWEEN'], 'a style is on its smaller collection');
+  is(on({ collection: 'FALL' }), ['FALL'], 'or on the big one, when nobody has said');
+  is(on({ collection: 'ESSENTIALS - GRASSY', collection_part: 'ESSENTIALS GRASSY, FALL BABE' }),
+     ['ESSENTIALS GRASSY', 'FALL BABE'], 'or on two');
+  is(on({ collection: 'LUXE', collection_part: 'COZY' }), ['LUXE'], 'moved to another collection, it is counted where it is now');
+  is([on({ collection: 'FALL', collection_part: 'COZY', collection_sy: 'Spooky' }, 'sy'), on({ collection: 'FALL', collection_part: 'COZY' }, 'sy')],
+     [['HALLOWEEN'], ['COZY']], 'the store has its own, and goes by 000 when it has none');
+  is([on({ collection: 'TRANSITION', collection_part: 'LOVE' }, '000', 'S26'), on({ collection: 'SUMMER', collection_part: 'AMERICANA' }, '000', 'S26'),
+    on({ collection: 'SPRING DAYS', collection_part: 'LUCKY' }, '000', 'S25')],
+     [['LOVE'], ['AMERICANA'], ['LUCKY']], 'the springs before are read into this one’s blocks');
+  is(on({ collection: 'GAME DAY (2)' }, '000', 'S26'), ['GAME DAY'], 'what the workbook has no page for keeps its name');
+  is([s.partsOf('F27', 'FALL'), s.partsOf('F27', 'GAME DAY'), s.partsOf('S26', 'SUMMER'), s.partsOf('F27', '')],
+     [['FALL BABE', 'HALLOWEEN', 'COZY', 'THANKSGIVING'], [], ['AMERICANA', 'SUMMER'], []], 'the editor offers what is inside the collection');
+
+  const now = [
+    row('A CREW', 'FALL', { RED: 'BOTH', BLUE: '000 ONLY', PINK: 'BOTH' }, { last_season: 'S27', collection_part: 'ESSENTIALS COTTON, COZY' }),
+    row('B CARDI', 'ESSENTIALS GRASSY', { RED: 'SY ONLY' }, { yarn_type: 'YST' }),
+    row('C TEE', 'FALL', { RED: null }),
+  ];
+  const t = s.tally(s.placesOn(now, '000', fall));
+  is([t.styles, t.own, t.repeat, t.fresh, t.skus, t.ownSkus, t.average], [2, 1, 2, 0, 6, 3, 3],
+     'a style in two collections is counted in both, and once where doubles are taken out');
+  const u = s.tally(s.placesOn(now, 'sy', fall));
+  is([u.styles, u.own, u.grassy, u.cotton, u.skus], [3, 2, 1, 2, 5], 'and on the other side when it sells there');
+  is(u.pullover + u.vest + u.tank + u.tee + u.cardigan, u.styles, 'the garments add up to the styles');
+  is(u.grassy + u.cotton + u.mixed, u.styles, 'and so do the yarns');
+  is(s.unplaced(now), 1, 'a style with no warehouse on any colour is said, not lost');
+  is([s.tally(s.placesOn(now, 'sy', fall), false).repeat, s.tally([]).average], [null, null],
+     'what cannot be known is nothing, not nought');
+
+  const blocks = s.summaryBlocks([
+    { code: 'F26', rows: now, repeats: true },
+    { code: 'F25', rows: [row('D CREW', 'ESSENTIALS - GRASSY', { RED: 'BOTH' }), row('E CREW', 'OTHER', { RED: 'SY ONLY' }),
+      row('F CREW', 'SALE', { RED: 'BOTH' }, { collection_part: 'COZY' }), row('G CREW', 'YR', { RED: 'BOTH' })], repeats: false },
+    { code: 'F24', rows: null, repeats: false },
+  ]);
+  is(blocks.map((b) => [b.name, b.level]), [['ESSENTIALS COTTON', 0], ['ESSENTIALS GRASSY', 0], ['FALL', 0], ['COZY', 1], ['OTHER', 0], [null, 0]],
+     'the workbook’s blocks in its order, a part under its total, the grand total last');
+  is(blocks[2].cells.map((c) => c && [c.styles, c.own]), [[1, 0], [0, 0], null, [1, 0], [0, 0], null],
+     'the upper block keeps the double; a season not in the app is empty');
+  is(blocks.at(-1).cells[1].styles + blocks.at(-1).cells[4].styles, 3, 'SALE and YR are counted nowhere');
+  is(s.unplaced([row('H CREW', 'SALE', { RED: null })]), 0, 'nor said to be missing');
+  is(blocks.at(-1).cells[0].styles, blocks.filter((b) => b.name && !b.level).reduce((n, b) => n + b.cells[0].styles, 0),
+     'the grand total is the blocks added up');
+  is(s.LINES.map((l) => l.key).every((k) => k in t), true, 'every row on the page is counted');
+  // The smaller collections came from the matrix workbooks (migration 0071).
+  const book = JSON.parse(fs.readFileSync('backend/migrations/0071_collections.json', 'utf8'));
+  is(Object.entries(book).flatMap(([season, styles]) => Object.values(styles).flat().filter(Boolean)
+    .flatMap((v) => v.split(', ')).filter((n) => !s.pagesOf(season).includes(n))), [], 'and every one of them is a page of the workbook');
+  is(/"collection_part",\n/.test(rvRepo) && /s\.collection_part, s\.collection_sy,/.test(rvRepo), true, 'saved with the style and sent with the rows');
+
+  const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
+  is(/lazy\(\(\) => import\('\.\.\/sections\/SeasonSummary\.jsx'\)\)/.test(read('components/SummaryButton.jsx')), true,
+     'nothing is fetched until it is pressed');
+  is(/writeSeason/.test(read('sections/SeasonSummary.jsx')), false, 'looking at another season does not move the app there');
+
+  console.log('\n-- a long tag --');
+  const more = read('sections/TagMore.jsx');
+  const { TAG_ROOM, oneLine, tagIsLong } = await import('data:text/javascript,' + encodeURIComponent(
+    cut(more, 'export const TAG_ROOM', '/**\n * "See more"')));
+  is([tagIsLong('C1/C2', TAG_ROOM.card), tagIsLong(null, TAG_ROOM.card), tagIsLong('C1/C2/C3 WITH ABBREVIATED COLOR NAMES', TAG_ROOM.text)],
+     [false, false, false], 'a tag that fits is left as it is');
+  is([tagIsLong('C1/C2/C3 WITH ABBREVIATED', TAG_ROOM.card), tagIsLong('C1/C2/C3\nWITH ABBREVIATED COLOR NAMES\n\nWHITE/RED', TAG_ROOM.text)],
+     [true, true], 'one that does not has See more');
+  is(/<TagMore name=\{r\.name\} tag=\{r\.colorway_tag\} \/>/.test(read('sections/RepText.jsx'))
+     && /<TagMore name=\{s\.name\} tag=\{s\.colorway_tag\} \/>/.test(card), true, 'on Rep Color and on the card');
+  is(/@media print \{\n  \.rt-tag\.is-long \{ display: block;[^}]*\}\n  \.tag-more-in \{ display: none !important; \}/.test(cssSrcEarly), true,
+     'and paper, where nothing can be pressed, has all of it');
+  is(oneLine('C1/C2/C3\nWITH  ABBREVIATED\n\n WHITE/RED '), 'C1/C2/C3 WITH ABBREVIATED WHITE/RED', 'in the box its lines are one, a space between them');
+  is(/defaultValue=\{oneLine\(s\.colorway_tag\)\}/.test(card) && /next === oneLine\(s\.colorway_tag\)\.toUpperCase\(\)/.test(card), true,
+     'passing through a tag of several lines does not save it as one');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

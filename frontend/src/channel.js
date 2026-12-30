@@ -179,17 +179,14 @@ export const AV_CHANNELS = ['sy', '000'];
  * not on SY; it is on 000-AV instead. The two sheets are not halves of one
  * list, either: a colour on BOTH is on both of them.
  *
- * `withUnset` is the honest escape hatch rather than a guess. A colour with
- * no channel recorded has not been said to be on SY, so it is left off by
- * default — but every one of the 3,582 imported colourways is in that state
- * until somebody fills them in, which would make the sheet empty and look
- * broken. The toggle shows them, and the sheet marks them as unrecorded
- * rather than passing them off as SY.
+ * A colour with no channel recorded has not been said to sell anywhere, so
+ * it is on neither. There was a box to show those anyway, from when none of
+ * the imported colours had one; five are left, and it went on 30 Dec 2026.
  *
  * Takes a Matrix row, where the channels arrive as a colour -> word map
  * with the unset colours simply absent (repo.matrix_rows).
  */
-export const avColorways = (row, which, withUnset = false) => (
+export const avColorways = (row, which) => (
   (row?.colorways || []).filter((c) => {
     // 'all' is the shoot sheet: a garment is photographed in a colour
     // whoever it is going to be sold to, so no channel comes into it.
@@ -199,14 +196,13 @@ export const avColorways = (row, which, withUnset = false) => (
     // already, without anybody having filled the column in.
     const channel = effectiveChannel(
       row?.colorway_channels?.[c], row?.whs_channel);
-    if (!channel) return withUnset;
+    if (!channel) return false;
     return which === 'sy' ? sellsOnSy(channel) : sellsOn000(channel);
   }));
 
 /** The SY sheet's own filter. 000-AV is the same question of the other
     channel, which is why they are one function and two sheets. */
-export const syColorways = (row, withUnset = false) => (
-  avColorways(row, 'sy', withUnset));
+export const syColorways = (row) => avColorways(row, 'sy');
 
 /**
  * A style narrowed to one channel takes its colours with it — and widening

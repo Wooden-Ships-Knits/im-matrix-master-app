@@ -11,6 +11,41 @@
  */
 export default {
 
+  // The season summary, and a long tag
+  'Season summary': 'Ringkasan season',
+  'Could not load the summary': 'Ringkasan tidak bisa dimuat',
+  'Close all': 'Tutup semua',
+  'Open all': 'Buka semua',
+  '{0} is not in the app': '{0} tidak ada di aplikasi',
+  'Grand total': 'Total keseluruhan',
+  'Without a collection': 'Tanpa koleksi',
+  'A style counts on a side when it has a colour there, so one sold on both is in both. One in two collections is in both of them; the rows “not in other collections” count it once, in the upper one. A dash is what the app cannot know: its first season is {0}.{1}':
+    'Style dihitung di satu sisi kalau punya warna di sana, jadi yang dijual di keduanya ada di keduanya. Style di dua koleksi ada di keduanya; baris “tidak ada di koleksi lain” menghitungnya sekali, di koleksi yang di atas. Tanda – berarti aplikasi tidak tahu: season pertamanya {0}.{1}',
+  '{0} in {1} have no warehouse on any colour and are not counted.':
+    '{0} style di {1} tidak punya warehouse di warna mana pun dan tidak dihitung.',
+  'Grassy / Poodle': 'Grassy / Poodle',
+  'Cotton / Mercer': 'Cotton / Mercer',
+  'Mixed yarns': 'Benang campuran',
+  'Pullover': 'Pullover',
+  'Vest': 'Vest',
+  'Tank': 'Tank',
+  'Tee (half sleeve, sleeveless)': 'Tee (half sleeve, sleeveless)',
+  'Cardigan': 'Cardigan',
+  'Styles not in other collections': 'Style yang tidak ada di koleksi lain',
+  'All SKU': 'Semua SKU',
+  'SKU not in other collections': 'SKU yang tidak ada di koleksi lain',
+  'Unique styles': 'Style unik',
+  'Unique SKU': 'SKU unik',
+  'Smaller collection': 'Koleksi kecil',
+  'Pick one': 'Pilih satu',
+  'Where the season summary counts it. For two, put a comma between them.':
+    'Tempat style ini dihitung di ringkasan season. Kalau dua, beri koma di antaranya.',
+  'Average SKU per style': 'Rata-rata SKU per style',
+  'See more': 'Selengkapnya',
+  'See the whole tag of {0}': 'Lihat tag lengkap {0}',
+  'Tag of {0}': 'Tag {0}',
+  'A colour with no warehouse is not on this sheet.': 'Warna tanpa warehouse tidak ada di sheet ini.',
+
   // App.jsx
   'Could not load that screen': 'Layar itu tidak bisa dibuka',
   'The connection dropped or the app was updated underneath this tab. Reloading fixes both.':
@@ -702,9 +737,6 @@ export default {
   'Only the ones still to shoot': 'Hanya yang belum difoto',
   'A colour with no photograph of its own. The first colour of a style counts the style photo as its own, because that is the one the team shoots.':
     'Warna yang belum punya foto sendiri. Warna pertama sebuah style memakai foto style, karena itulah yang difoto tim.',
-  'Show colours with no warehouse recorded': 'Tampilkan warna tanpa warehouse',
-  'A colour with no warehouse has not been said to sell on {0}. Every imported colourway is in that state until the warehouses are filled in.':
-    'Warna tanpa warehouse belum ditetapkan dijual di {0}. Semua colorway hasil impor begitu sampai warehouse-nya diisi.',
   'Show held and discontinued': 'Tampilkan yang ditahan dan dihentikan',
   'Colours pencilled blue (discontinued for SY) or red (held for SY). Off this sheet by default — they are not for sale. Shown here so a hold can be released.':
     'Warna yang ditandai biru (dihentikan untuk SY) atau merah (ditahan untuk SY). Biasanya tidak tampil di sheet ini karena tidak dijual. Ditampilkan supaya yang ditahan bisa dilepas.',
@@ -777,8 +809,6 @@ export default {
     'Belum ada warna di atas garis hitam di {0}. Seret satu ke sana di kartu Matrix Master.',
   'No colour in {0} is recorded as selling on {1}.':
     'Tidak ada warna di {0} yang tercatat dijual di {1}.',
-  'Tick the box above to show the colours whose channel nobody has filled in yet.':
-    'Centang kotak di atas untuk menampilkan warna yang channel-nya belum diisi.',
   'Held and discontinued colours are hidden too.':
     'Warna yang ditahan dan dihentikan juga disembunyikan.',
   'Click to see the photo': 'Klik untuk melihat foto',
@@ -2791,6 +2821,21 @@ export const KEEP = [
   'WHS 000',
   'Wholesale only. Not sold on the SY web store, so an empty SY column is expected, not a gap.',
   'SY web store only. Not sold through wholesale, so an empty 000 column is expected.',
+  // The collections of the season summary: names, the same in both.
+  'ESSENTIALS COTTON',
+  'WINTER BEACH',
+  'AMERICANA FALL',
+  'ESSENTIALS GRASSY',
+  'GAME DAY',
+  'FALL BABE',
+  'CHRISTMAS GRASSY',
+  'CHRISTMAS COTTON',
+  'SKI & SNOW',
+  'SPRING ONE',
+  'FRESH START',
+  'SPRING DAYS',
+  'SPRING TWO',
+  'SAIL AWAY',
   'ALL SEASONS',
   '— HISTORICAL MATRIX',
   'PAGE {0} OF {1}',

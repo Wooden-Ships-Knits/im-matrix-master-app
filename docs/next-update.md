@@ -52,7 +52,10 @@ and F27.
 2. Delete S27 Cocktail O'Clock V and Champagne Please Crew (now only on
    `CXL`)? Suggested: yes. F27 keeps its own.
 3. Delete the 3 S26 `GAME DAY (2)` styles? Suggested: yes, all repeats.
-4. `SALE` in S25, F25 and S26: 154 styles, 49 also in another collection.
+4. **Answered 30 Dec 2026: remove SALE and YR, all of them** (the team was only
+   trying things out). Done locally with `python -m scripts.remove_yr_sale --apply`;
+   and on the VM the same day. What it was:
+   `SALE` in S25, F25 and S26: 154 styles, 49 also in another collection.
    Suggested: delete the 49, keep the 105 that are only in SALE.
 5. Import S28 (98 styles) and F28 (19)? Suggested: wait for their IM.
 6. The handwritten PDF corrections (`side/`, 10 S27 styles) differ from the

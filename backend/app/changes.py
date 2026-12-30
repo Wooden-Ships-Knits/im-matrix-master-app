@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 # its own name with spaces, so one added later is in the history by itself.
 LABELS = {
     "style_name": "Style name", "style_name_sy": "SY style name",
+    "collection_part": "Smaller collection", "collection_sy": "Collection-SY",
     "colorway_tag": "Tag", "whs_channel": "Warehouse", "whs_code": "WHS code",
     "gauge": "Gauge in the code", "gauge_detail": "GG (machine)",
     "matrix_construction": "Construction", "based_body": "Base body",
