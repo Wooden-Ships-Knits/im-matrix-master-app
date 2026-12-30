@@ -330,6 +330,7 @@ function toForm(s) {
   }));
   // What the time test timed of the knitting: shown under Operations.
   f.knit_actuals = s.knit_actuals || [];
+  f.weight_actuals = s.weight_actuals || [];
   f.measurements = (s.measurements || []).map((m) => ({
     pom: m.pom, size: m.size ?? '', value_cm: m.value_cm ?? '',
   }));

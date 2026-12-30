@@ -981,6 +981,12 @@ many of the operations in use have been timed. **Enter** goes to the
 same box of the next operation, so one column can be filled without
 touching the other.
 
+**The time test weighs the garment too.** What it weighed stands as
+Actual on the line of the finished weight, under Pieces per Box and on
+ProtoTap. The style stays costed on the weight in the box until somebody
+presses **Use**, which types the Actual in; then save. ProtoTap also shows
+the time the tablet recorded, knitting and operations together.
+
 **An Actual is entered, then checked.** On an operation the style uses,
 an empty Actual is yellow. Once the data entry account types it, it is
 white for them and yellow for the checking account, which presses the
@@ -1314,8 +1320,8 @@ style is wrongly badged, its name is wrong.
 
 A style still under its **ProtoTap** name is the exception: the name was
 made up for the time being, so the badge and the chips read the **yarn
-kind** picked on ProtoTap (GRASSY, COTTON or MERCER, kept in the style's
-yarn column as `YST`, `YCA` or `YAC`). With none picked there is no badge.
+kind** picked on ProtoTap (GRASSY, COTTON, MERCER or POODLE, kept in the style's
+yarn column as `YST`, `YCA`, `YAC` or `YP`). With none picked there is no badge.
 
 Cotton is not written on the card because it is about two thirds of every
 style there is, and a badge on nearly every photograph would stop the other

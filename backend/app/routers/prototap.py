@@ -34,6 +34,12 @@ def past_styles(season: str = Query(...)):
     return prototap.past_styles(season)
 
 
+@router.get("/base-bodies")
+def base_bodies(season: str = Query(...)):
+    """The base bodies a prototype of `season` can start from."""
+    return prototap.base_bodies(season)
+
+
 @router.get("/{style_id}")
 def get_prototype(style_id: int):
     return _answer(lambda: prototap.load(style_id))

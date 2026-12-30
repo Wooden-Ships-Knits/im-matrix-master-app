@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, Plus, Timer, X } from 'lucide-react';
-import { TIME_TEST } from '../boards.js';
+import { TIME_RECORDING } from '../boards.js';
 import { api } from '../api.js';
 import { readSeason, seasonName, useSeason, writeSeason } from '../season.js';
 import { canEditProto, readSession } from '../session.js';
 import {
-  blankForm, blankYarn, changes, missing, problems, tapMachine, toForm,
+  baseBodies, blankForm, blankYarn, changes, missing, problems, tapMachine, toForm,
 } from '../prototap.js';
 import { YARN_CODE, YARN_LABEL } from '../yarn.js';
+import ActualWeight from '../components/ActualWeight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useLeaveGuard } from '../leaveGuard.js';
 import BandRight from '../components/BandRight.jsx';
@@ -26,17 +27,21 @@ import {
  * until it has a final one. It can be opened again and added to for as
  * long as it is not Final.
  *
- * No minutes here (24 Dec): a prototype is not a time test. They are typed
- * in the style editor: the steps under Operations, the knitting with the
- * costing. The server still takes `knit` and `operations`, and a save from
- * this screen never touches them.
+ * No minutes are typed here (24 Dec): a prototype is not a time test. They
+ * are typed in the style editor: the steps under Operations, the knitting
+ * with the costing. The server still takes `knit` and `operations`, and a
+ * save from this screen never touches them.
  *
- * Nor any weight of the garment. Nothing in the app reads Panel + BS, and
- * the finished weight was taken off on 26 Dec 2026 ("it is not needed"): it
- * is the style's S/M weight, typed under Packaging. The server still takes
- * both, and a save from here never touches one already stored. A yarn is not
- * weighed before and after either (off the same day): its share is typed in
- * the BOM, and one already there stays with its yarn.
+ * The time and the weight come last since the meeting of 28 Dec 2026: "in
+ * prototype, you should have a weight and you should have the time that the
+ * prototype took to make", and it is weighed when it is finished. The time is
+ * what the tablet recorded, knitting and steps together, and is only shown.
+ * The weight is the style's S/M weight, the one Packaging has; what the
+ * tablet weighed stands beside it, and Use puts it in. Not Panel + BS, which
+ * nothing in the app reads: the server still takes it, and a save from here
+ * never touches one already stored. A yarn is not weighed before and after
+ * either (off on 26 Dec): its share is typed in the BOM, and one already
+ * there stays with its yarn.
  *
  * The similar styles are asked again since 29 Dec 2026, several of them now:
  * a repeat, a neckline variant, a swapped base body. They stay yellow until
@@ -46,9 +51,10 @@ import {
  * screen. it doesnt have to be in row like this"), with Final and Input in the
  * bar at the top. Filled in down the left and then down the right, in the
  * order given on 29 Dec 2026: name, grassy/cotton/mercer, collection, test
- * color, BOM; then gauge and body. The season comes already answered, so it
- * sits by the name; the collections offered depend on it. The BOM is last on
- * the left, the only card that grows.
+ * color, BOM; then gauge and body, and the weight. The yarn and the gauge come
+ * before the base body because they decide which are offered. The season
+ * comes already answered, so it sits by the name; the collections offered
+ * depend on it. The BOM is last on the left, the only card that grows.
  *
  * The screen shows names and values and explains nothing ("clean and
  * simple interfaces without clutter"). Keep the explanations here.
@@ -165,6 +171,7 @@ function ProtoTapForm({ id }) {
   const mayAdd = canEditProto(readSession());
   const [meta, setMeta] = useState(null);
   const [opts, setOpts] = useState(null);
+  const [bodies, setBodies] = useState([]);           // the season's, of any yarn and gauge
   const [saved, setSaved] = useState(null);           // the prototype as stored
   const [base, setBase] = useState(() => blankForm(id ? '' : readSeason()));
   const [form, setForm] = useState(base);
@@ -194,6 +201,16 @@ function ProtoTapForm({ id }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  useEffect(() => {
+    let gone = false;
+    setBodies([]);
+    if (form.season) {
+      // Without the list a base body can still be typed.
+      api.baseBodiesFor(form.season).then((r) => { if (!gone) setBodies(r); }).catch(() => {});
+    }
+    return () => { gone = true; };
+  }, [form.season]);
+
   // A new prototype's season is an answer already given on the front door,
   // so it does not count as something typed here.
   const changed = useMemo(() => changes(form, base), [form, base]);
@@ -219,19 +236,15 @@ function ProtoTapForm({ id }) {
   const bad = problems(form);
   const need = (k) => (open && lacking.has(k) ? 'is-refused' : '');
   // A prototype is always S/M, so the size is not asked and not shown.
-  const cm = (key, label) => (
-    <Field label={`${label} (cm)`}>
-      <NumberInput min="0" value={form[key]} aria-label={`${label}, cm`}
+  const figure = (key, label, unit, aside) => (
+    <Field label={`${label} (${unit})`} aside={aside}>
+      <NumberInput min="0" value={form[key]} aria-label={`${label}, ${unit}`}
         className={bad.has(key) ? 'is-refused' : ''} onChange={(v) => set({ [key]: v })} />
     </Field>
   );
   const collections = meta.collections_by_season?.[form.season] || [];
-  // Fall's base bodies on a Fall prototype, Spring's on a Spring one, from
-  // every year. Any other can still be typed. All of them until a season is
-  // chosen.
-  const bodies = form.season ? opts.bodies?.[form.season[0]] || [] : meta.options?.based_body || [];
-  // Grassy, cotton, mercer. A code typed on another screen that is none of
-  // the three, a blend, has a button of its own rather than none lit.
+  // Grassy, cotton, mercer, poodle. A code typed on another screen that is
+  // none of the four, a blend, has a button of its own rather than none lit.
   const kinds = Object.entries(YARN_CODE).map(([k, code]) => [code, YARN_LABEL[k]]);
   if (base.yarn_type && !kinds.some(([code]) => code === base.yarn_type)) {
     kinds.push([base.yarn_type, base.yarn_type]);
@@ -284,7 +297,7 @@ function ProtoTapForm({ id }) {
         {/* The minutes are timed in the Time Test app (25 Dec 2026). Called
             Time Recording here: a first sample is recorded, not tested. A new
             tab, so nothing typed here is left behind; no data passes. */}
-        <a className="btn-ghost pt-timetest" href={TIME_TEST} target="_blank" rel="noopener noreferrer">
+        <a className="btn-ghost pt-timetest" href={TIME_RECORDING} target="_blank" rel="noopener noreferrer">
           <Timer size={16} aria-hidden="true" /> Time Recording
           <ExternalLink size={13} aria-hidden="true" />
         </a>
@@ -386,20 +399,33 @@ function ProtoTapForm({ id }) {
           <h2 className="card-title">Body</h2>
           <div className="pt-grid is-body">
             <Field label="Base body">
-              <Combo value={form.based_body} options={bodies}
+              <Combo value={form.based_body} options={baseBodies(bodies, form)}
                 title="Base body" onChange={(v) => set({ based_body: v })} />
             </Field>
             <Field label="Sleeve category">
               <Combo value={form.sleeve_category} options={meta.options?.sleeve_category || []}
                 title="Sleeve category" onChange={(v) => set({ sleeve_category: v })} />
             </Field>
-            {cm('lebar_cm', 'Lebar')}
-            {cm('tinggi_cm', 'Tinggi')}
+            {figure('lebar_cm', 'Lebar', 'cm')}
+            {figure('tinggi_cm', 'Tinggi', 'cm')}
             <Field label="Similar styles" className={`pt-similar${
               saved?.similar_pending && !('similar_style_past' in changed) ? ' is-temporary' : ''}`}>
               <SimilarBoxes value={form.similar_style_past} season={form.season}
                 onChange={(v) => set({ similar_style_past: v })} />
             </Field>
+          </div>
+        </section>
+
+        <section className="card card-pad">
+          <h2 className="card-title">Time and weight</h2>
+          <div className="pt-grid is-made">
+            <Field label="Time (min)">
+              <input className="input" value={saved?.actual.minutes ?? ''} disabled aria-label="Time, min" />
+            </Field>
+            {figure('finished_g', 'Finished weight', 'g', saved?.actual.finished_g != null && (
+              <ActualWeight value={saved.actual.finished_g} unit="g" now={form.finished_g}
+                onUse={() => set({ finished_g: saved.actual.finished_g })} />
+            ))}
           </div>
         </section>
         </div>

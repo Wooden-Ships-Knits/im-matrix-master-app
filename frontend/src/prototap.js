@@ -12,6 +12,7 @@
  */
 
 import { similarNames } from './similarlist.js';
+import { kindOfCode, yarnOf } from './yarn.js';
 
 const text = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
 
@@ -49,6 +50,23 @@ export const tapMachine = (gauge, machine, machines) => {
   const on = gauge.includes(machine)
     ? gauge.filter((m) => m !== machine) : [...gauge, machine];
   return machines.filter((m) => on.includes(m));
+};
+
+/**
+ * The base bodies to suggest, of `rows` (/api/prototap/base-bodies): "when
+ * you pick the yarn, then the base bodies are only of that yarn … and same
+ * with gauge" (28 Dec 2026). One is offered when a style made on it is of the
+ * yarn picked and is knitted on every machine picked, so each answer makes
+ * the list shorter. A code that is none of the four kinds, a blend, is
+ * offered those of its own code. Any other can still be typed.
+ */
+export const baseBodies = (rows, { yarn_type: type, gauge }) => {
+  const kind = kindOfCode(type) || (/poodle/i.test(type) ? 'poodle' : null);
+  const ofYarn = (r) => !type || (kind
+    ? yarnOf(r.name, r.yarn_type, r.name_temporary) === kind : r.yarn_type === type);
+  return [...new Set((rows || [])
+    .filter((r) => ofYarn(r) && gauge.every((m) => r.gauge.includes(m)))
+    .map((r) => r.body))];
 };
 
 /** The fields a prototype cannot be input without, as a set of their keys. */

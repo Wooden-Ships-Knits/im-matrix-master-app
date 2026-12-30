@@ -68,6 +68,9 @@ export default {
   'Changing…': 'Mengganti…',
   'Change it': 'Ganti',
 
+  // components/ActualWeight.jsx
+  'Actual {0} {1}': 'Aktual {0} {1}',
+
   // components/AttrFilter.jsx
   'Clear all filters': 'Hapus semua filter',
 
@@ -861,6 +864,9 @@ export default {
   'Nothing to print for this selection.': 'Tidak ada yang bisa dicetak untuk pilihan ini.',
 
   // pages/ProtoTap.jsx
+  'Time and weight': 'Waktu dan berat',
+  'Time (min)': 'Waktu (menit)',
+  'Time, min': 'Waktu, menit',
   'Only the data entry, checker and superadmin accounts fill in ProtoTap':
     'Hanya akun data entry, checker dan superadmin yang mengisi ProtoTap',
   'Could not load ProtoTap': 'ProtoTap tidak bisa dimuat',

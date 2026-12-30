@@ -11,10 +11,11 @@
  */
 
 /* The code `styles.yarn_type` holds for each kind, in the order ProtoTap
- * asks them (29 Dec 2026: "Grassy cotton mercer"). Read out of the book the
- * same day: YST on 492 grassy styles, YCA on 963 cottons, YAC on every
- * mercer that has one. */
-export const YARN_CODE = { grassy: 'YST', cotton: 'YCA', mercer: 'YAC' };
+ * asks them ("Yarn is Grassy, Cotton, Mercer, Poodle", 28 Dec 2026). Read
+ * out of the book on 29 Dec 2026: YST on 492 grassy styles, YCA on 963
+ * cottons, YAC on every mercer that has one. YP is what every poodle yarn is
+ * called by (YP PURE SNOW - 015). */
+export const YARN_CODE = { grassy: 'YST', cotton: 'YCA', mercer: 'YAC', poodle: 'YP' };
 
 /** The kind a code stands for, or undefined for a blend or an empty one. */
 export const kindOfCode = (type) => {
@@ -46,7 +47,8 @@ export const yarnOf = (name, type = '', proto = false) => {
   // name happens to say. None of the nine says COTTON or MERCER today,
   // so this decides nothing yet — but a POODLE COTTON would be poodle,
   // which is the whole reason the filter was asked for.
-  if (n.includes('POODLE') || String(type || '').toUpperCase().includes('POODLE')) {
+  if (n.includes('POODLE') || String(type || '').toUpperCase().includes('POODLE')
+    || kindOfCode(type) === 'poodle') {
     return 'poodle';
   }
   if (n.includes('MERCER')) return 'mercer';

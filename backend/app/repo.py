@@ -741,9 +741,11 @@ def load_style(style_id: int) -> dict | None:
                 ORDER BY o.sort_order, o.code
                 """, (style_id, style_id))
             out["operations"] = [dict(r) for r in cur.fetchall()]
-            # What the time test timed of the knitting. Shown, never typed.
+            # What the time test timed of the knitting, and weighed. Shown,
+            # never typed: `sizes` has the weight that costs.
             from . import time_test  # prototap reads this module
             out["knit_actuals"] = time_test.panels_of(cur, style_id)
+            out["weight_actuals"] = time_test.weights_of(cur, style_id)
 
             cur.execute(
                 """
