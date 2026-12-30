@@ -2699,13 +2699,13 @@ def write_style(cur, payload: dict, style_id: int | None = None,
             # band, which is why it went unnoticed.
             cur.execute("""
                 UPDATE style_colorways
-                   SET mark = %s, product_colorway_id = %s,
+                   SET mark = %s, highlight = %s, product_colorway_id = %s,
                        whs_channel = %s, photo_url = %s,
                        needs_photo = %s, zone = %s, reps_color = %s,
                        color_sequence = %s, sell_restriction = %s,
                        subbed_on = %s, sub_reason = %s
                  WHERE id = %s
-            """, (prior["mark"], prior["product_colorway_id"],
+            """, (prior["mark"], prior["highlight"], prior["product_colorway_id"],
                   channel, prior["photo_url"], prior["needs_photo"],
                   prior["zone"], prior["reps_color"],
                   prior["color_sequence"], prior["sell_restriction"],

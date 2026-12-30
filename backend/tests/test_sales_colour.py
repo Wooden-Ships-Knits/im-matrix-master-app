@@ -61,5 +61,11 @@ def test_a_number_does_not_get_onto_a_style():
         repo.save_style({**form, "version": repo.load_style(sid)["version"], "colorways": [
             {"name": n} for n in ("KHAKI/BLACK", "LATTE", "LATTE 5", "FIG")]}, sid)
         assert colours(sid) == ["FIG", "KHAKI/BLACK", "LATTE"]
+        # A save writes the colours again, and what the Matrix said stays on.
+        repo.set_colorway_highlight(sid, "FIG", "yellow")
+        repo.save_style({"colorways": repo.load_style(sid)["colorways"]}, sid)
+        with pool.connection() as conn:
+            assert conn.execute("SELECT highlight FROM style_colorways WHERE style_id = %s"
+                                " AND ws_tag_color = 'FIG'", (sid,)).fetchone()[0] == "yellow"
     finally:
         clear()
