@@ -5242,6 +5242,8 @@ button.pmx-side:hover { color: #1b1b1b; background: #f1f1f1; }
   border: 1px solid #ddd; border-radius: 4px;
   background: rgba(255, 255, 255, 0.92); color: #555; cursor: pointer;
 }
+/* The grip's size on Placement, where the two share a row over the photo. */
+.pl-grid .pl-extend { width: 18px; height: 18px; }
 .pl-extend:hover { border-color: #888; color: #111; }
 .pl-extend[aria-pressed="true"] { background: #1b1b1b; border-color: #1b1b1b; color: #fff; }
 .pl-slot {
@@ -8098,6 +8100,23 @@ select.ims-cell { padding: 0 5px; }
 .sim-unadded { margin: 0; font-size: 0.85rem; color: var(--danger); }
 .btn-chip.sim-approve { min-height: 0; padding: 2px 10px; font-size: 0.76rem; }
 .pt-grid > .field.pt-similar { grid-column: 1 / -1; }
+.pt-similar .field-head { justify-content: space-between; }
+.btn-chip.sim-suggest { min-height: 0; padding: 4px 12px; font-size: 0.8rem; }
+.btn-chip.sim-suggest:disabled { opacity: 0.4; cursor: not-allowed; }
+/* What Suggest found, in its dialog: the list scrolls, the buttons stay. */
+.sims-list {
+  list-style: none; margin: 0 0 18px; padding: 2px; display: grid; gap: 8px;
+  max-height: min(56vh, 560px); overflow-y: auto;
+}
+.sims-row {
+  width: 100%; padding: 8px 12px; text-align: left; font: inherit; color: inherit;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
+}
+.sims-row.hl { border-color: var(--success); background: #F3F7F2; }
+.sims-row:disabled { cursor: default; }
+.sims-row .sim-photo { flex: none; }
+.sims-main { min-width: 0; }
+.sims-name { display: block; font-weight: 700; font-size: 0.94rem; overflow-wrap: anywhere; }
 
 .mx-many { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
 .rep-bar {
@@ -8643,9 +8662,16 @@ select.ims-cell { padding: 0 5px; }
 :root[data-view="tablet"] .sy-col { flex: 1 1 132px; }
 :root[data-view="tablet"] .pl-grid { grid-template-columns: repeat(8, minmax(0, 1fr)) 48px; }
 :root[data-view="tablet"] .pl-size button { width: 44px; height: 44px; }
-:root[data-view="tablet"] .pl-extend { top: 29px; width: 36px; height: 36px; }
+/* As at the desk: the extend button, the circles in the middle, the grip. A
+   box too narrow for the three in a row has the circles over the buttons. */
+:root[data-view="tablet"] .pl-extend { width: 32px; height: 32px; }
+@media (max-width: 1140px) {
+  :root[data-view="tablet"] .pl-grid .pl-extend,
+  :root[data-view="tablet"] .pl-grid .sheet-drag { top: 26px; }
+  :root[data-view="tablet"] .pl-grid .sheet-next { min-height: 24px; margin-bottom: 30px; }
+}
 :root[data-view="tablet"] .is-named-once .pl-extend { top: 0; left: 0; }
-:root[data-view="tablet"] .pl-grid .sheet-next { justify-content: flex-start; gap: 5px; }
+:root[data-view="tablet"] .pl-grid .sheet-next { gap: 5px; }
 :root[data-view="tablet"] .pl-grid .sheet-next-dot { width: 17px; height: 17px; }
 :root[data-view="tablet"] .sy-num { min-height: 34px; }
 :root[data-view="tablet"] .sy-style,

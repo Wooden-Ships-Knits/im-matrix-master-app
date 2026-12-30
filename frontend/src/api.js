@@ -167,6 +167,13 @@ export const api = {
   // Every style of the seasons before this one, as "F26 - NAME".
   pastStyles: (season) =>
     request(`/api/prototap/past-styles?season=${encodeURIComponent(season)}`),
+  // The past styles closest to what is on ProtoTap's form (SuggestSimilar).
+  // A box left empty is not sent; the machines go one by one.
+  suggestSimilar: ({ gauge, ...form }) => {
+    const q = new URLSearchParams(Object.entries(form).filter(([, v]) => v || v === 0));
+    gauge.forEach((m) => q.append('gauge', m));
+    return request(`/api/prototap/similar?${q}`);
+  },
   // The styles of two years that were made on a base body, with what each is
   // knitted in and on: prototap.js, baseBodies.
   baseBodiesFor: (season) =>

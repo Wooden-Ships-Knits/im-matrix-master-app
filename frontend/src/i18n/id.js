@@ -933,6 +933,16 @@ export default {
   'Sleeve category': 'Kategori lengan',
   '{0} Yarn': '{0} Benang',
   'Input first': 'Input dulu',
+
+  // sections/SuggestSimilar.jsx
+  'Suggest': 'Sarankan',
+  'In the list': 'Sudah di daftar',
+  'Could not load the suggestions': 'Saran tidak bisa dimuat',
+  'Suggested similar styles': 'Saran style yang mirip',
+  'The past styles closest to what you entered. Tick any you want, or none.':
+    'Style lama yang paling mirip dengan yang Anda isi. Centang yang Anda mau, atau tidak sama sekali.',
+  'No past style is close enough yet. Fill in the base body, or the yarn, gauge and sleeve, and try again.':
+    'Belum ada style lama yang cukup mirip. Isi base body, atau benang, gauge dan lengan, lalu coba lagi.',
   'Input': 'Input',
   'Leave without Input?': 'Keluar tanpa Input?',
   'What you changed here is not in the IM yet.': 'Yang diubah di sini belum masuk ke IM.',

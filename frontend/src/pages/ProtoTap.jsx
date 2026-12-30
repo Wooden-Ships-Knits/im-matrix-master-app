@@ -13,6 +13,7 @@ import Wordmark from '../components/Wordmark.jsx';
 import { useLeaveGuard } from '../leaveGuard.js';
 import BandRight from '../components/BandRight.jsx';
 import SimilarBoxes from '../sections/SimilarBoxes.jsx';
+import SuggestSimilar from '../sections/SuggestSimilar.jsx';
 import {
   CheckBox, Combo, ConfirmDialog, Field, NumberInput, useToast,
 } from '../components/ui.jsx';
@@ -42,6 +43,8 @@ import {
  * The similar styles are asked again since 29 Dec 2026, several of them now:
  * a repeat, a neckline variant, a swapped base body. They stay yellow until
  * a checking account approves them in the style editor, under Index Matrix.
+ * Suggest, beside them, finds the closest past styles from what is on the
+ * form (30 Dec 2026); picking one is never asked for.
  *
  * One screen, no scrolling (26 Dec 2026: "so everything is compacted in one
  * screen. it doesnt have to be in row like this"), with Final and Input in the
@@ -405,7 +408,9 @@ function ProtoTapForm({ id }) {
             {figure('lebar_cm', 'Lebar', 'cm')}
             {figure('tinggi_cm', 'Tinggi', 'cm')}
             <Field label="Similar styles" className={`pt-similar${
-              saved?.similar_pending && !('similar_style_past' in changed) ? ' is-temporary' : ''}`}>
+              saved?.similar_pending && !('similar_style_past' in changed) ? ' is-temporary' : ''}`}
+              aside={<SuggestSimilar form={form} disabled={bad.size > 0}
+                onChange={(v) => set({ similar_style_past: v })} />}>
               <SimilarBoxes value={form.similar_style_past} season={form.season}
                 onChange={(v) => set({ similar_style_past: v })} />
             </Field>

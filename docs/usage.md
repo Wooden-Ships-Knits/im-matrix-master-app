@@ -1296,6 +1296,11 @@ each one joins the list over the box, and the **X** beside it takes it out.
 Several words can be in any order: "crew F26" finds the crews of Fall 26. A
 name that is not offered can be typed and added. Save when the list is done.
 
+On ProtoTap, **Suggest** beside the box finds the past styles closest to what
+is on the form, saved or not: base body first, then the motif in the name,
+yarn, gauge, sleeve, and Lebar and Tinggi within 2 cm. Each says what it
+shares. Tick any, or none, and press **Done**.
+
 They show on the Matrix card (switch the row on under Attributes) and in the
 **Similar style** column of the IM, all in one cell: "F26 CHUNKY CREW COTTON,
 F25 SERBIA CREW COTTON". Hold the pointer over the cell to read a long list. They are yellow until a checker presses

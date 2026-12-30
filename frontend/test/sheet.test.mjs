@@ -12959,6 +12959,13 @@ console.log('\n-- ProtoTap --');
      'its Time Recording button opens that page, and not the Time Test one');
   is(/before_g|after_g|usedGrams/.test(page + read('frontend/src/prototap.js')), false, 'nor of a yarn, before and after');
   is(/<SimilarBoxes value=\{form\.similar_style_past\}/.test(page), true, 'the similar styles are asked since 29 Dec 2026, several of them');
+  // 30 Dec 2026: "add a button to trigger a suggestion … but the picking is not mandatory".
+  const suggest = read('frontend/src/sections/SuggestSimilar.jsx');
+  is([/aside=\{<SuggestSimilar form=\{form\}/.test(page), /if \(picked\.length\) onChange\(picked\.reduce\(addSimilar, value\)\);/.test(suggest)],
+     [true, true], 'Suggest is beside them, and what is picked joins the list; picking none changes nothing');
+  const { YARN_CODE: codes } = await import('../src/yarn.js');
+  is(Object.entries(codes).every(([kind, code]) => read('backend/app/suggest.py').includes(`"${code}": "${kind}"`)), true,
+     'and it knows the four yarns by the codes the form sends');
   is(['Base body', 'Sleeve category', 'Lebar', 'Tinggi']
        .filter((w) => !page.includes(w)), [], 'and all of them are on the form');
   is(/MACHINES|'3GG'|PANEL TANGAN/.test(page + read('frontend/src/prototap.js')), false,

@@ -1,7 +1,7 @@
 """ProtoTap: a new sweater, entered while it is being developed (app/prototap.py)."""
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
-from .. import auth, changes, prototap
+from .. import auth, changes, prototap, suggest
 
 router = APIRouter(prefix="/api/prototap", tags=["prototap"])
 
@@ -38,6 +38,19 @@ def past_styles(season: str = Query(...)):
 def base_bodies(season: str = Query(...)):
     """The base bodies a prototype of `season` can start from."""
     return prototap.base_bodies(season)
+
+
+@router.get("/similar")
+def similar(season: str = Query(...), name: str = "", based_body: str = "",
+            yarn_type: str = "", sleeve_category: str = "",
+            gauge: list[str] = Query([]),
+            lebar_cm: float | None = None, tinggi_cm: float | None = None):
+    """The past styles closest to what is on the form. A read: nothing of the
+    form is stored, and it need not have been saved."""
+    return suggest.similar_for({
+        "season": season, "name": name, "based_body": based_body,
+        "yarn_type": yarn_type, "sleeve_category": sleeve_category,
+        "gauge": gauge, "lebar_cm": lebar_cm, "tinggi_cm": tinggi_cm})
 
 
 @router.get("/{style_id}")
