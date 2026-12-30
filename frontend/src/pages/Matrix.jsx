@@ -1840,8 +1840,7 @@ export default function Matrix() {
               WAREHOUSE, everywhere but SY-AV and 000-AV, which are the
               answer to it. CATEGORIES, on all of them.
 
-              Then the agreed attributes, on all of the sheets (attrs.js,
-              BAR_ATTRS). They write the Attributes grid's own filters, so
+              Then a pill for each column narrowed on the Attributes grid, so
               the two views of Matrix Master never disagree about which
               styles are being looked at. */}
           {season && rows?.length > 0 && (

@@ -2458,12 +2458,12 @@ is(/export const BLANK_LABEL = '\(Blank\)';/.test(
 is(/\{pills\.map\(\(key\) => \{/.test(attrBar) && /<TickPill key=\{key\} label=\{labelOf\(key\)\}/.test(attrBar),
    true, 'the bar holds a pill per attribute, not one filter');
 is(/More filters/.test(attrBar.replace(/\/\*[\s\S]*?\*\//g, '')), false, 'and More filters is gone (29 Dec 2026)');
-const { BAR_ATTRS } = await import('../src/attrs.js');
-is(BAR_ATTRS, ['gauge_detail', 'matrix_construction'], 'the agreed attributes are always there: gauge and construction');
+is(/useState\(\[\]\)/.test(attrBar) && !/BAR_ATTRS/.test(attrBar), true,
+   'no attribute stands on the bar unasked: GG and Construction came off (30 Dec 2026)');
 // The pills are read off the filters themselves, so a column narrowed on
 // the Attributes grid is on the bar as well, and one cleared there goes.
-is(/const pills = order\.filter\(\(k\) => filters\[k\] \|\| k === openKey\n\s*\|\| \(BAR_ATTRS\.includes\(k\) && columns\.some\(\(c\) => c\.key === k\)\)\);/.test(attrBar), true,
-   'any other stands while it is answered, or while it is open');
+is(/const pills = order\.filter\(\(k\) => filters\[k\] \|\| k === openKey\);/.test(attrBar), true,
+   'a pill stands while it is answered, or while it is open');
 // The count beside the search says what is ON SCREEN — which, since the
 // yarn chips went on the bar beside them, is what survived
 // all three, and the warehouses and body types since 28 Dec 2026.

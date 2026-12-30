@@ -353,9 +353,9 @@ The same bar on every sheet. Left to right along the second line:
   **Other** opens a box for a word of your own, such as *poncho*: it shows
   every style with that word in its name. Left empty, Other is the styles
   that fit none of the categories.
-- **GG (machine)** and **Construction** — tick values, or type a word. They
-  are the same filters the Attributes grid uses, and a column you narrow
-  there shows here as well. Every other attribute is filtered on that grid.
+- **Gauge, construction and every other attribute** are filtered on the
+  Attributes grid. A column you narrow there shows here too, as a pill you
+  can change or clear.
 - **Find a style**, with a count beside it. While anything is narrowing the
   sheet the count reads "23 of 223" instead of "223 styles".
 - **the season and the collection**, then **+** to add a season, then

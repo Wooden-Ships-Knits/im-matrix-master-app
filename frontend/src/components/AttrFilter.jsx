@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import TickPill from './FilterPill.jsx';
-import { BAR_ATTRS, fromWords, wordsOf } from '../attrs.js';
+import { fromWords, wordsOf } from '../attrs.js';
 import { BLANK, BLANK_LABEL } from './ColumnFilter.jsx';
 
 /**
@@ -12,9 +12,10 @@ import { BLANK, BLANK_LABEL } from './ColumnFilter.jsx';
  * draw a column of colours per style, Placement draws what the reps carry
  * and Sales Historical draws figures; all are the same styles.
  *
- * A pill per agreed attribute (BAR_ATTRS), always there. Between pills it is
- * AND; inside one the ticks are OR — 7GG or 9GG — and a word typed can be
- * asked for or left out.
+ * No attribute stands here unasked: GG (machine) and Construction did until
+ * 30 Dec 2026. A pill is a column narrowed on the Attributes grid. Between
+ * pills it is AND; inside one the ticks are OR — 7GG or 9GG — and a word typed
+ * can be asked for or left out.
  *
  * It owns which pills stand on the bar and in what order, and nothing else.
  * The answers are the page's, because on Matrix Master they are the
@@ -40,13 +41,12 @@ export default function AttrFilter({
   // The order the pills stand in, and the one that is open. An open pill
   // keeps its place with nothing ticked: un-ticking the last value must not
   // take the panel out from under the pointer.
-  const [asked, setAsked] = useState(BAR_ATTRS);
+  const [asked, setAsked] = useState([]);
   const [openKey, setOpenKey] = useState(null);
 
   const order = [...asked,
     ...Object.keys(filters).filter((k) => filters[k] && !asked.includes(k))];
-  const pills = order.filter((k) => filters[k] || k === openKey
-    || (BAR_ATTRS.includes(k) && columns.some((c) => c.key === k)));
+  const pills = order.filter((k) => filters[k] || k === openKey);
   const count = Object.values(filters).filter(Boolean).length + others;
 
   const toggled = (key) => (is) => {
