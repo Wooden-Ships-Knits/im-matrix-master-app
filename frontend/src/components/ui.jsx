@@ -444,9 +444,13 @@ export function CheckBoxMenu({ label, checked, onChange, title,
  * Enter takes the first match. With `enterAdds` it takes what was typed
  * instead, and "+ Add" heads the list to say so: for a box whose new values
  * are often part of an old one, such as a colour (26 Dec 2026).
+ *
+ * With `offerNew`, and `allowNew` off, a new value is taken only when "+ Add"
+ * is pressed or entered: half a word left in the box is never kept
+ * (ProtoTap's Collection, 31 Dec 2026).
  */
 export function Combo({ value, onChange, options = [], placeholder,
-  allowNew = true, enterAdds = false, onSelect, disabled = false, title, tagOf = null }) {
+  allowNew = true, enterAdds = false, offerNew = false, onSelect, disabled = false, title, tagOf = null }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(null); // null = show saved value
   const blurTimer = useRef(null);
@@ -458,6 +462,7 @@ export function Combo({ value, onChange, options = [], placeholder,
     : options;
   const same = options.find((o) => o.toLowerCase() === q.trim());
   const exact = same !== undefined;
+  const mayAdd = allowNew || offerNew;
 
   const pick = (v) => {
     onChange(v);
@@ -466,7 +471,7 @@ export function Combo({ value, onChange, options = [], placeholder,
     setOpen(false);
   };
 
-  const add = allowNew && query && query.trim() && !exact && (
+  const add = mayAdd && query && query.trim() && !exact && (
     <button type="button" className="combo-option add"
       onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }}>
       + Add “{query.trim()}”
@@ -495,7 +500,7 @@ export function Combo({ value, onChange, options = [], placeholder,
             e.preventDefault();
             if (enterAdds && allowNew && query?.trim()) pick(same ?? query.trim());
             else if (filtered.length > 0 && query) pick(filtered[0]);
-            else if (allowNew && query) pick(query.trim());
+            else if (mayAdd && query?.trim()) pick(query.trim());
             else setOpen(false);
           }
         }}
@@ -515,7 +520,7 @@ export function Combo({ value, onChange, options = [], placeholder,
             </button>
           ))}
           {!enterAdds && add}
-          {filtered.length === 0 && (!allowNew || !query) && (
+          {filtered.length === 0 && (!mayAdd || !query) && (
             <div className="combo-empty">No options yet</div>
           )}
         </div>

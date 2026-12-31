@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowUp, Check, History, MessageCircle, Plus, Square, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
 import { placeOf, withCard, withEvent } from '../assistant.js';
@@ -270,6 +270,8 @@ export default function Assistant() {
               {examples.map((x) => (
                 <button type="button" key={x.label} onClick={() => ask(x.label)}>{x.label}</button>
               ))}
+              {/* It closes: the lists of that page are under this panel. */}
+              <Link className="ask-link" to="/graph" onClick={close}>See the map Claude uses</Link>
             </div>
           )}
           {turns.map((turn, i) => (

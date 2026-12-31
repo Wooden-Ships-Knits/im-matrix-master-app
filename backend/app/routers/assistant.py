@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from .. import auth
-from ..assistant import chat, edits
+from ..assistant import chat, edits, graph
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 
@@ -24,6 +24,12 @@ def start(who: dict = Depends(auth.require_writer)):
 def models(who: dict = Depends(auth.require_writer)):
     """The Claude models to choose from, and the one a person starts on."""
     return chat.choice()
+
+
+@router.get("/graph")
+def linked(season: str, who: dict = Depends(auth.require_writer)):
+    """One season of the graph Claude finds its way with, to be drawn."""
+    return graph.current().part(season)
 
 
 @router.get("/chats/{chat_id}")

@@ -244,6 +244,31 @@ class Graph:
             for name, there in links.items()}
         return out
 
+    def part(self, season: str) -> dict:
+        """One season's things and links, for the page that draws them (pages/Graph.jsx).
+
+        Made from that season's rows, because a colour and a yarn both used in
+        S27 may only have met in F26. The season is left out, everything is
+        linked to it, and so is the garment, which is one style in one season.
+        """
+        styles = [s for s in self.rows["styles"] if s["season"] == season]
+        ids = {s["id"] for s in styles}
+        colours = [c for c in self.rows["colours"] if c["style_id"] in ids]
+        ids = {c["colour_id"] for c in colours}
+        part = Graph({"styles": styles, "colours": colours,
+                      "yarn_lines": [y for y in self.rows["yarn_lines"] if y["colour_id"] in ids]})
+        things = [n for n in part.nodes.values() if n["kind"] not in ("season", "garment")]
+        at = {n["id"]: i for i, n in enumerate(things)}
+        return {"season": season,
+                "things": [{k: n[k] for k in ("id", "kind", "name")} for n in things],
+                "links": sorted({(at[a], at[b]) for a, b in part.pairs() if a in at and b in at}),
+                "whole": {"things": len(self.nodes), "links": len(self.pairs())}}
+
+    def pairs(self) -> set[tuple[str, str]]:
+        """Every link once, and not once from each side."""
+        return {(a, b) if a < b else (b, a)
+                for a, links in self.links.items() for there in links.values() for b in there}
+
     # Things nearly everything touches say nothing about how two others are
     # related, so a path does not go through them.
     HUBS = {"season", "yarn type", "material", "construction", "gauge"}

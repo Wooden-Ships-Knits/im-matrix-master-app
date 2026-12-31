@@ -559,6 +559,7 @@ export const api = {
   // time while it is written; `onEvent` gets each as it arrives.
   assistant: () => request('/api/assistant'),
   assistantModels: () => request('/api/assistant/models'),
+  assistantGraph: (season) => request(`/api/assistant/graph?season=${encodeURIComponent(season)}`),
   assistantChat: (id) => request(`/api/assistant/chats/${id}`),
   deleteAssistantChat: (id) => request(`/api/assistant/chats/${id}`, { method: 'DELETE' }),
   saveCard: (id) => request(`/api/assistant/cards/${id}/save`, { method: 'POST' }),

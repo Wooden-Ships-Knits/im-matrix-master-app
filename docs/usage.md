@@ -975,6 +975,20 @@ A model that has just come out says "cost not known yet": add its price to
 It can be wrong. Read the list before you press Save, and open the style when a
 figure matters.
 
+**The graph** is the map Claude finds its way with: which style has which
+colours, which colour is knitted with which yarn. Open it from the start of the
+chat, **See the map Claude uses**, or at `#/graph`. It shows the season you
+chose. Press a shape or a name to see what it is linked to, drag to move, use
+the wheel or two fingers to zoom, and press a kind at the top to hide it. The
+bigger the shape, the more links. Shapes that lie together belong together: in
+F26 the cotton and the grassy styles make two separate groups.
+
+It is not stored in any file or table. The server makes it from the database
+(`backend/app/assistant/graph.py`), keeps it in memory, and reads the database
+again when it is more than 15 seconds old. All seasons together it has about
+5,600 things and 29,500 links. Claude uses it to find a thing and what belongs
+to it, and goes through the tables to count, compare and find what is missing.
+
 **Setting it up.** The Claude plan can pay for it: Max, Ultra and Team plans
 include API credits every month (Max: $100). The plan's own login may not be
 put in an app, so the app uses an API key.
@@ -1384,6 +1398,12 @@ Salesforce. A style with no SKU is told why its variants have no names.
 Press **Yes, save** to save or **Go back** to keep editing. When nothing
 changed, it does not ask. **Edit history** on the style lists every change
 with who made it and when.
+
+### A new collection in ProtoTap
+
+Press **+** beside Collection and type its name, or type it in the box and
+press **+ Add**. It is added to that season when you press **Input**. The
+**X** goes back to the list.
 
 ### Similar styles
 

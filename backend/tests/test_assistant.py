@@ -89,6 +89,26 @@ def test_a_path_does_not_go_through_a_season(g):
     assert all(s["to"]["kind"] != "season" for s in way["steps"])
 
 
+def test_one_season_to_draw(g, monkeypatch):
+    # BLUE and the red yarn meet in S26 only.
+    g.rows["colours"].append({"colour_id": 4, "style_id": 2, "colour": "BLUE", "warehouse": None})
+    g.rows["yarn_lines"].append({"colour_id": 4, "line": 1, "yarn": "YCA RED - 1",
+                                 "percent": 100, "ends": 1})
+    every = graph.Graph(g.rows)
+    monkeypatch.setattr(graph, "current", lambda: every)
+    part = route.linked("S27", BOSS)
+    ids = [t["id"] for t in part["things"]]
+    links = {frozenset((ids[a], ids[b])) for a, b in part["links"]}
+    assert "style:1" in ids and "style:2" not in ids
+    assert not {t["kind"] for t in part["things"]} & {"season", "garment"}
+    assert frozenset(("colour:RED", "yarn:YCA RED - 1")) in links
+    met = frozenset(("colour:BLUE", "yarn:YCA RED - 1"))
+    assert met in {frozenset(p) for p in every.pairs()} and met not in links
+    assert len(links) == len(part["links"])  # each once, not once from each side
+    assert part["whole"] == {"things": len(every.nodes), "links": len(every.pairs())}
+    assert route.linked("F30", BOSS)["things"] == []
+
+
 # ---- the rows
 def test_filter_count_and_measure(g):
     got = tables.ask(g, "styles", group_by=["base_body"],

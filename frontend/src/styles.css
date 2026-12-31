@@ -7840,6 +7840,11 @@ select.ims-cell { padding: 0 5px; }
 .pt-grid .combo-list { right: auto; width: max-content; min-width: 100%; max-width: min(380px, 82vw); }
 .pt-grid.is-what > .field:last-child .combo-list { left: auto; right: 0; }
 .pt-grid .combo-option { overflow-wrap: anywhere; }
+/* The collection, with its + for one the season does not have yet. */
+.pt-coll { display: flex; gap: 8px; }
+.pt-coll > .combo, .pt-coll > .input { flex: 1; min-width: 0; }
+.pt-coll > .icon-btn { flex: none; width: 44px; height: 48px; }
+.pt-coll > .icon-btn:disabled { opacity: 0.45; }
 
 .pt-machines { display: flex; flex-wrap: wrap; gap: 10px; }
 .pt-machine {
@@ -8363,6 +8368,7 @@ body:has(.dock) .ask-open { bottom: calc(84px + env(safe-area-inset-bottom, 0px)
   border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
 }
 .ask-start button:hover { border-color: var(--border-strong); }
+.ask-start .ask-link { display: inline-block; margin-top: 14px; padding: 8px 0; }
 
 .ask-turn { margin-bottom: 18px; line-height: 1.5; overflow-wrap: anywhere; }
 .ask-turn > :first-child { margin-top: 0; }
@@ -8430,6 +8436,70 @@ body:has(.dock) .ask-open { bottom: calc(84px + env(safe-area-inset-bottom, 0px)
 .ask-send { flex: none; width: 46px; min-height: 46px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
 @media print { .ask, .ask-open { display: none !important; } }
+
+/* The graph it finds its way with, drawn (pages/Graph.jsx). The picture and
+   the lists side by side and as tall as the window; the lists scroll. */
+@media (min-width: 901px) {
+  #root:has(.gr-page) { height: 100dvh; min-height: 0; }
+  .gr-page { min-height: 0; display: flex; flex-direction: column; }
+}
+.gr-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.gr-legend button {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px;
+  font: inherit; font-size: 0.88rem; font-weight: 600; color: var(--text);
+  background: var(--card); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer;
+}
+.gr-legend button[aria-pressed="false"] { color: var(--muted); background: transparent; border-style: dashed; }
+.gr-legend button[aria-pressed="false"] .gr-shape { opacity: 0.3; }
+.gr-page em { font-style: normal; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gr-shape { flex: none; width: 15px; height: 15px; }
+.gr-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; flex: 1; min-height: 380px; }
+.gr-picture {
+  position: relative; min-width: 0; min-height: 0; overflow: hidden;
+  background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+}
+.gr-picture canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.gr-picture canvas:active { cursor: grabbing; }
+.gr-tip {
+  position: absolute; left: clamp(150px, var(--at), calc(100% - 150px)); z-index: 1;
+  transform: translate(-50%, calc(-100% - 16px)); pointer-events: none;
+  display: grid; padding: 7px 12px; width: max-content; max-width: 300px;
+  font-size: 0.88rem; color: #fff; background: var(--band-dark); border-radius: var(--radius-sm);
+}
+.gr-tip.is-under { transform: translate(-50%, 22px); }
+.gr-tip span { opacity: 0.8; }
+.gr-zoom { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 6px; }
+/* The Ask button lies over its corner: the last line can be scrolled free. */
+.gr-side { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 78px; }
+.gr-side h2 {
+  margin: 0; font-family: var(--display); font-size: 1.25rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
+  scroll-margin: 90px 0 130px;   /* clear of the band above it and of the Ask button below */
+}
+.gr-side h2:focus { outline: none; box-shadow: none; }
+.gr-side h3 { margin: 20px 0 6px; font-size: 0.92rem; font-weight: 700; }
+.gr-side h3:first-child { margin-top: 0; }
+.gr-side p { margin: 8px 0 0; font-size: 0.92rem; line-height: 1.5; }
+.gr-side a { color: var(--green-deep); font-weight: 600; }
+.gr-side .ask-link { font-size: 0.9rem; }
+.gr-side section { margin-top: 20px; }
+.gr-side section:first-child { margin-top: 0; }
+.gr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.gr-head .icon-btn { flex: none; margin: -6px -6px 0 0; }
+.gr-side .gr-kind { display: flex; align-items: center; gap: 7px; margin: 4px 0 8px; color: var(--muted); }
+.gr-list { list-style: none; margin: 0; padding: 0; }
+.gr-list button {
+  display: flex; align-items: center; gap: 9px; width: calc(100% + 16px); min-height: 34px; margin: 0 -8px; padding: 5px 8px;
+  font: inherit; font-size: 0.9rem; text-align: left; color: var(--text);
+  background: none; border: 0; border-radius: 8px; cursor: pointer;
+}
+.gr-list button:hover { background: var(--inset); }
+.gr-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .gr-body { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .gr-picture { height: min(56vh, 80vw); }
+  .gr-zoom { grid-auto-flow: column; }
+  .gr-side { overflow: visible; }
+}
 
 /* ================= Tablet View =================
    Asked for on 10 Dec 2026: "currently is good for windows… not optimized

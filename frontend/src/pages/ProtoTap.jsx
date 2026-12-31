@@ -55,6 +55,10 @@ import {
  * comes already answered, so it sits by the name; the collections offered
  * depend on it. The BOM is last on the left, the only card that grows.
  *
+ * A collection the season does not have yet is named here too, with the +
+ * beside the box or by typing it (31 Dec 2026). Nothing is made until Input:
+ * the server adds it with the style, so none is left standing empty.
+ *
  * The screen shows names and values and explains nothing ("clean and
  * simple interfaces without clutter"). Keep the explanations here.
  */
@@ -177,6 +181,8 @@ function ProtoTapForm({ id }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(null);
+  // While a new collection is being named: the one to go back to. Else null.
+  const [collectionWas, setCollectionWas] = useState(null);
 
   const take = (p) => {
     const f = toForm(p.form);
@@ -242,6 +248,7 @@ function ProtoTapForm({ id }) {
     </Field>
   );
   const collections = meta.collections_by_season?.[form.season] || [];
+  const naming = collectionWas !== null;
   // Grassy, cotton, mercer, poodle. A code typed on another screen that is
   // none of the four, a blend, has a button of its own rather than none lit.
   const kinds = Object.entries(YARN_CODE).map(([k, code]) => [code, YARN_LABEL[k]]);
@@ -255,6 +262,7 @@ function ProtoTapForm({ id }) {
     try {
       if (id) {
         take(await api.saveProto(id, changed));
+        setCollectionWas(null);
         toast('Input into the IM', 'success');
       } else {
         const made = await api.createProto({ ...changed, season: form.season });
@@ -333,7 +341,7 @@ function ProtoTapForm({ id }) {
               {/* Changed in the style editor once it is saved: the style's
                   code and collection hang off it. */}
               <select className="input" value={form.season} disabled={!!id} aria-label="Season"
-                onChange={(e) => set({ season: e.target.value, collection: '' })}>
+                onChange={(e) => { set({ season: e.target.value, collection: '' }); setCollectionWas(null); }}>
                 <option value="" />
                 {meta.seasons.map((s) => <option key={s.code} value={s.code}>{seasonName(s.code)}</option>)}
               </select>
@@ -350,11 +358,31 @@ function ProtoTapForm({ id }) {
               </div>
             </Field>
             <Field label="Collection" className={need('collection')}>
-              {/* Picked, never typed, except in a season that has none yet:
-                  its first has to come from somewhere. */}
-              <Combo value={form.collection} options={collections} title="Collection"
-                allowNew={collections.length === 0}
-                onChange={(v) => set({ collection: v.toUpperCase() })} />
+              <div className="pt-coll">
+                {naming ? (
+                  <input className="input" value={form.collection} autoFocus
+                    placeholder="New collection name" aria-label="New collection name"
+                    onChange={(e) => set({ collection: e.target.value.toUpperCase() })} />
+                ) : (
+                  <Combo value={form.collection} options={collections} title="Collection"
+                    allowNew={false} offerNew
+                    onChange={(v) => set({ collection: v.toUpperCase() })} />
+                )}
+                {naming ? (
+                  <button type="button" className="icon-btn"
+                    title="Choose existing" aria-label="Choose existing"
+                    onClick={() => { set({ collection: collectionWas }); setCollectionWas(null); }}>
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button type="button" className="icon-btn" disabled={!form.season}
+                    title={`Add a collection to ${form.season}`}
+                    aria-label={`Add a collection to ${form.season}`}
+                    onClick={() => { setCollectionWas(form.collection); set({ collection: '' }); }}>
+                    <Plus size={18} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </Field>
             <Field label="Test color">
               <Combo value={form.test_color} options={meta.colorNames || []} title="Test color"

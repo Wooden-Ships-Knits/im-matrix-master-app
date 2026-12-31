@@ -11,6 +11,39 @@
  */
 export default {
 
+  // The graph (pages/Graph.jsx)
+  'See the map Claude uses': 'Lihat peta yang dipakai Claude',
+  'Collections': 'Koleksi',
+  'Colours': 'Warna',
+  'Yarns': 'Benang',
+  'Base bodies': 'Base body',
+  'Smaller collections': 'Koleksi kecil',
+  'SY collection': 'Koleksi SY',
+  'Yarn type': 'Jenis benang',
+  'Could not load the graph': 'Graph tidak bisa dimuat',
+  'There is nothing in {0} yet.': 'Belum ada isi di {0}.',
+  'Find a style, a colour, a yarn': 'Cari style, warna, atau benang',
+  'What is drawn': 'Yang digambar',
+  'Show or hide': 'Tampilkan atau sembunyikan',
+  '{0}: {1} things and {2} links. The lists beside it say the same in words.':
+    '{0}: {1} hal dan {2} hubungan. Daftar di sampingnya berisi hal yang sama dalam kata-kata.',
+  'What is linked to what': 'Apa terhubung dengan apa',
+  'Found {0}': 'Ditemukan {0}',
+  'Nothing in {0} has that name.': 'Tidak ada yang bernama itu di {0}.',
+  'How everything is linked': 'Bagaimana semuanya terhubung',
+  'Every shape is one thing in {0}. A line means two of them belong together, like a style and its yarn. The more links, the bigger. Press one to see its links.':
+    'Setiap bentuk adalah satu hal di {0}. Garis berarti keduanya berkaitan, seperti style dan benangnya. Makin banyak hubungannya, makin besar. Tekan satu untuk melihat hubungannya.',
+  'What it is for': 'Untuk apa',
+  'It is the map Claude uses: where to look, and what belongs to what. The figures come from the app\'s tables.':
+    'Ini peta yang dipakai Claude: di mana harus mencari, dan apa berkaitan dengan apa. Angkanya diambil dari tabel aplikasi.',
+  'Where it is stored': 'Disimpan di mana',
+  'In no file. The server makes it from the app\'s data and keeps it in memory, at most 15 seconds behind. All seasons together: {0} things, {1} links.':
+    'Tidak di file mana pun. Server membuatnya dari data aplikasi dan menyimpannya di memori, paling lama tertinggal 15 detik. Semua season: {0} hal, {1} hubungan.',
+  'Most linked in {0}': 'Paling banyak hubungan di {0}',
+  '1 link': '1 hubungan',
+  '{0} links': '{0} hubungan',
+  'The whole picture': 'Seluruh gambar',
+
   // The assistant
   'Ask Claude': 'Tanya Claude',
   '{0} Ask': '{0} Tanya',
@@ -2827,6 +2860,7 @@ export const KEEP = [
   'ProtoTap',
   'Release Plan',
   'Master Data',
+  'Graph',
   'IM{0}',
   'Tracking Admin',
   'SY ONLY',

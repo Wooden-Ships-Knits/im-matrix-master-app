@@ -1281,6 +1281,8 @@ const PAGE_ROUTE = {
   'NoSuchPage.jsx': null,
   // Master Data (31 Dec): the MASTER DATA PLANNING sheet, in two views.
   'MasterData.jsx': '/master-data',
+  // The graph Claude finds its way with (31 Dec), reached from the chat.
+  'Graph.jsx': '/graph',
   // The places kept for matrices not built yet (28 Dec): two routes, one page.
   'ComingSoon.jsx': null,
 };
@@ -1316,6 +1318,7 @@ const BARE_BAND = {
   // One way on, and it is the button on the page.
   'NoSuchPage.jsx': [],
   'MasterData.jsx': [],
+  'Graph.jsx': [],
   'ComingSoon.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
@@ -2838,7 +2841,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 20, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 21, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -10655,8 +10658,8 @@ const vsPages = fs.readdirSync('frontend/src/pages').filter((f) => f.endsWith('.
 const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
 // Nineteen since 28 Dec 2026: the one for an address with nothing at it, and
 // the one for a matrix not built yet.
-// Twenty since 29 Dec: Master Data.
-is(vsInner.length, 20, 'twenty screens behind the door');
+// Twenty since 29 Dec: Master Data. Twenty-one since 31 Dec: the graph.
+is(vsInner.length, 21, 'twenty-one screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,
@@ -13007,8 +13010,15 @@ console.log('\n-- ProtoTap --');
      && /if \(enterAdds && allowNew && query\?\.trim\(\)\) pick\(same \?\? query\.trim\(\)\);\n\s*else if \(filtered\.length > 0 && query\) pick\(filtered\[0\]\);/
        .test(read('frontend/src/components/ui.jsx')), true,
      'Enter adds the test color as typed, and still takes the first match everywhere else');
-  is(/allowNew=\{collections\.length === 0\}/.test(page), true,
-     'a collection is picked, unless the season has none yet');
+  // 31 Dec 2026: "we should add button '+' ... currently it only take the already available collection".
+  is([/options=\{collections\} title="Collection"\n\s*allowNew=\{false\} offerNew/.test(page),
+      /setCollectionWas\(form\.collection\); set\(\{ collection: '' \}\); \}\}>\n\s*<Plus/.test(page),
+      /set\(\{ collection: collectionWas \}\); setCollectionWas\(null\); \}\}>\n\s*<X/.test(page),
+      /addMeta/.test(page)], [true, true, true, false],
+     'a new collection has a + beside the box, the way back restores the old one, and none is made before Input');
+  is(/const mayAdd = allowNew \|\| offerNew;/.test(read('frontend/src/components/ui.jsx'))
+     && /if \(allowNew\) onChange\(e\.target\.value\)/.test(read('frontend/src/components/ui.jsx')), true,
+     'typing one offers + Add, and half a name is never kept');
   is(/>[^<>{}]*prototypes?\b[^<>{}]*<|'New prototype'/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')), false,
      'the screen says ProtoTap, Paola’s name for it, and never prototype');
   is(/optional/i.test(page.replace(/\/\*[\s\S]*?\*\//g, '')), false, 'no box is called optional');
@@ -13802,6 +13812,43 @@ console.log('\n-- the season summary --');
   is(blocksOf('a | b\nis not a table').length, 1, 'a bar in a sentence is not a table');
   is(blocksOf('```\n| x |').length, 1, 'code still being written is code');
   is(/dangerouslySetInnerHTML/.test(fs.readFileSync('frontend/src/markdown.jsx', 'utf8')), false, 'an answer is never HTML');
+}
+
+{
+  console.log('\n-- the graph, drawn --');
+  const v = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync('frontend/src/graphview.js', 'utf8')));
+  is(/path="\/graph" element=\{orHome\(<Graph \/>\)\}/.test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true, 'for the accounts, like the chat it belongs to');
+  const thing = (kind, name) => ({ id: `${kind}:${name}`, kind, name });
+  const p = v.pictureOf({
+    things: [thing('style', 'B CREW'), thing('style', 'A CREW'), thing('colour', 'KHAKI'), thing('yarn', 'YCA KHAKI - 749'),
+      thing('gauge', '3GG'), thing('collection', 'S27 BEACH'), thing('style', 'ALONE')],
+    links: [[0, 2], [1, 2], [0, 3], [1, 3], [2, 3], [0, 4], [1, 4], [0, 5], [1, 5]] });
+  is([p.dots, p.lines.length], [[0, 1, 2, 3, 5, 6], 7], 'a gauge is not drawn');
+  is([v.linkedTo(p, 4), v.linkedTo(p, 0).map((g) => g.kind)],
+     [[{ kind: 'style', list: [1, 0] }], ['collection', 'colour', 'yarn', 'gauge']], 'but it is in the lists, and has its own');
+  const server = fs.readFileSync('backend/app/assistant/graph.py', 'utf8');
+  const made = new Set([...server.matchAll(/self\._node\("([^"]+)"/g), ...server.matchAll(/\("([^"]+)", "\w+"\)/g)].map((m) => m[1]));
+  is([made.size, [...made].filter((k) => !v.LOOK[k])], [13, ['season', 'garment']], 'every kind the server makes has a name here, but for the two it leaves out');
+  is([v.search(p, 'khaki'), v.search(p, 'crew a'), v.search(p, ' '), v.mostLinked(p, 2)], [[2, 3], [1], [], [0, 1]], 'found by its words, the closest first');
+
+  const run = () => { const at = v.settle(p); let steps = 1; while (at.step()) steps += 1; return { ...at, steps }; };
+  const at = run();
+  is([[...at.x], [...at.y], at.steps], [[...run().x], [...run().y], v.STEPS], 'the same picture every time');
+  is([...at.x, ...at.y].every(Number.isFinite), true, 'and every thing has a place in it');
+  const apart = (a, b) => Math.hypot(at.x[a] - at.x[b], at.y[a] - at.y[b]);
+  is(apart(0, 4) < apart(5, 4), true, 'a style lies nearer its own collection than one that is not in it');
+  const none = v.settle(v.pictureOf({ things: [], links: [] }));
+  is([none.step(), v.fitTo(none, [], 300, 200)], [true, { zoom: 1, x: 150, y: 100 }], 'nothing at all is drawn as nothing');
+
+  const whole = v.fitTo(at, [...p.dots.keys()], 800, 600);
+  const spot = (d, view) => [at.x[d] * view.zoom + view.x, at.y[d] * view.zoom + view.y];
+  is([...p.dots.keys()].every((d) => { const [x, y] = spot(d, whole); return x >= 43 && x <= 757 && y >= 43 && y <= 557; }), true, 'all of it is in sight');
+  const [px, py] = spot(2, whole);
+  is(spot(2, v.zoomAt(whole, 1.7, px, py)).map(Math.round), [px, py].map(Math.round), 'what is under the pointer stays there');
+  is([v.under(px + 1, py, at, whole, 4), v.under(px + 1, py, at, whole, 4, (d) => d !== 2), v.under(-90, -90, at, whole, 14)], [2, -1, -1], 'the one pressed, unless it is hidden');
+  const name = (x, ...ys) => ({ x, ys, w: 50, h: 17 });
+  is(v.roomFor([name(0, 0), name(10, 5, 40), name(20, 8, 45), name(200, 0)], 9).map((n) => [n.x, n.y]), [[0, 0], [10, 40], [200, 0]],
+     'a name goes above when below is taken, and is left out when both are');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

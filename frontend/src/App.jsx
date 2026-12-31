@@ -68,6 +68,7 @@ const Parameter = lazyPage(() => import('./pages/Parameter.jsx'));
 const BaseBodies = lazyPage(() => import('./pages/BaseBodies.jsx'));
 const ProtoTap = lazyPage(() => import('./pages/ProtoTap.jsx'));
 const MasterData = lazyPage(() => import('./pages/MasterData.jsx'));
+const Graph = lazyPage(() => import('./pages/Graph.jsx'));
 const ComingSoon = lazyPage(() => import('./pages/ComingSoon.jsx'));
 
 /**
@@ -189,6 +190,7 @@ export default function App() {
             <Route path="/line-sheet" element={<ComingSoon board="line-sheet" />} />
             <Route path="/shoot-matrix" element={<ComingSoon board="shoot-matrix" />} />
             <Route path="/master-data" element={<MasterData />} />
+            <Route path="/graph" element={orHome(<Graph />)} />
             <Route path="/spec/style/:styleId" element={<Spec />} />
             <Route path="/spec/sheet/:sheetId" element={<Spec />} />
             <Route path="*" element={<NoSuchPage />} />
