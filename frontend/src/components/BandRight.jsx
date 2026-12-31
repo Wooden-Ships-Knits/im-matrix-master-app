@@ -2,15 +2,13 @@ import { useSyncExternalStore } from 'react';
 import { Redo2, Undo2 } from 'lucide-react';
 import Account from './Account.jsx';
 import LangSwitch from './LangSwitch.jsx';
-import SummaryButton from './SummaryButton.jsx';
 import ViewSwitch from './ViewSwitch.jsx';
 import { useToast } from './ui.jsx';
 import { canWrite, readSession } from '../session.js';
 import { redoLast, snapshot, subscribe, undoLast } from '../undo.js';
 
 /**
- * The band's right-hand corner: the view, the season summary, undo, redo,
- * and who is signed in.
+ * The band's right-hand corner: the view, undo, redo, and who is signed in.
  *
  * The view switch is here because the corner is the one thing every
  * screen draws — asked for on 10 Dec 2026, "on every page". Putting it in
@@ -51,7 +49,6 @@ export default function BandRight({ viewSwitch = true }) {
     <div className="band-right">
       <LangSwitch />
       {viewSwitch && <ViewSwitch compact />}
-      <SummaryButton />
       {!canWrite(readSession()) ? (
         <span className="band-guest" title="Viewing as guest">View only</span>
       ) : (

@@ -149,6 +149,17 @@ const SHEET_ART = {
     </>
   ),
 
+  // Summary: this season beside the same one a year and two years before.
+  // Bars, though the panel is a table: Historical is already the table.
+  summary: (
+    <>
+      {[[48, 40, 58], [30, 44, 66], [56, 50, 78]].map((tall, group) => tall.map((h, i) => (
+        <rect key={`${group}-${i}`} x={16 + group * 52 + i * 15} y={98 - h} width={12} height={h}
+          rx={2.5} fill="currentColor" opacity={[0.12, 0.2, 0.36][i]} />
+      )))}
+    </>
+  ),
+
   // The playground: loose cards at loose angles. Nothing lines up, which
   // is the whole of what it is — the one board on this row that is not a
   // sheet and has no order to be right or wrong about.

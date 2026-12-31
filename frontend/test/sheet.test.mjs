@@ -3761,7 +3761,7 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // Three rows since 29 Dec 2026, in the order the work goes: Planning is gone,
 // and Tracking Admin, Margins and Browse are hidden the way Spec & Pola is.
 is(hits(''), ['Master', 'SY-AV', 'Rep Color', 'Placement', 'Line Sheet',
-              'Shoot Matrix', 'Pricing', 'Historical', 'Playground',
+              'Shoot Matrix', 'Pricing', 'Historical', 'Summary', 'Playground',
               'Color Board', 'Base Bodies', 'Color Sequence', 'Time Test', 'ProtoTap',
               'IM', 'Parameter', 'Salesforce Sync', 'Release Plan', 'Master Data'],
    'an empty box shows every board, in its own order');
@@ -3942,7 +3942,7 @@ is(/<span className="thumb-frame"><SheetThumb sheet=\{art\} \/><\/span>/
 // Every card names its drawing, and every drawing named exists. A card
 // whose art is missing is a card with nothing on it.
 const HOME_ART = [...boardsLive.matchAll(/\{ art: '([a-z0-9]+)'/g)].map((m) => m[1]);
-is(HOME_ART.length, 9, 'all nine cards name a drawing');
+is(HOME_ART.length, 10, 'all ten cards name a drawing');
 // Anchored to the start of a line: a bare `name:` also matches the prose
 // in a comment above the art, which let a renamed drawing pass.
 is(HOME_ART.filter((id) => !new RegExp(`^\\s*'?${id}'?:`, 'm').test(thumbSrc)),
@@ -7931,9 +7931,8 @@ is(/\.band \.band-right \{ position: absolute; top: 10px; right: 20px; margin-le
   .test(cssSrcEarly), true, 'and the corner is in it, at every width');
 // Turned round on 10 Dec 2026: 230 became 334 when the view switch joined
 // the corner ("put the Swtich Windows View / Tablet View on every page").
-is(/\.band \.band-row:first-child \{ padding-right: 408px; \}/.test(cssSrcEarly),
-   true, 'with the top row kept clear, so nothing runs under it — wider now'
-   + ' that the corner holds five things');
+is(/\.band \.band-row:first-child \{ padding-right: 370px; \}/.test(cssSrcEarly),
+   true, 'with the top row kept clear, so nothing runs under it');
 // The bars that are not the band — the print toolbar, Margins, Spec — hold
 // it the way a flex row does.
 is(/\.band-right \{\n\s*position: relative; display: flex; align-items: center; gap: 10px;\n\s*margin-left: auto; order: 99;/
@@ -10646,8 +10645,7 @@ is(/export default function BandRight\(\{ viewSwitch = true \}\) \{/.test(vsBr),
 is(/\{viewSwitch && <ViewSwitch compact \/>\}/.test(vsBr), true,
    'in its compact form');
 is((vsLive(vsBr).match(/<ViewSwitch\b/g) || []).length, 1, 'once');
-is(/\{viewSwitch && <ViewSwitch compact \/>\}\n\s*<SummaryButton \/>/.test(vsBr), true,
-   'the season summary beside it, on every screen that has the corner');
+is(/summary/i.test(vsBr), false, 'and no season summary beside it: that is a card on the front door since 31 Dec 2026');
 const vsCorner = cut(vsBr, '<div className="band-right">', '<Account />');
 is(vsCorner.indexOf('<ViewSwitch compact />') < vsCorner.indexOf('className="band-undo"'), true,
    'before undo and redo, with the name last as it always was');
@@ -10705,32 +10703,31 @@ is(/@media print \{ \.view-switch \{ display: none !important; \} \}/.test(vsCss
 // side, 2px between them, 2px of padding and 1px of border all round.
 const vsPill = 2 * (17 + 2 * 10) + 2 + 2 * 2 + 2 * 1;
 is(vsPill, 82, 'the compact switch is 82px across');
-is(/\.band \.band-row:first-child \{ padding-right: 408px; \}/.test(vsCss), true,
-   'the first row keeps 408px clear');
+is(/\.band \.band-row:first-child \{ padding-right: 370px; \}/.test(vsCss), true,
+   'the first row keeps 370px clear');
 // EN / ID joined it on 25 Dec 2026: two 28px halves, and 10 to its neighbour.
 const vsLang = 2 * 28 + 2 + 2 * 2 + 2 * 1;
 // Undo and redo are 32px each inside a 1px border; the longest of the four
 // names — OPERATOR — draws a 132px chip. Measured in a browser, not guessed.
-// 42, with gaps of 10 and 16, until the season summary joined on 30 Dec 2026:
-// the corner closed up for it, so that no bar runs to a line more.
+// 42, with gaps of 10 and 16, until 30 Dec 2026, when the corner closed up
+// for the season summary, which was here for a day.
 const vsUndo = 2 * 32 + 2;
-const vsSum = 32 + 2;
-is(/\.band-undo-btn \{[^}]*width: 32px;/.test(vsCss) && /\.band-sum \{ margin-right: -6px; \}/.test(vsCss),
-   true, 'undo, redo and the summary are 32px each');
-is(vsLang + 4 + vsPill + 4 + vsSum + 4 + vsUndo + 10 + 132 + 8, 408,
+is(/\.band-undo-btn \{[^}]*width: 32px;/.test(vsCss) && !/band-sum/.test(vsCss),
+   true, 'undo and redo are 32px each');
+is(vsLang + 4 + vsPill + 4 + vsUndo + 10 + 132 + 8, 370,
    'which is the language, the view, undo and redo, the longest name, the gaps between, and 8px clear');
-is(/\.home-bar \.band-row:first-child \{ padding-right: 322px; \}/.test(vsCss), true,
-   'the door’s row keeps 322, its corner having no view switch in it');
-is(vsLang + 4 + vsSum + 4 + vsUndo + 10 + 132 + 8, 322, 'the same sum without the view');
-is(/@media \(max-width: 1560px\) \{[\s\S]{0,700}\.band \.acct-name \{ display: none; \}\s*\.band \.band-row:first-child \{ padding-right: 334px; \}/.test(vsCss),
+is(/\.home-bar \.band-row:first-child \{ padding-right: 284px; \}/.test(vsCss), true,
+   'the door’s row keeps 284, its corner having no view switch in it');
+is(vsLang + 4 + vsUndo + 10 + 132 + 8, 284, 'the same sum without the view');
+is(/@media \(max-width: 1560px\) \{[\s\S]{0,700}\.band \.acct-name \{ display: none; \}\s*\.band \.band-row:first-child \{ padding-right: 296px; \}/.test(vsCss),
    true, 'on a narrower screen the name makes the room, and the row is as wide as it was');
-is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 322px; }')
-   > vsCss.indexOf('.band .band-row:first-child { padding-right: 408px; }'), true,
+is(vsCss.indexOf('.home-bar .band-row:first-child { padding-right: 284px; }')
+   > vsCss.indexOf('.band .band-row:first-child { padding-right: 370px; }'), true,
    'written after the general rule, which is what lets it win at equal weight');
 is(/padding-right: 230px/.test(vsCss), false,
    'and the 230 that was 4px short of that name is gone from both');
-is(/:root\[data-view="tablet"\] \.home-bar \.band-row:first-child \{ padding-right: 284px; \}/.test(vsCss),
-   true, 'at finger size the door’s row keeps 284, its corner holding the summary too');
+is(/:root\[data-view="tablet"\] \.home-bar \.band-row:first-child \{ padding-right: 253px; \}/.test(vsCss),
+   true, 'at finger size the door’s row keeps 253: a corner of 231, 14 from the edge, and 8 clear');
 // What pays for it.
 is(/@media \(max-width: 1600px\) \{\n  \.band:not\(\.home-bar\) \.logo-expand \{ display: none; \}\n\}/
   .test(vsCss), true, 'the wordmark’s long form steps aside under 1600px, behind the door');
@@ -13752,8 +13749,13 @@ console.log('\n-- the season summary --');
   is(/"collection_part",\n/.test(rvRepo) && /s\.collection_part, s\.collection_sy,/.test(rvRepo), true, 'saved with the style and sent with the rows');
 
   const read = (f) => fs.readFileSync(`frontend/src/${f}`, 'utf8');
-  is(/lazy\(\(\) => import\('\.\.\/sections\/SeasonSummary\.jsx'\)\)/.test(read('components/SummaryButton.jsx')), true,
-     'nothing is fetched until it is pressed');
+  is(/lazy\(\(\) => import\('\.\.\/sections\/SeasonSummary\.jsx'\)\)/.test(read('pages/Home.jsx')), true,
+     'nothing is fetched until it is opened');
+  // 31 Dec 2026: "instead of in the header, summary will be behind the widget".
+  is([/page: '\/\?open=summary', label: 'Summary'/.test(read('boards.js')),
+      /params\.get\('open'\) === 'summary' && createPortal\(/.test(read('pages/Home.jsx')),
+      /\n  summary: \(/.test(read('components/SheetThumb.jsx'))], [true, true, true],
+     'its card on the front door opens it there');
   is(/writeSeason/.test(read('sections/SeasonSummary.jsx')), false, 'looking at another season does not move the app there');
 
   console.log('\n-- a long tag --');

@@ -6845,12 +6845,12 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
    no switch (that bar draws its own, in the row), which is 234, and 8. */
 /* 74 more on every one of these since 25 Dec 2026, when EN / ID joined the
    corner: that switch is 64 and stands 10 from its neighbour. */
-/* No more since the season summary joined it on 30 Dec 2026, or the Matrix's
-   bar and the Checklist's each ran to a line more than they had. The corner
-   closed up instead: the gaps went from 16 and 10 to 10 and 4, and undo and
-   redo from 42 to 32. The door's, with one gap fewer to give, is 6 more. */
-.band .band-row:first-child { padding-right: 408px; }
-.home-bar .band-row:first-child { padding-right: 322px; }
+/* 38 less since 31 Dec 2026: the season summary was a button here for a day
+   and is a card on the front door now. The corner had closed up for it, the
+   gaps from 16 and 10 to 10 and 4, undo and redo from 42 to 32, and stays
+   closed up: the row has the room instead. */
+.band .band-row:first-child { padding-right: 370px; }
+.home-bar .band-row:first-child { padding-right: 284px; }
 /* EN / ID in the corner: two letters need less than a picture does, so 28px
    a half. The pill itself is the view switch's, further down. */
 .view-switch.lang-switch.is-compact .view-switch-btn { width: 28px; padding: 0; justify-content: center; font-size: 0.74rem; letter-spacing: 0.02em; }
@@ -6863,8 +6863,8 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
   .home-bar .view-switch .view-switch-word { display: none; }
   .home-bar .view-switch .view-switch-btn { padding: 0 12px; }
   .band .acct-name { display: none; }
-  .band .band-row:first-child { padding-right: 334px; }
-  .home-bar .band-row:first-child { padding-right: 248px; }
+  .band .band-row:first-child { padding-right: 296px; }
+  .home-bar .band-row:first-child { padding-right: 210px; }
 }
 /* What pays for it is the wordmark's long form. The rule at the top of
    this sheet already says the abbreviation has to survive on its own once
@@ -7170,9 +7170,7 @@ a.sheetview-name:hover { color: var(--green-deep); text-decoration: underline; }
 
 @media print { .band-right { display: none !important; } }
 
-/* The season summary (30 Dec 2026): its button, a pill of one beside undo
-   and redo, and the panel it opens. */
-.band-sum { margin-right: -6px; }
+/* The season summary (30 Dec 2026): the panel the Summary card opens. */
 .dialog.sum {
   max-width: 920px; max-height: calc(100dvh - 48px); padding: 20px 22px;
   display: flex; flex-direction: column; gap: 12px; overflow: hidden;
@@ -8604,19 +8602,12 @@ body:has(.dock) .ask-open { bottom: calc(84px + env(safe-area-inset-bottom, 0px)
    upright that band is one line with 8px to spare, and the 8 is this. */
 :root[data-view="tablet"] .ed-band .view-switch.is-compact .view-switch-btn { padding: 0 12px; }
 :root[data-view="tablet"] .home-bar .band-right { top: 8px; right: 14px; }
-/* 284 since 30 Dec 2026, when the season summary joined it (256 before):
-   the corner is 262 at most and stands 14 from the edge, 8 clear. What pays
-   for the 28 is the gaps, the search and the button beside it. The name went
-   to its menu on 25 Dec 2026, when EN / ID came. */
+/* 253: the corner is 231 and stands 14 from the edge, 8 clear. The
+   name went to its menu on 25 Dec 2026, when EN / ID came. */
 :root[data-view="tablet"] .home-bar .acct-name,
 :root[data-view="tablet"] .ed-band .acct-name { display: none; }
-:root[data-view="tablet"] .home-bar .band-row:first-child { padding-right: 284px; }
-/* Under a finger the editor's bar is one full line with 8px to spare, and
-   the screen is for typing one style in: the summary is a step back from it. */
-:root[data-view="tablet"] .ed-band .band-sum,
-:root[data-view="tablet"] .sheet-bar .band-sum { display: none; }
+:root[data-view="tablet"] .home-bar .band-row:first-child { padding-right: 253px; }
 :root[data-view="tablet"] .home-bar .band-right { gap: 6px; }
-:root[data-view="tablet"] .home-bar .band-sum,
 :root[data-view="tablet"] .home-bar .view-switch.is-compact { margin-right: 0; }
 :root[data-view="tablet"] .home-bar .band-right .band-undo-btn { width: 44px; }
 :root[data-view="tablet"] .tag-more { min-height: 34px; }

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Wordmark from '../components/Wordmark.jsx';
 import { api } from '../api.js';
 import { useSeason, writeSeason, readSeason, seasonName, openingSeason } from '../season.js';
@@ -20,6 +20,10 @@ import NewSeason from '../sections/NewSeason.jsx';
 import { canWrite, readSession } from '../session.js';
 import { useToast } from '../components/ui.jsx';
 import { CirclePlus, ClipboardList, TextSearch, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes, FlaskConical, Database } from 'lucide-react';
+
+// The panel and its counts are fetched when it is opened and not before:
+// most visits never open it.
+const SeasonSummary = lazy(() => import('../sections/SeasonSummary.jsx'));
 
 // One picture each. They shared the magnifier on the reasoning that they
 // are all look-ups, which is true and useless: four identical icons in a
@@ -101,6 +105,9 @@ export default function Home() {
   const season = useSeason();
   const navigate = useNavigate();
   const showToast = useToast();
+  // The Summary card is a link to this page with ?open=summary, so it drags
+  // and answers to Enter like every other card, and Back closes the panel.
+  const [params, setParams] = useSearchParams();
   // What was typed into the search box. It narrows the cards rather than
   // searching the data — the boards are the things being chosen between,
   // and there are ten of them, not ten thousand.
@@ -495,6 +502,13 @@ export default function Home() {
           already carries it. */}
       {!season && (
         <p className="result-count home-note">Choose a season in the bar.</p>
+      )}
+
+      {params.get('open') === 'summary' && createPortal(
+        <Suspense fallback={null}>
+          <SeasonSummary onClose={() => setParams({}, { replace: true })} />
+        </Suspense>,
+        document.body,
       )}
 
     </>

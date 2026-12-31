@@ -149,9 +149,8 @@ If you are typing real work into a page with a red band, stop and move.
 
 ### The season summary
 
-**The small chart button in the top right corner opens the season summary**,
-on every screen but the tablet's style editor and print sheet. It is the
-SUMMARY MASTER workbook counted from the app's own rows, so it is as up to
+**The Summary card on the front page, under Matrices, opens the season
+summary.** It is the SUMMARY MASTER workbook counted from the app's own rows, so it is as up to
 date as the Matrix: the season you are on against the same season one and two
 years before (F27, F26, F25), **000 - AV** on one side and **SY - AV** on the
 other. Picking another season in it does not move the app there.

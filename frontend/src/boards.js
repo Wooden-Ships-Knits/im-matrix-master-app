@@ -53,6 +53,11 @@ export const MATRICES = [
   // keeps the screen it already had.
   { art: 'sales', page: '/report', label: 'Historical', was: ['Historical Matrix', 'Sales Historical'],
     find: 'matrix sales history historical sold quantity report figures' },
+  // The season summary, a panel over this page (Home.jsx) and not a page of
+  // its own. In the corner of every screen from 30 Dec 2026 to the day after:
+  // "instead of in the header, summary will be behind the widget".
+  { art: 'summary', page: '/?open=summary', label: 'Summary',
+    find: 'season count counts counting total totals styles sku skus year years compare repeat' },
   // A board of its own, not a view of anything: a scratch sheet to work an
   // arrangement out on before it goes on a real one. It sat above the
   // Matrix sheets until 7 Dec 2026, where it pushed the sheet down the
