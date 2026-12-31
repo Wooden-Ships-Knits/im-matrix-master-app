@@ -226,7 +226,7 @@ The rows are about what a board is FOR. **Design** is where somebody
 decides what the garment is — the yarn it is knitted from and the spec and
 pola it is cut to. **IM** is the workbook, what it is costed with, and
 where a style goes from there, in the order the team gave on 29 Dec 2026.
-Line Sheet, Shoot Matrix and Master Data are places kept: not built yet.
+Line Sheet and Shoot Matrix are places kept: not built yet.
 
 Browse, Margins and Tracking Admin lost their cards the same day. Their
 pages still open at `/browse`, `/margins` and `/checklist`. If you had
@@ -525,7 +525,8 @@ asks before anything happens.
 - **Move to season** takes the styles themselves to another season, with
   everything on them. They keep their collection, go to the end of it, and
   come off the old season's release plan.
-- **Delete** takes them off every sheet and keeps a copy in CXL.
+- **Delete** takes them off every sheet and puts them in CXL, where each can
+  be restored.
 
 A style the other season has already is left alone, and so is a locked one
 when you move or delete. Moving and deleting are for the accounts that may
@@ -746,9 +747,31 @@ CSV cannot hold colours.
 
 ### Master Data
 
-Every style of the season from A to Z, with its length and width. Tick
-**Only the ones missing a figure** to see what still has to be filled in.
-**Excel** and **CSV** download the list as it is on the screen.
+The season's tab of the **MASTER DATA PLANNING** spreadsheet, one row per
+style and colour. You cannot type here: type in the spreadsheet. The page
+reads it again every three minutes. **Refresh** reads it now, and **Open the
+spreadsheet** goes to it.
+
+It has two views. The buttons at the top left switch between them.
+
+- **Spreadsheet** looks like the spreadsheet: the same columns, order and
+  colours. Dates are written in full. Click a cell to read all of it in the
+  line above. Each heading has a funnel to filter and sort. **Columns**
+  chooses what is drawn, and starts with the ones the spreadsheet shows. Tick
+  **No length or width** for the styles still missing one at S/M.
+- **Advanced** shows each style with its photo and its colours. Every colour
+  says if it is on the site, when it is released, its stock, and how far its
+  video, colour correcting, full-price and sale work is. Press a number at
+  the top, or a month, to see only those. Press a colour to see everything
+  the spreadsheet says about it.
+
+**Late** means the target date has passed and there is no actual date yet.
+
+**Export** downloads the rows on the screen, as Excel or CSV.
+
+F26 and S27 come from the spreadsheet. The other seasons have no tab in this
+layout, so they show what the app itself holds: codes, colours, prices,
+sizes, weights and base body, with a missing length or width in yellow.
 
 ## 4. Browse
 
@@ -770,15 +793,20 @@ collection, the same name search.
 The list of every style in the season, to look one up. Search by style name
 or by colourway, open it, or delete it.
 
-**Delete takes the style off every sheet, with all of its colourways, BOM
-lines and measurements, and cannot be undone.** It asks first, and it is
-the one thing in PDM that no undo reaches.
+**Delete takes the style off every sheet and puts it in CXL**, with all of
+its colourways, BOM lines, measurements and sales. It asks first. Undo does
+not reach it; Restore does.
 
-**A deleted style is kept in CXL**, the last block of its season's Matrix
-layout: its photo, name, collection and colours, the day it was deleted and
-by whom. It is there however it was deleted, from the bin, the style editor
-or this list. CXL is only to read, and it starts on 29 December 2026: what
-was deleted before that was not kept.
+**CXL (Cancel) is the trash bin**, the last block of its season's Matrix
+layout: the photo, name, collection and colours of each deleted style, the
+day it was deleted and by whom. It is there however it was deleted, from the
+bin, the style editor, bulk edit or this list. It starts on 29 December
+2026: what was deleted before that was not kept.
+
+**Restore** puts a style back in its collection, in its old place, with
+everything it had. The accounts that may delete a style may restore one. A
+style is not restored when its collection has one of the same name again,
+and the styles deleted with YR and SALE stay in CXL.
 
 ---
 
@@ -895,6 +923,75 @@ drawing board keeps its own undo and redo, which it has had since it was
 built.
 
 ---
+
+## 4d. Ask Claude
+
+**Ask**, bottom right on every page. Type a question in English or Indonesian
+and Claude answers from the app's own data: "which S27 styles have no weight
+yet", "what else uses this yarn", "how many pieces did it sell". It knows the
+season you chose and the style you have open, so "this style" works.
+
+**It can prepare changes, and it cannot save them.** Say "set the ends to 2 and
+S/M to 0.25 kg". It shows a list of what was and what will be. **Save** stores
+it, **No** does not. Nothing is stored before Save. The save is yours: only
+what your account may change, and it is in the style's edit history under your
+name, marked Assistant. A page that was already open shows it after a refresh.
+
+It does not delete, rename, move, lock, order, change photos, Parameters or the
+release plan. Do those in the app.
+
+Each person sees only their own chats. Guests do not have the button. The
+clock at the top opens earlier chats.
+
+**Model**, under the box you type in, has every Claude model the app's key can
+use: the newest of each kind on top, the older versions below. It is Claude's
+own list, so a new version shows up by itself. You start on Haiku 5.5, which
+costs the least. When an answer is not good enough, choose another and ask
+again, also in the middle of a chat. Your choice stays on that computer until
+you choose another.
+
+| Model | Use it for | One question costs about |
+|---|---|---|
+| Haiku 5.5 | looking up, counting, small edits | 0.1 cent |
+| Sonnet 5.6 | combining many things, edits on many styles, advice | 1.5 cents |
+| Opus 5.6 | big decisions, or when Sonnet is not good enough | 3 cents |
+| Fable 5.2 | when Opus is not good enough either | 6 cents, worked out from its price |
+
+The first question after five quiet minutes costs about double. An older version
+costs as much as the newest of its kind, or more.
+
+Tried on 31 December 2026 with real questions about S25 to S27. All three were
+right on the same nine. Haiku then got 23 questions, three times each, and was
+right on all 69. In the rounds before that it once miscounted the new styles,
+twice misspelled a style's name and once linked the wrong style. The app now
+tells it which styles are new, and puts such a link right by itself. All 15
+models on the list that day took the app's questions, one after the other in
+the same chat.
+
+A model that has just come out says "cost not known yet": add its price to
+`PRICES` in `backend/app/assistant/models.py`. The one everybody starts on is
+`START` in the same file. Ask a new one the same questions before you move it.
+
+It can be wrong. Read the list before you press Save, and open the style when a
+figure matters.
+
+**Setting it up.** The Claude plan can pay for it: Max, Ultra and Team plans
+include API credits every month (Max: $100). The plan's own login may not be
+put in an app, so the app uses an API key.
+
+1. On claude.ai, open Settings > Billing > API credits and press
+   **Link organization**. On a Team plan an owner does this, under
+   Organization settings. Choose the organization with care: a plan links to
+   one, and only Anthropic's support can change it.
+2. In that organization, make a key at `platform.claude.com/keys/api-keys`.
+3. Put it in `.env` as `ANTHROPIC_API_KEY` and recreate the backend.
+
+When the month's credit is used up the chat stops until the next month. Nothing
+more is billed unless somebody buys credit. The credit does not pay for Claude
+Code, and what is left of it does not carry over.
+
+What it reads to answer is sent to Anthropic. What it is told about the data is
+in `backend/app/assistant/skill.md`: change that file to teach it something.
 
 ## 5. Printing
 

@@ -11,6 +11,7 @@ v2 tables lives in this one module so the rest of the code speaks v2.
 import re
 from decimal import Decimal, InvalidOperation
 
+from psycopg import sql
 from psycopg.rows import dict_row
 
 import json
@@ -2845,6 +2846,13 @@ def _style_snapshot(cur, style_id: int) -> dict:
         rows = cur.fetchone()["rows"]
         if rows:
             out[table] = rows
+    # A spec sheet stays when its style goes and forgets whose it was, so
+    # which ones they were is kept here for restore_style.
+    cur.execute("SELECT jsonb_agg(jsonb_build_object('id', id)) AS rows"
+                "  FROM spec_sheets WHERE style_id = %s", (style_id,))
+    rows = cur.fetchone()["rows"]
+    if rows:
+        out["spec_sheets"] = rows
     return out
 
 
@@ -2854,6 +2862,7 @@ def deleted_styles(season: str) -> list[dict]:
         cur.execute("""
             SELECT d.id, d.style_name AS name, d.collection,
                    d.photo_url AS image_path, d.deleted_at, d.deleted_by,
+                   coalesce(upper(d.collection), '') <> ALL(%s) AS restorable,
                    ARRAY(SELECT c ->> 'ws_tag_color'
                            FROM jsonb_array_elements(
                                   coalesce(d.data -> 'style_colorways', '[]')) c
@@ -2861,8 +2870,132 @@ def deleted_styles(season: str) -> list[dict]:
                         ) AS colorways
               FROM deleted_styles d
              WHERE d.season = %s
-             ORDER BY d.deleted_at DESC, d.id DESC""", (_clean(season),))
+             ORDER BY d.deleted_at DESC, d.id DESC""",
+                    (list(GONE_COLLECTIONS), _clean(season)))
         return [dict(r) for r in cur.fetchall()]
+
+
+# Removed for good on 30 Dec 2026: they were never collections. A style
+# deleted with them stays readable in CXL, and is not put back into one.
+GONE_COLLECTIONS = ("YR", "SALE")
+
+
+def restore_style(deleted_id: int, by: str | None = None) -> dict | None:
+    """Put a style in CXL back on its sheet, with all that went with it.
+
+    Asked for on 31 Dec 2026: "when we deleted a style, we will have it in
+    trashbin that we can restore it again". It gets its own id back, so its
+    edit history and the time testing tablet still find it, and its own
+    place in the order. None when CXL has no such row.
+
+    What it pointed at can be gone by now. Its collection is made again by
+    name; any other reference is left empty, and a row that cannot do
+    without it (a plan that was deleted) stays behind. `left_behind` counts
+    those.
+    """
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT * FROM deleted_styles WHERE id = %s FOR UPDATE",
+                        (deleted_id,))
+            was = cur.fetchone()
+            if not was:
+                return None
+            name, collection, season = was["style_name"], was["collection"], was["season"]
+            if (collection or "").upper() in GONE_COLLECTIONS:
+                raise ValueError(f"{collection} is not a collection any more, so {name}"
+                                 " cannot be restored.")
+            cur.execute("SELECT id FROM seasons WHERE code = %s", (season,))
+            in_season = cur.fetchone()
+            if not in_season:
+                raise ValueError(f"There is no season {season} any more, so {name}"
+                                 " cannot be restored.")
+            collection_id = get_or_create(
+                cur, "collections", "name", collection,
+                scope={"season_id": in_season["id"]}) if collection else None
+            cur.execute("SELECT 1 FROM styles WHERE id = %s OR (season_id = %s"
+                        " AND collection_id IS NOT DISTINCT FROM %s"
+                        " AND upper(btrim(style_name)) = upper(btrim(%s))) LIMIT 1",
+                        (was["style_id"], in_season["id"], collection_id, name))
+            if cur.fetchone():
+                raise ValueError(f"{name} is in {collection or season} already,"
+                                 " so it was not restored.")
+
+            data = dict(was["data"])
+            style = {**data.pop("styles")[0], "season_id": in_season["id"],
+                     "collection_id": collection_id}
+            sheets = data.pop("spec_sheets", None) or []
+            # The style, its colours, then what hangs off either.
+            _put_back(cur, "styles", [style])
+            _put_back(cur, "style_colorways", data.pop("style_colorways", []))
+            left = sum(len(rows) - _put_back(cur, table, rows)
+                       for table, rows in data.items())
+            # These outlive the style, and only lost their link to it.
+            cur.execute("UPDATE spec_sheets SET style_id = %s"
+                        " WHERE style_id IS NULL AND id = ANY(%s)",
+                        (was["style_id"], [r["id"] for r in sheets]))
+            _ensure_product(cur, was["style_id"])
+            cur.execute("DELETE FROM deleted_styles WHERE id = %s", (deleted_id,))
+            cur.execute(
+                "INSERT INTO style_changes (style_id, style_name, season, by, place, changes)"
+                " VALUES (%s,%s,%s,%s,'CXL',%s)",
+                (was["style_id"], name, season, by or None,
+                 Jsonb([{"field": "Style", "was": "Deleted", "now": "Restored"}])))
+            return {"id": was["style_id"], "name": name, "season": season,
+                    "collection": collection, "left_behind": left}
+
+
+def _put_back(cur, table: str, rows: list[dict]) -> int:
+    """Write a copy's rows back into `table` as they were; how many went in.
+
+    By the columns the table has today: one dropped since is skipped, one
+    added since gets its default.
+    """
+    if not rows:
+        return 0
+    cur.execute("SELECT to_regclass(%s) IS NOT NULL AS there", (table,))
+    if not cur.fetchone()["there"]:
+        return 0
+    cur.execute("SELECT attname FROM pg_attribute WHERE attrelid = %s::regclass"
+                " AND attnum > 0 AND NOT attisdropped AND attgenerated = ''", (table,))
+    has = {r["attname"] for r in cur.fetchall()}
+    cur.execute("""
+        SELECT a.attname AS col, a.attnotnull AS needed,
+               c.confrelid::regclass::text AS parent, f.attname AS key
+          FROM pg_constraint c
+          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+          JOIN pg_attribute f ON f.attrelid = c.confrelid AND f.attnum = c.confkey[1]
+         WHERE c.contype = 'f' AND c.conrelid = %s::regclass
+           AND c.confrelid <> c.conrelid""", (table,))
+    links = [r for r in cur.fetchall() if r["col"] in has]
+    done = 0
+    for link in links:
+        asked = [r[link["col"]] for r in rows if r.get(link["col"]) is not None]
+        cur.execute(sql.SQL("SELECT {k}::text AS k FROM {t} WHERE {k}::text = ANY(%s)").format(
+            k=sql.Identifier(link["key"]), t=sql.Identifier(link["parent"])),
+                    ([str(v) for v in asked],))
+        found = {r["k"] for r in cur.fetchall()}
+        gone = lambda r: (r.get(link["col"]) is not None  # noqa: E731
+                          and str(r[link["col"]]) not in found)
+        rows = ([r for r in rows if not gone(r)] if link["needed"] else
+                [{**r, link["col"]: None} if gone(r) else r for r in rows])
+    # One statement for rows of the same shape: a colour may point at another
+    # of the same style, whichever of them comes first.
+    shapes: dict = {}
+    for r in rows:
+        shapes.setdefault(tuple(sorted(has & r.keys())), []).append(r)
+    # The style and its colours come back whole or not at all. Of the rest, a
+    # row whose place something else has taken since is left out.
+    lenient = table not in ("styles", "style_colorways")
+    for cols, same in shapes.items():
+        names = sql.SQL(", ").join(map(sql.Identifier, cols))
+        cur.execute(sql.SQL(
+            "INSERT INTO {t} ({c}) OVERRIDING SYSTEM VALUE"
+            " SELECT {c} FROM jsonb_populate_recordset(NULL::{t}, %s) {tail}").format(
+                t=sql.Identifier(table), c=names,
+                tail=sql.SQL("ON CONFLICT DO NOTHING" if lenient else "")),
+                    (Jsonb(same),))
+        done += cur.rowcount
+    return done
 
 
 def delete_style(style_id: int, by: str | None = None) -> dict | None:

@@ -81,6 +81,14 @@ class Settings(BaseSettings):
     # A season without one is synced from the Marketing Calendar alone —
     # its releases, with no styles in them.
     release_plan_sheets: str = ""
+    # Master Data (app/master_data.py): the MASTER DATA PLANNING spreadsheet,
+    # a tab per season, read with the release plan's account. Empty: the page
+    # shows the app's own data alone.
+    master_data_sheet: str = "1u-Nk4CSmBjSFtopVXIsssVPsw9YRZJb2woHP9YLW3j0"
+    # The assistant (app/assistant): a key from the Claude Console, paid by the
+    # Claude plan's monthly API credits (docs/usage.md, "Ask Claude"). Empty:
+    # the app runs as before and the chat says it is not set up.
+    anthropic_api_key: str = ""
     # How often the release plan syncs by itself, in minutes: the calendar,
     # the sheets and the photo list, for every season in RELEASE_PLAN_SHEETS
     # or synced before. 0 turns it off and leaves only the Sync button.

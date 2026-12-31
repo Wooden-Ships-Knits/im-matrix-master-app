@@ -60,6 +60,18 @@ def cxl(season: str = Query(...)):
     return repo.deleted_styles(season)
 
 
+@router.post("/cxl/{deleted_id}/restore")
+def restore(deleted_id: int, who: dict = Depends(auth.require_panel_writer)):
+    """Put a deleted style back. The accounts that may delete one."""
+    try:
+        back = repo.restore_style(deleted_id, who["username"])
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if back is None:
+        raise HTTPException(404, "That style is not in CXL any more.")
+    return back
+
+
 @router.get("/marks")
 def marks():
     """The hand marks a note can hang on."""

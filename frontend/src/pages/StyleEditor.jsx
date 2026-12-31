@@ -2615,9 +2615,8 @@ export default function StyleEditor() {
         open={confirmGone}
         danger
         title={`Delete ${form.name || 'this style'}?`}
-        message={'It leaves every sheet, with its colourways, sizes, sales and'
-          + ' yarn lines, and is kept in CXL at the foot of the Matrix. It cannot'
-          + ' be put back from there.'}
+        message={'It leaves every sheet and goes to CXL, at the foot of the Matrix, with'
+          + ' everything on it. It can be restored from there.'}
         confirmLabel="Delete it"
         cancelLabel="Keep it"
         busy={deleting}

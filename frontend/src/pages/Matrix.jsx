@@ -1422,6 +1422,22 @@ export default function Matrix() {
     }
   };
 
+  // Out of CXL again, with everything it went in with and in its old place.
+  const restoreStyle = async (gone) => {
+    try {
+      const back = await api.restoreStyle(gone.id);
+      toast?.(back.left_behind
+        ? `${back.name} is restored, except for a few details that no longer fit`
+        : `${back.name} is restored`);
+      // Its collection may have been made again for it.
+      setMeta(await api.meta());
+    } catch (err) {
+      toast?.(err.message || 'Could not restore that style', 'error');
+    }
+    setCxlAsk((n) => n + 1);
+    refresh();
+  };
+
   const resetOrder = async (group) => {
     // The whole block, hidden cards too — see move().
     const was = blockOf(group.name).map((r) => r.id);
@@ -2260,7 +2276,9 @@ export default function Matrix() {
           </section>
         ))}
 
-        {showsCxl && rows && <CxlBlock items={cxlShown} />}
+        {showsCxl && rows && (
+          <CxlBlock items={cxlShown} onRestore={mayDeleteStyle ? restoreStyle : null} />
+        )}
 
         {/* The Pricing Matrix. The same styles in the same order as the
             layout sheet — same blocks, same two running sequences for the
@@ -2905,7 +2923,7 @@ export default function Matrix() {
               if (row) setBinAsk(row);
             }}>
             <Trash2 size={22} aria-hidden="true" />
-            <span className="mx-bin-cap">Drop to delete</span>
+            <span className="mx-bin-cap">CXL (Cancel)</span>
           </button>
         )}
 
@@ -2971,9 +2989,8 @@ export default function Matrix() {
           open={!!binAsk}
           danger
           title={binAsk ? `Delete ${binAsk.name}?` : ''}
-          message={'It leaves every sheet, with its colourways, sizes, sales and'
-            + ' yarn lines, and is kept in CXL at the foot of the Matrix. It cannot'
-            + ' be put back from there.'}
+          message={'It leaves every sheet and goes to CXL, at the foot of the Matrix, with'
+            + ' everything on it. It can be restored from there.'}
           confirmLabel="Delete it"
           cancelLabel="Keep it"
           onConfirm={() => { const r = binAsk; setBinAsk(null); deleteStyle(r); }}

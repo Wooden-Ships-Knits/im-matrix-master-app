@@ -6,6 +6,7 @@ import NoSuchPage from './pages/NoSuchPage.jsx';
 import { readSession, canWrite, SESSION_EXPIRED } from './session.js';
 import DevBanner from './components/DevBanner.jsx';
 import UndoKeys from './components/UndoKeys.jsx';
+import Assistant from './components/Assistant.jsx';
 import { useSeason, applySeasonTheme } from './season.js';
 import { useView, applyView } from './view.js';
 import { useLang } from './i18n/index.js';
@@ -66,7 +67,7 @@ const ImSheet = lazyPage(() => import('./pages/ImSheet.jsx'));
 const Parameter = lazyPage(() => import('./pages/Parameter.jsx'));
 const BaseBodies = lazyPage(() => import('./pages/BaseBodies.jsx'));
 const ProtoTap = lazyPage(() => import('./pages/ProtoTap.jsx'));
-const MasterList = lazyPage(() => import('./pages/MasterList.jsx'));
+const MasterData = lazyPage(() => import('./pages/MasterData.jsx'));
 const ComingSoon = lazyPage(() => import('./pages/ComingSoon.jsx'));
 
 /**
@@ -187,13 +188,17 @@ export default function App() {
             <Route path="/prototap/:id" element={<ProtoTap />} />
             <Route path="/line-sheet" element={<ComingSoon board="line-sheet" />} />
             <Route path="/shoot-matrix" element={<ComingSoon board="shoot-matrix" />} />
-            <Route path="/master-data" element={<MasterList />} />
+            <Route path="/master-data" element={<MasterData />} />
             <Route path="/spec/style/:styleId" element={<Spec />} />
             <Route path="/spec/sheet/:sheetId" element={<Spec />} />
             <Route path="*" element={<NoSuchPage />} />
           </Routes>
         </Suspense>
       </ChunkBoundary>
+      {/* Beside the pages and not on one, so an answer goes on being written
+          while its asker walks through the app. Not for guests: a guest has
+          no password, and every question is paid for. */}
+      {canWrite(session) && <Assistant />}
     </ToastProvider>
   );
 }

@@ -1,7 +1,8 @@
 import { readSession, writeSession, SESSION_EXPIRED } from './session.js';
 import { serverText } from './i18n/index.js';
+import { lineReader } from './assistant.js';
 
-async function request(url, options = {}) {
+async function send(url, options = {}) {
   // Every call carries the session if there is one. The server decides what
   // it is allowed to do — this only saves it having to ask.
   const token = readSession()?.token;
@@ -34,6 +35,11 @@ async function request(url, options = {}) {
     err.status = res.status;
     throw err;
   }
+  return res;
+}
+
+async function request(url, options = {}) {
+  const res = await send(url, options);
   // 204 has no body, and asking for one throws. Handled here so a route that
   // returns nothing cannot tempt the next caller into its own bare fetch.
   if (res.status === 204) return null;
@@ -98,6 +104,10 @@ export const api = {
   // Each style once, with its sizes and its colours beside it; the page
   // multiplies them into the workbook's rows (imsheet.js).
   imSheet: (code) => request(`/api/im-sheet/${encodeURIComponent(code)}`),
+  // Master Data: the season's tab of MASTER DATA PLANNING, one row per
+  // style and colour. `fresh` reads the sheet again (pages/MasterData.jsx).
+  masterData: (code, fresh = false) =>
+    request(`/api/master-data/${encodeURIComponent(code)}${fresh ? '?fresh=true' : ''}`),
   // A season's constants, and the ones that changed sent back with what
   // the page had read for them: { changes, was } (pages/Parameter.jsx).
   parameters: (code) => request(`/api/parameters/${encodeURIComponent(code)}`),
@@ -264,6 +274,8 @@ export const api = {
   // the band, its star and the three highlighter colours. Nothing derives
   // these, so an empty answer is the ordinary one.
   cxl: (season) => request(`/api/matrix/cxl?season=${encodeURIComponent(season)}`),
+  // `id` is the CXL row's own, not the style's.
+  restoreStyle: (id) => request(`/api/matrix/cxl/${id}/restore`, { method: 'POST' }),
   markNotes: (season) =>
     request(`/api/matrix/mark-notes?season=${encodeURIComponent(season || '')}`),
   // One mark at a time; the answer is the season's whole set, because the
@@ -541,5 +553,29 @@ export const api = {
     return request(
       `/api/styles/${id}/colorway-image?color=${encodeURIComponent(color)}`,
       { method: 'POST', body: form });
+  },
+
+  // The assistant (components/Assistant.jsx). An answer comes a line at a
+  // time while it is written; `onEvent` gets each as it arrives.
+  assistant: () => request('/api/assistant'),
+  assistantModels: () => request('/api/assistant/models'),
+  assistantChat: (id) => request(`/api/assistant/chats/${id}`),
+  deleteAssistantChat: (id) => request(`/api/assistant/chats/${id}`, { method: 'DELETE' }),
+  saveCard: (id) => request(`/api/assistant/cards/${id}/save`, { method: 'POST' }),
+  declineCard: (id) => request(`/api/assistant/cards/${id}/decline`, { method: 'POST' }),
+  askAssistant: async (body, onEvent, signal) => {
+    const res = await send('/api/assistant/ask',
+      { method: 'POST', body: JSON.stringify(body), signal });
+    const reader = res.body.getReader();
+    const words = new TextDecoder();
+    const whole = lineReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      const events = whole(done ? `${words.decode()}\n` : words.decode(value, { stream: true }));
+      for (const e of events) {
+        onEvent(e.type === 'error' ? { ...e, message: serverText(e.message) } : e);
+      }
+      if (done) return;
+    }
   },
 };

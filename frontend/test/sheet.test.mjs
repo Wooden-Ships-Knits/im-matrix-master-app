@@ -1279,8 +1279,8 @@ const PAGE_ROUTE = {
   'ProtoTap.jsx': '/prototap',
   // An address with nothing at it (28 Dec): no route of its own to point at.
   'NoSuchPage.jsx': null,
-  // Master Data (29 Dec): the season's styles with their length and width.
-  'MasterList.jsx': '/master-data',
+  // Master Data (31 Dec): the MASTER DATA PLANNING sheet, in two views.
+  'MasterData.jsx': '/master-data',
   // The places kept for matrices not built yet (28 Dec): two routes, one page.
   'ComingSoon.jsx': null,
 };
@@ -1315,7 +1315,7 @@ const BARE_BAND = {
   'ProtoTap.jsx': [],
   // One way on, and it is the button on the page.
   'NoSuchPage.jsx': [],
-  'MasterList.jsx': [],
+  'MasterData.jsx': [],
   'ComingSoon.jsx': [],
 };
 for (const [page, own] of Object.entries(PAGE_ROUTE)) {
@@ -5782,8 +5782,15 @@ is(/\.mx-bin\.is-over \{/.test(css), true, 'and it lights up under a card');
        fs.readFileSync('backend/app/routers/styles.py', 'utf8')), true, 'with who deleted it');
   is(/confdeltype = 'c'/.test(cut(rp, 'def _style_snapshot(', 'def deleted_styles(')), true,
      'and every table that cascades, asked of the database');
-  is(/\{showsCxl && rows && <CxlBlock items=\{cxlShown\} \/>\}/.test(tcMx), true,
+  is(/\{showsCxl && rows && \(\s*<CxlBlock items=\{cxlShown\}/.test(tcMx), true,
      'and CXL is the last block of the layout');
+  // 31 Dec 2026: "in trashbin that we can restore it again".
+  is(/onRestore=\{mayDeleteStyle \? restoreStyle : null\}/.test(tcMx), true,
+     'who may delete a style may restore it');
+  const cxlSrc = fs.readFileSync('frontend/src/sections/CxlBlock.jsx', 'utf8');
+  is(/onRestore && s\.restorable && \(/.test(cxlSrc), true, 'not one of YR or SALE');
+  is(/onClick=\{\(\) => setAsk\(s\)\}/.test(cxlSrc) && /onConfirm=\{restore\}/.test(cxlSrc), true,
+     'and it asks first');
 }
 
 // ---- The shelf: the Matrix Master layout, under the board ----
@@ -9489,10 +9496,12 @@ is(/def require_matrix_writer\([\s\S]{0,700}?if who\["role"\] not in MATRIX_WRIT
 const mxaWrites = (mxaRoute.match(/@router\.(post|put|patch|delete)\(/g) || []).length;
 // Two more on 29 Dec 2026, each with a gate of its own: the season lock is
 // the accounts' that lock a style, approving a repeat the checking ones'.
-is(mxaWrites, 12, 'there are twelve ways to change a sheet');
-is([/def season_lock\([\s\S]{0,120}?require_panel_writer/, /def approve_repeats\([\s\S]{0,120}?require_checker/]
-  .map((x) => x.test(mxaRoute)), [true, true], 'the season lock and the approvals have their own gates');
-is((mxaRoute.match(/Depends\(auth\.require_matrix_writer\)/g) || []).length, mxaWrites - 2,
+// And restoring from CXL (31 Dec), which is the accounts' that delete.
+is(mxaWrites, 13, 'there are thirteen ways to change a sheet');
+is([/def season_lock\([\s\S]{0,120}?require_panel_writer/, /def approve_repeats\([\s\S]{0,120}?require_checker/,
+  /def restore\([\s\S]{0,120}?require_panel_writer/]
+  .map((x) => x.test(mxaRoute)), [true, true, true], 'the season lock, the approvals and CXL have their own gates');
+is((mxaRoute.match(/Depends\(auth\.require_matrix_writer\)/g) || []).length, mxaWrites - 3,
    'and every other one is gated as an arrangement');
 for (const [what, fn] of [
   ['a note in the legend', 'def write_mark_note'],
@@ -13374,7 +13383,7 @@ console.log('\n-- the names the team uses --');
   is([hits('line sheet'), hits('shoot')], [['Line Sheet'], ['Shoot Matrix']], 'and each is found by its name alone');
   is([hits('000-av'), hits('rep color')], [['Rep Color'], ['Rep Color']], 'and it is found by either name');
   is(I.filter((b) => b.soon), [], 'Master Data has its page now');
-  is(read('App.jsx').includes('<Route path="/master-data" element={<MasterList />} />'), true, 'the season’s master list');
+  is(read('App.jsx').includes('<Route path="/master-data" element={<MasterData />} />'), true, 'the season’s master data');
 
   const links = ['Checklist', 'Browse', 'ColorTable', 'Design', 'StyleEditor', 'Matrix'].map((f) => read(`pages/${f}.jsx`)).join('\n');
   is(/> (Sales Historical|Diagram|Checklist)<\/Link>/.test(links), false, 'no page links to another by its old name');
@@ -13448,11 +13457,35 @@ console.log('\n-- save check, repeats, similar styles, Master Data --');
   is([nextOf('F26', ['F27', 'F26']), nextOf('S27', ['F27']), nextOf('', ['F27'])], ['F27', '', ''],
      'a repeat opens on the same half of the next year, if there is one');
 
-  const ml = await import('../src/masterlist.js');
-  const rows = [{ name: 'B', length_sm: '51.50', width_sm: 40 }, { name: 'a', collection: 'KNITS', length_sm: null, width_sm: 0 }];
-  is(ml.listRows(rows).map((r) => r.name), ['a', 'B'], 'the master list is A to Z');
-  is(ml.listRows(rows, { onlyMissing: true }).map((r) => r.name), ['a'], 'or only the ones missing a figure');
-  is(ml.fileRows(rows), [['B', '', '', '51.5', '40'], ['a', 'KNITS', '', '', '0']], 'and its file says what the page says');
+  const md = await import('../src/masterdata.js');
+  const col = (field, label, extra = {}) => ({ key: field || label, field, label, group: '', rule: false, color: '#cccccc', group_color: '#ffffff', w: 100, hidden: false, ...extra });
+  const mdCols = [col('name', 'DESCRIPTION'), col('colour', 'COLOR'), col('rf', 'RF DATE'), col('release', 'ACTUAL RELEASE DATE'),
+    col('cancel', 'CANCEL DATE'), col('status', 'STATUS'), col(null, '', { key: 'rule6', rule: true }),
+    col('cc_pic', 'PIC', { group: 'COLOR CORRECT' }), col('cc_target', 'TARGET', { group: 'COLOR CORRECT' }), col('cc_actual', 'ACTUAL', { group: 'COLOR CORRECT' }),
+    col('fp_pic', 'PIC', { group: 'FULL PRICE' }), col('length_sm', 'LENGTH CM'), col('width_sm', 'WIDTH CM')];
+  const mdF = md.fieldsOf(mdCols);
+  const day = '2026-12-31';
+  const mdRow = (n, o) => ({ n, b: '.'.repeat(mdCols.length), c: mdCols.map((c) => o[c.key] || '') });
+  const stage = (o) => md.itemOf(mdRow(1, o), mdF, day).stage;
+  is([stage({ status: 'fixed inv', release: '2027-02-01' }), stage({ status: 'not live', release: '2027-02-01' }),
+    stage({ status: 'not live', rf: '2027-02-01' }), stage({ status: 'not live' }), stage({ status: 'not live', release: 'TBD', rf: '2027-02-01' }),
+    stage({ status: 'not live', release: '2026-09-01' }), stage({ status: 'not live', rf: 'CXL' }), stage({ status: 'not live', cancel: '2026-10-01' })],
+  ['live', 'planned', 'planned', 'undated', 'undated', 'off', 'cancelled', 'cancelled'], 'where a colour stands is read from its status and its dates');
+  const job = (target, actual, pic = 'A') => md.jobOf({ pic, start: '', target, actual }, day);
+  is([job('2026-12-01', ''), job('2026-12-31', ''), job('2026-12-01', '2026-12-05'), job('2027-01-02', '2027-01-02'),
+    job('', 'PAST IO AS IS'), job('N/A', 'N/A', 'N/A'), job('', '', '')],
+  ['late', 'going', 'done', 'going', 'done', 'none', 'todo'], 'a job is late once its target has passed, and an actual date to come is not a finish');
+  is([md.say('2026-09-01'), md.say('TBD')], ['01 - September - 2026', 'TBD'], 'a date is written out, a word is left alone');
+  const mdRows = [mdRow(1, { name: 'B', colour: 'RED', release: '2026-02-01', length_sm: '51.5', width_sm: '40' }),
+    mdRow(2, { name: 'A', colour: 'BLUE', release: '2025-11-01', length_sm: '0.00', width_sm: '40' }), mdRow(3, { name: 'A', colour: 'TBD' })];
+  is([md.lacks(mdRows[0], mdF), md.lacks(mdRows[1], mdF), md.lacks(mdRows[2], mdF)], [false, true, true], 'no length or width at S/M, or a nought, is missing');
+  is(['asc', 'desc'].map((dir) => md.sortRows(mdRows, mdCols, { key: 'release', dir }).map((r) => r.n)), [[2, 1, 3], [1, 2, 3]],
+     'dates sort by the day they are, blanks last');
+  is([md.searchRows(mdRows, 'february red').length, md.pickRows(mdRows, mdCols, { name: ['A'] }).length], [1, 2], 'the search reads what the cell shows');
+  is(md.monthsOf(mdRows.map((r) => md.itemOf(r, mdF, day))).map((m) => m.count), [1, 0, 0, 1], 'the strip keeps its empty months');
+  is(md.groupItems(mdRows.map((r) => md.itemOf(r, mdF, day)), 'release').map((g) => g.key), ['2025-11-01', '2026-02-01', ''], 'no release date goes last');
+  is(md.fileOf(mdCols, mdCols, mdRows).heads.filter((h) => /PIC/.test(h)), ['COLOR CORRECT: PIC', 'FULL PRICE: PIC'], 'the file says whose PIC it is, and leaves the rules out');
+  is([md.inkOn('#980000'), md.inkOn('#ffff00')], ['#FFFFFF', '#1F1F1F'], 'a heading can be read on its colour');
 
   const ed = read('pages/StyleEditor.jsx');
   is([(ed.match(/onClick=\{\(\) => checkedSave\(\)\}/g) || []).length, /onClick=\{\(\) => save\(/.test(ed)], [2, false],
@@ -13606,6 +13639,7 @@ console.log('\n-- a guest sees every page and changes nothing --');
     'sections/ReleaseBoard.jsx': ['pages/ReleasePlan.jsx', 'readOnly={!mayKeepPlan()}'],
     'sections/ReleasePhotoUpload.jsx': ['pages/ReleasePlan.jsx', 'mayKeepPlan() ? ('],
     'components/Account.jsx': ['components/Account.jsx', '{!guest && ('],
+    'components/Assistant.jsx': ['App.jsx', '{canWrite(session) && <Assistant />}'],
     'pages/Login.jsx': ['pages/Login.jsx', 'api.guest()'],
   };
   const files = ['pages', 'sections', 'components'].flatMap((d) => fs.readdirSync(`frontend/src/${d}`)
@@ -13727,6 +13761,47 @@ console.log('\n-- the season summary --');
   is(oneLine('C1/C2/C3\nWITH  ABBREVIATED\n\n WHITE/RED '), 'C1/C2/C3 WITH ABBREVIATED WHITE/RED', 'in the box its lines are one, a space between them');
   is(/defaultValue=\{oneLine\(s\.colorway_tag\)\}/.test(card) && /next === oneLine\(s\.colorway_tag\)\.toUpperCase\(\)/.test(card), true,
      'passing through a tag of several lines does not save it as one');
+}
+
+{
+  console.log('\n-- the assistant --');
+  const { lineReader, withEvent, withCard, placeOf, ownLink, blocksOf } = await import(
+    'data:text/javascript,' + encodeURIComponent(fs.readFileSync('frontend/src/assistant.js', 'utf8')));
+  const route = fs.readFileSync('backend/app/routers/assistant.py', 'utf8');
+  is((route.match(/@router\./g) || []).length, (route.match(/Depends\(auth\.require_writer\)/g) || []).length,
+     'every route asks for an account, reading too: a guest has no password and a question costs money');
+  is(/\{canWrite\(session\) && <Assistant \/>\}/.test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true,
+     'and a guest is not shown the button');
+  const saves = fs.readFileSync('backend/app/assistant/tools.py', 'utf8');
+  is(/edit(s|ing)\.save\(|write_style|save_style|transaction\(/.test(saves), false, 'no tool Claude can call saves anything');
+  const panel = fs.readFileSync('frontend/src/components/Assistant.jsx', 'utf8');
+  is(/api\.saveCard/.test(panel), true, 'the button does');
+  is([/claude-\w+-\d/.test(panel), /api\.assistantModels\(\)\.then\(setOffer\)/.test(panel)], [false, true],
+     'no model is named on the page: which there are, and the first one, is for the server to say');
+  is(/const chosen = offer\.models\.some\(\(m\) => m\.id === model\) \? model : offer\.start;/.test(panel)
+    && /localStorage\.setItem\(MODEL, id\)/.test(panel), true, 'a choice stays on this computer, as long as Claude still has that model');
+
+  const read = lineReader();
+  is([read('{"a":1}\n{"b"'), read(':2}\n'), read('\n')], [[{ a: 1 }], [{ b: 2 }], []], 'a line cut in two is one line');
+  let turns = [{ who: 'me', parts: [{ text: 'q' }] }, { who: 'claude', parts: [], step: null }];
+  for (const e of [{ type: 'text', text: 'Let ' }, { type: 'text', text: 'me look.' }, { type: 'step', tool: 'find', about: 'x' },
+    { type: 'text', text: 'Found.' }, { type: 'card', card: { id: 7, status: 'waiting' } }]) turns = withEvent(turns, e);
+  is(turns[1], { who: 'claude', parts: [{ text: 'Let me look.' }, { text: 'Found.' }, { card: { id: 7, status: 'waiting' } }], step: null },
+     'words run on, and start again after a lookup');
+  is(withCard(turns, { id: 7, status: 'saved' })[1].parts[2].card.status, 'saved', 'an answered card is changed in place');
+  is([placeOf('/edit/947', 'S27'), placeOf('/matrix', '')],
+     [{ page: '/edit/947', season: 'S27', style_id: 947 }, { page: '/matrix', season: null, style_id: null }], 'it knows the style that is open');
+
+  is([ownLink('#/edit/947'), ownLink('https://example.com'), ownLink('javascript:alert(1)'), ownLink('#/x"y')],
+     ['#/edit/947', null, null, null], 'only a page of this app is a link');
+  is(blocksOf('## Head\nSome text\nmore\n\n| a | b |\n|---|:-:|\n| 1 | 2 |\n| 3 |\n\n2. two\n   goes on\n3. three\n\n- x\n  - y'), [
+    { type: 'heading', text: 'Head' }, { type: 'text', text: 'Some text\nmore' },
+    { type: 'table', head: ['a', 'b'], rows: [['1', '2'], ['3']] },
+    { type: 'list', ordered: true, items: [{ text: 'two goes on', deep: false }, { text: 'three', deep: false }], start: 2 },
+    { type: 'list', ordered: false, items: [{ text: 'x', deep: false }, { text: 'y', deep: true }] }], 'headings, tables and lists');
+  is(blocksOf('a | b\nis not a table').length, 1, 'a bar in a sentence is not a table');
+  is(blocksOf('```\n| x |').length, 1, 'code still being written is code');
+  is(/dangerouslySetInnerHTML/.test(fs.readFileSync('frontend/src/markdown.jsx', 'utf8')), false, 'an answer is never HTML');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

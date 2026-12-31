@@ -11,6 +11,51 @@
  */
 export default {
 
+  // The assistant
+  'Ask Claude': 'Tanya Claude',
+  '{0} Ask': '{0} Tanya',
+  'Thinking…': 'Berpikir…',
+  'Searching for {0}': 'Mencari {0}',
+  'Finding how they are related': 'Mencari hubungannya',
+  'Going through the data': 'Memeriksa data',
+  'Preparing the changes': 'Menyiapkan perubahan',
+  'Reading {0}': 'Membaca {0}',
+  'Somebody changed this in between. Read the new list, then save.':
+    'Ada yang mengubah ini barusan. Baca daftar yang baru, lalu simpan.',
+  'Changes to save': 'Perubahan untuk disimpan',
+  'Save 1 change': 'Simpan 1 perubahan',
+  'Save {0} changes': 'Simpan {0} perubahan',
+  'Not saved': 'Tidak disimpan',
+  '{0} Saved{1}': '{0} Tersimpan{1}',
+  'Refresh this page to see it': 'Muat ulang halaman ini untuk melihatnya',
+  'The connection was cut. Try again.': 'Koneksi terputus. Coba lagi.',
+  'Which styles have no base body yet?': 'Style mana yang belum punya base body?',
+  'Which yarns are used in the most styles?': 'Benang mana yang dipakai di paling banyak style?',
+  'Which styles repeat from last season?': 'Style mana yang repeat dari season lalu?',
+  'New chat': 'Chat baru',
+  'Earlier chats': 'Chat sebelumnya',
+  'No chats yet': 'Belum ada chat',
+  'Delete this chat': 'Hapus chat ini',
+  'Delete this chat?': 'Hapus chat ini?',
+  'The conversation is deleted. Changes that were saved stay saved.':
+    'Percakapan dihapus. Perubahan yang sudah disimpan tetap tersimpan.',
+  'Model': 'Model',
+  '{0} · lowest cost': '{0} · paling murah',
+  '{0} · smarter, {1}× the cost': '{0} · lebih pintar, biaya {1}×',
+  '{0} · smarter still, {1}× the cost': '{0} · makin pintar, biaya {1}×',
+  '{0} · smartest, {1}× the cost': '{0} · paling pintar, biaya {1}×',
+  '{0} · {1}× the cost': '{0} · biaya {1}×',
+  '{0} · new, cost not known yet': '{0} · baru, biaya belum diketahui',
+  'Newest': 'Terbaru',
+  'Older versions': 'Versi lama',
+  'The assistant is not set up yet: it needs a Claude API key.':
+    'Asisten belum siap: perlu API key Claude.',
+  'Ask about any style, colour, yarn or season. You can also ask for a change: you will see it first, and nothing is saved until you press Save.':
+    'Tanya tentang style, warna, benang, atau season apa saja. Anda juga bisa minta perubahan: Anda melihatnya dulu, dan tidak ada yang tersimpan sebelum Anda menekan Simpan.',
+  'Your question': 'Pertanyaan Anda',
+  'Ask, or say what to change': 'Tanya, atau sebutkan yang mau diubah',
+  'Stop': 'Berhenti',
+
   // The season summary, and a long tag
   'Season summary': 'Ringkasan season',
   'Could not load the summary': 'Ringkasan tidak bisa dimuat',
@@ -829,11 +874,22 @@ export default {
     'Belum ada yang bisa diberi harga — belum ada style di {0}{1}.',
   'Drag a style here to delete it': 'Seret style ke sini untuk menghapusnya',
   'Drag a style onto the bin to delete it': 'Seret style ke tempat sampah untuk menghapusnya',
-  'Drop to delete': 'Lepas untuk menghapus',
   'Nobody has written what this means yet': 'Belum ada yang menulis arti tanda ini',
   'Delete {0}?': 'Hapus {0}?',
-  'It leaves every sheet, with its colourways, sizes, sales and yarn lines, and is kept in CXL at the foot of the Matrix. It cannot be put back from there.':
-    'Style ini hilang dari semua sheet, beserta colorway, size, penjualan dan baris benangnya, dan disimpan di CXL di bagian bawah Matrix. Dari sana tidak bisa dikembalikan.',
+  'It leaves every sheet and goes to CXL, at the foot of the Matrix, with everything on it. It can be restored from there.':
+    'Style ini hilang dari semua sheet dan masuk ke CXL di bagian bawah Matrix, beserta semua datanya. Dari sana bisa dikembalikan.',
+  '{0} Restore': '{0} Kembalikan',
+  'Restore {0}': 'Kembalikan {0}',
+  'Restore {0}?': 'Kembalikan {0}?',
+  'It goes back to {0} with everything it had, on every sheet.':
+    'Style ini kembali ke {0} dengan semua datanya, di semua sheet.',
+  'It goes back to the Matrix with everything it had, on every sheet.':
+    'Style ini kembali ke Matrix dengan semua datanya, di semua sheet.',
+  'Yes, restore': 'Ya, kembalikan',
+  '{0} is restored': '{0} sudah dikembalikan',
+  '{0} is restored, except for a few details that no longer fit':
+    '{0} sudah dikembalikan, kecuali beberapa detail yang tidak cocok lagi',
+  'Could not restore that style': 'Style itu tidak bisa dikembalikan',
   '{0} moved to CXL': '{0} dipindahkan ke CXL',
   'Could not load CXL': 'CXL tidak bisa dimuat',
   '{0} deleted': '{0} dihapus',
@@ -2150,7 +2206,6 @@ export default {
 
   // The 29 Dec 2026 checklist: the save check, repeats, Master Data.
   '(empty)': '(kosong)',
-  'Style code': 'Kode style',
   'Saved: {0} is done on {1}': 'Tersimpan: {0} sudah selesai untuk {1}',
   'Saved: {0} is not done on {1}': 'Tersimpan: {0} belum selesai untuk {1}',
   'Are you sure {0} ({1}) is done?': 'Yakin {0} ({1}) sudah selesai?',
@@ -2179,7 +2234,7 @@ export default {
   'Delete 1 style from {0}?': 'Hapus 1 style dari {0}?',
   'Delete {0} styles from {1}?': 'Hapus {0} style dari {1}?',
   'They leave {0} with everything on them, prices, ticks, notes and sales too, and keep their collection. They come off the {1} release plan.': 'Style ini keluar dari {0} beserta semua isinya, termasuk harga, centang, catatan, dan penjualan, dan tetap di koleksinya. Style ini juga dikeluarkan dari rencana rilis {1}.',
-  'They leave every sheet. A copy of each is kept in CXL at the foot of the Matrix, but cannot be put back from there.': 'Style ini hilang dari semua sheet. Salinannya disimpan di CXL di bagian bawah Matrix, tetapi tidak bisa dikembalikan dari sana.',
+  'They leave every sheet and go to CXL, at the foot of the Matrix, with everything on them. They can be restored from there.': 'Style ini hilang dari semua sheet dan masuk ke CXL di bagian bawah Matrix, beserta semua datanya. Dari sana bisa dikembalikan.',
   'Yes, move': 'Ya, pindahkan',
   'Yes, delete': 'Ya, hapus',
   'Locked, so left alone:': 'Terkunci, jadi tidak diubah:',
@@ -2246,12 +2301,58 @@ export default {
   'Add "{0}" to the similar styles': 'Tambahkan "{0}" ke style mirip',
   'Take it out again': 'Keluarkan lagi',
   'Could not load the list': 'Daftar tidak bisa dimuat',
-  'Only the ones missing a figure': 'Hanya yang angkanya belum ada',
-  '{0} of {1} styles · {2} missing a figure': '{0} dari {1} style · {2} angkanya belum ada',
-  'Not filled in yet': 'Belum diisi',
   'No season chosen. Pick one on the {0}.': 'Season belum dipilih. Pilih di {0}.',
-  'Length S/M (cm)': 'Tinggi S/M (cm)',
-  'Width S/M (cm)': 'Lebar S/M (cm)',
+  // Master Data in two views (31 Dec 2026).
+  'The spreadsheet has no {0} tab yet, so this is the app\'s own data.': 'Spreadsheet belum punya tab {0}, jadi ini data dari aplikasi.',
+  'The spreadsheet\'s {0} tab has the old layout, so this is the app\'s own data.': 'Tab {0} di spreadsheet masih susunan lama, jadi ini data dari aplikasi.',
+  'The spreadsheet could not be read, so this is the app\'s own data.': 'Spreadsheet tidak bisa dibaca, jadi ini data dari aplikasi.',
+  'From {0}, {1} tab, read at {2}': 'Dari {0}, tab {1}, dibaca pukul {2}',
+  '{0} Refresh': '{0} Muat ulang',
+  '{0} Open the spreadsheet': '{0} Buka spreadsheet',
+  'The rows and columns on the screen, as Excel or CSV': 'Baris dan kolom yang tampil di layar, sebagai Excel atau CSV',
+  '{0} Export {1}': '{0} Ekspor {1}',
+  'Spreadsheet': 'Spreadsheet',
+  'Advanced': 'Lanjutan',
+  'Find a style, a colour, a person': 'Cari style, warna, atau orang',
+  'On the site': 'Ada di situs',
+  'Coming': 'Akan rilis',
+  'No release date': 'Belum ada tanggal rilis',
+  'Late work': 'Pekerjaan terlambat',
+  'No length or width': 'Tinggi atau lebar belum ada',
+  'Not on the site': 'Tidak ada di situs',
+  'Video': 'Video',
+  'Colour correct': 'Koreksi warna',
+  'Full price': 'Harga penuh',
+  'Late': 'Terlambat',
+  'Going': 'Berjalan',
+  'To do': 'Belum',
+  'Not needed': 'Tidak perlu',
+  'Actual {0}': 'Aktual {0}',
+  'Full price {0}': 'Harga penuh {0}',
+  'Sale {0}': 'Sale {0}',
+  '{0} colour{1}': '{0} warna',
+  '{0}: {1} colour{2}': '{0}: {1} warna',
+  'Status': 'Status',
+  'Release': 'Rilis',
+  'Stock': 'Stok',
+  'Samples': 'Sampel',
+  'Length and width': 'Tinggi dan lebar',
+  '{0} Missing': '{0} Belum ada',
+  '{0} Filled in': '{0} Sudah diisi',
+  'This colour has no photo of its own. The photo is the style\'s.': 'Warna ini belum punya foto sendiri. Ini foto style-nya.',
+  'Open the style': 'Buka style',
+  'This style is not in the app.': 'Style ini belum ada di aplikasi.',
+  'Show only': 'Tampilkan hanya',
+  'All colours': 'Semua warna',
+  'Colours released each month': 'Warna yang rilis tiap bulan',
+  'Group by': 'Kelompokkan',
+  'By style': 'Per style',
+  'By release date': 'Per tanggal rilis',
+  '{0} Show all colours': '{0} Tampilkan semua warna',
+  '{0} colour{1} in {2} style{3}': '{0} warna di {2} style',
+  '{0} Clear filters and sort': '{0} Hapus filter dan urutan',
+  '{0} of {1} rows': '{0} dari {1} baris',
+  'Click a cell to read all of it here': 'Klik sel untuk membaca isinya di sini',
 };
 
 /**
@@ -2259,6 +2360,32 @@ export default {
  * Matched whole, with {0} standing for any text.
  */
 export const SERVER = {
+  // the assistant's
+  'Claude did not accept the app\'s API key. Ask a superadmin to check it.':
+    'Claude tidak menerima API key aplikasi. Minta superadmin memeriksanya.',
+  'Claude is busy right now. Try again in a minute.': 'Claude sedang sibuk. Coba lagi sebentar lagi.',
+  'The app has no Claude credit left. Ask a superadmin to add some, or wait for next month\'s.':
+    'Kredit Claude untuk aplikasi habis. Minta superadmin menambahnya, atau tunggu kredit bulan depan.',
+  'The app cannot reach Claude. Check the internet and try again.':
+    'Aplikasi tidak bisa menghubungi Claude. Periksa internet dan coba lagi.',
+  'Claude could not answer. Try again.': 'Claude tidak bisa menjawab. Coba lagi.',
+  'Something went wrong in the app. Try again.': 'Ada masalah di aplikasi. Coba lagi.',
+  'This chat is full. Start a new one to go on.': 'Chat ini penuh. Mulai chat baru untuk lanjut.',
+  'That model is not available any more. Choose another one.':
+    'Model itu sudah tidak tersedia. Pilih yang lain.',
+  'Claude would not answer that. Say it another way, or choose another model.':
+    'Claude tidak mau menjawab itu. Coba dengan kata lain, atau pilih model lain.',
+  'The answer got too long. Ask for a smaller part of it.':
+    'Jawabannya terlalu panjang. Tanyakan sebagian saja.',
+  'That took too many steps. Ask for a smaller part of it.':
+    'Langkahnya terlalu banyak. Tanyakan sebagian saja.',
+  'This chat is being used in another tab. Open it again to go on.':
+    'Chat ini dipakai di tab lain. Buka lagi untuk lanjut.',
+  'That chat is not there any more': 'Chat itu sudah tidak ada',
+  'That list of changes is not there any more': 'Daftar perubahan itu sudah tidak ada',
+  'That list was answered already': 'Daftar itu sudah dijawab',
+  'Every value is already like this. There is nothing to save.':
+    'Semua nilainya sudah seperti ini. Tidak ada yang perlu disimpan.',
   // names that come with the data: checklist steps, parameters and their
   // units, and the IM Sheet's bands
   'PB has chosen the colour': 'PB sudah memilih warna',
@@ -2683,7 +2810,7 @@ export const KEEP = [
   'LENGTH S/M (CM)',
   'WIDTH S/M (CM)',
   'TAG: {0}',
-  'CXL',
+  'CXL (Cancel)',
   'SY-AV',
   'Pricing',
   'Rep Color',

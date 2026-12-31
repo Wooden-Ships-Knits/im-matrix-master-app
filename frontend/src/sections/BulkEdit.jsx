@@ -14,8 +14,8 @@ import { useToast } from '../components/ui.jsx';
  *
  * The page holds what is picked and hands the cards a press to pick them
  * with; `styles` is those rows. A repeat is the front door's import, yellow
- * until approved. A move takes the style itself along, and a delete keeps a
- * copy in CXL. Both are the accounts' that may delete a style (`mayMove`),
+ * until approved. A move takes the style itself along, and a delete puts
+ * them in CXL. Both are the accounts' that may delete a style (`mayMove`),
  * and all of the styles or none (repo.move_styles, repo.delete_styles).
  */
 const DOES = {
@@ -115,8 +115,8 @@ export default function BulkEdit({ season, seasons, styles, mayMove, onDone, onC
       + ' until it is approved. Prices, ticks and notes are not copied.',
     move: `They leave ${season} with everything on them, prices, ticks, notes and sales`
       + ` too, and keep their collection. They come off the ${season} release plan.`,
-    delete: 'They leave every sheet. A copy of each is kept in CXL at the foot of the'
-      + ' Matrix, but cannot be put back from there.',
+    delete: 'They leave every sheet and go to CXL, at the foot of the Matrix, with'
+      + ' everything on them. They can be restored from there.',
   }[doing];
   const yes = {
     repeat: 'Yes, repeat', move: 'Yes, move', delete: 'Yes, delete',

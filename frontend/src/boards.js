@@ -89,9 +89,9 @@ export const INDEXES = [
   // In a row of its own, Planning, until 29 Dec 2026.
   { page: '/release-plan', label: 'Release Plan',
     find: 'release plan dates launch drop calendar blast schedule when' },
-  // Every style of the season with its length and width (MasterList.jsx).
+  // MASTER DATA PLANNING's rows: release, stock, photos, prices, sizes (MasterData.jsx).
   { page: '/master-data', label: 'Master Data',
-    find: 'master data list styles length width dimensions tinggi lebar measurements' },
+    find: 'master data planning list styles length width dimensions tinggi lebar measurements release status stock' },
   // Three cards hidden on 29 Dec 2026, not deleted. The pages still open at
   // their addresses, and the Matrix cards carry the tracking chips; take
   // the comment off to bring a card back.
