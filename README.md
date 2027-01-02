@@ -176,6 +176,17 @@ downloads/Photo-Station-0.20.0-Windows-Setup.exe
 The newest of each is offered at once, with nothing to restart. Not for guests,
 because a guest needs no password.
 
+### Connecting Photo Station
+
+Photo Station gets its key from its own server, and somebody signed in here says
+yes to it: **Connect** in the app's Settings opens `/#/photo-station/connect`.
+Every account can, a guest cannot, nor somebody who came in with the team
+password and no name. It stays off until `APP_PASSWORD` is set to something other
+than the example: a connected computer can change files in Dropbox. No key passes
+through PDM (`backend/app/routers/computers.py` says how it works). Photo
+Station's server has to be able to reach this site, and keeps the list of
+connected computers, which is also where one is cut off.
+
 ### Getting in
 
 Every page but the login needs a session. One team password, set as

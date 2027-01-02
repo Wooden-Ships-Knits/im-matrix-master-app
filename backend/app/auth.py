@@ -32,8 +32,9 @@ thing the panel is for.
 
 A password is compared on the server and never sent to the browser. What the
 browser holds is a token saying who it is, what job they have and when it
-expires, signed with the app password — so a token cannot be forged without
-knowing that, and changing it invalidates every token in circulation.
+expires, signed with the app password and the database's together (_sign) —
+so a token cannot be forged without knowing both, and changing either
+invalidates every token in circulation.
 
 Until migration 0049 there were no accounts: one shared password made you
 "operator" and anything else made you a guest. Nothing could say WHO did a
@@ -152,8 +153,14 @@ WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 def _sign(payload: str) -> str:
-    return hmac.new(settings.app_password.encode(), payload.encode(),
-                    hashlib.sha256).hexdigest()
+    """A signature only this server can make.
+
+    Not with the app password alone. People choose that one, and anybody can
+    have a signed token to try guesses against: "Continue as guest" gives one
+    away. The database's password is never typed in or sent anywhere.
+    """
+    key = f"{settings.app_password}\0{settings.postgres_password}"
+    return hmac.new(key.encode(), payload.encode(), hashlib.sha256).hexdigest()
 
 
 def issue(role: str, username: str = "") -> dict:
@@ -230,6 +237,29 @@ def ticket_ok(name: str, given: str) -> bool:
                                _sign(f"download:{name}:{expires}").encode()):
         return False
     return int(expires) >= time.time()
+
+
+def sealed(use: str, text: str) -> str:
+    """`text` with a signature, good for TICKET_SECONDS and for this one use.
+
+    `text` is URL-safe base64, so it has no dot to be split at. What is signed
+    has no colon, which a session and a download's ticket always do: none of
+    the three can pass for another.
+    """
+    expires = int(time.time()) + TICKET_SECONDS
+    return f"{text}.{expires}.{_sign(f'{use}.{text}.{expires}')}"
+
+
+def unsealed(use: str, given: str) -> str | None:
+    """The text sealed() was given, or None if it is not ours, not for this use, or old."""
+    text, _, rest = (given or "").partition(".")
+    expires, _, signature = rest.partition(".")
+    if not (expires.isascii() and expires.isdigit()):
+        return None
+    if not hmac.compare_digest(signature.encode("utf-8", "replace"),
+                               _sign(f"{use}.{text}.{expires}").encode()):
+        return None
+    return text if int(expires) >= time.time() else None
 
 
 def reader(token: str | None) -> str | None:

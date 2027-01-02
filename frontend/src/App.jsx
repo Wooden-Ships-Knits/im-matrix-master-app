@@ -71,6 +71,7 @@ const MasterData = lazyPage(() => import('./pages/MasterData.jsx'));
 const Graph = lazyPage(() => import('./pages/Graph.jsx'));
 const ComingSoon = lazyPage(() => import('./pages/ComingSoon.jsx'));
 const PhotoStation = lazyPage(() => import('./pages/PhotoStation.jsx'));
+const PhotoStationConnect = lazyPage(() => import('./pages/PhotoStationConnect.jsx'));
 
 /**
  * The floor under lazy(): without a boundary, a chunk that cannot be
@@ -180,6 +181,7 @@ export default function App() {
             <Route path="/edit/:id" element={<StyleEditor />} />
             <Route path="/margins" element={<Margins />} />
             <Route path="/photo-station" element={<PhotoStation />} />
+            <Route path="/photo-station/connect" element={<PhotoStationConnect />} />
             <Route path="/spec" element={<Spec />} />
             <Route path="/salesforce" element={<SalesforceSync />} />
             <Route path="/playground" element={<PlaygroundBoard />} />

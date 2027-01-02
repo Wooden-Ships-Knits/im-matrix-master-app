@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     # sends a password and gets a token back, so changing it is an .env edit
     # and a restart rather than a rebuild.
     app_password: str = "operator123"
+
+    @property
+    def app_password_is_the_example(self) -> bool:
+        """Nobody has chosen one: this file's, which .env.example has too."""
+        return self.app_password in ("", type(self).model_fields["app_password"].default)
+
     # How long a signed-in session lasts before it has to be entered again.
     session_hours: int = 12
 
