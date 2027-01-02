@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     # sends a password and gets a token back, so changing it is an .env edit
     # and a restart rather than a rebuild.
     app_password: str = "operator123"
+
+    @property
+    def app_password_is_the_example(self) -> bool:
+        """Nobody has chosen one: this file's, which .env.example has too."""
+        return self.app_password in ("", type(self).model_fields["app_password"].default)
+
     # How long a signed-in session lasts before it has to be entered again.
     session_hours: int = 12
 
@@ -42,6 +48,13 @@ class Settings(BaseSettings):
     # label and not the secret.
     read_tokens: str = ""
 
+    # The time test's token, "<label>:<secret>". It writes the Actual minutes
+    # and weight it measured (/api/time-test, app/time_test.py) and opens
+    # nothing else: not one read, not one other write. Not an entry of
+    # READ_TOKENS, so a reader can never write with what it was given.
+    # Empty = that door is shut.
+    time_test_token: str = ""
+
     # True on a developer's machine, false on the VM. The two sites look
     # identical, and only one of them is the one people rely on — so the
     # difference has to be visible rather than remembered.
@@ -52,6 +65,10 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 8
     upload_dir: str = "/app/data/uploads"
+
+    # Photo Station's installers (routers/downloads.py). A folder on the
+    # machine, mounted read-only; empty, and the page says there are none yet.
+    downloads_dir: str = "/app/downloads"
 
     # Photos in Cloud Storage instead of the uploads volume. Empty and
     # nothing changes: the app keeps the files on disk and serves them
@@ -74,6 +91,14 @@ class Settings(BaseSettings):
     # A season without one is synced from the Marketing Calendar alone —
     # its releases, with no styles in them.
     release_plan_sheets: str = ""
+    # Master Data (app/master_data.py): the MASTER DATA PLANNING spreadsheet,
+    # a tab per season, read with the release plan's account. Empty: the page
+    # shows the app's own data alone.
+    master_data_sheet: str = "1u-Nk4CSmBjSFtopVXIsssVPsw9YRZJb2woHP9YLW3j0"
+    # The assistant (app/assistant): a key from the Claude Console, paid by the
+    # Claude plan's monthly API credits (docs/usage.md, "Ask Claude"). Empty:
+    # the app runs as before and the chat says it is not set up.
+    anthropic_api_key: str = ""
     # How often the release plan syncs by itself, in minutes: the calendar,
     # the sheets and the photo list, for every season in RELEASE_PLAN_SHEETS
     # or synced before. 0 turns it off and leaves only the Sync button.

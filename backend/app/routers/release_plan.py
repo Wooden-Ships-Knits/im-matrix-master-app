@@ -11,10 +11,11 @@ import json
 import secrets
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Body, File, Form, HTTPException, Query, Security, UploadFile
+from fastapi import (APIRouter, Body, Depends, File, Form, HTTPException, Query,
+                     Security, UploadFile)
 from fastapi.security import HTTPBearer
 
-from .. import photos
+from .. import auth, photos
 from ..release_plan import auto, legend, openapi, store, sync, view
 from ..settings import settings
 from .uploads import ALLOWED, shrink
@@ -35,7 +36,8 @@ NOTE_MAX = 500
 
 
 @router.put("/api/release-plan/note")
-def set_note(payload: dict = Body(...)):
+def set_note(payload: dict = Body(...),
+             who: dict = Depends(auth.require_plan_writer)):
     """{season, release, style_id, note}: the team's note on a style in a
     release. Empty removes it. Operator-only, like every write."""
     se = store.season(payload.get("season"))
@@ -64,7 +66,8 @@ def _note(payload):
 
 @router.post("/api/release-plan/photos")
 async def upload_release_photo(season: str = Form(...), tags: str = Form(...),
-                               image: UploadFile = File(...)):
+                               image: UploadFile = File(...),
+                               who: dict = Depends(auth.require_plan_writer)):
     """One photo, tagged with the styles in it — at least one, as many as
     it shows. `tags` is JSON: [{"style_id": 668, "colour": "MYKONOS/…"}, …],
     the colour optional. Same checks and resize as every PDM upload."""
@@ -126,7 +129,8 @@ def _board_target(payload):
 
 
 @router.post("/api/release-plan/board/place")
-def board_place(payload: dict = Body(...)):
+def board_place(payload: dict = Body(...),
+                who: dict = Depends(auth.require_plan_writer)):
     """{season, release, collection, style_id, from_release?}: put a style on
     a release under one of its collections — or move it there."""
     se, key, style_id = _board_target(payload)
@@ -141,7 +145,8 @@ def board_place(payload: dict = Body(...)):
 
 
 @router.post("/api/release-plan/board/remove")
-def board_remove(payload: dict = Body(...)):
+def board_remove(payload: dict = Body(...),
+                 who: dict = Depends(auth.require_plan_writer)):
     """{season, release, style_id}: take a style off a release."""
     se, key, style_id = _board_target(payload)
     store.unplace(se["id"], key, style_id)
@@ -149,7 +154,8 @@ def board_remove(payload: dict = Body(...)):
 
 
 @router.post("/api/release-plan/board/seed")
-def board_seed(payload: dict = Body(...)):
+def board_seed(payload: dict = Body(...),
+               who: dict = Depends(auth.require_plan_writer)):
     """{season, force?}: fill the board once from the sheet's INDEX."""
     try:
         sync.run(payload.get("season") or "")
@@ -159,7 +165,8 @@ def board_seed(payload: dict = Body(...)):
 
 
 @router.post("/api/release-plan/board/legend")
-def board_legend(payload: dict = Body(...)):
+def board_legend(payload: dict = Body(...),
+                 who: dict = Depends(auth.require_plan_writer)):
     """{season, release, style_id, colour, legend}: what one colour box on a
     release means — a key of legend.LEGEND, or null to go by SY-AV again."""
     se, key, style_id = _board_target(payload)
@@ -176,7 +183,8 @@ def board_legend(payload: dict = Body(...)):
 
 
 @router.post("/api/release-plan/board/double")
-def board_double(payload: dict = Body(...)):
+def board_double(payload: dict = Body(...),
+                 who: dict = Depends(auth.require_plan_writer)):
     """{season, release, style_id, slot, photo_url}: the double photo over a
     style's colours on a release, in one of its slots (0, 1); a null
     photo_url lets the slot fill itself again."""
@@ -197,7 +205,8 @@ def board_double(payload: dict = Body(...)):
 
 
 @router.post("/api/release-plan/board/head-note")
-def board_head_note(payload: dict = Body(...)):
+def board_head_note(payload: dict = Body(...),
+                    who: dict = Depends(auth.require_plan_writer)):
     """{season, release, style_id, slot, note}: the note on a double photo
     slot (0, 1) over a style on a release. Empty removes it."""
     se, key, style_id = _board_target(payload)
@@ -218,7 +227,8 @@ ORDER_MAX = 60      # colours in one style's order; SY-AV's longest is far under
 
 
 @router.post("/api/release-plan/board/order")
-def board_order(payload: dict = Body(...)):
+def board_order(payload: dict = Body(...),
+                who: dict = Depends(auth.require_plan_writer)):
     """{season, release, style_id, colours}: a style's colour cells on a
     release, in the order they were dragged into. [] goes back to SY-AV's."""
     se, key, style_id = _board_target(payload)
@@ -235,7 +245,8 @@ def board_order(payload: dict = Body(...)):
 
 
 @router.post("/api/release-plan/board/printed")
-def board_printed(payload: dict = Body(...)):
+def board_printed(payload: dict = Body(...),
+                  who: dict = Depends(auth.require_plan_writer)):
     """{season, release}: the release was printed from the board — its PRINT DATE."""
     se = store.season(payload.get("season"))
     if not se:
@@ -247,7 +258,8 @@ def board_printed(payload: dict = Body(...)):
 
 
 @router.post("/api/release-plan/sync")
-def run_sync(payload: dict = Body(...)):
+def run_sync(payload: dict = Body(...),
+             who: dict = Depends(auth.require_plan_writer)):
     """{season}: read the calendar, the sheet and the photo list now. The
     double photos are read from Dropbox after the answer (auto.read_doubles)."""
     try:

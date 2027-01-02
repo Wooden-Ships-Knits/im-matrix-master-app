@@ -51,6 +51,23 @@ export const seasonName = (code) => {
   return word ? `${word} ${clean.slice(1)}` : clean;
 };
 
+/**
+ * The season to open on when this browser has not chosen one.
+ *
+ * The newest season somebody is really working in. The newest codes are made
+ * ahead of the work, with a style or two in them, and how many of those
+ * there are keeps changing: this was "the third one down" until S29 was
+ * made and the third one down became S28, with 3 styles (28 Dec 2026).
+ *
+ * `seasons` is newest first, as the server sends it. Third from the top is
+ * still the answer when no season has that many, or the server is an older
+ * one that does not send the count.
+ */
+export const IN_WORK = 20;
+export const openingSeason = (seasons = []) => (
+  seasons.find((s) => s.styles >= IN_WORK)
+    || seasons[Math.min(2, seasons.length - 1)])?.code || '';
+
 export const readSeason = () => {
   try { return window.localStorage.getItem(KEY) || ''; } catch { return ''; }
 };

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Printer, ArrowLeft, RotateCcw } from 'lucide-react';
 import { api } from '../api.js';
+import BandRight from '../components/BandRight.jsx';
 // The card itself is shared with the Matrix screen, so what the team
 // arranges there is what comes out of the printer.
 import SheetCard, {
-  qty, sum, attributesOf, numberCards, repeatVerdict,
+  ATTRIBUTES, qty, sum, attributesOf, cardsOf, numberCards, partNumber, repeatVerdict,
 } from '../sections/SheetCard.jsx';
-import { CheckBox } from '../components/ui.jsx';
+import { CheckBox, CheckBoxMenu } from '../components/ui.jsx';
 import { SEASON_WORD } from '../season.js';
 
 // What fits on one A4 sheet, landscape, and still reads across a table.
@@ -59,7 +60,11 @@ const MM_PER_PX = 25.4 / 96;
  * card does rather than being a number someone has to remember to update.
  */
 const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
-  const { checklist = true, details = true } = blocks;
+  // The number written out rather than read off ATTRIBUTES: this function is
+  // lifted out of the file and run on its own by the tests, where the
+  // import does not come with it. A pin there ties the number to the card.
+  const { checklist = true, details = true, detailRows = 5 } = blocks;
+  const { colorways = true } = blocks;
   const width = cardWidthMm(columns);
   const photo = width * (oneRow ? 3.6 / 3 : 3.4 / 3);
   // Nothing at all when the block is switched off — otherwise the warning
@@ -73,9 +78,12 @@ const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
     + type.body * MM_PER_PT * 1.3 + 3 * MM_PER_PX       // note line
     + type.name * MM_PER_PT * 1.2 * (oneRow ? 4 : 3)    // name
     + type.chip * MM_PER_PT * 1.2 + 3 * MM_PER_PX       // NEW / EXACT REPEAT
-    + 2 * (type.body * MM_PER_PT * 1.35 + 2 * MM_PER_PX)  // two colourways
+    + (colorways ? 2 : 0) * (type.body * MM_PER_PT * 1.35 + 2 * MM_PER_PX)  // two colourways
     + stepRows * (type.chip * MM_PER_PT * 1.35 + 2 * MM_PER_PX)
-    + (details ? 10 : 0) * (type.body * MM_PER_PT * 1.35);   // the attributes
+    // Only the rows actually chosen: narrowing the block to three makes
+    // the card shorter, and a page that still budgets for ten prints
+    // half the rows it could have held.
+    + (details ? detailRows : 0) * (type.body * MM_PER_PT * 1.35);
 };
 
 /** How many rows of cards a page can actually hold. */
@@ -339,18 +347,39 @@ export default function PrintSheet() {
   // pagination, so both are settled before the pages are cut.
   const perPage = Number(params.get('per_page')) || PER_PAGE;
   const layout = params.get('layout') === 'row' ? 'row' : 'grid';
-  // Two blocks the sheet can go without: the checklist chips and the ten
+  // Two blocks the sheet can go without: the checklist chips and the
   // attribute rows beneath them. Both on unless the URL says otherwise, so
   // an old link prints the sheet it always printed, and a sheet set up
   // without them is that link — the toolbar does not survive the printer,
   // and neither would a choice kept in React state.
+  // `rows` is the Matrix's choice of attribute rows, absent for all of
+  // them. Filtered against the card's own keys, so a stale link cannot
+  // ask for a row that no longer exists and come out short.
+  const pickedRows = params.get('rows');
+  const detailKeys = pickedRows === null ? null
+    : pickedRows.split(',').filter((k) => ATTRIBUTES.some((a) => a.key === k))
+      .join(',');
   const blocks = {
     checklist: params.get('checklist') !== '0',
     details: params.get('details') !== '0',
+    // The sales sheet is a table of its colours, so there it stays.
+    colorways: view === 'sales' || params.get('colorways') !== '0',
+    detailKeys,
+    detailRows: detailKeys === null
+      ? ATTRIBUTES.length
+      : detailKeys.split(',').filter(Boolean).length,
   };
   const showBlock = (key) => (on) => {
     const next = new URLSearchParams(params);
     if (on) next.delete(key); else next.set(key, '0');
+    setParams(next, { replace: true });
+  };
+  // All of them clears the parameter rather than writing the full list,
+  // so the address a link was made from stays the shortest one that says
+  // what it means.
+  const pickRows = (keys) => {
+    const next = new URLSearchParams(params);
+    if (keys === null) next.delete('rows'); else next.set('rows', keys.join(','));
     setParams(next, { replace: true });
   };
   const scale = typeScale(layout === 'row' ? perPage : 5);
@@ -362,6 +391,8 @@ export default function PrintSheet() {
   const overflows = rowsAsked > rowsFit;
   const [steps, setSteps] = useState([]);
   const [wide, setWide] = useState({});
+  // Wide by itself, or extended on the Matrix.
+  const isWide = (s) => Boolean(wide[s.id] || s.photo_extend);
 
   const [dragging, setDragging] = useState(null);   // {id, collection}
   const [over, setOver] = useState(null);           // id the card is above
@@ -384,7 +415,13 @@ export default function PrintSheet() {
   const pages = useMemo(() => {
     const out = [];
     for (const g of groups) {
-      const sheets = cutPages(g.items, perPage, (item) => Boolean(wide[item.id]));
+      // Cut in CARDS: a style split in two on the Matrix (23 Dec 2026) is
+      // two cards here too, and takes two places on the page. The sales
+      // sheet is read per style, so it keeps one card each.
+      const cards = view === 'sales'
+        ? g.items.map((style) => ({ style, part: null }))
+        : cardsOf(g.items);
+      const sheets = cutPages(cards, perPage, (card) => isWide(card.style));
       // Numbered over the whole collection before it is cut into pages: the
       // web-store-only styles carry their own S sequence, so a card's number
       // cannot be worked out from its position on the page.
@@ -394,7 +431,7 @@ export default function PrintSheet() {
       }));
     }
     return out;
-  }, [groups, wide, perPage]);
+  }, [groups, wide, perPage, view]);
 
   // Drop `fromId` where `toId` currently sits, within one collection.
   const moveCard = (collection, fromId, toId) => {
@@ -508,17 +545,26 @@ export default function PrintSheet() {
             shorter, so the page fits more of them — which is the point of
             the switch, and why the row estimate above is told about it. */}
         <span className="sheet-shows">
-          <CheckBox label="Checklist" checked={blocks.checklist}
+          <CheckBox label="Tracking Admin" checked={blocks.checklist}
             onChange={showBlock('checklist')}
-            title="The prepared-steps chips: IM, IM-P, Y%, P, S …" />
-          <CheckBox label="Details" checked={blocks.details}
+            title="The prepared-steps chips: P, S, C-PB, SW-S/P, SW-R" />
+          <CheckBoxMenu label="Details" checked={blocks.details}
             onChange={showBlock('details')}
-            title={'The attribute rows at the foot of the card: weight, gauge,'
-              + ' construction, base body, sleeve, ply, yarn'} />
+            title="The attribute rows at the foot of the card: armhole, other, Tinggi, Lebar, similar styles"
+            items={ATTRIBUTES}
+            picked={blocks.detailKeys === null
+              ? null : blocks.detailKeys.split(',').filter(Boolean)}
+            onPick={pickRows} />
+          {view !== 'sales' && (
+            <CheckBox label="Colorways" checked={blocks.colorways}
+              onChange={showBlock('colorways')}
+              title="The tag and the color names on each card" />
+          )}
         </span>
         <button type="button" className="btn btn-save" onClick={() => window.print()}>
           <Printer size={16} /> Print
         </button>
+        <BandRight />
       </div>
 
       {view === 'sales' && periods && !loaded && (
@@ -565,7 +611,7 @@ export default function PrintSheet() {
           <header className="sheet-head">
             <h1>
               {seasonTitle(season)} — {p.collection.toUpperCase()}
-              {view === 'sales' && ' — SALES HISTORY'}
+              {view === 'sales' && ' — HISTORICAL MATRIX'}
             </h1>
             <span className="sheet-page">PAGE {p.page} OF {p.of}</span>
             {view === 'sales' && startDate && (
@@ -639,15 +685,19 @@ export default function PrintSheet() {
               '--chip-pt': `${scale.chip.toFixed(2)}pt`,
             } : undefined}
           >
-            {p.items.map((s) => (
+            {p.items.map(({ style: s, part }) => (
               <SheetCard
-                key={s.id}
+                key={part ? `${s.id}-${part}` : s.id}
                 style={s}
-                index={p.numbers[s.id]}
+                part={part}
+                index={partNumber(p.numbers[s.id], part)}
                 view={view}
+                notes={view !== 'sales'}
+                colorways={blocks.colorways}
                 steps={blocks.checklist ? steps : []}
                 details={blocks.details}
-                wide={Boolean(wide[s.id])}
+                detailKeys={blocks.detailKeys}
+                wide={isWide(s)}
                 frameMark={view === 'sales' ? syVerdict(s) : null}
                 nameMark={view === 'sales' ? whsVerdict(s) : null}
                 onOpen={(style) => navigate(`/edit/${style.id}`)}

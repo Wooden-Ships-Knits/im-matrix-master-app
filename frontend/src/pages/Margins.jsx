@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { useSeason, seasonName } from '../season.js';
 import Wordmark from '../components/Wordmark.jsx';
 import SeasonTag from '../components/SeasonTag.jsx';
-import SignOut from '../components/SignOut.jsx';
+import BandRight from '../components/BandRight.jsx';
 import { usd, pct, band, BAND_LABEL, ESTIMATED } from '../costing.js';
 
 /**
@@ -167,7 +167,7 @@ function Board({ season }) {
   return (
     <>
       <div className="mg-toolbar">
-        <div className="seg mg-channel" role="tablist" aria-label="Channel">
+        <div className="seg mg-channel" role="tablist" aria-label="Warehouse">
           {Object.entries(CHANNELS).map(([k, x]) => (
             <button key={k} type="button" role="tab" aria-selected={ch === k}
               className={`seg-btn${ch === k ? ' on' : ''}`} onClick={() => setChannel(k)}>
@@ -387,7 +387,7 @@ export default function Margins() {
               onClick={() => setParams({ tab: 'checks' })}>Data checks</button>
           </div>
           <SeasonTag />
-          <SignOut />
+          <BandRight />
         </div>
       </header>
       <main className="page">

@@ -129,3 +129,30 @@ the only product most colours have. A **sample does not count towards
 any channel**: F27's samples carry `Shopify__c = 'Y'` while the
 garments beside them carry nothing, and counting them would put the
 whole range on the web store a season early.
+
+## Deleting rows from a Matrix Master (21 Dec 2026)
+
+A side task, not part of the import: `delete_matrix_rows.py` takes rows
+out of the workbooks themselves, by the label at the end of each row —
+IM, IM PRICE, YARN %, ENTER COLOR IN IM, CONSTRUCTION, PRINTED, BOTTOM
+TYPE, BOTTOM RIB, DISTRESSED, SLEEVE LENGTH, LENGTH CATEGORY, PLY, YARN,
+WEIGHT, GG (MACHINE), SIMILAR STYLE FROM PAST SEASON.
+
+```sh
+M="/Users/solitude/Library/CloudStorage/GoogleDrive-web@pt-infashion.com/Shared drives/PTIF SERVER/Collection"
+# look first: which rows, per sheet
+notebooks/run.sh delete_matrix_rows.py "$M/27 FALL/MATRIX/F27 MATRIX MASTER.xlsx" "$M/27 SPRING/MATRIX/S27 MATRIX MASTER.xlsx"
+# then do it: backup, delete, check, save
+notebooks/run.sh delete_matrix_rows.py "$M/27 FALL/MATRIX/F27 MATRIX MASTER.xlsx" "$M/27 SPRING/MATRIX/S27 MATRIX MASTER.xlsx" --apply
+```
+
+Microsoft Excel does the deleting, driven by AppleScript, because
+openpyxl throws the photographs away when it saves. Each master is
+first copied beside itself as `<name> BACK UP <dd-mm-yyyy> <hhmm>.xlsx`;
+copying that back is the undo. The script's docstring says how a row is
+chosen and what is checked before the master is replaced.
+
+These are the rows `read_matrix.py` reads construction, printed, bottom,
+distressed, sleeve length, length category, ply, yarn, weight, gauge and
+the similar past style from, so a
+master run through this no longer gives the importer those attributes.

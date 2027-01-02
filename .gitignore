@@ -42,5 +42,11 @@ docs/mockups/
 # are tracked. What is ignored is what they PRODUCE: the extracted
 # workbook media is well over a gigabyte and is regenerable.
 notebooks/out/
+# Installers the Downloads page serves (backend/app/routers/downloads.py).
+# This repository is public and they are not.
+/downloads/
+/backend/downloads/
 # Import artifacts — business data, regenerable from the source workbooks
 backend/import/
+
+side

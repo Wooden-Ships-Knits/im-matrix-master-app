@@ -145,7 +145,8 @@ cloudflared tunnel --url http://localhost:5174
 
 It prints a `https://….trycloudflare.com` address, new every time.
 **Public** — but the login page still stands in front of it, so they need the
-password or the guest link. `allowedHosts: ['.trycloudflare.com']` is already
+password or the guest link — and a guest reads everything, prices and sales
+included. `allowedHosts: ['.trycloudflare.com']` is already
 in `vite.config.js`; without it Vite refuses the request outright.
 
 ### Ports
@@ -160,10 +161,36 @@ taken on the development machine.
 | 8085 | the API — loopback only |
 | 8086 | the built site behind nginx |
 
+### Photo Station's download page
+
+The **Photo Station** card opens a page with its Mac and Windows installers,
+for people without a GitHub account. The files are not in git: copy them from
+Photo Station's GitHub release into `downloads/` (or the folder `DOWNLOADS_DIR`
+names), names unchanged:
+
+```
+downloads/Photo-Station-0.20.0-Mac.dmg
+downloads/Photo-Station-0.20.0-Windows-Setup.exe
+```
+
+The newest of each is offered at once, with nothing to restart. Not for guests,
+because a guest needs no password.
+
+### Connecting Photo Station
+
+Photo Station gets its key from its own server, and somebody signed in here says
+yes to it: **Connect** in the app's Settings opens `/#/photo-station/connect`.
+Every account can, a guest cannot, nor somebody who came in with the team
+password and no name. It stays off until `APP_PASSWORD` is set to something other
+than the example: a connected computer can change files in Dropbox. No key passes
+through PDM (`backend/app/routers/computers.py` says how it works). Photo
+Station's server has to be able to reach this site, and keeps the list of
+connected computers, which is also where one is cut off.
+
 ### Getting in
 
 Every page but the login needs a session. One team password, set as
-`APP_PASSWORD`; **Continue as guest** gives a read-only Browse. The check is
+`APP_PASSWORD`; **Continue as guest** opens every page read-only. The check is
 on the server — guests are refused by the API, not by a hidden button.
 
 

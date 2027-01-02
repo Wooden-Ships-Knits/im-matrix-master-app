@@ -55,6 +55,14 @@ body.sb-full #root { height: 100vh; min-height: 0; }
 .sb-right { border-left: 1px solid var(--sb-line); }
 .sb-left section + section, .sb-right section + section { margin-top: 18px; }
 
+/* To look at (opts.readOnly): what draws and what is typed into are not
+   there, and the drawing takes their room. */
+.sb-read .sb-left, .sb-read .sb-hint, .sb-read .sb-rev-new, .sb-read .sb-pending,
+.sb-read [data-el="inspector"], .sb-read [data-act="undo"], .sb-read [data-act="redo"],
+.sb-read [data-act="import"] { display: none; }
+.sb-read .sb-main { grid-template-columns: minmax(0, 1fr) 370px; }
+.sb-read .sb-canvas, .sb-read .sb-canvas *, .sb-read .sb-mt tr { cursor: default; }
+
 /* parts */
 .sb-part { border: 1px solid var(--sb-line); border-radius: 8px; padding: 7px 8px; margin-bottom: 6px; }
 .sb-part.sb-on { border-color: var(--sb-accent); box-shadow: 0 0 0 2px var(--sb-accent-soft); }

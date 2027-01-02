@@ -109,7 +109,8 @@ SEASON SETUP — filled once per season, by one person          ~11 small tables
            ├─ collections         ESSENTIALS, GAME DAY, SPOOKY … (banner rows)
            ├─ materials           yarns + zippers + buttons, with prices
            ├─ duty_categories     345 / 446
-           └─ markets             USA, CANADA (S27 had others)
+           ├─ markets             USA, CANADA (S27 had others)
+           └─ mark_notes          what this season's hand marks mean
   content_codes → duty_categories
   box_types                        DHL 6 / 7 / 8
   yarn_colors → materials          YCA BREAKER WHITE - 658 …
@@ -389,8 +390,10 @@ markets change between seasons.
 | `based_body` | text | DT | `Palomina Crew` |
 | `material_id` | FK | the `$FA$n` pointer | yarn price used for raw material |
 | `box_type_id` | FK | DP/DQ/DR | |
-| `knit_minutes_dev` | numeric(8,2) | CO | |
+| `knit_minutes_dev` | numeric(8,2) | CO | the sum of the five panels below once one is entered (trigger, 0058); typed before that |
+| `knit_left_sleeve_min` · `knit_right_sleeve_min` · `knit_front_min` · `knit_back_min` · `knit_collar_min` | numeric(8,2) | app only | minutes per knitted panel |
 | `knit_minutes_breakdown` | text | CO formula | e.g. `(9*2)+2+(44+8+2.5)+(19+1)+(3+0.5)` — kept for traceability |
+| `needs_photo` · `photo_tbd` | boolean | app only | NEED NEW PHOTO and TBD on the Matrix card's picture; either, both or neither |
 | `admin_pct` | numeric(6,4) | `ADMIN %` FX | 6 distinct values |
 | `finishing_home_price_idr` | numeric(14,2) | EJ | |
 | `finishing_home_minutes` | numeric(8,2) | EK | |

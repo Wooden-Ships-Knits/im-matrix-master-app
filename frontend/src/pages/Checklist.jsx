@@ -1,24 +1,39 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CirclePlus, ClipboardList, TextSearch, Check, Ruler, Palette, SwatchBook } from 'lucide-react';
-import { Field, useToast } from '../components/ui.jsx';
+import { CirclePlus, ClipboardList, TextSearch, Check, Palette, SwatchBook } from 'lucide-react';
+import { ConfirmDialog, Field, useToast } from '../components/ui.jsx';
 import { api } from '../api.js';
+import { serverText } from '../i18n/index.js';
+import { useView } from '../view.js';
+import BandRight from '../components/BandRight.jsx';
 import Wordmark from '../components/Wordmark.jsx';
 import { useSeason } from '../season.js';
+import { CHECKLIST_ORDERS, inOrder } from '../checklistorder.js';
+import { canWrite, readSession } from '../session.js';
 import SeasonTag from '../components/SeasonTag.jsx';
 
-// Who ticked it. The API records this against every tick; until there are
-// accounts, the browser remembers what was typed so it is not retyped daily.
+// Who ticked it. The API records this against every tick. It opens on the
+// account that is signed in; a different name typed over it is remembered in
+// this browser, because one account is sometimes used by two people. Only a
+// typed one: remembering the account would hand one person's name to the
+// next to sign in here.
 const WHO_KEY = 'im-master:checklist-who';
 const readWho = () => {
-  try { return window.localStorage.getItem(WHO_KEY) || ''; } catch { return ''; }
+  const account = readSession()?.username || '';
+  try { return window.localStorage.getItem(WHO_KEY) || account; } catch { return account; }
+};
+const keepWho = (who) => {
+  try {
+    if (who.trim()) window.localStorage.setItem(WHO_KEY, who);
+    else window.localStorage.removeItem(WHO_KEY);
+  } catch { /* fine */ }
 };
 
 /**
  * The preparation checklist, as a grid: styles down, steps across.
  *
  * A grid rather than a panel on the style editor because the steps are ticked
- * in bulk. Nine steps across forty styles is a lot of ticks in one sitting,
+ * in bulk. Five steps across forty styles is a lot of ticks in one sitting,
  * and through the editor each one costs a page load and a back button.
  *
  * The steps are independent and in no enforced order — the workbook keeps
@@ -35,6 +50,7 @@ export default function Checklist() {
   const season = useSeason();
   const [collection, setCollection] = useState('');
   const [hideDone, setHideDone] = useState(false);
+  const [order, setOrder] = useState('matrix');
   const [query, setQuery] = useState('');
   const [who, setWho] = useState(readWho);
   // Ticks in flight, so a cell cannot be clicked twice before it answers.
@@ -54,11 +70,9 @@ export default function Checklist() {
       .catch(() => setRows([]));
   }, [season, collection]);
 
-  useEffect(() => {
-    try { window.localStorage.setItem(WHO_KEY, who); } catch { /* fine */ }
-  }, [who]);
-
-  const named = who.trim().length > 0;
+  // A guest reads the ticks and makes none, so is not asked for a name.
+  const mayTick = canWrite(readSession());
+  const named = !mayTick || who.trim().length > 0;
 
   // Collections belong to a season — S26's COTTON and F26's COTTON are
   // different blocks — so only this season's are offered, and one carried
@@ -75,12 +89,12 @@ export default function Checklist() {
   // Search matches the name or the style code, so K57C3W207 finds it too.
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (rows || []).filter((r) => {
+    return inOrder(rows, order).filter((r) => {
       if (hideDone && complete(r)) return false;
       if (!q) return true;
       return `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q);
     });
-  }, [rows, hideDone, steps, query]);
+  }, [rows, order, hideDone, steps, query]);
 
   // Which step is holding things up. Counted over what is on screen rather
   // than the whole season: the numbers describe the rows under them, so
@@ -92,9 +106,9 @@ export default function Checklist() {
   }, [shown, steps]);
 
   const toggle = async (row, code, auto) => {
-    if (auto) return;                    // worked out from the data
+    if (auto) return undefined;          // worked out from the data
     const key = `${row.id}:${code}`;
-    if (busy.has(key)) return;
+    if (busy.has(key)) return undefined;
     const next = !done(row, code);
     setBusy((b) => new Set(b).add(key));
     // Shown as ticked straight away: the operator is working down a column
@@ -108,16 +122,17 @@ export default function Checklist() {
     }));
     try {
       await api.setStep(row.id, code, next, who);
-      // A hand tick can change a computed one — IM decides C-IM — and only
-      // the server knows the rules, so take the row's steps back from it.
-      // Just that row: refetching the whole season per tick made working
-      // down a column cost N full-grid downloads.
+      // Take the row's steps back from the server, so the grid shows what
+      // was saved rather than what was clicked. Just that row: refetching
+      // the whole season per tick made working down a column cost N
+      // full-grid downloads.
       const fresh = await api.checklist({ style_id: row.id });
       const updated = fresh.find((r) => r.id === row.id);
       if (updated) {
         setRows((prev) => prev.map(
           (r) => (r.id === row.id ? { ...r, steps: updated.steps } : r)));
       }
+      return true;
     } catch (err) {
       // Put it back the way it was, and say so — a tick that silently did
       // not save is worse than no tick.
@@ -128,12 +143,35 @@ export default function Checklist() {
         return { ...r, steps: s };
       }));
       toast?.(err.message || 'Could not save that tick', 'error');
+      return false;
     } finally {
       setBusy((b) => { const n = new Set(b); n.delete(key); return n; });
     }
   };
 
+  // On the tablet a tick asks first and says what was saved, as the chips on
+  // the Matrix do (29 Dec 2026).
+  const tablet = useView() === 'tablet';
+  const [asking, setAsking] = useState(null);
+  const press = (row, step) => {
+    if (!mayTick) return;
+    if (tablet && !step.auto) setAsking({ row, step, on: !done(row, step.code) });
+    else toggle(row, step.code, step.auto);
+  };
+  const sayYes = async () => {
+    const { row, step, on } = asking;
+    setAsking(null);
+    const label = serverText(step.label);
+    if (await toggle(row, step.code, step.auto)) {
+      toast?.(on ? `Saved: ${label} is done on ${row.name}`
+        : `Saved: ${label} is not done on ${row.name}`, 'success');
+    }
+  };
+
   const total = shown.length;
+  // A to Z inside each collection reads as no order at all without the
+  // collections' names in it. One collection on its own needs none.
+  const headed = order === 'collection' && !collection;
 
   return (
     <>
@@ -141,17 +179,23 @@ export default function Checklist() {
         <div className="band-row">
           <Wordmark />
           <SeasonTag />
-          <Link to="/matrix" className="band-link"><Ruler size={18} /> Matrix</Link>
           <Link to="/browse" className="band-link"><TextSearch size={18} /> Browse</Link>
-          <Link to="/report" className="band-link"><ClipboardList size={18} /> Sales</Link>
+          <Link to="/report" className="band-link"><ClipboardList size={18} /> Historical</Link>
           <Link to="/colors" className="band-link"><SwatchBook size={18} /> Color Table</Link>
-          <Link to="/design" className="band-link"><Palette size={18} /> Design</Link>
+          <Link to="/design" className="band-link"><Palette size={18} /> Color Sequence</Link>
+          <BandRight />
         </div>
       </header>
 
+      <ConfirmDialog open={!!asking}
+        title={!asking ? '' : asking.on
+          ? `Are you sure ${asking.step.short || asking.step.code} (${serverText(asking.step.label)}) is done?`
+          : `Are you sure ${asking.step.short || asking.step.code} (${serverText(asking.step.label)}) is not done?`}
+        message={asking?.row.name || ''} confirmLabel="Yes" cancelLabel="No"
+        onConfirm={sayYes} onCancel={() => setAsking(null)} />
       <main className="page">
         <section className="card card-pad">
-          <h2 className="card-title">Checklist</h2>
+          <h2 className="card-title">Tracking Admin</h2>
           {/* <p className="card-sub">
             What has been prepared for each style. Ticks save as you make them.
             Columns marked <em>auto</em> are worked out from the style record
@@ -163,11 +207,13 @@ export default function Checklist() {
                 recorded against a person, and a grid of ticks nobody is
                 attached to is worth less than no grid at all. The browser
                 remembers it, so this is a one-off on most days. */}
-            <Field label="Your name" hint="Recorded against each tick">
-              <input className="input" value={who} placeholder="e.g. Putri"
-                required aria-required="true"
-                onChange={(e) => setWho(e.target.value)} />
-            </Field>
+            {mayTick && (
+              <Field label="Your name" hint="Recorded against each tick">
+                <input className="input" value={who} placeholder="e.g. Putri"
+                  required aria-required="true"
+                  onChange={(e) => { setWho(e.target.value); keepWho(e.target.value); }} />
+              </Field>
+            )}
             <Field label="Collection"
               hint={season ? `${collections.length} in ${season}` : 'Pick a season first'}>
               <select className="input" value={collection} disabled={!season}
@@ -176,6 +222,14 @@ export default function Checklist() {
                   {season ? `All collections in ${season}` : '—'}
                 </option>
                 {collections.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </Field>
+            <Field label="Order">
+              <select className="input" value={order}
+                onChange={(e) => setOrder(e.target.value)}>
+                {CHECKLIST_ORDERS.map((o) => (
+                  <option key={o.key} value={o.key}>{o.label}</option>
+                ))}
               </select>
             </Field>
             <label className="chk-toggle">
@@ -195,7 +249,7 @@ export default function Checklist() {
 
         {named && !season && (
           <p className="result-count mx-waiting">
-            No season chosen. The checklist is worked through one season at
+            No season chosen. Tracking Admin is worked through one season at
             a time — pick one on the <Link to="/">main menu</Link>.
           </p>
         )}
@@ -231,8 +285,8 @@ export default function Checklist() {
                     {steps.map((s) => (
                       <th key={s.code}
                         className={`chk-step${s.auto ? ' is-auto' : ''}`}
-                        title={s.auto ? `${s.label} — ${s.rule}` : s.label}>
-                        {s.code}
+                        title={s.auto ? `${serverText(s.label)} — ${s.rule}` : serverText(s.label)}>
+                        {s.short || s.code}
                         {s.auto && <span className="chk-auto-mark" aria-hidden="true">auto</span>}
                       </th>
                     ))}
@@ -240,8 +294,15 @@ export default function Checklist() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r) => (
-                    <tr key={r.id} className={complete(r) ? 'is-complete' : undefined}>
+                  {shown.map((r, i) => (
+                    <Fragment key={r.id}>
+                    {headed && (i === 0 || shown[i - 1].collection !== r.collection) && (
+                      <tr className="chk-group">
+                        <th scope="rowgroup" className="chk-style">{r.collection || 'No collection'}</th>
+                        <td colSpan={steps.length + 1} />
+                      </tr>
+                    )}
+                    <tr className={complete(r) ? 'is-complete' : undefined}>
                       <th scope="row" className="chk-style">
                         <Link to={`/edit/${r.id}`}>{r.name}</Link>
                         <span className="chk-code">{r.style_code}</span>
@@ -250,18 +311,18 @@ export default function Checklist() {
                         const on = done(r, s.code);
                         const mark = r.steps?.[s.code];
                         const title = s.auto
-                          ? `${s.label} — ${s.rule}`
-                          : (on && mark?.by ? `${s.label} — ${mark.by}` : s.label);
+                          ? `${serverText(s.label)} — ${s.rule}`
+                          : (on && mark?.by ? `${serverText(s.label)} — ${mark.by}` : serverText(s.label));
                         return (
                           <td key={s.code} className="chk-cell">
                             <button
                               type="button"
-                              className={`chk-box${on ? ' on' : ''}${s.auto ? ' is-auto' : ''}`}
+                              className={`chk-box${on ? ' on' : ''}${s.auto ? ' is-auto' : ''}${mayTick ? '' : ' is-read'}`}
                               aria-pressed={on}
-                              aria-disabled={s.auto || undefined}
-                              aria-label={`${s.label} — ${r.name}`}
+                              aria-disabled={s.auto || !mayTick || undefined}
+                              aria-label={`${serverText(s.label)} — ${r.name}`}
                               title={title}
-                              onClick={() => toggle(r, s.code, s.auto)}
+                              onClick={() => press(r, s)}
                             >
                               {on && <Check size={13} strokeWidth={3} />}
                             </button>
@@ -270,6 +331,7 @@ export default function Checklist() {
                       })}
                       <td className="chk-count">{doneCount(r)}/{steps.length}</td>
                     </tr>
+                    </Fragment>
                   ))}
                 </tbody>
                 <tfoot>

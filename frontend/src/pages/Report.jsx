@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, CirclePlus, Download, Printer, Send, Check, Undo2, Trash2, Ruler, ListChecks, Palette, SwatchBook } from 'lucide-react';
 import { api } from '../api.js';
+import { inEnglish } from '../i18n/index.js';
+import BandRight from '../components/BandRight.jsx';
 import {
   Field, TextInput, DateRange, ConfirmDialog, useToast,
 } from '../components/ui.jsx';
@@ -11,11 +13,16 @@ import Wordmark from '../components/Wordmark.jsx';
 // sentence whether the card shows a photo or a figure.
 import AttrFilter from '../components/AttrFilter.jsx';
 import { passesFilters, valuesFor } from '../attrs.js';
+import WarehousePill from '../components/WarehousePill.jsx';
+import { warehouseKept } from '../channel.js';
+import BodyTypePill from '../components/BodyTypePill.jsx';
+import { bodyKept } from '../bodytype.js';
 // The same card the Matrix draws and the printer prints, so the figures
 // are read in the shape they will be handed over in.
 import SheetCard, { sum, numberCards, repeatVerdict } from '../sections/SheetCard.jsx';
 import LegendKey, { SALES_LEGEND } from '../sections/LegendKey.jsx';
 import { useSeason, writeSeason, seasonName } from '../season.js';
+import { canWrite, readSession } from '../session.js';
 
 // The other five matrices, so the row at the top of this page is the row
 // at the top of theirs and the last tab is not a one-way door. They are
@@ -23,7 +30,8 @@ import { useSeason, writeSeason, seasonName } from '../season.js';
 // season is not in them: every one of those sheets reads the app's.
 const MATRICES = [
   ['', 'Matrix Master'], ['pricing', 'Pricing Matrix'],
-  ['syav', 'SY-AV Matrix'], ['000av', '000-AV Matrix'], ['shoot', 'Shoot'],
+  ['syav', 'SY-AV Matrix'], ['000av', 'Rep Color'], ['rep', 'Placement'],
+  ['shoot', 'Shoot Matrix'],
 ];
 
 // The one kind this page makes and the only kind it lists. The reports
@@ -51,7 +59,7 @@ const period = (f = {}) => {
 };
 
 /**
- * The Sales Historical Matrix: what the season's styles actually sold,
+ * Historical: what the season's styles actually sold,
  * over a period, on both channels.
  *
  * This screen was the general report desk — any kind of report, named and
@@ -77,6 +85,8 @@ export default function Report() {
   const [toDelete, setToDelete] = useState(null);
   const [fetching, setFetching] = useState(false);
   const [preparedBy, setPreparedBy] = useState('');
+  // A guest reads the figures already pulled and the reports already run.
+  const mayRun = canWrite(readSession());
   // The attribute columns the bar can ask about, and what it is
   // asking. Fetched rather than read off the rows: a column with no
   // value filled in anywhere is still a column, and the list has to
@@ -84,6 +94,9 @@ export default function Report() {
   const [fields, setFields] = useState([]);
   const [colFilters, setColFilters] = useState({});
   const [query, setQuery] = useState('');
+  // Which warehouses, the same pill as on the Matrix.
+  const [warehouses, setWarehouses] = useState([]);
+  const [bodies, setBodies] = useState([]);
   // One period, not one per channel: the Sales Report service takes a
   // single start_date/end_date and returns both sides of it. Salesforce
   // becomes the WHS 000 column, Shopify the SY column. The keys match
@@ -195,7 +208,6 @@ export default function Report() {
   const columns = useMemo(
     () => [
       { key: 'name', label: 'Style' },
-      { key: 'weight_sm', label: 'Weight S/M (kg)' },
       ...fields.map((f) => ({ key: f.key, label: f.label })),
     ],
     [fields],
@@ -209,15 +221,16 @@ export default function Report() {
     `${r.name} ${r.style_code || ''}`.toLowerCase().includes(q));
   const kept = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (sheetRows || []).filter(
+    return bodyKept(warehouseKept(sheetRows, warehouses), bodies).filter(
       (r) => passesFilters(r, colFilters) && (!q || matches(r, q)));
-  }, [sheetRows, colFilters, query]);
+  }, [sheetRows, colFilters, query, warehouses, bodies]);
   const filterCount = Object.values(colFilters).filter(Boolean).length;
   const colOptions = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const searched = (sheetRows || []).filter((r) => !q || matches(r, q));
+    const searched = bodyKept(warehouseKept(sheetRows, warehouses), bodies)
+      .filter((r) => !q || matches(r, q));
     return valuesFor(searched, columns, colFilters);
-  }, [sheetRows, columns, colFilters, query]);   // eslint-disable-line
+  }, [sheetRows, columns, colFilters, query, warehouses, bodies]);   // eslint-disable-line
 
   // One collection per block, in server order. No hand order here — that
   // is the printed sheet's, and this page is the question, not the
@@ -245,6 +258,7 @@ export default function Report() {
 
   async function run(e) {
     e.preventDefault();
+    if (!mayRun) return;
     // Without a season there is nothing to fetch and no report to file it
     // against. A blank collection is a real choice — the sheet then covers
     // the whole season, one section per collection.
@@ -252,7 +266,9 @@ export default function Report() {
     const scope = sales.collection.trim();
     try {
       await api.createReport({
-        title: `Sales history — ${scope || `${season}, all collections`}`,
+        // Saved with the report and printed, so it is the same words for
+        // whoever opens it next.
+        title: inEnglish(() => `Historical matrix — ${scope || `${season}, all collections`}`),
         kind: KIND,
         season,
         prepared_by: preparedBy,
@@ -361,8 +377,9 @@ export default function Report() {
               <Link key={label} className="card-title tab"
                 to={`/matrix${sheet ? `?sheet=${sheet}` : ''}`}>{label}</Link>
             ))}
-            <span className="card-title tab on">Sales Historical</span>
+            <span className="card-title tab on">Historical</span>
           </div>
+          <BandRight />
         </div>
 
         {/* The second line. Narrowing the figures to the garments the
@@ -375,13 +392,18 @@ export default function Report() {
             which is the question that was asked. */}
         <div className="band-row mx-bar-line">
           {sheetRows?.length > 0 && (
-            <AttrFilter
-              columns={columns}
-              filters={colFilters}
-              setFilters={setColFilters}
-              options={colOptions}
-              onClear={() => setColFilters({})}
-            />
+            <div className="mx-bar-filter">
+              <WarehousePill picked={warehouses} onPick={setWarehouses} />
+              <BodyTypePill picked={bodies} onPick={setBodies} />
+              <AttrFilter
+                columns={columns}
+                filters={colFilters}
+                setFilters={setColFilters}
+                options={colOptions}
+                others={warehouses.length + bodies.length}
+                onClear={() => { setColFilters({}); setWarehouses([]); setBodies([]); }}
+              />
+            </div>
           )}
 
           {/* Everything that steers the sheet, at the right, in the
@@ -396,7 +418,7 @@ export default function Report() {
                   placeholder="Find a style" aria-label="Find a style"
                   onChange={(e) => setQuery(e.target.value)} />
                 <span className="result-count">
-                  {query.trim() || filterCount
+                  {query.trim() || filterCount || warehouses.length || bodies.length
                     ? `${kept.length} of ${sheetRows.length}`
                     : `${sheetRows.length} styles`}
                 </span>
@@ -461,15 +483,19 @@ export default function Report() {
                   onChange={(v) => setSales((s) => ({ ...s, whsThreshold: v }))}
                   placeholder="e.g. 10" />
               </Field>
-              <Field label="Prepared by">
-                <TextInput value={preparedBy} onChange={setPreparedBy}
-                  placeholder="Your name" />
-              </Field>
-              <div className="rep-submit">
-                <button type="submit" className="btn btn-save" disabled={fetching}>
-                  {fetching ? 'Fetching sales…' : 'Run'}
-                </button>
-              </div>
+              {mayRun && (
+                <>
+                  <Field label="Prepared by">
+                    <TextInput value={preparedBy} onChange={setPreparedBy}
+                      placeholder="Your name" />
+                  </Field>
+                  <div className="rep-submit">
+                    <button type="submit" className="btn btn-save" disabled={fetching}>
+                      {fetching ? 'Fetching sales…' : 'Run'}
+                    </button>
+                  </div>
+                </>
+              )}
           </form>
         </section>
 
@@ -484,9 +510,12 @@ export default function Report() {
         )}
         {sheetRows?.length > 0 && !fetched && (
           <p className="result-count">
-            {from && to
-              ? 'These dates have not been pulled yet — press Run.'
-              : 'Set a period and press Run for the figures.'}
+            {!mayRun
+              ? (from && to ? 'The sales for these dates have not been pulled yet.'
+                : 'Set a period for the figures.')
+              : from && to
+                ? 'These dates have not been pulled yet — press Run.'
+                : 'Set a period and press Run for the figures.'}
           </p>
         )}
 
@@ -520,6 +549,8 @@ export default function Report() {
                   style={r}
                   index={g.numbers[r.id]}
                   view="sales"
+                  // DISCUSS WITH PB and the like are for the Matrix (28 Dec 2026).
+                  notes={false}
                   frameMark={syMark(r)}
                   nameMark={whsMark(r)}
                   onOpen={(style) => navigate(`/edit/${style.id}`)}
@@ -566,12 +597,12 @@ export default function Report() {
                 </Link>
                 <a className="icon-btn" href={exportHref(r)} title="Export this report as CSV"
                   aria-label={`Export ${r.title}`}><Download size={18} /></a>
-                {r.status === 'draft' && (
+                {mayRun && r.status === 'draft' && (
                   <button type="button" className="btn-chip" onClick={() => move(r, 'submitted')}>
                     <Send size={15} /> Submit
                   </button>
                 )}
-                {r.status === 'submitted' && (
+                {mayRun && r.status === 'submitted' && (
                   <>
                     <button type="button" className="btn-chip ok"
                       onClick={() => move(r, 'approved')}><Check size={15} /> Approve</button>
@@ -579,15 +610,17 @@ export default function Report() {
                       onClick={() => move(r, 'rejected')}><Undo2 size={15} /> Send back</button>
                   </>
                 )}
-                {(r.status === 'approved' || r.status === 'rejected') && (
+                {mayRun && (r.status === 'approved' || r.status === 'rejected') && (
                   <button type="button" className="btn-chip ghost" onClick={() => move(r, 'draft')}>
                     <Undo2 size={15} /> Reopen
                   </button>
                 )}
-                <button type="button" className="icon-btn danger" title="Delete report"
-                  aria-label={`Delete ${r.title}`} onClick={() => setToDelete(r)}>
-                  <Trash2 size={18} />
-                </button>
+                {mayRun && (
+                  <button type="button" className="icon-btn danger" title="Delete report"
+                    aria-label={`Delete ${r.title}`} onClick={() => setToDelete(r)}>
+                    <Trash2 size={18} />
+                  </button>
+                )}
               </span>
             </div>
 
