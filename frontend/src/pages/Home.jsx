@@ -9,7 +9,7 @@ import { useSeason, writeSeason, readSeason, seasonName, openingSeason } from '.
 // not a page to read — so what somebody types has to be matched against
 // words that are not on it.
 import {
-  MATRICES, DESIGN, INDEXES, COLOR_BOARD,
+  MATRICES, DESIGN, PHOTO_ROW, INDEXES, COLOR_BOARD,
   matchBoards, orderBoards, moveBoard,
 } from '../boards.js';
 import SheetThumb from '../components/SheetThumb.jsx';
@@ -19,7 +19,7 @@ import AddStyleButton from '../sections/AddStyleButton.jsx';
 import NewSeason from '../sections/NewSeason.jsx';
 import { canWrite, readSession } from '../session.js';
 import { useToast } from '../components/ui.jsx';
-import { CirclePlus, ClipboardList, TextSearch, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes, FlaskConical, Database } from 'lucide-react';
+import { CirclePlus, ClipboardList, TextSearch, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes, FlaskConical, Database, MonitorDown } from 'lucide-react';
 
 // The panel and its counts are fetched when it is opened and not before:
 // most visits never open it.
@@ -47,6 +47,8 @@ const INDEX_ICON = {
   'Color Sequence': Shapes,
   // A style still being tried out.
   ProtoTap: FlaskConical,
+  // Installed on a computer, not opened here.
+  'Photo Station': MonitorDown,
 };
 const IndexIcon = ({ label }) => {
   const Icon = INDEX_ICON[label] || TextSearch;
@@ -75,7 +77,8 @@ const IndexIcon = ({ label }) => {
  * which door you reach for first is personal. Nobody else should find
  * their front door rearranged because somebody tidied theirs.
  *
- * Shaped { matrices: [label…], design: […], indexes: […] } — labels,
+ * Shaped { matrices: [label…], design: […], photos: […],
+ * indexes: […] } — labels,
  * because that is what a board is known by in boards.js. Every read is
  * guarded: storage throws in a private window and comes back empty
  * after a clear, and a front door that cannot remember an order must
@@ -129,7 +132,8 @@ export default function Home() {
   // there was no order to throw away.
   const design = orderBoards(matchBoards(DESIGN, find), order.design);
   const indexes = orderBoards(matchBoards(INDEXES, find), order.indexes);
-  const shown = { matrices, design, indexes };
+  const photos = orderBoards(matchBoards(PHOTO_ROW, find), order.photos);
+  const shown = { matrices, design, photos, indexes };
 
   // Within a section only. Dragging Shoot into Misc. would make the
   // headings lie, and the headings are what the sections are for.
@@ -321,7 +325,7 @@ export default function Home() {
             // Every row on the page. This read `...colour` until 12 Dec
             // 2026 — the name `design` had before 9 Dec — which is not
             // defined, so Enter threw and opened nothing at all.
-            const only = [...matrices, ...design, ...indexes];
+            const only = [...matrices, ...design, ...photos, ...indexes];
             if (only.length !== 1) return;
             if (only[0].href) window.location.href = only[0].href;
             else navigate(hrefFor(only[0]));
@@ -424,6 +428,22 @@ export default function Home() {
           </section>
           )}
 
+          {photos.length > 0 && (
+          <section className="home-section">
+            <h2 className="home-section-title">
+              HD Automations{resetFor('photos')}
+            </h2>
+            <div className="home-wrap">
+              {photos.map(({ page, label }) => (
+                <Link key={label} {...dragFor('photos', label)} to={page}>
+                  <span className="icon-frame"><IndexIcon label={label} /></span>
+                  <span className="label">{label}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+          )}
+
           {indexes.length > 0 && (
           <section className="home-section">
             <h2 className="home-section-title">
@@ -447,7 +467,7 @@ export default function Home() {
           </section>
           )}
 
-          {matrices.length + design.length + indexes.length === 0 && (
+          {matrices.length + design.length + photos.length + indexes.length === 0 && (
             <p className="home-section result-count">
               No board called &ldquo;{find.trim()}&rdquo;.
             </p>

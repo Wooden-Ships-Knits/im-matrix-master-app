@@ -62,6 +62,12 @@ export const api = {
     request('/api/auth/password',
       { method: 'POST', body: JSON.stringify({ current, next }) }),
 
+  // Photo Station's installers, and an address to save one from: a browser
+  // saving a file sends no token, so the address carries its own.
+  photoStation: () => request('/api/downloads/photo-station'),
+  photoStationLink: (platform) =>
+    request(`/api/downloads/photo-station/${platform}/link`),
+
   meta: () => request('/api/meta'),
   // `season` is only read when type is 'collection': a collection belongs to a
   // season, and the table has required that all along.

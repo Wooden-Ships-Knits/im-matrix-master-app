@@ -1277,6 +1277,8 @@ const PAGE_ROUTE = {
   'BaseBodies.jsx': '/base-bodies',
   // ProtoTap (24 Dec): the prototypes, and the form one is entered on.
   'ProtoTap.jsx': '/prototap',
+  // Photo Station (22 Dec): its installers, from its card under HD Automations.
+  'PhotoStation.jsx': '/photo-station',
   // An address with nothing at it (28 Dec): no route of its own to point at.
   'NoSuchPage.jsx': null,
   // Master Data (31 Dec): the MASTER DATA PLANNING sheet, in two views.
@@ -1304,6 +1306,7 @@ const BARE_BAND = {
   'StyleEditor.jsx': [],
   // Its band holds its own two tabs (Margins | Data checks), not links.
   'Margins.jsx': [],
+  'PhotoStation.jsx': [],
   // Its band names the sheet open in it; the way back is the wordmark.
   'Spec.jsx': [],
   // Same: the board's own head names it, and the wordmark goes back.
@@ -2841,7 +2844,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 21, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 22, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -3747,10 +3750,11 @@ is(/export const writeSeason = \(code, \{ fade = true \} = \{\}\) =>/
 // Ten boards is not a haystack, but the words people type for them are
 // not the words on them: "photos" is Shoot and "price" is Pricing.
 const { boardHit, matchBoards, orderBoards, moveBoard,
-        MATRICES: BOARDS, DESIGN: DESIGN_BOARDS,
+        MATRICES: BOARDS, DESIGN: DESIGN_BOARDS, PHOTO_ROW,
         INDEXES: INDEX_BOARDS } = await import(
   'data:text/javascript,' + encodeURIComponent(boardsSrc));
 const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q),
+                     ...matchBoards(PHOTO_ROW, q),
                      ...matchBoards(INDEX_BOARDS, q)].map((b) => b.label);
 
 // Four rows since 9 Dec 2026. Spec & Pola left Misc. for Design — it was
@@ -3758,11 +3762,13 @@ const hits = (q) => [...matchBoards(BOARDS, q), ...matchBoards(DESIGN_BOARDS, q)
 // a row about when things happen rather than what they are. Spec & Pola's
 // button is commented out since 22 Dec 2026 ("hide the button ... just dont
 // delete it"), so it is not offered; its page still is (App.jsx, /spec).
-// Three rows since 29 Dec 2026, in the order the work goes: Planning is gone,
+// Three rows since 29 Dec 2026, in the order the work goes, and HD Automations
+// between them since 2 Jan 2027: Planning is gone,
 // and Tracking Admin, Margins and Browse are hidden the way Spec & Pola is.
 is(hits(''), ['Master', 'SY-AV', 'Rep Color', 'Placement', 'Line Sheet',
               'Shoot Matrix', 'Pricing', 'Historical', 'Summary', 'Playground',
               'Color Board', 'Base Bodies', 'Color Sequence', 'Time Test', 'ProtoTap',
+              'Photo Station',
               'IM', 'Parameter', 'Salesforce Sync', 'Release Plan', 'Master Data'],
    'an empty box shows every board, in its own order');
 is(hits('salesforce'), ['Salesforce Sync'], 'and its name finds it alone');
@@ -3789,6 +3795,15 @@ for (const [page, label] of [['browse', 'Browse'], ['margins', 'Margins'], ['che
 }
 is(hits('photos'), ['SY-AV', 'Rep Color', 'Shoot Matrix'],
    'a word nobody can see on a card still finds it');
+// Photo Station (2 Jan 2027): an app installed on a computer. The card opens a
+// page in PDM and never GitHub: most of the company has no account there.
+is([hits('download'), hits('install'), hits('unduh')], [['Photo Station'], ['Photo Station'], ['Photo Station']],
+   '"download", "install" and "unduh" find the photo app');
+is(PHOTO_ROW.every((b) => fs.readFileSync('frontend/src/App.jsx', 'utf8').includes(`path="${b.page}"`)), true,
+   'its card has a page of its own, so Enter opens it too');
+is(/<h2 className="home-section-title">\n\s*HD Automations\{resetFor\('photos'\)\}/.test(seasonHome)
+   && /\{photos\.map\(\(\{ page, label \}\) => \(\n\s*<Link key=\{label\} \{\.\.\.dragFor\('photos', label\)\} to=\{page\}>/.test(seasonHome),
+   true, 'under HD Automations, drawn from the list');
 is(hits('price'), ['Pricing'], 'and "price" finds Pricing');
 // Both, and rightly: "sales" is inside "salesforce", and somebody typing
 // it could mean either the figures or the shop.
@@ -3826,10 +3841,10 @@ is(/\{indexes\.map\(\(\{ page, label, soon \}\) => \{\n\s*const drag = dragFor\(
 // opened nothing; a test that reads the source could not tell. Every row
 // of cards on the page is counted, or a search that leaves one card in
 // Design would be opened as if it had left none.
-is(/const only = \[\.\.\.matrices, \.\.\.design, \.\.\.indexes\];/.test(seasonHome),
+is(/const only = \[\.\.\.matrices, \.\.\.design, \.\.\.photos, \.\.\.indexes\];/.test(seasonHome),
    true, 'and Enter can open it like any other');
-is(/const (matrices|design|indexes) = orderBoards\(/g.test(seasonHome)
-   && ['matrices', 'design', 'indexes'].every((n) => (
+is(/const (matrices|design|photos|indexes) = orderBoards\(/g.test(seasonHome)
+   && ['matrices', 'design', 'photos', 'indexes'].every((n) => (
      new RegExp(`const ${n} = orderBoards\\(`).test(seasonHome))), true,
    'and every list it counts is one the page really has');
 // The section it is in is its own: gated on the wrong list, typing
@@ -3923,7 +3938,7 @@ is(/const resetFor = \(section\) => \(order\[section\] \? \(/.test(seasonHome),
 // Which the page then draws, or says it cannot.
 is(/const matrices = orderBoards\(matchBoards\(MATRICES, find\), order\.matrices\);/
    .test(seasonHome), true, 'the front door draws what matched');
-is(/\{matrices\.length \+ design\.length \+ indexes\.length === 0 && \(/
+is(/\{matrices\.length \+ design\.length \+ photos\.length \+ indexes\.length === 0 && \(/
    .test(seasonHome), true, 'and says so when nothing did');
 // Typing a name and pressing Enter opens it, but only when one is left:
 // Enter on three matches would be a guess.
@@ -4266,9 +4281,17 @@ is(/guarded = \(path\.startswith\("\/api\/"\)\n\s*and not path\.startswith\(OPEN
    'every path under /api/ is guarded, and only the two lists are exempt');
 is(/if request\.method in WRITE_METHODS and request\.url\.path\.startswith\("\/api\/"\)/
   .test(gdMain), false, 'and the old write-only test is gone');
-// Exactly two ways in, because each one is a hole somebody has to justify.
-is(/OPEN_PATHS = \("\/api\/auth\/",\)/.test(gdMain), true,
+// Exactly three ways in, because each one is a hole somebody has to justify.
+// The third is an installer: the browser saves it itself and sends no token,
+// so its address carries a ticket only an operator can be given.
+is(/OPEN_PATHS = \("\/api\/auth\/", "\/api\/downloads\/file\/"\)/.test(gdMain), true,
    'signing in needs no token, or there is no way to start');
+const gdDown = fs.readFileSync('backend/app/routers/downloads.py', 'utf8');
+is(/def file\(name: str, ticket: str = ""\):\n\s*"""[^"]*"""\n\s*if not auth\.ticket_ok\(name, ticket\):\n\s*raise HTTPException\(403/
+  .test(gdDown), true, 'an installer checks its ticket before anything else');
+is((gdDown.match(/@router\.get\(/g) || []).length, 3, 'and of its three routes');
+is((gdDown.match(/Depends\(auth\.require_operator\)/g) || []).length, 2,
+   'the other two, which hand the ticket out, are for operators');
 is(/OPEN_EXACT = \("\/api\/health",\)/.test(gdMain), true,
    'and the health check, which the dev banner reads before anybody signs in');
 // A GET with no token is refused, which is the whole point.
@@ -9011,7 +9034,7 @@ is(INDEX_BOARDS.map((b) => b.label), ['IM', 'Parameter', 'Salesforce Sync', 'Rel
 is(/order\.design/.test(rwHome), true, 'Design remembers its own order');
 is(/order\.colour/.test(rwHome), false, 'the old key is not still being read');
 is(/order\.indexes/.test(rwHome), true, 'while the IM row keeps the key it had');
-is(/const shown = \{ matrices, design, indexes \};/.test(rwHome),
+is(/const shown = \{ matrices, design, photos, indexes \};/.test(rwHome),
    true, 'and a drag can only land in the row it started in');
 
 // -- the icons came with the cards --
@@ -9022,11 +9045,11 @@ is(/'Spec & Pola': DraftingCompass,/.test(rwHome), true,
    'Spec & Pola keeps its compass');
 is(/'Release Plan': CalendarDays,/.test(rwHome), true,
    'and Release Plan its calendar');
-// Three: the design row (twice since 23 Dec 2026, once for its own boards
-// and once for Time Test, which leaves PDM) and the IM row.
+// Four: the design row (twice since 23 Dec 2026, once for its own boards
+// and once for Time Test, which leaves PDM), HD Automations and the IM row.
 // One map, reached from each, so moving a card between rows cannot cost
 // it its picture.
-is((rwHome.match(/<IndexIcon label=\{label\} \/>/g) || []).length, 3,
+is((rwHome.match(/<IndexIcon label=\{label\} \/>/g) || []).length, 4,
    'drawn by the one icon map from every row that uses it');
 
 
@@ -10657,7 +10680,8 @@ const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
 // Nineteen since 28 Dec 2026: the one for an address with nothing at it, and
 // the one for a matrix not built yet.
 // Twenty since 29 Dec: Master Data. Twenty-one since 31 Dec: the graph.
-is(vsInner.length, 21, 'twenty-one screens behind the door');
+// Twenty-two since 2 Jan 2027: Photo Station's downloads.
+is(vsInner.length, 22, 'twenty-two screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,

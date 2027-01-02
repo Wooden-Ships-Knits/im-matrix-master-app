@@ -109,6 +109,7 @@ confirms a gauge.
 | Read the release plan | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Spec & Pola · Checklist · Reports · Salesforce list | ✓ | ✓ | ✓ | ✓ | read only |
 | Color Sequence labels · Colors · a new season or collection | ✓ | ✓ | ✓ | ✓ | read only |
+| Download the Photo Station app | ✓ | ✓ | ✓ | ✓ | — |
 | Change own password | ✓ | ✓ | ✓ | ✓ | — |
 | Create or change other accounts | — | — | — | — | — |
 
@@ -219,6 +220,7 @@ Then the boards:
 |---|---|
 | **Matrices** | Master · SY-AV · Rep Color · Placement · Line Sheet · Shoot Matrix · Pricing · Historical · Playground |
 | **Design** | Yarn — a **separate app**, at color-board.pt-infashion.com · Spec & Pola |
+| **HD Automations** | Photo Station — the photo app for Mac and Windows: a page with the downloads, what the app is for and how to install it |
 | **IM** | IM · Parameter · Salesforce Sync · Release Plan · Master Data |
 
 The rows are about what a board is FOR. **Design** is where somebody

@@ -206,6 +206,32 @@ def read(token: str | None) -> str | None:
     return who["role"] if who else None
 
 
+# How long a download link lasts. It has to outlive the click, not the
+# download: once the file has started it finishes whatever the clock says.
+TICKET_SECONDS = 300
+
+
+def ticket(name: str) -> str:
+    """Proof that somebody signed in asked for this one file, to put in its address.
+
+    For a browser saving a file, which cannot send a token. Signed over the
+    file's name, so it opens that file and nothing else.
+    """
+    expires = int(time.time()) + TICKET_SECONDS
+    return f"{expires}.{_sign(f'download:{name}:{expires}')}"
+
+
+def ticket_ok(name: str, given: str) -> bool:
+    """Whether this ticket was issued for this file and has not run out."""
+    expires, _, signature = (given or "").partition(".")
+    if not (expires.isascii() and expires.isdigit()):
+        return False
+    if not hmac.compare_digest(signature.encode("utf-8", "replace"),
+                               _sign(f"download:{name}:{expires}").encode()):
+        return False
+    return int(expires) >= time.time()
+
+
 def reader(token: str | None) -> str | None:
     """The label of the standing read-only token sent, or None.
 

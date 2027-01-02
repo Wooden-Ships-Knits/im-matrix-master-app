@@ -64,7 +64,8 @@ const SHOWN_WORDS = new Set(['All', 'Buttons', 'Cancel', 'Clear', 'Colour',
   'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
 const COMPARE = new Set(['===', '!==', '==', '!=', 'in', 'instanceof', '<', '>']);
 
-const words = (s) => /\p{L}{2}/u.test(s.replace(/\{\d+\}/g, ''));
+const DRAWING = /^M[\d.]+[ ,][\d.]+[a-z]/i;   // an SVG path
+const words = (s) => /\p{L}{2}/u.test(s.replace(/\{\d+\}/g, '')) && !DRAWING.test(s);
 
 export const keyOf = (s) => s.replace(/\s+/g, ' ').trim();
 
@@ -193,7 +194,10 @@ export default function i18nPlugin({ types: t }, options = {}) {
               exit(path) {
                 const kids = path.node.children;
                 const has = kids.some((c) => t.isJSXText(c) && words(jsxClean(c.value)));
-                if (!has) return;
+                // <b translate="no">Done</b>: a button of the computer's own, say.
+                const asIs = path.node.openingElement?.attributes.some((a) => (
+                  t.isJSXAttribute(a) && nameOf(a.name) === 'translate' && a.value?.value === 'no'));
+                if (!has || asIs) return;
                 const list = [];
                 for (const c of kids) {
                   if (t.isJSXText(c)) list.push(jsxClean(c.value));
