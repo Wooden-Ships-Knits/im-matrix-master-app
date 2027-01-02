@@ -12976,15 +12976,16 @@ console.log('\n-- ProtoTap --');
   // 28 Dec 2026: "when you pick the yarn, then the base bodies are only of
   // that yarn … and same with gauge".
   const made = (body, name, gauge, yarn_type = '') => ({ body, name, gauge, yarn_type, name_temporary: false });
-  const onBody = [made('Ava', 'AVA CREW', ['3GG']), made('Ava', 'AVA CREW COTTON', ['7GG']),
-    made('Boxy', 'BOXY TEE COTTON', ['3B', '3GG']), made('Curly', 'CURLY CARDI POODLE', ['1.5GG', '3GG']),
-    made('Mock', 'MOCK NECK MERCER', []), made('Mix', 'MIXED CREW', ['3GG'], 'YTX')];
+  const onBody = [made('Ava', 'AVA CREW', '3GG'), made('Ava', 'AVA CREW COTTON', '7GG'),
+    made('Boxy', 'BOXY TEE COTTON', '3B'), made('Curly', 'CURLY CARDI POODLE', '1.5GG'),
+    made('Mock', 'MOCK NECK MERCER', null), made('Mix', 'MIXED CREW', '3GG', 'YTX')];
   const bodiesFor = (yarn_type, ...gauge) => pt.baseBodies(onBody, { yarn_type, gauge });
   is(bodiesFor(''), ['Ava', 'Boxy', 'Curly', 'Mock', 'Mix'], 'every base body once, until a yarn or a gauge is picked');
   is([bodiesFor('YST'), bodiesFor('YCA'), bodiesFor('YAC'), bodiesFor('YP')],
      [['Ava', 'Mix'], ['Ava', 'Boxy'], ['Mock'], ['Curly']], 'the yarn leaves those made in it');
-  is([bodiesFor('', '3GG'), bodiesFor('', '3B', '3GG'), bodiesFor('YCA', '3GG'), bodiesFor('YAC', '3GG')],
-     [['Ava', 'Boxy', 'Curly', 'Mix'], ['Boxy'], ['Boxy'], []], 'each machine makes the list shorter, with the yarn or without');
+  // 31 Dec 2026, Paola: the gauge is the one in the IM code; a trim does not count.
+  is([bodiesFor('', '3GG'), bodiesFor('', '3B', '3GG'), bodiesFor('YCA', '3B'), bodiesFor('YCA', '3GG'), bodiesFor('YAC', '3GG')],
+     [['Ava', 'Mix'], ['Boxy'], ['Boxy'], [], []], 'the gauge leaves those knitted on its main machine, whatever the trims are on');
   is([bodiesFor('YTX'), pt.baseBodies([], { yarn_type: 'YST', gauge: [] })], [['Mix'], []],
      'a blend is offered those of its own code, and no list is an empty one');
 
