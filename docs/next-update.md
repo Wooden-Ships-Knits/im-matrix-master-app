@@ -69,6 +69,48 @@ and F27.
   (`docs/go-live-costing.md`), and dump the VM database before writing.
 - Undo for local: `~/im-master-local-before-excel-update-2026-12-25.dump`.
 
+## Packet 2 for F27 and S27, and the TBD marks (2 Jan 2027)
+
+**Local: done. VM: not yet.** From `side/F27-paket-PLM 2` and `side/S27-paket-PLM 2`
+(31 Dec 2026). They differ from the 26 Dec packets in 58 values; no style or colour
+was missing from the app, and the base bodies were already the same.
+
+- Checklist ticked: Champagne Please Crew, Reegan Cable Crew Poodle, Snowflake
+  Trio, Thankful Multi. Taken off: Taos Snowflake (the packet took it back).
+- Timed embro / stamp minutes on 8 styles. Reegan finishing: FAF for SY, FAH for 000.
+- **TBD** (`styles.photo_tbd`, the yellow word on the photo) on 18 F27 and 6 S27
+  styles. The packet has no TBD per style, so it was read from the live files: the
+  "TBD SY" label on the card in the Matrix Master, and in the IM three styles with
+  "TBD for SY" on every colour they sell on Shopify (Tree Farm, Flag Crew Cotton,
+  Xavier Button Cardi).
+
+Left as they were:
+- Sam V Chunky pricing weight: the packet says 0 (the IM formula is broken there).
+- 14 values the packet took back because the IM rows now disagree (Reegan, Avalon
+  Top X/L, Shamrock Striped X/S). Its own suggestion is what the app has.
+- TBD on one colour only: S27 Heart Crew Lightweight FIRST BLUSH/CHERRY PASTILLE,
+  Newport 3/4 Sleeve BLUSH CHAMPAGNE/BREAKER WHITE, Maui V Chunky SUN GLOW. The app
+  has no TBD per colour.
+- Colours named "TBD" (not chosen yet), not added: F27 Suzy Cropped V, Ally Boyfriend
+  V, Ansel V, Kristy Cropped; S27 Lucie V, Shirt Tail V, Ali Slouchy, Cocoon Wrap
+  Cardi, Key West Anchor and the three number jerseys.
+- 8 more F27 styles say "TBD SY" in the Shoot Matrix only: Believe Pullover, Ella
+  Striped Crew, Football Back Cardi, Heart Back Cardi, Santa's Favorite, Star
+  Raglan, Thankful, Thankful Multi.
+
+To run it on the VM: `~/im-master-packet-2-2027-01-02/apply.py` on the Mac Mini, in the
+backend container. It finds styles by name and is a dry run unless given `--write`.
+Undo for local: `local-before.dump` in the same folder.
+
+## ProtoTap base bodies follow the IM gauge (2 Jan 2027)
+
+**Local: done. VM: after the next deploy, no data to load.** The list compares
+the main machine of the IM code with the main machine picked; trims no longer
+count. Nine styles with a base body have no IM code, and use the Matrix gauge.
+
+To ask Novi: code 8 is read as 3GP and 9 as 3BP (most styles fit, not all).
+Change them in `CODE_MACHINES`, `backend/app/prototap.py`.
+
 ## F27 and S27 packets into the app (26 Dec 2026)
 
 **Local: done. VM: done 26 Dec 2026.** From `side/F27-paket-PLM` and

@@ -47,6 +47,13 @@ from .db import pool, transaction
 # confirm the nine. The form asks for this list (options), and has none.
 MACHINES = ("1.5GG", "2GG", "3BP", "3B", "6B", "3GP", "3GG", "5GG", "7GG")
 
+# The gauge in a style code of the IM, K59Y2IW119: its number is the main
+# machine, without the ones the trims are knitted on. Read on 2 Jan 2027 out of
+# the F27 and S27 packets, which carry the number and the machines side by side.
+# 6 stands on one style only, and 8 and 9 are for Novi to confirm.
+CODE_MACHINES = {"1": "1.5GG", "2": "3B", "3": "3GG", "4": "6B",
+                 "5": "5GG", "6": "2GG", "8": "3GP", "9": "3BP"}
+
 # The knitted panels, as the paper form of the prototype process prints
 # them. A style has one knitting figure (knit_minutes_dev); these add up to it.
 PANELS = (
@@ -132,10 +139,20 @@ def machines_of(text) -> list[str]:
     """The machines a stored gauge names: "3B + 3GG" is 3B and 3GG. A part
     that is not one of the nine is left out; the styles imported from the
     workbooks write the gauge in 109 ways."""
+    # "1,5GG" is the 1.5 as it is written here, and not a 1 and a 5GG.
     parts = [p.strip().upper().replace(" ", "")
-             for p in str(text or "").replace("&", "+").replace(",", "+").split("+")]
+             for p in re.sub(r"\b1,5", "1.5", str(text or "")).replace("&", "+").replace(",", "+").split("+")]
     parts = [re.sub(r"^(\d+(\.\d+)?)G?$", r"\1GG", p) for p in parts]
     return [m for m in MACHINES if m in parts]
+
+
+def main_machine(code, text) -> str | None:
+    """The machine a style is knitted on: the one its IM code names (the 2 of
+    "2I"; the letter says how it is patterned). Without a code, as a prototype
+    is, the first of the machines written on it: they are kept main one first."""
+    found = re.match(r"\s*(\d+)", str(code or ""))
+    named = CODE_MACHINES.get(found[1]) if found else None
+    return named or next(iter(machines_of(text)), None)
 
 
 def gauge_text(machines) -> str:
@@ -383,15 +400,18 @@ def past_styles(season: str) -> list[str]:
 def base_bodies(season: str) -> list[dict]:
     """The base bodies a prototype of `season` can start from, one row for
     each style made on one: its name and yarn code, which say what it is
-    knitted in (frontend/src/yarn.js, yarnOf), and its machines. The form
+    knitted in (frontend/src/yarn.js, yarnOf), and its main machine. The form
     narrows them to the yarn and gauge picked (prototap.js, baseBodies).
+
+    The gauge is the IM's and not the Matrix's, which counts the trims: a 3GG
+    sweater with a 7GG trim "will say three in IM" (Paola, 31 Dec 2026).
 
     From this season and the same one a year earlier (BODY_SEASONS): Fall's
     on a Fall prototype, Spring's on a Spring one (29 Dec 2026)."""
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(f"""
             SELECT DISTINCT btrim(s.based_body) AS body, s.style_name AS name,
-                   s.yarn_type, s.gauge_detail AS gauge,
+                   s.yarn_type, s.gauge AS code, s.gauge_detail AS machines,
                    {repo.NAME_TEMPORARY} AS name_temporary
               FROM styles s
               JOIN seasons se ON se.id = s.season_id
@@ -401,7 +421,9 @@ def base_bodies(season: str) -> list[dict]:
                AND se.season_number BETWEEN me.season_number - %s AND me.season_number
              ORDER BY 1, 2
         """, (season.strip().upper(), BODY_SEASONS))
-        return [{**r, "gauge": machines_of(r["gauge"])} for r in cur.fetchall()]
+        return [{"body": r["body"], "name": r["name"], "yarn_type": r["yarn_type"],
+                 "gauge": main_machine(r["code"], r["machines"]),
+                 "name_temporary": r["name_temporary"]} for r in cur.fetchall()]
 
 
 def options() -> dict:
