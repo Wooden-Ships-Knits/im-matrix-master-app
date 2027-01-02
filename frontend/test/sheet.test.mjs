@@ -12910,7 +12910,7 @@ console.log('\n-- ProtoTap --');
   // 20 Dec 2026: base body, Lebar and Tinggi come in from the prototype too,
   // and Paola wants the sleeve category.
   is(pt.changes({ ...saved, based_body: 'Ava Raglan Crew', lebar_cm: '51', tinggi_cm: '' }, saved),
-     { based_body: 'Ava Raglan Crew', lebar_cm: 51 }, 'a base body keeps its case, and Lebar is a figure');
+     { based_body: 'AVA RAGLAN CREW', lebar_cm: 51 }, 'a base body is a name, in capitals, and Lebar is a figure');
   is(pt.changes({ ...saved, based_body: '' }, { ...saved, based_body: 'X' }), { based_body: '' },
      'and one that is emptied is sent as empty');
 
@@ -13441,7 +13441,7 @@ console.log('\n-- save check, repeats, similar styles, Master Data --');
   is(sim.addSimilar(twenty, 'ONE MORE'), twenty, 'up to the limit');
   // The list as the IM has it (30 Dec 2026): "F26 ..., F25 ...".
   is(sim.similarText('F26 Chunky Crew Cotton\nF25 - Serbia Crew Cotton\nINEZ CARDI'),
-     'F26 Chunky Crew Cotton, F25 Serbia Crew Cotton, INEZ CARDI', 'season and name, a comma between');
+     'F26 CHUNKY CREW COTTON, F25 SERBIA CREW COTTON, INEZ CARDI', 'season and name, a comma between');
   is([sim.hasSimilar('F25 - A', 'f25 a'), sim.addSimilar('F25 - A', 'F25 A'), sim.dropSimilar('F25 - A\nB', 'F25 A')],
      [true, 'F25 - A', 'B'], 'with the dash or without, it is one style');
   is([sim.addSimilar('-', 'F26 A'), sim.addSimilar('F26 A', '-'), sim.addSimilar('', '-')], ['F26 A', 'F26 A', '-'],

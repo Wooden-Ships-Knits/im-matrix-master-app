@@ -124,7 +124,7 @@ Fields that are easy to mix up:
 | GG, machine | `gauge` |
 | Gauge in the code | `gauge_code` |
 | Construction | `matrix_construction` |
-| Base body | `based_body` |
+| Base body | `based_body`, kept in capitals |
 | Armhole (inset, drop, raglan) | `sleeve_category` |
 | Other: a theme or pattern the name may not say, like FAIR ISLE or FLAG | `other_tags`, one to a line. Send the whole list, the old tags too |
 | Yarn, the code (YCA) | `yarn_type` |

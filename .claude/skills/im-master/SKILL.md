@@ -43,7 +43,7 @@ Below, `im.py` stands for that path.
 ## The commands
 
 ```sh
-im.py set 947 based_body="Got Boos Crew" gauge="3B + 3GG"   # single fields
+im.py set 947 based_body="GOT BOOS CREW" gauge="3B + 3GG"   # single fields
 im.py size 947 S/M weight_kg=0.25 pcs_per_box=30            # one size
 im.py measure 947 "Lebar / Width" S/M 54                    # cm
 im.py minutes 947 LINK=26 STEAM=5                           # target minutes
@@ -62,7 +62,7 @@ Field names are the ones `show` prints. These are easy to mix up:
 | GG (machine), "3B + 3GG" | `gauge` |
 | Gauge in the SKU code, one or two characters | `gauge_code` |
 | Construction | `matrix_construction` |
-| Base body | `based_body` |
+| Base body | `based_body`, kept in capitals |
 | Armhole (inset, drop, raglan) | `sleeve_category` |
 | Other: a theme or pattern the name may not say, like FAIR ISLE or FLAG | `other_tags`, with commas between. Send the whole list, the old tags too |
 | Yarn (the code, YCA) | `yarn_type` |

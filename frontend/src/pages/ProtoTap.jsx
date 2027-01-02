@@ -427,7 +427,7 @@ function ProtoTapForm({ id }) {
           <div className="pt-grid is-body">
             <Field label="Base body">
               <Combo value={form.based_body} options={baseBodies(bodies, form)}
-                title="Base body" onChange={(v) => set({ based_body: v })} />
+                title="Base body" onChange={(v) => set({ based_body: v.toUpperCase() })} />
             </Field>
             {/* 31 Dec 2026: "base body and similar style together and then the
                 other ones down". Those two are what goes to the IM. */}
