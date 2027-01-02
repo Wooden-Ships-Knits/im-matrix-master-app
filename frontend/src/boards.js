@@ -37,15 +37,13 @@ export const MATRICES = [
   // until 28 Dec 2026.
   { art: 'rep', sheet: 'rep', label: 'Placement', was: 'Sales Rep',
     find: 'sales rep reps representative representatives sample samples carry black line' },
-  // Two places kept for matrices that are not built yet (ComingSoon.jsx):
-  // "even if you don't have shoot matrix, you should have the placeholder
-  // for it". `soon` marks the card; take it off when the page is real.
+  // A place kept for a matrix that is not built yet (ComingSoon.jsx). `soon`
+  // marks the card; take it off when the page is real.
   { art: 'linesheet', page: '/line-sheet', label: 'Line Sheet', soon: true,
     find: 'linesheet buyer buyers customer customers' },
-  // The Shoot sheet hidden on 23 Dec 2026 ("let's hide shoot matrix for
-  // now") still opens at /matrix?sheet=shoot; this card does not go there.
-  { art: 'shoot', page: '/shoot-matrix', label: 'Shoot Matrix', soon: true,
-    find: 'photo photos photograph photography photoshoot camera' },
+  // Hidden on 23 Dec 2026, back on 2 Jan 2027 as the workbook has it.
+  { art: 'shoot', sheet: 'shoot', label: 'Shoot Matrix',
+    find: 'photo photos photograph photography photoshoot camera model models' },
   { art: 'pricing', sheet: 'pricing', label: 'Pricing',
     find: 'price prices cost money retail wholesale sale faf fah' },
   // Not a sheet of the Matrix page but a matrix all the same: it asks for

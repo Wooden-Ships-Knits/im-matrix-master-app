@@ -323,6 +323,11 @@ export const api = {
     request(`/api/matrix/${styleId}/colorway`, {
       method: 'PATCH', body: JSON.stringify({ color, needs_photo }),
     }),
+  // How a colour is to be photographed: the Shoot Matrix's marks (shoot.js).
+  shootColorway: (styleId, color, shoot) =>
+    request(`/api/matrix/${styleId}/colorway`, {
+      method: 'PATCH', body: JSON.stringify({ color, shoot }),
+    }),
   updateMatrix: (styleId, fields) =>
     request(`/api/matrix/${styleId}`, {
       method: 'PATCH', body: JSON.stringify(fields),

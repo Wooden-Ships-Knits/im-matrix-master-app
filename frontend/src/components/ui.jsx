@@ -59,7 +59,7 @@ export function Panel({ label, onClose, className = '', children }) {
       }
       if (e.key !== 'Tab') return;
       if (!box.current) return;
-      const all = [...box.current.querySelectorAll('button:not([disabled]), select')];
+      const all = [...box.current.querySelectorAll('button:not([disabled]), select, input:not([disabled])')];
       const at = all.indexOf(document.activeElement);
       const leaves = e.shiftKey ? at <= 0 : at === all.length - 1;
       if (!all.length || !leaves) return;

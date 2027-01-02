@@ -225,7 +225,7 @@ The rows are about what a board is FOR. **Design** is where somebody
 decides what the garment is — the yarn it is knitted from and the spec and
 pola it is cut to. **IM** is the workbook, what it is costed with, and
 where a style goes from there, in the order the team gave on 29 Dec 2026.
-Line Sheet and Shoot Matrix are places kept: not built yet.
+Line Sheet is a place kept: not built yet.
 
 Browse, Margins and Tracking Admin lost their cards the same day. Their
 pages still open at `/browse`, `/margins` and `/checklist`. If you had
@@ -235,7 +235,7 @@ to see the new one.
 Two things worth knowing about this screen:
 
 - **The search box finds boards by what they are for, not by their name.**
-  Type `photos` and you get Shoot. Type `price` and you get Pricing. Type
+  Type `photos` and you get Shoot Matrix. Type `price` and you get Pricing. Type
   `av` and you get both availability sheets. You do not have to remember
   what a board is called.
 - **Drag the cards into your own order.** It is remembered on your machine,
@@ -310,8 +310,8 @@ data clears it. One board per season.
 
 ## 3. The Matrix screen
 
-Five sheets of the same season, as tabs: **Matrix Master**, **Pricing
-Matrix**, **SY-AV Matrix**, **000-AV Matrix**, **Shoot**. Sales Historical
+Six sheets of the same season, as tabs: **Matrix Master**, **Pricing
+Matrix**, **SY-AV Matrix**, **Rep Color**, **Placement**, **Shoot Matrix**. Sales Historical
 is in the row with them but is its own screen, because it asks for a period
 as well as a season.
 
@@ -332,13 +332,13 @@ The same bar on every sheet. Left to right along the second line:
   untick it and every card loses a line.
 
   **Attributes** has a caret beside it. Open it and tick only the rows you
-  want — gauge alone, or ply and yarn — and every card drops the rest. The
-  caret then shows how many of the ten are on. **All** puts them back,
+  want — Armhole, Other, Tinggi, Lebar, Similar styles — and every card drops the rest. The
+  caret then shows how many of the five are on. **All** puts them back,
   **None** empties the block, and the choice is remembered in this browser
   and carried through to **Print**, where the page fits more rows of cards
   because each card is shorter.
-- **the availability switch** — *Only the ones still to shoot* on Shoot,
-  *Show colours with no channel recorded* on SY-AV and 000-AV.
+- **the availability switch** — *Show colours with no channel recorded* on
+  SY-AV and 000-AV.
 - **Yarn** — `COTTON` `MERCER` `GRASSY` `POODLE`; in a fall season `GRASSY`
   `COTTON` `POODLE` `MERCER`. Nothing ticked means all of them. Read off the
   style's **name** — see §7.
@@ -352,6 +352,9 @@ The same bar on every sheet. Left to right along the second line:
   **Other** opens a box for a word of your own, such as *poncho*: it shows
   every style with that word in its name. Left empty, Other is the styles
   that fit none of the categories.
+- **Other** — the tags on the Other row of the cards: tick *FLAG* and every
+  style with that tag stays, whatever its name says. *(Blank)* is the styles
+  with no tag yet.
 - **Gauge, construction and every other attribute** are filtered on the
   Attributes grid. A column you narrow there shows here too, as a pill you
   can change or clear.
@@ -365,8 +368,8 @@ The same bar on every sheet. Left to right along the second line:
 Two views: **Layout** (the cards, as they print) and **Attributes** (the
 same styles as a table).
 
-**Neither view types an attribute.** Gauge, construction, base body,
-sleeve, length, ply and yarn are read on both and entered in one place: the
+**Neither view types an attribute, except Other.** Gauge, construction, base
+body, armhole, length, ply and yarn are read on both and entered in one place: the
 style editor's **Index Matrix** section, one style at a time. On the
 Attributes grid, click the style's name to go there. The sheet is for
 arranging and reading; the same field editable on three screens is how it
@@ -394,7 +397,7 @@ On each card, from the top:
 
 In the style editor, under the photograph, **Show in Matrix** asks which
 one: **Matrix Master**, **Pricing Matrix**, **SY-AV Matrix**, **000-AV
-Matrix** or **Shoot**. Pick one and it opens at that style — right season,
+Matrix**, **Placement** or **Shoot Matrix**. Pick one and it opens at that style — right season,
 right collection, scrolled to the card.
 
 A sheet the style has no row on is not in the list. A style sold 000-only
@@ -407,9 +410,8 @@ So a style sold both ways whose colours have no warehouse recorded is
 offered neither availability sheet — those colours are not on either sheet
 until each colour is given a warehouse on the style's BOM.
 
-**Matrix Master**, **Pricing Matrix** and **Shoot** are always offered:
-they carry every style. A style already photographed is still not among
-the cards on Shoot, which is itself the answer.
+**Matrix Master**, **Pricing Matrix** and **Shoot Matrix** are always offered:
+they carry every style.
 
 Unsaved work still stops you first, whichever sheet you pick — the sheets
 read the database, so leaving without saving would open one that does not
@@ -417,7 +419,7 @@ have your change on it.
 | **EXACT REPEAT** or **NEW** | whether this product ran in an earlier season |
 | **TAG: C1** | how this style's colourways are named — `C1`, `C1/C2`, `C1 STRIPE`. One too long for its place is cut short, and **See more** opens the whole of it |
 | the colourways | each in the pen its own history gives it — see below |
-| the attribute rows | weight, gauge, construction, base body, sleeve, ply, yarn … — read here, typed in the style editor's **Index Matrix** section (the weight under **Packaging**), and narrowed to a few by the caret beside **Attributes** |
+| the attribute rows | Armhole, Other, Tinggi and Lebar at S/M, and the similar styles. Gauge, construction, base body, length category, ply and yarn are on the **Attributes** tab. All but Other are typed in the style editor, and narrowed to a few by the caret beside **Attributes** |
 | the checklist chips | IM, IM-P, Y%, P, S … — hover one for what it is |
 
 ### Hover any mark and the key comes to you
@@ -651,8 +653,7 @@ never takes it off by itself: a file arriving is not the same as somebody
 looking at the new picture and agreeing it is the shot they wanted.
 
 A flagged colour then carries a red **NEED NEW PHOTO** band across the top
-of its picture here and on **000-AV**. Not on **Shoot** — that sheet is
-already the list of colours with no photograph at all.
+of its picture here, on **000-AV** and on the **Shoot Matrix**.
 
 **Discontinued and held colours are not on SY-AV.** Pencil a colourway
 **blue** on its Matrix Master card and it is discontinued for SY; **red**
@@ -712,15 +713,30 @@ photo becomes two columns wide, so a front and a back show as big as the other
 sweaters. Press it again to go back. This is the same setting as **Extend** on
 the Matrix card, so the card and the Placement box change too.
 
-### Shoot
+### Shoot Matrix
 
-The same layout, listing the colours with **no photograph of their own**.
-It keeps the **Matrix Master's** numbers, because it is a list of work and
-the photographer carries the number back to the Master card to find the
-garment. For the same reason it cannot be rearranged — a card dragged into
-a place its number denies would be the sheet arguing with itself.
+Back since 2 - January - 2027, laid out as the Excel: a style to a column, a
+picture for every colour, and how each is to be photographed drawn on it. The
+key at the top says what each mark means. A pink ring is a quick shoot, a blue
+ring a regular one. The letters are who wears it: **H**olly, **I**lene,
+**M**ieke, **A**nastasia, with **Q** for a quick shot. Blue letters are for
+another season; a second, yellow letter is a reshoot.
 
-Untick *Only the ones still to shoot* to see all of them.
+- **Mark a picture:** press it, pick the shoot, the models and the marks, type
+  a note if there is one, press **Save**. Undo takes it back. Only the people
+  who arrange the Matrix can; for everybody else a press opens the photo.
+- **Find the work:** the **Shoot**, **Model** and **Marks** filters. *Nothing
+  planned yet*, *No photo yet* and *Need new photo* are in there.
+- **Print** prints this sheet: A4 on its side, 14 styles across, each
+  collection on its own page with the key.
+
+It keeps the **Matrix Master's** numbers, so a picture can be carried back to
+its card. For the same reason it cannot be rearranged here. A plan belongs to
+its season: it is not copied when a style repeats.
+
+The Fall 27 and Spring 27 marks came from the two Shoot Matrix workbooks. On
+another database, load them once with `python -m scripts.load_shoot_marks`,
+which only says what it would do, and then with `--apply`.
 
 ### Sales Historical
 
@@ -1398,6 +1414,21 @@ Press **Yes, save** to save or **Go back** to keep editing. When nothing
 changed, it does not ask. **Edit history** on the style lists every change
 with who made it and when.
 
+### Other: tags for what the name does not say
+
+A style can be a Fair Isle, or have a flag or a car on it, without its name
+saying so. On Matrix Master, press the **Other** row of its card (**+ Other**
+while it is empty), over Tinggi. Pick the tags, or type a new one, and press
+**Save**. A tag typed once is offered on every style after that. The style
+editor has the same list under Index Matrix. Then use the **Other** filter on
+the bar to see every style with a tag.
+
+The row is pressed by the accounts that arrange the Matrix, while **Editing**
+is on. A locked style keeps its tags until it is unlocked.
+
+**Armhole** is what was called Sleeve category: inset, drop, raglan. Sleeve
+length (long, short) is not on the cards any more, since the name says it.
+
 ### A new collection in ProtoTap
 
 Press **+** beside Collection and type its name, or type it in the box and
@@ -1414,7 +1445,7 @@ name that is not offered can be typed and added. Save when the list is done.
 
 On ProtoTap, **Suggest** beside the box finds the past styles closest to what
 is on the form, saved or not: base body first, then the motif in the name,
-yarn, gauge, sleeve, and Lebar and Tinggi within 2 cm. Each says what it
+yarn, gauge, armhole, and Lebar and Tinggi within 2 cm. Each says what it
 shares. Tick any, or none, and press **Done**.
 
 They show on the Matrix card (switch the row on under Attributes) and in the

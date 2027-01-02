@@ -51,7 +51,7 @@ FLAT = [
     "matrix_construction",
     "based_body", "print_placement", "bottom_type", "bottom_rib",
     "similar_style_past", "distressed", "sleeve_category", "sleeve_length",
-    "length_category", "yarn_type", "ply",
+    "length_category", "yarn_type", "ply", "other_tags",
     # cost inputs: admin % and the knit minutes the labour cost is built from
     "admin_pct", "knit_minutes_dev", "knit_minutes_prod",
     # The panels knit_minutes_dev is the sum of, once one of them is entered.
@@ -145,6 +145,23 @@ def similar_list(value) -> str | None:
     if any(len(name) > 200 for name in out):
         raise ValueError("The similar style is too long")
     return "\n".join(out) or None
+
+
+# Other (31 Dec 2026): what a style is looked up by that its name does not
+# say. Mirrored in frontend/src/othertags.js.
+TAGS_MAX, TAG_LONGEST = 20, 40
+
+
+def tag_list(value) -> str | None:
+    """The tags as they are stored: one to a line, in capitals, none twice.
+    A comma between two of them is a new line."""
+    lines = value if isinstance(value, (list, tuple)) else re.split(r"[\n,]", str(value or ""))
+    tags = list(dict.fromkeys(filter(None, (" ".join(str(t or "").split()).upper() for t in lines))))
+    if len(tags) > TAGS_MAX:
+        raise ValueError(f"A style takes up to {TAGS_MAX} tags under Other")
+    if any(len(t) > TAG_LONGEST for t in tags):
+        raise ValueError(f"A tag under Other has up to {TAG_LONGEST} letters")
+    return "\n".join(tags) or None
 
 
 # Did the style begin in ProtoTap? On a loaded style, {"final": bool} or
@@ -1423,7 +1440,7 @@ _IMPORT_PART_COLUMNS = {
         "gauge_detail", "matrix_construction", "ply",
         "yarn_type", "print_placement", "based_body", "bottom_type",
         "bottom_rib", "similar_style_past", "distressed", "sleeve_category",
-        "sleeve_length", "length_category",
+        "sleeve_length", "length_category", "other_tags",
     },
     "yarn": {
         "color_sequence", "composition_care", "care_label_base", "details",
@@ -1798,7 +1815,8 @@ def _import_into(cur, source_id: int, season: str, collection, name, want) -> di
     # it is the colour's identity on the shared product, and it is
     # what makes a sales line for OCEAN BLUE in two seasons merge.
     #
-    # mark and highlight do not: they are this season's pen marks.
+    # mark and highlight do not: they are this season's pen marks. Nor does
+    # shoot, which is this season's photo shoot.
     # One INSERT per colour, rather than one INSERT ... SELECT for the
     # lot. The set version would be shorter, but RETURNING does not
     # promise to hand the ids back in the order the SELECT produced
@@ -2350,6 +2368,8 @@ def write_style(cur, payload: dict, style_id: int | None = None,
             values[col] = _flag(raw)
         elif col == "similar_style_past":
             values[col] = similar_list(raw)
+        elif col == "other_tags":
+            values[col] = tag_list(raw)
         else:
             values[col] = _clean(raw)
     # The content code decides the duty category, and with it every
@@ -2504,7 +2524,7 @@ def write_style(cur, payload: dict, style_id: int | None = None,
     cur.execute("""
         SELECT ws_tag_color, mark, highlight, zone,
                product_colorway_id, whs_channel, photo_url,
-               needs_photo,
+               needs_photo, shoot,
                reps_color, color_sequence, sell_restriction,
                subbed_on, sub_reason
           FROM style_colorways WHERE style_id = %s
@@ -2704,13 +2724,15 @@ def write_style(cur, payload: dict, style_id: int | None = None,
                        whs_channel = %s, photo_url = %s,
                        needs_photo = %s, zone = %s, reps_color = %s,
                        color_sequence = %s, sell_restriction = %s,
-                       subbed_on = %s, sub_reason = %s
+                       subbed_on = %s, sub_reason = %s, shoot = %s
                  WHERE id = %s
             """, (prior["mark"], prior["highlight"], prior["product_colorway_id"],
                   channel, prior["photo_url"], prior["needs_photo"],
                   prior["zone"], prior["reps_color"],
                   prior["color_sequence"], prior["sell_restriction"],
-                  prior["subbed_on"], prior["sub_reason"], cw_id))
+                  prior["subbed_on"], prior["sub_reason"],
+                  # How it is to be photographed: the Shoot Matrix's.
+                  Jsonb(prior["shoot"]), cw_id))
         elif channel:
             # A colour added in this same save has no prior row to
             # carry anything over from, and would otherwise lose the
@@ -3415,6 +3437,7 @@ def matrix_rows(season=None, collection=None, q=None,
                cwagg.photos AS colorway_photos,
                cwagg.chans AS colorway_channels,
                cwagg.shots AS colorway_needs_photo,
+               cwagg.plans AS colorway_shoot,
                -- The attribute block the workbook prints under each photo.
                -- Most of these columns exist but were never imported, so they
                -- come back null today and the sheet prints the row blank.
@@ -3431,7 +3454,9 @@ def matrix_rows(season=None, collection=None, q=None,
                s.based_body,
                s.print_placement, s.total_ends,
                s.bottom_type, s.bottom_rib, s.distressed,
-               s.sleeve_category, s.sleeve_length, s.length_category,
+               s.sleeve_category, s.other_tags, s.length_category,
+               -- On no card since 31 Dec 2026. The Season Summary tells a tee by it.
+               s.sleeve_length,
                s.similar_style_past, s.yarn_type, s.matrix_parked,
                -- Drawn as two cards, one per reps' colour (0056).
                s.matrix_split,
@@ -3591,7 +3616,10 @@ def matrix_rows(season=None, collection=None, q=None,
                    -- its picture is the garment's own, so its flag is
                    -- s.needs_photo, selected above. One flag per picture.
                    coalesce(jsonb_object_agg(cw.ws_tag_color, cw.needs_photo)
-                        FILTER (WHERE cw.needs_photo), '{}'::jsonb) AS shots
+                        FILTER (WHERE cw.needs_photo), '{}'::jsonb) AS shots,
+                   -- The Shoot Matrix's marks, of the colours that have any.
+                   coalesce(jsonb_object_agg(cw.ws_tag_color, cw.shoot)
+                        FILTER (WHERE cw.shoot <> '{}'::jsonb), '{}'::jsonb) AS plans
               FROM style_colorways cw
              WHERE cw.style_id = s.id AND {COLOUR_FILTER}) cwagg ON true
         WHERE s.status <> 'draft'
@@ -4224,8 +4252,8 @@ _OPTION_COLS = (
     "matrix_construction",
     "based_body", "print_placement", "bottom_type",
     "bottom_rib", "similar_style_past", "distressed",
-    "sleeve_category", "sleeve_length", "length_category",
-    "yarn_type",
+    "sleeve_category", "length_category",
+    "yarn_type", "other_tags",
 )
 
 
@@ -4403,8 +4431,11 @@ MATRIX_FIELDS = [
     # styles.construction and is MACHINE KNIT on every style (FIXED).
     {"key": "matrix_construction", "label": "Construction"},
     {"key": "based_body", "label": "Base body"},
-    {"key": "sleeve_category", "label": "Sleeve category"},
-    {"key": "sleeve_length", "label": "Sleeve length"},
+    # Armhole since 31 Dec 2026: inset, drop, raglan. The column keeps the name
+    # it had. Long or short sleeve (sleeve_length) left the sheet the same day,
+    # since the style's name says it; what was entered is still stored.
+    {"key": "sleeve_category", "label": "Armhole"},
+    {"key": "other_tags", "label": "Other"},
     # A closed list, unlike Yarn: these four are the whole vocabulary, and
     # each has a colour on the sheet. Nothing reads `choices` since the grid
     # stopped being editable (caveats §22) — the editor's own field offers
@@ -4631,6 +4662,8 @@ def update_matrix_fields(style_id: int, fields: dict) -> dict:
             # and the same scheme written two ways reads as two schemes — so
             # the case is settled here rather than left to whoever types it.
             text = text.upper()
+        if key == "other_tags":
+            text = tag_list(value) or ""
         if key in ("needs_photo", "photo_tbd", "photo_extend", "no_xl", "matrix_split"):
             # It arrives over JSON as a string, and "false" is a true one, so
             # the words are read rather than left to Python's truthiness.
@@ -5818,6 +5851,95 @@ def set_colorway_needs_photo(style_id: int, colour: str, value) -> dict:
                  WHERE style_id = %s AND ws_tag_color = %s
              RETURNING ws_tag_color AS color, needs_photo
             """, (want, style_id, name))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError(f"{name!r} is not a colourway of style {style_id}")
+            return dict(row)
+
+
+# The Shoot Matrix, as the workbook's own legend has it. In step with
+# frontend/src/shoot.js; the sheet tests fail if the two drift.
+SHOOT_MODELS = {"H": "HOLLY", "I": "ILENE", "M": "MIEKE", "A": "ANASTASIA"}
+SHOOT_KINDS = {"quick": "quick shoot", "regular": "regular shoot"}
+SHOOT_MARKS = {"cc": "color correct", "ai": "plan for AI", "have": "already have image",
+               "best": "best for CC", "video": "video only"}
+SHOOT_TURNS = {"quick": "quick shot", "later": "planning for another season",
+               "again": "reshoot"}
+SHOOT_NOTE_LONGEST = 120
+
+
+def shoot_plan(value) -> dict:
+    """How one colour is to be photographed, checked and tidied; {} for none.
+
+    {"kind": "quick" | "regular", "models": [{"who": "M", "quick": true,
+    "later": true, "again": true}], "marks": ["cc"], "note": "CC FROM MINK"}.
+    What is off is left out, so two plans that say the same are equal.
+    """
+    if value in (None, ""):
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("shoot is an object")
+    odd = set(value) - {"kind", "models", "marks", "note"}
+    if odd:
+        raise ValueError(f"{sorted(odd)[0]!r} is not a part of a shoot plan")
+    out: dict = {}
+    kind = value.get("kind") or None
+    if kind is not None:
+        if kind not in SHOOT_KINDS:
+            raise ValueError(f"{kind!r} is not a kind of shoot"
+                             f" — expected one of {', '.join(SHOOT_KINDS)}")
+        out["kind"] = kind
+    models, marks = value.get("models") or [], value.get("marks") or []
+    if not isinstance(models, list) or not isinstance(marks, list):
+        raise ValueError("models and marks are lists")
+    said = {}
+    for m in models:
+        who = m.get("who") if isinstance(m, dict) else None
+        if who not in SHOOT_MODELS:
+            raise ValueError(f"{who!r} is not a model"
+                             f" — expected one of {', '.join(SHOOT_MODELS)}")
+        said[who] = {"who": who, **{k: True for k in SHOOT_TURNS if m.get(k) is True}}
+    if said:
+        out["models"] = list(said.values())
+    for mark in marks:
+        if mark not in SHOOT_MARKS:
+            raise ValueError(f"{mark!r} is not a shoot mark"
+                             f" — expected one of {', '.join(SHOOT_MARKS)}")
+    if marks:
+        out["marks"] = [k for k in SHOOT_MARKS if k in marks]
+    note = " ".join(str(value.get("note") or "").split())
+    if len(note) > SHOOT_NOTE_LONGEST:
+        raise ValueError(f"The note is at most {SHOOT_NOTE_LONGEST} letters")
+    if note:
+        out["note"] = note
+    return out
+
+
+def shoot_said(plan) -> str:
+    """A plan in words, for the change history and the assistant."""
+    plan = plan or {}
+    models = []
+    for m in plan.get("models") or []:
+        turns = ", ".join(v for k, v in SHOOT_TURNS.items() if m.get(k))
+        models.append(SHOOT_MODELS[m["who"]].title() + (f" ({turns})" if turns else ""))
+    words = [SHOOT_KINDS.get(plan.get("kind"), ""), ", ".join(models),
+             *(SHOOT_MARKS[k] for k in plan.get("marks") or []), plan.get("note") or ""]
+    return " · ".join(w for w in words if w)
+
+
+def set_colorway_shoot(style_id: int, colour: str, value) -> dict:
+    """Write how one colour is to be photographed, the whole plan at once."""
+    name = (colour or "").strip()
+    if not name:
+        raise ValueError("colour is required")
+    plan = shoot_plan(value)
+    with transaction() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""
+                UPDATE style_colorways SET shoot = %s
+                 WHERE style_id = %s AND ws_tag_color = %s
+             RETURNING ws_tag_color AS color, shoot
+            """, (Jsonb(plan), style_id, name))
             row = cur.fetchone()
             if not row:
                 raise ValueError(f"{name!r} is not a colourway of style {style_id}")

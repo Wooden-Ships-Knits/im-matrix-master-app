@@ -30,6 +30,7 @@ SELECT s.id, s.style_name AS name, se.code AS season,
        s.whs_channel AS warehouse, s.based_body AS base_body, s.yarn_type AS yarn,
        m.name AS material, s.gauge_detail AS gauge, s.matrix_construction AS construction,
        s.total_ends AS ends, s.ply, s.print_placement, s.sleeve_category, s.sleeve_length,
+       replace(s.other_tags, E'\\n', ', ') AS other_tags,
        s.length_category, s.bottom_type, s.distressed, s.colorway_tag AS tag,
        s.whls_line_price_usd AS wholesale_price, s.whls_retail_price_usd AS retail_price,
        s.sy_retail_price_usd AS sy_price, s.final_sale_price_usd AS sy_sale_price,
@@ -57,7 +58,7 @@ SELECT s.id, s.style_name AS name, se.code AS season,
 COLOURS = """
 SELECT w.id AS colour_id, w.style_id, w.ws_tag_color AS colour, w.whs_channel AS warehouse,
        w.zone = 'sample' AS rep_sample, w.mark AS pen,
-       w.photo_url IS NOT NULL AS has_photo, w.needs_photo
+       w.photo_url IS NOT NULL AS has_photo, w.needs_photo, w.shoot
   FROM style_colorways w ORDER BY w.style_id, w.sort_order, w.id
 """
 YARNS = """
@@ -86,7 +87,7 @@ SELECT a.style_id, a.colorway_id AS colour_id, w.ws_tag_color AS colour, a.sourc
 
 def plain(value):
     """A value as JSON has it: a whole number without its decimals."""
-    if value is None or isinstance(value, (bool, int, str)):
+    if value is None or isinstance(value, (bool, int, str, dict)):
         return value
     try:
         number = float(value)
@@ -308,6 +309,9 @@ def read() -> dict[str, list[dict]]:
                               ("sizes", SIZES), ("measurements", MEASURES), ("sales", SALES)):
                 cur.execute(sql)
                 out[name] = [{k: plain(v) for k, v in r.items()} for r in cur.fetchall()]
+            # The Shoot Matrix's plan as a person reads it, not its keys.
+            for w in out["colours"]:
+                w["shoot"] = repo.shoot_said(w["shoot"])
     return out
 
 

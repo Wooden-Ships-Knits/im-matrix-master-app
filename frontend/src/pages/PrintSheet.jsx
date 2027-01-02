@@ -60,10 +60,10 @@ const MM_PER_PX = 25.4 / 96;
  * card does rather than being a number someone has to remember to update.
  */
 const cardHeightMm = (columns, oneRow, type, blocks = {}) => {
-  // The twelve written out rather than read off ATTRIBUTES: this function is
+  // The number written out rather than read off ATTRIBUTES: this function is
   // lifted out of the file and run on its own by the tests, where the
   // import does not come with it. A pin there ties the number to the card.
-  const { checklist = true, details = true, detailRows = 11 } = blocks;
+  const { checklist = true, details = true, detailRows = 5 } = blocks;
   const { colorways = true } = blocks;
   const width = cardWidthMm(columns);
   const photo = width * (oneRow ? 3.6 / 3 : 3.4 / 3);
@@ -347,7 +347,7 @@ export default function PrintSheet() {
   // pagination, so both are settled before the pages are cut.
   const perPage = Number(params.get('per_page')) || PER_PAGE;
   const layout = params.get('layout') === 'row' ? 'row' : 'grid';
-  // Two blocks the sheet can go without: the checklist chips and the ten
+  // Two blocks the sheet can go without: the checklist chips and the
   // attribute rows beneath them. Both on unless the URL says otherwise, so
   // an old link prints the sheet it always printed, and a sheet set up
   // without them is that link — the toolbar does not survive the printer,
@@ -550,8 +550,7 @@ export default function PrintSheet() {
             title="The prepared-steps chips: P, S, C-PB, SW-S/P, SW-R" />
           <CheckBoxMenu label="Details" checked={blocks.details}
             onChange={showBlock('details')}
-            title={'The attribute rows at the foot of the card: gauge,'
-              + ' construction, base body, sleeve, ply, yarn'}
+            title="The attribute rows at the foot of the card: armhole, other, Tinggi, Lebar, similar styles"
             items={ATTRIBUTES}
             picked={blocks.detailKeys === null
               ? null : blocks.detailKeys.split(',').filter(Boolean)}

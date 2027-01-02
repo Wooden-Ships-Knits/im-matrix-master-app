@@ -115,11 +115,10 @@ const MATRIX_SHEETS = [
   // style, so they have no channel and are always offered.
   { key: 'syav', label: 'SY-AV Matrix', av: 'sy' },
   { key: '000av', label: 'Rep Color', av: '000' },
-  // Hidden with its tab on 23 Dec 2026.
-  // { key: 'shoot', label: 'Shoot' },
   // Offered when the style has a colour above the black rule: the sheet
   // carries only those, so it would open on nothing of this style.
   { key: 'rep', label: 'Placement', rep: true },
+  { key: 'shoot', label: 'Shoot Matrix' },
 ];
 
 // Yarn colours are named, never given a value: "YCA BREAKER WHITE - 658" says
@@ -225,7 +224,7 @@ const emptyForm = (season = '') => ({
   // what the garment is — collected on the Matrix screen
   based_body: '', print_placement: '', bottom_type: '', bottom_rib: '',
   similar_style_past: '', distressed: '', sleeve_category: '',
-  sleeve_length: '', length_category: '', yarn_type: '', ply: '',
+  sleeve_length: '', length_category: '', yarn_type: '', ply: '', other_tags: '',
   season, collection: '', sub_group: '',
   // Where the garment sits on the web store, when that is not where
   // it sits in the season. Locked shut unless the style sells on SY.

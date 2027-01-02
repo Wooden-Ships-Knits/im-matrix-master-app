@@ -187,8 +187,8 @@ export default function App() {
             <Route path="/prototap" element={<ProtoTap list />} />
             <Route path="/prototap/new" element={orHome(<ProtoTap />)} />
             <Route path="/prototap/:id" element={<ProtoTap />} />
-            <Route path="/line-sheet" element={<ComingSoon board="line-sheet" />} />
-            <Route path="/shoot-matrix" element={<ComingSoon board="shoot-matrix" />} />
+            <Route path="/line-sheet" element={<ComingSoon />} />
+            <Route path="/shoot-matrix" element={<Navigate to="/matrix?sheet=shoot" replace />} />
             <Route path="/master-data" element={<MasterData />} />
             <Route path="/graph" element={orHome(<Graph />)} />
             <Route path="/spec/style/:styleId" element={<Spec />} />

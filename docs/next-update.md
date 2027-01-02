@@ -262,7 +262,7 @@ gone: 38 styles. Do not import it again.
   printed; Join puts it back.
 - **Sales Rep sheet (23 Dec 2026):** a Matrix sheet of the colours above
   the thin black line (the reps' colours, up to 2 per style), in Shoot's
-  place. Shoot is hidden for now; it still opens at /matrix?sheet=shoot.
+  place. (Shoot came back on 2 Jan 2027, as the workbook has it.)
 - **ProtoTap (25 Dec 2026):** opened by a button by the lock in the style
   editor. A flask tag shows on the Matrix card until it is Final.
 - **Diagram card (23 Dec 2026):** the design sheets (/design, where C1 and

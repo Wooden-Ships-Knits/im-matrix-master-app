@@ -1104,9 +1104,8 @@ is(/const firstColour = c === r\.colorways\?\.\[0\];/.test(npMx), true,
 is(/const wantsShot = firstColour\s*\n\s*\? !!r\.needs_photo\s*\n\s*: !!r\.colorway_needs_photo\?\.\[c\];/
    .test(npMx), true,
    'the first colour reads the style\u2019s flag, every other its own');
-is(/\{!shoot && !rep && wantsShot && \(/.test(npMx), true,
-   'drawn on the two availability sheets and not on Placement or on Shoot, which is '
-   + 'already the list of colours with no photograph');
+is(/\{!rep && wantsShot && \(/.test(npMx), true,
+   'drawn on the two availability sheets and not on Placement; Shoot draws its own');
 is(npMx.indexOf('sy-wanted') < npMx.indexOf('className="sy-badges"'), true,
    'above the yarn and weight badges in the markup');
 // Head of the frame, not the foot — the foot is where those badges are,
@@ -2137,9 +2136,9 @@ is(['WILD LILAC 10', 'WILD LILAC 2', 'WILD LILAC', 'BLACK', 'ALMOND BUTTER']
 // The style's OWN colourways must keep their order: the photo rule
 // below asks whether a colour is r.colorways[0], and a sort that
 // reached the stored list would move which colour that is.
-is(/filter\(\(c\) => \(/.test(avSort) && /\)\)\n\s*\/\/ Alphabetical down the column/
+is(/filter\(\(c\) => \(/.test(avSort) && /\)\)\)?\n\s*\/\/ Alphabetical down the column/
    .test(avSort), true, 'sorting the copy filter() made, not the style’s list');
-is(/c === r\.colorways\?\.\[0\], r\.image_path\)/.test(avSort), true,
+is(/const firstColour = c === r\.colorways\?\.\[0\];\n\s*const src = colorwayPhoto\(\n\s*r\.colorway_photos\?\.\[c\], firstColour,/.test(avSort), true,
    'so the style photo still belongs to the style’s first colour');
 
 // ---- the AV sheets count their own columns ----
@@ -2152,7 +2151,7 @@ console.log('\n-- SY-AV and 000-AV number themselves --');
 const avNum = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 is(/\{cols\.map\(\(\{ row: r, colours \}, at\) => \{/.test(avNum), true,
    'the columns are counted as they are drawn');
-is(/\{shoot \? g\.numbers\[r\.id\] : at \+ 1\}/.test(avNum), true,
+is(/>\n\s*\{at \+ 1\}\n/.test(avNum), true,
    'and numbered 1, 2, 3 — not by what the Master called them');
 // `cols` is what SURVIVED the channel filter, so counting it is the
 // whole point: counting g.items would reproduce the holes.
@@ -2169,7 +2168,7 @@ is(/at \+ 1/.test(avNum) && !/S\$\{at/.test(avNum), true,
 // Shoot is a list of work carried back to the Master card, so it keeps
 // the Master's numbering.
 // Placement draws no number at all: an image and a name.
-is(/shoot \? g\.numbers\[r\.id\] : at \+ 1/.test(avNum), true,
+is(/title=\{r\.name\}>\{g\.numbers\[r\.id\]\}<\/div>/.test(fs.readFileSync('frontend/src/sections/ShootSheet.jsx', 'utf8')), true,
    'Shoot still points back at the Master');
 
 // ---- the name it is sold under on the store ----
@@ -2462,10 +2461,10 @@ is(/\{pills\.map\(\(key\) => \{/.test(attrBar) && /<TickPill key=\{key\} label=\
    true, 'the bar holds a pill per attribute, not one filter');
 is(/More filters/.test(attrBar.replace(/\/\*[\s\S]*?\*\//g, '')), false, 'and More filters is gone (29 Dec 2026)');
 is(/useState\(\[\]\)/.test(attrBar) && !/BAR_ATTRS/.test(attrBar), true,
-   'no attribute stands on the bar unasked: GG and Construction came off (30 Dec 2026)');
+   'the bar puts no attribute there by itself: GG and Construction came off (30 Dec 2026)');
 // The pills are read off the filters themselves, so a column narrowed on
 // the Attributes grid is on the bar as well, and one cleared there goes.
-is(/const pills = order\.filter\(\(k\) => filters\[k\] \|\| k === openKey\);/.test(attrBar), true,
+is(/\.\.\.order\.filter\(\(k\) => !fixed\.includes\(k\) && \(filters\[k\] \|\| k === openKey\)\)\];/.test(attrBar), true,
    'a pill stands while it is answered, or while it is open');
 // The count beside the search says what is ON SCREEN — which, since the
 // yarn chips went on the bar beside them, is what survived
@@ -2628,7 +2627,8 @@ is(/\{season && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-filter">/.te
 for (const [sheet, re] of [
   ['Matrix Master', /\{sheet === 'master' && tab === 'layout' && groups\.map/],
   ['Pricing', /\{sheet === 'pricing' && groups\.map/],
-  ['the two AV sheets and Shoot', /\{av && groups\.map/],
+  ['the two AV sheets and Placement', /\{av && !shoot && groups\.map/],
+  ['Shoot', /<ShootSheet groups=\{groups\}/],
 ]) {
   is(re.test(barPage), true, `${sheet} draws what the bar let through`);
 }
@@ -3243,12 +3243,12 @@ is(avColorways({ colorways: ['A'], whs_channel: '000 ONLY' }, 'sy'), [],
 
 const syMx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
 is(/const SHEETS = \['master', 'pricing', 'syav', '000av', 'shoot', 'rep'\]/.test(syMx),
-   true, 'the page offers six sheets, Shoot among them though its tab is hidden');
-is(/\{\/\* Hidden on 23 Dec 2026[\s\S]{0,600}?onClick=\{\(\) => setSheet\('shoot'\)\}>Shoot<\/button> \*\/\}/
-   .test(syMx), true, 'the Shoot tab is commented out, not deleted');
+   true, 'the page offers six sheets');
+is(/onClick=\{\(\) => setSheet\('shoot'\)\}>Shoot Matrix<\/button>/.test(syMx) && !/>Shoot<\/button>/.test(syMx), true,
+   'Shoot has its tab back (2 Jan 2027)');
 is(/onClick=\{\(\) => setSheet\('rep'\)\}>Placement<\/button>/.test(syMx), true,
    'and Placement has a tab');
-is(/\(!rep \|\| byZone\(r\)\.sample\.includes\(c\)\)/.test(syMx), true,
+is(/!rep \|\| byZone\(r\)\.sample\.includes\(c\)\)\)\n/.test(syMx), true,
    'Placement shows the colours above the black rule, as the card draws them');
 is(/AV_OF\[sheet\] === 'sy' \|\| AV_OF\[sheet\] === '000'\n\s*\? \{ channel: AV_OF\[sheet\],/
    .test(syMx), true, 'and asks the server for every channel, like Shoot');
@@ -3293,14 +3293,9 @@ is(avColorways({ colorways: ['A'], whs_channel: 'SY ONLY' }, 'all'), ['A'],
    'including a colour nobody has placed');
 is(/const shoot = av === 'all';/.test(syMx), true,
    'and the page knows when it is the shoot sheet');
-// It is a list of work, so it opens on what is left — and by the SAME
-// rule the frame draws by, or it would list colours that then show a
-// photo.
-is(/checked=\{shootLeft\} onChange=\{setShootLeft\}/.test(syMx), true,
-   'which opens on the colours still to shoot');
-is(/!shoot \|\| !shootLeft\n\s*\|\| !colorwayPhoto\(r\.colorway_photos\?\.\[c\],\n\s*c === r\.colorways\?\.\[0\], r\.image_path\)\)\)/
-   .test(syMx), true,
-   'by the same rule the frame itself draws by, and only when ticked');
+// Until 2 Jan 2027 it was a list of the colours with no photograph. Now it is
+// the workbook's page, every colour with its plan; "No photo yet" is a filter.
+is(/shootLeft/.test(syMx), false, 'which shows every colour, as the workbook does');
 // The tab that was commented out on 26 Nov is back.
 is(/onClick=\{\(\) => setSheet\('pricing'\)\}>Pricing Matrix<\/button>/.test(syMx),
    true, 'and the Pricing Matrix tab is no longer hidden');
@@ -3309,7 +3304,7 @@ is(/onClick=\{\(\) => setSheet\('pricing'\)\}>Pricing Matrix<\/button>/.test(syM
 // were a full-width white card below it holding a single tick box —
 // 70px of page to say one thing, which is what the search cost before
 // it moved up on 1 Dec.
-is(/\{season && av && !rep && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-shows">/
+is(/\{season && channelSheet && rows\?\.length > 0 && \(\n\s*<div className="mx-bar-shows">/
    .test(syMx), true, 'the availability switch is in the bar, and not on Placement');
 is(/className="card card-pad sy-head"/.test(syMx), false,
    'and the card it had to itself is gone');
@@ -3663,10 +3658,10 @@ const boardsLive = boardsSrc.replace(/^\s*\/\/.*$/gm, '');
 const HOME_SHEETS = [...boardsLive.matchAll(/sheet: '([a-z0-9]*)', label: '([^']+)'/g)]
   .map((m) => [m[1], m[2]]);
 is(HOME_SHEETS, [['', 'Master'], ['syav', 'SY-AV'], ['000av', 'Rep Color'],
-                 ['rep', 'Placement'], ['pricing', 'Pricing']],
-   'the front door lists every sheet the Matrix shows, Placement in Shoot\'s place');
-is(/\{ art: 'shoot', page: '\/shoot-matrix', label: 'Shoot Matrix', soon: true,/.test(boardsLive), true,
-   'Shoot has its place kept, and does not open the hidden sheet');
+                 ['rep', 'Placement'], ['shoot', 'Shoot Matrix'], ['pricing', 'Pricing']],
+   'the front door lists every sheet the Matrix shows');
+is(/<Route path="\/shoot-matrix" element=\{<Navigate to="\/matrix\?sheet=shoot" replace \/>\} \/>/
+   .test(fs.readFileSync('frontend/src/App.jsx', 'utf8')), true, 'and the address Shoot waited at goes to it');
 // Which only works while those ids are the ones the Matrix answers to.
 is(HOME_SHEETS.map(([id]) => id || 'master')
    .filter((id) => !new RegExp(`'${id}'`).test(syMx.match(/const SHEETS = \[[^\]]+\]/)[0])),
@@ -3971,8 +3966,8 @@ is(/\.card-title\.tab \{[^}]*text-decoration: none;/.test(cssSrcEarly), true,
 // not a one-way door.
 is(/<span className="card-title tab on">Historical<\/span>/.test(repSrc),
    true, 'the row is on its own page too, with itself as the current one');
-is((repSrc.match(/\['[a-z0-9]*', '[^']+'\]/g) || []).length, 5,
-   'listing the five sheets back');
+is((repSrc.match(/\['[a-z0-9]*', '[^']+'\]/g) || []).length, 6,
+   'listing the six sheets back');
 // ---- a note that is a paragraph ----
 // One of F27's notes is three sentences. Printed on a 160px card it
 // is three times the height of the photo, and every card in that row
@@ -5185,7 +5180,7 @@ is(/with_stopped: bool = Query\(False\)/.test(stopRoute), true,
 // gone from the only sheet that would have shown it.
 is(/label="Show held and discontinued"/.test(stopMx), true,
    'the sheet can be asked to show them');
-is(/\) : av === 'sy' && \(/.test(stopMx), true,
+is(/\{av === 'sy' && \((?:\n\s*\/\/[^\n]*)*\n\s*<CheckBox label="Show held and discontinued"/.test(stopMx), true,
    'on SY-AV alone — 000-AV never hid anything and needs no box');
 is(/\[season, collection, sheet, syStopped\]/.test(stopMx), true,
    'and ticking it fetches again, rather than filtering what is already here');
@@ -5989,23 +5984,30 @@ is(/\{details && \(\n\s*<dl className="sheet-attrs">/.test(amCard), false,
 // this browser beside the other three switches.
 is(/const ATTR_KEY = new Set\(ATTRIBUTES\.map\(\(a\) => a\.key\)\);/.test(amMx),
    true, 'the Matrix knows the card’s own keys');
-is(/\? parsed\.detailKeys\.filter\(\(k\) => ATTR_KEY\.has\(k\)\)\n\s*: null,/
+is(/const kept = keys\.filter\(\(k\) => ATTR_KEY\.has\(k\)\);/.test(amMx) && /\? keptRows\(\[\.\.\.parsed\.detailKeys,/
    .test(amMx), true, 'a stored choice is checked against them');
 // 28 Dec 2026: "in the matrix, by default it only shows sleeve category,
-// sleeve length and the S/M tinggi and lebar". Run against a stored choice
+// sleeve length and the S/M tinggi and lebar". On 31 Dec the sleeve length
+// went and Other came, "above Tinggi". Run against a stored choice
 // from before, one from after, and none.
 {
   const run = (stored) => new Function('window', 'ATTRIBUTES', 'DEFAULT_ROWS',
     `${cut(amMx, "const BLOCKS_KEY = ", 'const writeBlocks')}\nreturn readBlocks();`)(
     { localStorage: { getItem: () => stored } },
-    ['gauge_detail', 'sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'].map((key) => ({ key })),
-    ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm']).detailKeys;
-  const four = ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'];
+    ['gauge_detail', 'sleeve_category', 'other_tags', 'length_sm', 'width_sm'].map((key) => ({ key })),
+    ['sleeve_category', 'other_tags', 'length_sm', 'width_sm']).detailKeys;
+  const four = ['sleeve_category', 'other_tags', 'length_sm', 'width_sm'];
   is(run(null), four, 'the sheet opens on the four rows');
   is(run('{"checklist":false,"detailKeys":null}'), four, 'also where an older choice was kept');
   is(run('{"v":2,"detailKeys":null}'), null, 'all of them, picked since, stays all of them');
-  is(run('{"v":2,"detailKeys":["gauge_detail","gone"]}'), ['gauge_detail'], 'and so does a list');
-  is(/export const DEFAULT_ROWS = \['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'\];/.test(amCard),
+  is(run('{"v":3,"detailKeys":["gauge_detail","gone"]}'), ['gauge_detail'], 'and so does a list');
+  is(run('{"v":2,"detailKeys":["sleeve_category","sleeve_length"]}'), ['sleeve_category', 'other_tags'],
+     'a list from before Other was a row gets it once, and loses the sleeve length');
+  is(run('{"v":3,"detailKeys":["ply","yarn_type"]}'), four, 'a list of rows that are all gone is the usual ones again');
+  is(run('{"v":3,"detailKeys":["gauge_detail","sleeve_category","other_tags","length_sm","width_sm","ply"]}'), null,
+     'and one with every row that is left is all of them');
+  is(run('{"v":2,"detailKeys":[]}'), [], 'and no rows at all stays no rows');
+  is(/export const DEFAULT_ROWS = \['sleeve_category', 'other_tags', 'length_sm', 'width_sm'\];/.test(amCard),
      true, 'and those are the four');
   is(/JSON\.stringify\(\{ \.\.\.value, v: BLOCKS_VERSION \}\)/.test(amMx), true, 'a choice is kept with its version');
 }
@@ -6036,15 +6038,17 @@ is(/if \(keys === null\) next\.delete\('rows'\); else next\.set\('rows', keys\.j
    .test(amPrint), true, 'all of them clears the parameter rather than writing it out');
 // The whole point of narrowing is a shorter card. A page that still
 // budgets for ten prints half the rows of cards it could have held.
-is(/const \{ checklist = true, details = true, detailRows = 11 \} = blocks;/
+is(/const \{ checklist = true, details = true, detailRows = 5 \} = blocks;/
    .test(amPrint), true, 'the page-height sum knows how many rows there are');
 // Written out because cardHeightMm is lifted out of the file and run on
 // its own above, without the import. This is what keeps the two in step.
 // Twelve on 28 Dec 2026: Tinggi and Lebar at S/M. Ten the day after, when
 // Weight and Printed came off.
-// Eleven with the similar styles, later that day.
-is(ATTRIBUTES_COUNT, 11,
-   'and eleven is still how many attribute rows the card has');
+// Eleven with the similar styles, later that day. Five on 2 Jan 2027: "can you
+// also remove the unticked one?", of the gauge, construction, base body,
+// length category, ply and yarn.
+is(ATTRIBUTES_COUNT, 5,
+   'and five is still how many attribute rows the card has');
 is(/\+ \(details \? detailRows : 0\) \* \(type\.body \* MM_PER_PT \* 1\.35\);/
    .test(amPrint), true, 'and counts those, not always ten');
 is(/\(details \? 10 : 0\)/.test(amPrint), false, 'the fixed ten is gone');
@@ -6278,8 +6282,8 @@ is(/\{ key: 'measurements', label: 'Index Matrix', icon: Ruler \},\n\s*\{ key: '
 
 is(/\{ key: 'master', label: 'Matrix Master' \},\n\s*\{ key: 'pricing', label: 'Pricing Matrix' \},/
    .test(smEd), true, 'the button offers the Matrix’s own five sheets');
-is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: 'Rep Color', av: '000' \},\n\s*\/\/ Hidden with its tab on 23 Dec 2026\.\n\s*\/\/ \{ key: 'shoot', label: 'Shoot' \},[\s\S]*?\{ key: 'rep', label: 'Placement', rep: true \},\n\];/
-   .test(smEd), true, 'and only the two availability sheets name a channel; Shoot is hidden, Placement offered');
+is(/\{ key: 'syav', label: 'SY-AV Matrix', av: 'sy' \},\n\s*\{ key: '000av', label: 'Rep Color', av: '000' \},[\s\S]*?\{ key: 'rep', label: 'Placement', rep: true \},\n\s*\{ key: 'shoot', label: 'Shoot Matrix' \},\n\];/
+   .test(smEd), true, 'and only the two availability sheets name a channel; Placement and Shoot are offered');
 // The Matrix decides what ?sheet= will take; an option it would refuse
 // would open the sheet the Matrix falls back to, silently.
 const takes = cut(smMx, "const SHEETS = [", "];");
@@ -6288,8 +6292,8 @@ for (const key of ['master', 'pricing', 'syav', '000av', 'shoot', 'rep']) {
 }
 is((cut(smEd, 'const MATRIX_SHEETS = [', '// Yarn colours are named')
   .replace(/^\s*\/\/.*$/gm, '')
-  .match(/\{ key: '[^']+', label: /g) || []).length, 5,
-   'five, with nothing the Matrix has never heard of');
+  .match(/\{ key: '[^']+', label: /g) || []).length, 6,
+   'six, with nothing the Matrix has never heard of');
 
 // Matrix Master is the Matrix's default, so its address says nothing —
 // the same rule the Matrix writes its own address by.
@@ -6350,27 +6354,27 @@ const sheetsFor = (saved) => avOffer(
 
 const avBoth = { sell_sy: true, sell_000: true };
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'BOTH' }] }),
-   ['master', 'pricing', 'syav', '000av'],
+   ['master', 'pricing', 'syav', '000av', 'shoot'],
    'a colour sold both ways is offered every sheet');
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: '000 ONLY' }] }),
-   ['master', 'pricing', '000av'],
+   ['master', 'pricing', '000av', 'shoot'],
    'and a 000-only colour is not offered SY-AV');
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'SY ONLY' }] }),
-   ['master', 'pricing', 'syav'],
+   ['master', 'pricing', 'syav', 'shoot'],
    'nor an SY-only one 000-AV');
 // Style 295 in the live data: 000 ONLY, one colour, nothing written on it.
 is(sheetsFor({ sell_sy: false, sell_000: true, colorways: [{ whs_channel: '' }] }),
-   ['master', 'pricing', '000av'],
+   ['master', 'pricing', '000av', 'shoot'],
    'a colour with nothing on it follows a one-channel style');
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: '' }] }),
-   ['master', 'pricing'],
+   ['master', 'pricing', 'shoot'],
    'but under a style sold both ways it says nothing, so neither sheet is');
 // One colour on the channel is enough: the sheet carries that one row.
 is(sheetsFor({ ...avBoth,
                colorways: [{ whs_channel: '000 ONLY' }, { whs_channel: 'SY ONLY' }] }),
-   ['master', 'pricing', 'syav', '000av'],
+   ['master', 'pricing', 'syav', '000av', 'shoot'],
    'one colour each way opens both sheets');
-is(sheetsFor({ ...avBoth, colorways: [] }), ['master', 'pricing'],
+is(sheetsFor({ ...avBoth, colorways: [] }), ['master', 'pricing', 'shoot'],
    'a style with no colours at all has no availability row to go to');
 
 // The two that carry every style must never drop out (Shoot was the
@@ -6391,7 +6395,7 @@ for (const saved of [
 // not for a style sold only on SY, whose card draws no sample band.
 is(sheetsFor({ ...avBoth, colorways: [{ whs_channel: 'BOTH', zone: 'sample' },
                                       { whs_channel: 'BOTH', zone: 'main' }] }),
-   ['master', 'pricing', 'syav', '000av', 'rep'],
+   ['master', 'pricing', 'syav', '000av', 'rep', 'shoot'],
    'a style with a reps\' colour is offered Placement');
 is(sheetsFor({ sell_sy: true, sell_000: false, whs_channel: 'SY ONLY',
                colorways: [{ whs_channel: 'SY ONLY', zone: 'sample' }] }).includes('rep'),
@@ -7218,7 +7222,8 @@ const sectionFields = (cut(authPy, 'SECTION_FIELDS = frozenset({', '})')
 // automatically. 33 since 25 Dec 2026: ship via, the special instructions,
 // the duty category and the HS code are set automatically as well.
 // 38 since 28 Dec 2026: the five knitted panels the knitting minutes are the sum of.
-is(sectionFields.length, 38, "the eight sections own 38 keys between them");
+// 39 since 2 Jan 2027: the tags under Other.
+is(sectionFields.length, 39, "the eight sections own 39 keys between them");
 is(sectionFields.includes('content_code'), true,
    'the content part of the code among them');
 is(sectionFields.includes('gauge_code'), true, 'and the gauge part');
@@ -9108,12 +9113,12 @@ is(/wanted=\{ask\(form\.yarn_type,/.test(yMeas), true, 'and the yarn');
 is(/\{ATTRIBUTES\.map\(\(\[key, label, why\]\) => \(key === 'similar_style_past' \? \([\s\S]*?\) : \(\n\s*<Field key=\{key\} label=\{label\} wanted=\{ask\(form\[key\], why\)\}\n/
   .test(yMeas), true, 'and each of the eight attributes asks in its own words');
 const yAttrs = cut(yMeas, 'const ATTRIBUTES = [', '/**');
-is((yAttrs.match(/^  \['/gm) || []).length, 8, 'there are eight of them, without Printed since 29 Dec 2026');
+is((yAttrs.match(/^  \['/gm) || []).length, 7, 'there are seven of them, without Printed since 29 Dec 2026 and Sleeve length since the 31st');
 // Three items each, not two: a row that lost its reason would pass the
 // loop pin above and paint a yellow box that will not say why.
 for (const key of ['based_body', 'bottom_type', 'bottom_rib',
                    'similar_style_past', 'distressed', 'sleeve_category',
-                   'sleeve_length', 'length_category']) {
+                   'length_category']) {
   is(new RegExp(`\\['${key}', '[^']+',\\n?\\s*'`).test(yAttrs), true,
      `${key} carries a reason as well as a label`);
 }
@@ -10229,7 +10234,7 @@ for (const name of Object.keys(efAsks)) {
 }
 const efAsked = (name) => [...efSrc(name).matchAll(/ask\(form\.([a-z_0-9]+),/g)].map((m) => m[1]);
 const efAttr = [...efSrc('MeasurementsSection').matchAll(/\n  \['([a-z_]+)', '/g)].map((m) => m[1]);
-is(efAttr.length, 8, 'the Index Matrix lists eight attributes');
+is(efAttr.length, 7, 'the Index Matrix lists seven attributes');
 is([...efAsked('MeasurementsSection'), ...efAttr].sort(), [...efWants.ASKED.measurements].sort(),
    'the Index Matrix’s plain keys are the ones wants.js reads');
 is([efAsked('PackagingSection'), efWants.ASKED.packaging], [[], undefined], 'Packaging has none');
@@ -10664,9 +10669,10 @@ for (const f of vsInner) {
      `${f} draws the corner whole, switch and all`);
   is(/viewSwitch=/.test(src), false, `${f} does not turn the switch off`);
 }
-// And every route is one of those screens, so none is reached without it.
+// And every route is one of those screens, so none is reached without it. An
+// old address that only sends you on draws none.
 const vsRoutes = [...vsApp.matchAll(/<Route path="[^"]+" element=\{<(\w+)/g)]
-  .map((m) => m[1]);
+  .map((m) => m[1]).filter((name) => name !== 'Navigate');
 is(vsRoutes.length >= 15, true, 'every route was read');
 is((vsApp.match(/<Routes>/g) || []).length, 1, 'one set of routes, a guest’s included');
 is([...new Set(vsRoutes)].filter((name) => !vsPages.includes(`${name}.jsx`)), [],
@@ -12975,8 +12981,14 @@ console.log('\n-- ProtoTap --');
   const { YARN_CODE: codes } = await import('../src/yarn.js');
   is(Object.entries(codes).every(([kind, code]) => read('backend/app/suggest.py').includes(`"${code}": "${kind}"`)), true,
      'and it knows the four yarns by the codes the form sends');
-  is(['Base body', 'Sleeve category', 'Lebar', 'Tinggi']
+  is(['Base body', 'Armhole', 'Lebar', 'Tinggi']
        .filter((w) => !page.includes(w)), [], 'and all of them are on the form');
+  // 31 Dec 2026: "base body and similar style together and then the other ones down".
+  {
+    const at = ['label="Base body"', 'label="Similar styles"', 'label="Armhole"', "figure('lebar_cm'", "figure('tinggi_cm'"]
+      .map((w) => page.indexOf(w));
+    is(at.every((x, i) => x > (i ? at[i - 1] : 0)), true, 'the two that go to the IM first, then the rest');
+  }
   is(/MACHINES|'3GG'|PANEL TANGAN/.test(page + read('frontend/src/prototap.js')), false,
      'the machines, panels and steps are the server’s, not a second list');
   is(/<fieldset className="pt-form" disabled=\{!open \|\| busy\}>/.test(page), true,
@@ -13225,7 +13237,7 @@ console.log('\n-- ProtoTap wired in --');
     is(/\/> (Sales|Design)<\/Link>/.test(read(`frontend/src/pages/${page}.jsx`)), false,
        `${page} calls the pages what the main menu calls them`);
   }
-  is(/\['rep', 'Placement'\]/.test(read('frontend/src/pages/Report.jsx')), true, 'Placement is where Shoot was');
+  is(/\['rep', 'Placement'\],\n\s*\['shoot', 'Shoot Matrix'\]/.test(read('frontend/src/pages/Report.jsx')), true, 'Shoot is after Placement there too');
   is(/<Route path="\*" element=\{<NoSuchPage \/>\} \/>/.test(read('frontend/src/App.jsx')), true,
      'and an address with nothing at it says so');
 }
@@ -13268,8 +13280,8 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
      && /const whsAsked = channelSheet \? null : warehouses;/.test(mxSrc), true,
      'not on SY-AV and 000-AV, where a filter nobody can see would be narrowing the sheet');
 
-  is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\) \+ bodies\.length\}/.test(mxSrc)
-     && /const clearFilters = \(\) => \{ clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); setBodies\(\[\]\); \};/.test(mxSrc), true,
+  is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\) \+ bodies\.length\n\s*\+ \(shoot \? shootAsked\(shootFilter\) : 0\)\}/.test(mxSrc)
+     && /const clearFilters = \(\) => \{\n\s*clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); setBodies\(\[\]\); setShootFilter\(NO_SHOOT_ASKED\);\n\s*\};/.test(mxSrc), true,
      'and the X clears the yarns and the warehouses with the attributes');
 
   // Color Sequence & Diagram has it as well, over rows that have to carry
@@ -13383,9 +13395,9 @@ console.log('\n-- the names the team uses --');
   is(orderBoards(M, ['Sales Rep']).map((b) => b.label)[0], 'Placement', 'and the reps’ sheet, now Placement');
   // "Even if you don't have shoot matrix, you should have the placeholder for it."
   is(M.filter((b) => b.soon).map((b) => [b.label, b.page]),
-     [['Line Sheet', '/line-sheet'], ['Shoot Matrix', '/shoot-matrix']], 'two places are kept for matrices not built yet');
-  is(M.filter((b) => b.soon).every((b) => read('App.jsx').includes(`<Route path="${b.page}" element={<ComingSoon board="${b.page.slice(1)}" />} />`)), true,
-     'each at an address of its own');
+     [['Line Sheet', '/line-sheet']], 'one place is kept for a matrix not built yet');
+  is(M.filter((b) => b.soon).every((b) => read('App.jsx').includes(`<Route path="${b.page}" element={<ComingSoon />} />`)), true,
+     'at an address of its own');
   is(/\{soon && <span className="home-soon">Not built yet<\/span>\}/.test(read('pages/Home.jsx')), true, 'and its card says so');
   is([hits('line sheet'), hits('shoot')], [['Line Sheet'], ['Shoot Matrix']], 'and each is found by its name alone');
   is([hits('000-av'), hits('rep color')], [['Rep Color'], ['Rep Color']], 'and it is found by either name');
@@ -13851,6 +13863,80 @@ console.log('\n-- the season summary --');
   const name = (x, ...ys) => ({ x, ys, w: 50, h: 17 });
   is(v.roomFor([name(0, 0), name(10, 5, 40), name(20, 8, 45), name(200, 0)], 9).map((n) => [n.x, n.y]), [[0, 0], [10, 40], [200, 0]],
      'a name goes above when below is taken, and is left out when both are');
+}
+
+console.log('\n-- Other: tags for what the name does not say --');
+// 31 Dec 2026: "what do you think if we have another attribute that's just other".
+{
+  const o = await import('../src/othertags.js');
+  const a = await import('../src/attrs.js');
+  is(o.tagList(' fair  isle, Flag\nFLAG\n\n'), ['FAIR ISLE', 'FLAG'], 'in capitals, none blank and none twice');
+  is([o.toggleTag('FLAG', 'CAR'), o.toggleTag('FLAG\nCAR', 'FLAG')], ['FLAG\nCAR', 'CAR'], 'pressed on, pressed off');
+  is(o.tagsOffered(['SHEEP\nFLAG', null]).filter((t) => ['FLAG', 'SHEEP'].includes(t)), ['FLAG', 'SHEEP'],
+     'what one style has is offered on the next, once');
+  const rows = [{ id: 1, other_tags: 'FAIR ISLE\nFLAG' }, { id: 2, other_tags: 'CAR' }, { id: 3, other_tags: null }];
+  const keep = (f) => rows.filter((r) => a.passesFilters(r, { other_tags: f })).map((r) => r.id);
+  is([keep(['FLAG']), keep(['FLAG', 'CAR']), keep(['']), keep({ not: ['flag'] })], [[1], [1, 2], [3], [2, 3]],
+     'a tick keeps every style with that tag, whatever else is on it');
+  is(a.valuesFor(rows, [{ key: 'other_tags' }], {}).other_tags, ['CAR', 'FAIR ISLE', 'FLAG', ''],
+     'and the filter offers one tag to a row, not the list of a style');
+  is(a.cellText(rows[0], 'other_tags'), 'FAIR ISLE, FLAG', 'a cell has them on one line');
+  const read = (p) => fs.readFileSync(p, 'utf8');
+  const src = (p) => read(`frontend/src/${p}`);
+  const cardSrc = src('sections/SheetCard.jsx');
+  const keys = [...cut(cardSrc, 'export const ATTRIBUTES = [', 'const blank = ').matchAll(/\{ key: '(\w+)'/g)].map((m) => m[1]);
+  is([keys.indexOf('other_tags') + 1, keys.includes('sleeve_length')], [keys.indexOf('length_sm'), false],
+     'the row is right above Tinggi, and the sleeve length is gone');
+  is([/always=\{\['other_tags'\]\}/.test(src('pages/Matrix.jsx')), /onTags=\{editColors \? proxies\.onTags : null\}/.test(src('pages/Matrix.jsx')),
+      /a\.key === 'other_tags' && onTags && !s\.locked/.test(cardSrc)], [true, true, true],
+     'its filter is always on the bar, and the row is pressed while Editing is on and the style is not locked');
+  const repo = read('backend/app/repo.py');
+  is([/"key": "other_tags", "label": "Other"/.test(repo), /"key": "sleeve_category", "label": "Armhole"/.test(repo),
+      /"key": "sleeve_length"/.test(repo), /Summary tells a tee by it\.\n\s*s\.sleeve_length,/.test(repo)],
+     [true, true, false, true], 'the server names the columns; the sleeve length still comes, for the summary’s tees');
+  is([`TAGS_MAX, TAG_LONGEST = ${o.TAGS_MAX}, ${o.TAG_LONGEST}`, '"length_category", "other_tags",\n    # Yarn']
+       .map((w) => (repo + read('backend/app/auth.py')).includes(w)), [true, true], 'the same limits, and the editor’s to fill in');
+}
+
+// ---- Shoot Matrix, as the workbook has it (2 Jan 2027) ----
+{
+  console.log('\n-- Shoot Matrix --');
+  const read = (f) => fs.readFileSync(f, 'utf8');
+  const sh = await import('../src/shoot.js');
+  const repo = read('backend/app/repo.py');
+  const keysOf = (name) => [...new RegExp(`${name} = \\{([^}]*)\\}`).exec(repo)[1].matchAll(/"(\w+)":/g)].map((m) => m[1]);
+  for (const name of ['SHOOT_MODELS', 'SHOOT_KINDS', 'SHOOT_MARKS', 'SHOOT_TURNS']) {
+    is(sh[name].map((x) => x.key), keysOf(name), `${name}: the page and the server have the same ones`);
+  }
+  is(repo.includes(`SHOOT_NOTE_LONGEST = ${sh.SHOOT_NOTE_LONGEST}`), true, 'and a note of the same length');
+
+  is(sh.tidyPlan({ kind: null, models: [{ who: 'M', quick: false, later: true }], marks: ['best', 'cc'], note: '  CC  FROM MINK ' }),
+     { models: [{ who: 'M', later: true }], marks: ['cc', 'best'], note: 'CC FROM MINK' }, 'what is off is left out');
+  is(sh.tidyPlan({ note: ' ' }), {}, 'and nothing said is nothing');
+  is([sh.samePlan({ models: [{ who: 'I', quick: false }] }, { models: [{ who: 'I' }] }), sh.samePlan({}, { kind: 'quick' })], [true, false], 'so Save knows whether anything changed');
+  is(sh.toggleModel({ kind: 'quick' }, 'I').models, [{ who: 'I', quick: true }], 'a model in a quick shoot is a quick shot');
+  is(sh.toggleModel({ kind: 'regular' }, 'I').models, [{ who: 'I' }], 'and in a regular one is not');
+  is(sh.toggleModel({ models: [{ who: 'I' }, { who: 'M' }] }, 'I').models, [{ who: 'M' }], 'pressed again, off');
+  is(sh.toggleTurn({ models: [{ who: 'I' }, { who: 'M' }] }, 'M', 'again').models, [{ who: 'I' }, { who: 'M', again: true }], 'each model has her own turns');
+
+  const c = { plan: { kind: 'quick', models: [{ who: 'I', quick: true }], marks: ['best'] }, need: false, photo: '/x' };
+  const ask = (f, of = c) => sh.shootKept(of, { ...sh.NO_SHOOT_ASKED, ...f });
+  is([ask({}), ask({ plans: ['quick'] }), ask({ plans: ['regular'] }), ask({ plans: ['regular', 'quick'] }), ask({ plans: ['none'] })],
+     [true, true, false, true, false], 'the Shoot filter keeps any of what is ticked');
+  is([ask({ plans: ['quick'], models: ['I'] }), ask({ plans: ['quick'], models: ['M'] })], [true, false], 'and two filters have to agree');
+  const bare = { plan: {}, need: true, photo: null };
+  is([ask({ plans: ['none'] }, bare), ask({ more: ['need'] }, bare), ask({ more: ['nophoto'] }, bare), ask({ more: ['nophoto'] }), ask({ more: ['best'] }), ask({ more: ['again'] })],
+     [true, true, true, false, true, false], 'a colour with nothing planned, no photo, or wanting one is found too');
+  is(sh.shootAsked({ plans: ['quick'], models: ['I', 'M'], more: [] }), 3, 'and the X counts them');
+
+  const src = read('frontend/src/sections/ShootSheet.jsx');
+  const mx = read('frontend/src/pages/Matrix.jsx');
+  is(/\[\.\.\.bands\.sample, \.\.\.bands\.main, \.\.\.bands\.extra\]/.test(src), true, 'the colours run as on the card');
+  is(/onPlan=\{mayArrange \? openShoot : null\}/.test(mx), true, 'only who may arrange the Matrix marks a picture');
+  is(/if \(row\.locked\) \{/.test(cut(mx, 'const openShoot', 'const [printing')), true, 'and not on a locked style');
+  is(/colorway_shoot: renameKey\(r\.colorway_shoot, colour, to\)/.test(mx), true, 'a renamed colour keeps its plan');
+  is(/\.sh-ring, \.sh-marks, \.sh-note, \.sh-stars, \.sh-shot \.sy-wanted \{ pointer-events: none; \}/.test(read('frontend/src/styles.css')), true, 'the marks are never what is pressed');
+  is(/@page shoot|page: shoot/.test(read('frontend/src/styles.css')), false, 'no named page: Chrome breaks the sheet under its first row');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

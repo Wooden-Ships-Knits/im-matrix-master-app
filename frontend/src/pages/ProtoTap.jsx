@@ -429,12 +429,8 @@ function ProtoTapForm({ id }) {
               <Combo value={form.based_body} options={baseBodies(bodies, form)}
                 title="Base body" onChange={(v) => set({ based_body: v })} />
             </Field>
-            <Field label="Sleeve category">
-              <Combo value={form.sleeve_category} options={meta.options?.sleeve_category || []}
-                title="Sleeve category" onChange={(v) => set({ sleeve_category: v })} />
-            </Field>
-            {figure('lebar_cm', 'Lebar', 'cm')}
-            {figure('tinggi_cm', 'Tinggi', 'cm')}
+            {/* 31 Dec 2026: "base body and similar style together and then the
+                other ones down". Those two are what goes to the IM. */}
             <Field label="Similar styles" className={`pt-similar${
               saved?.similar_pending && !('similar_style_past' in changed) ? ' is-temporary' : ''}`}
               aside={<SuggestSimilar form={form} disabled={bad.size > 0}
@@ -442,6 +438,12 @@ function ProtoTapForm({ id }) {
               <SimilarBoxes value={form.similar_style_past} season={form.season}
                 onChange={(v) => set({ similar_style_past: v })} />
             </Field>
+            <Field label="Armhole">
+              <Combo value={form.sleeve_category} options={meta.options?.sleeve_category || []}
+                title="Armhole" onChange={(v) => set({ sleeve_category: v })} />
+            </Field>
+            {figure('lebar_cm', 'Lebar', 'cm')}
+            {figure('tinggi_cm', 'Tinggi', 'cm')}
           </div>
         </section>
         </div>

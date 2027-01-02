@@ -63,6 +63,8 @@ Field names are the ones `show` prints. These are easy to mix up:
 | Gauge in the SKU code, one or two characters | `gauge_code` |
 | Construction | `matrix_construction` |
 | Base body | `based_body` |
+| Armhole (inset, drop, raglan) | `sleeve_category` |
+| Other: a theme or pattern the name may not say, like FAIR ISLE or FLAG | `other_tags`, with commas between. Send the whole list, the old tags too |
 | Yarn (the code, YCA) | `yarn_type` |
 | Material, the yarn it is costed on | `material` |
 | Ends | `total_ends` |

@@ -61,6 +61,10 @@ import LegendKey, { markFill, markRing, MARK_LOOKUP }
 // view of a sheet — nothing on it writes to a style — and sitting above
 // every sheet it pushed the thing the page is for down the screen.
 import { useLevelRules } from '../levelrules.js';
+import { OtherTagsPanel } from '../sections/OtherTags.jsx';
+import ShootSheet, { ShootPanel, needsShot, shotOf } from '../sections/ShootSheet.jsx';
+import { NO_SHOOT_ASKED, SHOOT_MODELS, SHOOT_MORE, SHOOT_PLANS, isPlanned, planOf, samePlan,
+  shootAsked } from '../shoot.js';
 import ColumnFilter from '../components/ColumnFilter.jsx';
 import AttrFilter from '../components/AttrFilter.jsx';
 import TickPill from '../components/FilterPill.jsx';
@@ -106,7 +110,7 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming,
       {fields.map((f) => (
         <td key={f.key} className={`mx-read${f.numeric ? ' num' : ''}`}
           title={f.label}>
-          {r[f.key] ?? ''}
+          {f.key === 'other_tags' ? cellText(r, f.key) : r[f.key] ?? ''}
         </td>
       ))}
 
@@ -146,18 +150,16 @@ const AttrRow = memo(function AttrRow({ r, fields, confirming,
 
 // The sheets this page can show. 'master' is the default and is left out of
 // the URL; the others name themselves in it, so a sheet can be linked to.
-// Shoot's tab is hidden since 23 Dec 2026 ("let's hide shoot matrix for
-// now"), but the sheet still opens from its address. Placement took its
-// place in the tabs the same day.
+// Shoot was hidden from 23 Dec 2026 to 2 Jan 2027, when it came back as the
+// workbook has it (ShootSheet.jsx).
 const SHEETS = ['master', 'pricing', 'syav', '000av', 'shoot', 'rep'];
 
-// Three sheets of one colour per frame. Two of them ask which channel the
-// colour sells on; the third asks nothing — a garment is photographed in a
-// colour whoever it is going to be sold to — and is about which of them
-// still has no photograph. Same body for all three.
+// The sheets of one colour per frame. Two of them ask which channel the
+// colour sells on. Shoot asks nothing — a garment is photographed in a
+// colour whoever it is going to be sold to — and has a body of its own.
 //
-// Placement ('rep', and Sales Rep until 28 Dec 2026) is a fourth of the same
-// body: the colours above the thin black rule on the Matrix card, the ones the
+// Placement ('rep', and Sales Rep until 28 Dec 2026) is a third of the AV
+// sheets' body: the colours above the thin black rule on the Matrix card, the ones the
 // reps carry. It asks no channel either, and reads the bands the card draws
 // (byZone). It is what Paola lays the line sheet out from, "just an image and
 // a name", so nothing else is drawn on it.
@@ -224,10 +226,18 @@ function SheetGrid({ children }) {
  * sheet that cannot remember the choice simply draws both.
  */
 const BLOCKS_KEY = 'im-master:mx-blocks';
-const BLOCKS_VERSION = 2;
+const BLOCKS_VERSION = 3;
 
 /** The attribute rows a card can carry, for checking a stored choice. */
 const ATTR_KEY = new Set(ATTRIBUTES.map((a) => a.key));
+
+/** A stored choice without the rows a card no longer has. Null, which is all of
+ *  them, when every row is in it; the usual ones when none it asked for is left. */
+const keptRows = (keys) => {
+  const kept = keys.filter((k) => ATTR_KEY.has(k));
+  if (kept.length === ATTR_KEY.size) return null;
+  return kept.length || !keys.length ? kept : DEFAULT_ROWS;
+};
 
 const readBlocks = () => {
   try {
@@ -243,9 +253,11 @@ const readBlocks = () => {
       // A choice kept from before the sheet opened on DEFAULT_ROWS (28 Dec
       // 2026) is let go once, so every browser starts from the four that
       // were asked for. What is picked after that is kept, all of them too.
-      detailKeys: parsed?.v !== BLOCKS_VERSION ? DEFAULT_ROWS
+      // A list from before Other was a row (version 2) gets it once.
+      detailKeys: !(parsed?.v >= 2) ? DEFAULT_ROWS
         : Array.isArray(parsed.detailKeys)
-          ? parsed.detailKeys.filter((k) => ATTR_KEY.has(k))
+          ? keptRows([...parsed.detailKeys,
+            ...(parsed.v === 2 && parsed.detailKeys.length ? ['other_tags'] : [])])
           : null,
       editing: parsed?.editing !== false,
       notes: parsed?.notes !== false,
@@ -352,9 +364,18 @@ export default function Matrix() {
   // order of its own (Master, Pricing, Shoot). Having it as a key rather
   // than a flag is what lets one sort and one mover serve all three.
   const avKey = AV_ORDER_KEY[sheet] || null;
-  // The shoot sheet is a list of work, so it opens on what is left: the
-  // colours with no photograph. Untick to see the whole season.
-  const [shootLeft, setShootLeft] = useState(true);
+  // The Shoot sheet's own three filters, and the picture being marked.
+  const [shootFilter, setShootFilter] = useState(NO_SHOOT_ASKED);
+  const [shootOf, setShootOf] = useState(null);
+  // Seven tabs are wider than a tablet: the one that is open is brought in.
+  useEffect(() => {
+    const bring = () => document.querySelector('.mx-sheets .tab.on')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    bring();
+    // And again in the app's own letters, which are wider.
+    document.fonts?.ready.then(bring);
+  }, [sheet, !rows]);
+  const shootPick = (key) => (keys) => setShootFilter((was) => ({ ...was, [key]: keys }));
 
   // SY-AV only. A colour pencilled blue (discontinued for SY) or red (held
   // for SY) is not for sale, so it is off the availability sheet — which is
@@ -588,7 +609,9 @@ export default function Matrix() {
   const clearColumns = () => { setColFilters({}); setColSort(null); };
   // The X at the end of the pills: every pill on the row, not the columns
   // alone. The search beside them is not one of them and stays.
-  const clearFilters = () => { clearColumns(); setYarns([]); setWarehouses([]); setBodies([]); };
+  const clearFilters = () => {
+    clearColumns(); setYarns([]); setWarehouses([]); setBodies([]); setShootFilter(NO_SHOOT_ASKED);
+  };
 
   const setColumnFilter = (key, kept) => setColFilters((was) => {
     const next = { ...was };
@@ -1131,6 +1154,73 @@ export default function Matrix() {
     }
   };
 
+  // How a colour is to be photographed: the Shoot sheet's marks, the same way.
+  const planShoot = async (style, colour, plan, track = true) => {
+    const before = planOf(style, colour);
+    if (samePlan(before, plan)) return;
+    const apply = (v) => patchRow(style.id, (r) => {
+      const plans = { ...(r.colorway_shoot || {}) };
+      if (isPlanned(v)) plans[colour] = v; else delete plans[colour];
+      return { ...r, colorway_shoot: plans };
+    });
+    apply(plan);
+    try {
+      await api.shootColorway(style.id, colour, plan);
+      if (track) {
+        const at = (v) => ({ id: style.id, colorway_shoot: { [colour]: v } });
+        record(`the shoot marks on ${colour}`,
+          () => planShoot(at(plan), colour, before, false), null, null,
+          () => planShoot(at(before), colour, plan, false));
+      }
+    } catch (err) {
+      apply(before);
+      toast?.(err.message || 'Could not save the shoot marks', 'error');
+    }
+  };
+  // NEED NEW PHOTO on one picture: the first colour's is the style's own.
+  const flagShot = async (style, colour, on, track = true) => {
+    if (colour === style.colorways?.[0]) { await save(style, 'needs_photo', String(on)); return; }
+    const apply = (v) => patchRow(style.id, (r) => {
+      const flags = { ...(r.colorway_needs_photo || {}) };
+      if (v) flags[colour] = true; else delete flags[colour];
+      return { ...r, colorway_needs_photo: flags };
+    });
+    apply(on);
+    try {
+      await api.colorwayNeedsPhoto(style.id, colour, on);
+      if (track) {
+        record(`NEED NEW PHOTO on ${colour}`, () => flagShot(style, colour, !on, false), null, null,
+          () => flagShot(style, colour, on, false));
+      }
+    } catch (err) {
+      apply(!on);
+      toast?.(err.message || 'Could not save that', 'error');
+    }
+  };
+  const openShoot = (row, colour) => {
+    if (row.locked) {
+      // The server would refuse it, as for a card's boxes (askChange).
+      toast?.(`${row.name} is locked. Unlock it to change it.`, 'error');
+      return;
+    }
+    setShootOf({ row, colour });
+  };
+  // A photo far down the page is not fetched until it is scrolled to, and
+  // would print as an empty frame.
+  const [printing, setPrinting] = useState(false);
+  const printShoot = async () => {
+    setPrinting(true);
+    await Promise.all([...document.querySelectorAll('.sh-block img')].map((img) => {
+      img.loading = 'eager';
+      return img.complete ? null : new Promise((done) => {
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
+      });
+    }));
+    setPrinting(false);
+    window.print();
+  };
+
   // Renaming and adding change the list itself, so both take the row back
   // from the server rather than guessing — the name is the key the pen, the
   // background and the sales figures are all filed under.
@@ -1216,6 +1306,8 @@ export default function Matrix() {
      (CardChange.jsx). What is typed, the note and the tag, does not: nobody
      types by mistake. Undo and redo call save() and are not asked either. */
   const [changeAsk, setChangeAsk] = useState(null);
+  // The card whose Other tags are open.
+  const [tagsOf, setTagsOf] = useState(null);
   const askChange = (row, key, value) => {
     if (!ASKED_FIRST.includes(key)) { save(row, key, value); return; }
     if (row.locked) {
@@ -1278,6 +1370,7 @@ export default function Matrix() {
         colorways: r.colorways.map((c) => (c === colour ? to : c)),
         colorway_marks: renameKey(r.colorway_marks, colour, to),
         colorway_highlights: renameKey(r.colorway_highlights, colour, to),
+        colorway_shoot: renameKey(r.colorway_shoot, colour, to),
       }));
     } catch (err) {
       toast?.(err.message || 'Could not rename that colourway', 'error');
@@ -1493,6 +1586,7 @@ export default function Matrix() {
       // The Matrix card's own: the same save, with a question first where
       // one click is all it takes. The price cards type, and use onEdit.
       onCardEdit: (...a) => h.current.askChange(...a),
+      onTags: (s) => setTagsOf(s),
       onStep: (s, code, on) => h.current.askStep(s, code, on),
       onLock: (s, on) => h.current.lockStyle(s, on),
       // The operator's (MATRIX_WRITERS), like everything else here: the
@@ -1662,7 +1756,7 @@ export default function Matrix() {
   // The printed sheet takes the same switches in its address, so what was
   // set up on screen is what comes out of the printer rather than a sheet
   // with two blocks back on it — the chosen rows included, or the paper
-  // would carry eleven rows the screen had been narrowed to three.
+  // would carry rows the screen had been narrowed to three.
   const printHref = `/print?${new URLSearchParams(
     Object.entries({
       season,
@@ -1717,15 +1811,12 @@ export default function Matrix() {
             <button type="button" role="tab" aria-selected={sheet === '000av'}
               className={`card-title tab${sheet === '000av' ? ' on' : ''}`}
               onClick={() => setSheet('000av')}>Rep Color</button>
-            {/* Hidden on 23 Dec 2026 ("let's hide shoot matrix for now").
-                The sheet still opens at ?sheet=shoot; take the comment off
-                to bring the tab back.
-            <button type="button" role="tab" aria-selected={sheet === 'shoot'}
-              className={`card-title tab${sheet === 'shoot' ? ' on' : ''}`}
-              onClick={() => setSheet('shoot')}>Shoot</button> */}
             <button type="button" role="tab" aria-selected={sheet === 'rep'}
               className={`card-title tab${sheet === 'rep' ? ' on' : ''}`}
               onClick={() => setSheet('rep')}>Placement</button>
+            <button type="button" role="tab" aria-selected={sheet === 'shoot'}
+              className={`card-title tab${sheet === 'shoot' ? ' on' : ''}`}
+              onClick={() => setSheet('shoot')}>Shoot Matrix</button>
             {/* The sixth matrix, and the only one that is somewhere else:
                 it asks for a period as well as a season, which is a form
                 rather than a sheet. A link, not a tab — it goes to its own
@@ -1775,8 +1866,7 @@ export default function Matrix() {
                 not a reason to rename an interface. */}
             <CheckBoxMenu label="Attributes" checked={blocks.details}
               onChange={showBlock('details')}
-              title={'The attribute rows at the foot of the card: gauge,'
-                + ' construction, base body, sleeve, ply, yarn'}
+              title="The attribute rows at the foot of the card: armhole, other, Tinggi, Lebar, similar styles"
               items={ATTRIBUTES}
               picked={blocks.detailKeys}
               onPick={showBlock('detailKeys')} />
@@ -1810,11 +1900,9 @@ export default function Matrix() {
               on 1 Dec, and this one pushed the sheet down to say one
               thing about it.
 
-              One at a time, because the two sheets ask different
-              questions: Shoot is a list of work and opens on what is
-              left of it; the AV sheets are a list of what sells and
-              the tick lets the unanswered colours in beside it. */}
-          {season && av && !rep && rows?.length > 0 && (
+              The AV sheets are a list of what sells, and the tick lets
+              the stopped colours in beside it. */}
+          {season && channelSheet && rows?.length > 0 && (
           <div className="mx-bar-shows">
             {av === '000' && (
               <span className="mx-bar-as" role="group" aria-label="Show the colors as">
@@ -1824,13 +1912,7 @@ export default function Matrix() {
                   className={asText ? 'on' : undefined} onClick={() => setAsText(true)}>Text</button>
               </span>
             )}
-            {shoot ? (
-              <CheckBox label="Only the ones still to shoot"
-                checked={shootLeft} onChange={setShootLeft}
-                title={'A colour with no photograph of its own. The first'
-                  + ' colour of a style counts the style photo as its own,'
-                  + ' because that is the one the team shoots.'} />
-            ) : av === 'sy' && (
+            {av === 'sy' && (
               // SY only. The two pens are about SY, and a colour
               // stopped for SY may still be selling on 000 — so
               // 000-AV never hides anything and has no box to tick.
@@ -1861,6 +1943,16 @@ export default function Matrix() {
               styles are being looked at. */}
           {season && rows?.length > 0 && (
             <div className="mx-bar-filter">
+              {shoot && (
+                <>
+                  <TickPill label="Shoot" picked={shootFilter.plans} onPick={shootPick('plans')}
+                    items={SHOOT_PLANS} />
+                  <TickPill label="Model" picked={shootFilter.models} onPick={shootPick('models')}
+                    items={SHOOT_MODELS} />
+                  <TickPill label="Marks" picked={shootFilter.more} onPick={shootPick('more')}
+                    items={SHOOT_MORE} />
+                </>
+              )}
               <TickPill label="Yarn" picked={yarns} onPick={setYarns}
                 items={yarnKindsFor(season).map((kind) => ({
                   key: kind,
@@ -1879,8 +1971,10 @@ export default function Matrix() {
                 columns={columns}
                 filters={colFilters}
                 setFilters={setColFilters}
+                always={['other_tags']}
                 options={colOptions}
-                others={yarns.length + (whsAsked?.length || 0) + bodies.length}
+                others={yarns.length + (whsAsked?.length || 0) + bodies.length
+                  + (shoot ? shootAsked(shootFilter) : 0)}
                 onClear={clearFilters}
               />
             </div>
@@ -1962,11 +2056,16 @@ export default function Matrix() {
               )}
             </span>
 
-            {season && (
+            {season && (shoot ? (
+              <button type="button" className="btn-chip" disabled={printing || !groups.length}
+                onClick={printShoot}>
+                <Printer size={15} /> {printing ? 'Getting the photos…' : 'Print'}
+              </button>
+            ) : (
               <Link className="btn-chip" to={printHref}>
                 <Printer size={15} /> Print
               </Link>
-            )}
+            ))}
           </div>
         </div>
       </header>
@@ -2206,6 +2305,7 @@ export default function Matrix() {
                   onDeleteColour={editColors ? proxies.onDeleteColour : null}
                   onPhoto={proxies.onPhoto}
                   onCrop={proxies.onCrop}
+                  onTags={editColors ? proxies.onTags : null}
                   onOpen={proxies.onOpen}
                   focused={focused === r.id}
                   onPick={picks ? pickCard : null}
@@ -2333,10 +2433,6 @@ export default function Matrix() {
             needs because its sheet carries both kinds. On SY-AV every
             style is on SY, so an S-number would mark nothing out.
 
-            Shoot keeps the Master's, because it is a list of work and
-            the photographer carries it back to the Master card to find
-            the garment.
-
             Two sheets, one body: SY-AV and 000-AV ask the same question of
             the two channels, and a colour sold BOTH ways is on both of
             them — they are not two halves of one list.
@@ -2345,10 +2441,13 @@ export default function Matrix() {
             is edited where it is edited — the Matrix card and the style
             editor — and a third place to change it would be a third place
             to disagree. */}
-        {av && groups.map((g) => {
+        {shoot && season && rows?.length > 0 && (
+          <ShootSheet groups={groups} season={season} asked={shootFilter} peek={peek}
+            onOpen={proxies.onOpen} onPlan={mayArrange ? openShoot : null} />
+        )}
+        {av && !shoot && groups.map((g) => {
           // This sheet's own running order, which is the Matrix Master's
-          // until somebody drags a card — see avorder.js. Shoot passes a
-          // null key and gets g.items back untouched.
+          // until somebody drags a card — see avorder.js.
           const placed = avPlaced(g.items, avKey);
           // Placement's rows, over the whole block (placement.js).
           const sizes = rep ? g.items[0]?.placement_rows || null : null;
@@ -2361,19 +2460,12 @@ export default function Matrix() {
             .map((r) => ({
               row: r,
               // Already narrowed by the server (channel=sy|000), so
-              // this is the row's colours as they come. The only cut
-              // left is the shoot sheet's, which is about photos.
+              // this is the row's colours as they come.
               colours: (r.colorways || []).filter((c) => (
                 // On Placement, the colours above the thin black rule: the
                 // band the card draws them in, so a colour of an SY-only
                 // style (whose card draws no sample band) is not here.
-                (!rep || byZone(r).sample.includes(c))
-                // On the shoot sheet, the ones with no photograph — which
-                // is the same rule the frame below draws by, so what is
-                // listed is exactly what comes up empty.
-                && (!shoot || !shootLeft
-                || !colorwayPhoto(r.colorway_photos?.[c],
-                  c === r.colorways?.[0], r.image_path))))
+                !rep || byZone(r).sample.includes(c)))
                 // Alphabetical down the column: ALMOND BUTTER above BLACK.
                 //
                 // Stored order is the CARD's — the sample colour first,
@@ -2424,8 +2516,7 @@ export default function Matrix() {
                 ) : (
                 <span className="result-count">
                   {total} colour{total === 1 ? '' : 's'}
-                  {shoot ? (shootLeft ? ' to shoot' : ' in all')
-                    : ` on ${AV_LABEL[av]}`}
+                  {` on ${AV_LABEL[av]}`}
                   {' · '}{cols.length} of {g.items.length} styles
                   {placed && ' · arranged'}
                 </span>
@@ -2454,13 +2545,11 @@ export default function Matrix() {
               </div>
               {cols.length === 0 ? (
                 <p className="card-sub">
-                  {shoot
-                    ? `Every colour in ${g.name} has been shot.`
-                    : rep
-                      ? `No colour in ${g.name} is above the black line yet.`
-                        + ' Drag one there on the Matrix Master card.'
-                      : `No colour in ${g.name} is recorded as selling on `
-                        + `${AV_LABEL[av]}.`}
+                  {rep
+                    ? `No colour in ${g.name} is above the black line yet.`
+                      + ' Drag one there on the Matrix Master card.'
+                    : `No colour in ${g.name} is recorded as selling on `
+                      + `${AV_LABEL[av]}.`}
                   {channelSheet
                     && ' A colour with no warehouse is not on this sheet.'}
                   {channelSheet && av === 'sy' && !syStopped
@@ -2487,10 +2576,7 @@ export default function Matrix() {
                     const blocks = [samples.map((c) => [c]), lanes]
                       .filter((b) => b.some((lane) => lane.length));
                     // Arrangeable on the two availability sheets and on
-                    // Placement, not on
-                    // Shoot: Shoot shows the Master's numbers, and dragging
-                    // a card into a place its number denies would be the
-                    // sheet contradicting itself.
+                    // Placement.
                     //
                     // Drop onto any part of the style, but drag only by its
                     // number. The cells below carry a click that opens the
@@ -2556,7 +2642,7 @@ export default function Matrix() {
                         draggable={drag ? true : undefined}
                         onDragStart={drag?.handlers.onDragStart}
                         onDragEnd={drag?.handlers.onDragEnd}>
-                        {shoot ? g.numbers[r.id] : at + 1}
+                        {at + 1}
                         {/* An affordance, not a target: the whole number
                             strip is the handle, and the grip only says so. */}
                         {drag && (
@@ -2617,7 +2703,7 @@ export default function Matrix() {
                                 r.colorway_channels?.[c], r.whs_channel);
                               // SY-AV shows the name the store lists the
                               // garment under, where it has one. On 000-AV
-                              // and Shoot this is r.name — see nameOn.
+                              // this is r.name — see nameOn.
                               const avName = nameOn(r, av);
                               return (
                                 <figure className="sy-cell" key={c}>
@@ -2649,13 +2735,8 @@ export default function Matrix() {
                                         not the foot: the foot is where the
                                         yarn and weight badges sit, and the
                                         two would cover each other on the
-                                        cells that carry both.
-
-                                        Not on Shoot. Shoot is the list of
-                                        colours with no photograph at all,
-                                        so a band saying one is wanted is
-                                        the sheet repeating itself. */}
-                                    {!shoot && !rep && wantsShot && (
+                                        cells that carry both. */}
+                                    {!rep && wantsShot && (
                                       <span className="sy-wanted">
                                         NEED NEW PHOTO
                                       </span>
@@ -2708,7 +2789,7 @@ export default function Matrix() {
                                         On SY-AV this is the name the garment
                                         is listed under on the store, where it
                                         has one of its own — the sheet IS the
-                                        store's window. 000-AV and Shoot keep
+                                        store's window. 000-AV keeps
                                         the line-sheet name, and so does the
                                         tooltip on all three: it is the key
                                         the workbook and the sales report are
@@ -2997,6 +3078,31 @@ export default function Matrix() {
           onCancel={() => setBinAsk(null)}
         />
 
+        {shootOf && (
+          <ShootPanel style={shootOf.row} colour={shootOf.colour} onClose={() => setShootOf(null)}
+            onSave={async (plan, need) => {
+              const { row, colour } = shootOf;
+              setShootOf(null);
+              await planShoot(row, colour, plan);
+              if (need !== needsShot(row, colour)) await flagShot(row, colour, need);
+            }}
+            onPhoto={() => {
+              syTarget.current = { style: shootOf.row, colour: shootOf.colour };
+              setShootOf(null);
+              syFileRef.current?.click();
+            }}
+            onSee={() => {
+              const { row, colour } = shootOf;
+              setShootOf(null);
+              peek.show({ src: shotOf(row, colour), label: `${row.name} · ${colour}`, style: row,
+                colour: row.colorway_photos?.[colour] ? colour : null });
+            }} />
+        )}
+        {tagsOf && (
+          <OtherTagsPanel style={tagsOf} onClose={() => setTagsOf(null)}
+            offered={[...(meta?.options?.other_tags || []), ...(rows || []).map((r) => r.other_tags)]}
+            onSave={(value) => save(tagsOf, 'other_tags', value)} />
+        )}
         <CardChange ask={changeAsk}
           onPick={(value) => setChangeAsk((was) => was && { ...was, value })}
           onConfirm={() => {

@@ -91,6 +91,9 @@ Which tool:
   the retail margin on one piece, both shares of the price: 0.55 is 55%.
   `estimated` lists what was filled in by estimate and `missing` what is not
   known yet: say so when a margin leans on them.
+- **Shoot**: how a colour is to be photographed, from the Shoot Matrix: a quick
+  or a regular shoot, the models, and marks like "color correct". You can read
+  it and not change it: that is done on the [Shoot Matrix](#/matrix?sheet=shoot).
 - **Planning**: the MASTER DATA PLANNING sheet, which the team types in Google
   Sheets. It is read only here. When it and the app differ, say both.
 
@@ -122,6 +125,8 @@ Fields that are easy to mix up:
 | Gauge in the code | `gauge_code` |
 | Construction | `matrix_construction` |
 | Base body | `based_body` |
+| Armhole (inset, drop, raglan) | `sleeve_category` |
+| Other: a theme or pattern the name may not say, like FAIR ISLE or FLAG | `other_tags`, one to a line. Send the whole list, the old tags too |
 | Yarn, the code (YCA) | `yarn_type` |
 | Material, the yarn it is costed on | `material` |
 | Ends | `total_ends` |

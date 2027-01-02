@@ -7,7 +7,7 @@ of the two and wins where they differ:
 
   * a temporary name and a collection. Nothing else is needed to save
   * the style it is similar to ("one of your first questions"), its base
-    body, its sleeve category, and Lebar and Tinggi ("she's going to have to
+    body, its armhole, and Lebar and Tinggi ("she's going to have to
     enter some kind of Lebar Tinggi"). The reviews had left these off
   * its yarns and their ply, the colour tested, the gauge
   * whether it is grassy, cotton, mercer or poodle (28 and 29 Dec 2026)
@@ -77,7 +77,7 @@ MAX_PLY = 9
 # are cleaned apart from the rest.
 SIMILAR = "similar_style_past"
 TEXTS = {SIMILAR: "similar style", "based_body": "base body",
-         "sleeve_category": "sleeve category",
+         "sleeve_category": "armhole",
          # Grassy, cotton, mercer or poodle, as the code the Matrix's Yarn row
          # has (YST, YCA, YAC, YP: frontend/src/yarn.js, YARN_CODE).
          "yarn_type": "yarn"}
