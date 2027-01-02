@@ -13213,7 +13213,7 @@ console.log('\n-- ProtoTap wired in --');
      && /"past_000_mark", "needs_photo", "photo_tbd",/.test(read('backend/app/repo.py')), true, 'TBD comes with the card, and is not copied into a new season');
   // 3. A locked card is grey, and its number unless it names one channel.
   is(/if \(showLock && s\.locked\) classes\.push\('is-locked'\);/.test(c), true, 'a locked card says so all over');
-  is(/\.sheet-card\.is-locked \.sheet-index:not\(\.idx-whs\):not\(\.idx-sy\) \{ background:/.test(st), true,
+  is(/\.sheet-card\.is-locked \.sheet-index:not\(\.idx-whs\):not\(\.idx-sy\),\n\.sh-style\.is-locked \.sheet-index:not\(\.idx-whs\):not\(\.idx-sy\) \{ background:/.test(st), true,
      'and keeps the 000 only and SY only colours');
   // 4. The rows are sent (their default is checked with the switch).
   const py = read('backend/app/repo.py');
@@ -13971,6 +13971,7 @@ console.log('\n-- Other: tags for what the name does not say --');
   const src = read('frontend/src/sections/ShootSheet.jsx');
   const mx = read('frontend/src/pages/Matrix.jsx');
   is(/\[\.\.\.bands\.sample, \.\.\.bands\.main, \.\.\.bands\.extra\]/.test(src), true, 'the colours run as on the card');
+  is(/`sheet-index idx-\$\{CHANNEL_MARK\[r\.whs_channel\] \|\| 'none'\}`/.test(src), true, "the number is the Matrix's own cell, filled by warehouse");
   is(/onPlan=\{mayArrange \? openShoot : null\}/.test(mx), true, 'only who may arrange the Matrix marks a picture');
   is(/if \(row\.locked\) \{/.test(cut(mx, 'const openShoot', 'const [printing')), true, 'and not on a locked style');
   is(/colorway_shoot: renameKey\(r\.colorway_shoot, colour, to\)/.test(mx), true, 'a renamed colour keeps its plan');
