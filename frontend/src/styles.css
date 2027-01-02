@@ -2727,7 +2727,8 @@ button.sheet-shoot.is-on:hover .shoot-tag { border-color: #1b1b1b; }
    number is saying the style sells on one channel only: that colour is a
    fact about the garment, and stays. The photo keeps its white. */
 .sheet-card.is-locked { background: #E3E3E3; box-shadow: 0 0 0 5px #E3E3E3; border-radius: 2px; }
-.sheet-card.is-locked .sheet-index:not(.idx-whs):not(.idx-sy) { background: #BDBDBD; border-color: #9a9a9a; }
+.sheet-card.is-locked .sheet-index:not(.idx-whs):not(.idx-sy),
+.sh-style.is-locked .sheet-index:not(.idx-whs):not(.idx-sy) { background: #BDBDBD; border-color: #9a9a9a; }
 
 /* ---- Editing a colourway from the card ----
    The name is typed in; the pen and the background each keep a swatch at the
@@ -8562,7 +8563,7 @@ body:has(.dock) .ask-open { bottom: calc(84px + env(safe-area-inset-bottom, 0px)
   gap: 26px 10px; align-items: start;
 }
 .sh-style { min-width: 0; text-align: center; }
-.sh-num { font-weight: 800; font-size: 0.86rem; line-height: 1.5; }
+.sh-style .sheet-index { margin-bottom: 4px; }
 .sh-style .sheet-next { min-height: 20px; margin-bottom: 6px; }
 .sh-cell { margin: 0 0 12px; position: relative; }
 .sh-shot {
@@ -8671,7 +8672,7 @@ button.sh-shot:focus-visible { outline: none; box-shadow: var(--focus); border-r
   }
   .sh-key .sh-who { font-size: 7.5pt; }
   .sh-grid { grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4mm 1.5mm; }
-  .sh-num { font-size: 7pt; }
+  .sh-style .sheet-index { font-size: 7pt; margin-bottom: 0.5mm; }
   .sh-style .sheet-next { min-height: 3mm; margin-bottom: 1mm; }
   .sh-cell { margin-bottom: 1.5mm; break-inside: avoid; }
   .sh-shot { height: 21mm; padding: 1mm; }

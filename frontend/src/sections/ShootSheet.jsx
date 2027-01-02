@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, ImagePlus, Shirt, Star } from 'lucide-react';
 import { Panel } from '../components/ui.jsx';
-import { RepeatDots, byZone, penOf } from './SheetCard.jsx';
+import { CHANNEL_MARK, RepeatDots, byZone, penOf } from './SheetCard.jsx';
 import { colorwayPhoto } from '../photo.js';
 import { isTbd } from '../tbd.js';
 import { plyBadge, yarnBadge } from '../yarn.js';
@@ -154,10 +154,10 @@ export default function ShootSheet({ groups, season, asked, peek, onOpen, onPlan
             const badges = [yarnBadge(r.name, r.yarn_type, r.name_temporary),
               plyBadge(r.name, r.name_temporary, r.ply)];
             return (
-              <div className="sh-style" key={r.id} data-style-id={r.id}>
-                {/* The Master's number, carried back to its card, in the
-                    color the Master draws the warehouse in. */}
-                <div className={`sh-num${{ '000 ONLY': ' pen-magenta', 'SY ONLY': ' pen-red' }[r.whs_channel] || ''}`}
+              <div className={`sh-style${r.locked ? ' is-locked' : ''}`} key={r.id} data-style-id={r.id}>
+                {/* The Master's number, in the Master's own cell: filled pink
+                    for 000 only, red for SY only, gray when locked. */}
+                <div className={`sheet-index idx-${CHANNEL_MARK[r.whs_channel] || 'none'}`}
                   title={r.name}>{g.numbers[r.id]}</div>
                 <RepeatDots s={r} />
                 {colours.map((c, at) => {
