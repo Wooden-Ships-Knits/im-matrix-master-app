@@ -1,0 +1,79 @@
+PDM - what changed in v1.5 and v1.5a
+
+Words to know first
+-------------------
+- PDM: the web app that replaces the IM Master Excel workbooks. Each style (garment) has one page, the style editor, with a style card on top and sections under it.
+- SY / 000: the two sales channels. SY is the store, 000 is wholesale.
+- Matrix: the season sheets that show every style and its colours.
+- Accounts: operator (sets up styles and the Matrix), editor (types the figures), checker (confirms them), guest (reads only).
+
+
+v1.5a - 10 Dec 2026 (current version)
+=====================================
+Data entry on a tablet, and yellow that points to what is missing.
+
+- Tablet View. A Windows View / Tablet View switch on the home page. Tablet View has bigger boxes for fingers, the style card folded away, and the section buttons docked at the edge of the screen.
+- The switch is on every page. Besides the home page, two small icons in the top right corner of every screen (a monitor and a tablet) change the view without leaving the page.
+- Yellow section buttons. A section with an empty yellow box inside gets a yellow button, so you see where work is left without opening it.
+- Editor's sections. The editor types in Index Matrix, BOM, Yarn and Operations. Packaging, Shipping, Costing, Pricing and Salesforce Sync are view-only for the editor.
+- BOM yarn lines. A colour with no yarn line is yellow. Once entered it is white for the editor and yellow for the checker, then grey when confirmed.
+- Operator on the BOM. The operator can type a colour's name, add a colour and link a past colour in the BOM section. The yarn lines stay locked for the operator. Renaming a colour there now keeps its photo, its links and its yarn lines.
+- Operations: Actual and Target. Each operation now has two boxes. Target is the planned minutes (the figure that was already there) and the labour cost follows it. Actual is typed in later, from the time test, and does not change any cost.
+- Operations: Actual is checked. An empty Actual is yellow on the operations the style uses. Once the editor types it, it is white for the editor and yellow for the checker, who confirms it with the shield beside the box. A time over the Target says "4 min over, review" in red; a faster one says "2 min faster" in green.
+- Gauge and Content in the SKU. Both are yellow while empty. The editor can now type Content, and Save keeps it.
+- Yarn chips on the Matrix. In a fall season (F26, F27 and so on) the chips read Grassy, Cotton, Poodle, Mercer. A spring season keeps Cotton, Mercer, Grassy, Poodle.
+- Fix. A yarn line's "part of the garment" was being reset to "Whole garment" when a style was reopened and saved.
+
+
+v1.5 - 7 to 10 Dec 2026
+=======================
+
+Accounts
+- Four accounts replace the single shared password. The header shows who is signed in, and you can change your own password.
+- Operator only: the style card, the Matrix sheets, the Release Plan and deleting a style. Everyone else can read them.
+- SKU code: the editor types Content and Gauge. Only the checker types Style #.
+
+Yellow, white, grey
+- Yellow means it is your turn. For the editor, an empty box is yellow and goes white once typed.
+- The checker sees a typed figure as yellow until they press Confirm.
+- Grey means confirmed, for everyone. Change a confirmed figure and it needs confirming again.
+
+Style editor
+- Fold button («) shrinks the style card to one line so the sections get the screen.
+- One Save button, plus undo and redo buttons in the header.
+- New names: Matrix section is Index Matrix, Sold through is Warehouse, Line is Style, Collection is Collection-000 beside Collection-SY.
+- Names are saved in capitals.
+- Sizes: an X/L tick shows how far up a style is graded.
+- ROLLOVER: a style carried over from the season before says so.
+- Linked colours: each colour can be matched to the same colour in earlier seasons.
+- Photos: a new style is flagged NEED NEW PHOTO. Uploading a photo asks whether to clear the flag.
+- Show in Matrix asks which sheet, and only offers sheets the style is on.
+
+Matrix sheets
+- Attributes (weight, gauge, yarn and so on) are read on the sheets and typed only in the editor. A list picks which rows to show.
+- POODLE is a fourth yarn filter and badge.
+- Hover any mark to see what it means. The team writes the meaning of hand marks in the Legend.
+- Two hand pens, red and blue, work on every colour. A colour stopped for SY also loses its SY box in the editor.
+
+Playground (a scratch board for arranging styles)
+- Its own screen, with a shelf of the season's styles to drag or press onto the board.
+- Cards are numbered, and the board prints.
+
+Browse
+- Filters in the header: Season, Collection and a search box that searches as you type.
+- Sheet view: a spreadsheet with one row per colour and 24 columns.
+- Each heading has a filter, a Columns button picks what shows, and Export CSV downloads what is on screen.
+
+Salesforce Sync (screens only, nothing is sent yet)
+- A list of the season's styles and colours with ticks for what goes to the shop.
+- Quick-pick buttons: All, None, SY-AV, 000-AV and Sample.
+- Rep Sample is a switch per colour, and a sample's code ends in -S.
+
+Home page
+- Four rows: Matrices, Design, Planning and Misc.
+
+Fixes
+- Saving a style with existing colours failed with error 500.
+- The Pricing section crashed on open.
+
+Smaller layout changes are left out. The full list is in docs/version.md.

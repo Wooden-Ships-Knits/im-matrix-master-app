@@ -1,6 +1,8 @@
 import { readSession, writeSession, SESSION_EXPIRED } from './session.js';
+import { serverText } from './i18n/index.js';
+import { lineReader } from './assistant.js';
 
-async function request(url, options = {}) {
+async function send(url, options = {}) {
   // Every call carries the session if there is one. The server decides what
   // it is allowed to do — this only saves it having to ask.
   const token = readSession()?.token;
@@ -29,10 +31,15 @@ async function request(url, options = {}) {
     try { msg = (await res.json()).error || msg; } catch { /* keep default */ }
     // The status rides along for the callers that answer one differently:
     // the spec editor treats 409 as "someone else saved", not as a failure.
-    const err = new Error(msg);
+    const err = new Error(serverText(msg));
     err.status = res.status;
     throw err;
   }
+  return res;
+}
+
+async function request(url, options = {}) {
+  const res = await send(url, options);
   // 204 has no body, and asking for one throws. Handled here so a route that
   // returns nothing cannot tempt the next caller into its own bare fetch.
   if (res.status === 204) return null;
@@ -42,9 +49,18 @@ async function request(url, options = {}) {
 export const api = {
   // One password for the team, or no password and read-only.
   health: () => request('/api/health'),
-  login: (password) =>
-    request('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) }),
+  login: (username, password) =>
+    request('/api/auth/login',
+      { method: 'POST', body: JSON.stringify({ username, password }) }),
   guest: () => request('/api/auth/guest', { method: 'POST' }),
+  // Your own, and the current one is asked for again: a session is twelve
+  // hours long and lives in the browser, so a screen somebody walked away
+  // from would otherwise be enough to take the account over. The session
+  // survives the change — tokens are signed with the app key, not with
+  // the password.
+  changePassword: (current, next) =>
+    request('/api/auth/password',
+      { method: 'POST', body: JSON.stringify({ current, next }) }),
 
   meta: () => request('/api/meta'),
   // `season` is only read when type is 'collection': a collection belongs to a
@@ -58,6 +74,14 @@ export const api = {
     const qs = new URLSearchParams(
       Object.entries(filters).filter(([, v]) => v !== '' && v != null));
     return request(`/api/styles?${qs}`);
+  },
+  // The same list, flattened one row per colourway — what Browse draws
+  // with Sheet view on. Same filters, so the two views answer the same
+  // question and the sheet is the one that shows every column.
+  styleRows: (filters = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(filters).filter(([, v]) => v !== '' && v != null));
+    return request(`/api/styles/rows?${qs}`);
   },
   getStyle: (id) => request(`/api/styles/${id}`),
   // Every name this style and its colourways have gone by.
@@ -76,6 +100,46 @@ export const api = {
     request(`/api/costing/checks${season ? `?season=${encodeURIComponent(season)}` : ''}`),
   costingSeasons: () => request('/api/costing/seasons'),
 
+  // The IM Sheet: a season the way its IM MASTER workbook is laid out.
+  // Each style once, with its sizes and its colours beside it; the page
+  // multiplies them into the workbook's rows (imsheet.js).
+  imSheet: (code) => request(`/api/im-sheet/${encodeURIComponent(code)}`),
+  // Master Data: the season's tab of MASTER DATA PLANNING, one row per
+  // style and colour. `fresh` reads the sheet again (pages/MasterData.jsx).
+  masterData: (code, fresh = false) =>
+    request(`/api/master-data/${encodeURIComponent(code)}${fresh ? '?fresh=true' : ''}`),
+  // A season's constants, and the ones that changed sent back with what
+  // the page had read for them: { changes, was } (pages/Parameter.jsx).
+  parameters: (code) => request(`/api/parameters/${encodeURIComponent(code)}`),
+  saveParameters: (code, body) => request(`/api/parameters/${encodeURIComponent(code)}`, {
+    method: 'PUT', body: JSON.stringify(body),
+  }),
+  // The colour of one heading, for the whole team (migration 0054): green,
+  // yellow, grey, red, blue, pink or black. Answers { header_colors }.
+  setImSheetHeaderColor: (season, key, color) => request(
+    `/api/im-sheet/${encodeURIComponent(season)}/header-color`, {
+      method: 'PUT', body: JSON.stringify({ key, color }),
+    }),
+  // One cell of it, stored as typed — the superadmin account's. `cell` is
+  // { style_id, key, value, size, colorway_id, label } (imsheet.js,
+  // cellTarget); the answer is { style }, that style read again.
+  setImSheetCell: (cell) => request('/api/im-sheet/cell', {
+    method: 'PATCH', body: JSON.stringify(cell),
+  }),
+  // Import (22 Dec 2026). A spreadsheet sent back, read into rows of text
+  // and nothing stored: { name, rows }. The page works out the changes.
+  readImSheetFile: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request('/api/im-sheet/read-file', { method: 'POST', body: form });
+  },
+  // The changes the person said yes to, stored together or not at all.
+  // `cells` is a list of cellTarget()s; the answer is { cells, styles }.
+  setImSheetCells: (season, cells) => request(
+    `/api/im-sheet/${encodeURIComponent(season)}/cells`, {
+      method: 'POST', body: JSON.stringify({ cells }),
+    }),
+
   // Spec & pola sheets (migration 0040): one per style, or loose ones
   // started from scratch. A sheet is saved whole, naming the version it
   // started from; a 409 means somebody else saved it in between.
@@ -92,27 +156,134 @@ export const api = {
 
   // The same garment in other seasons, and the links that say so.
   related: (id) => request(`/api/styles/${id}/related`),
+  // Every earlier style this one is like: base body, construction, icons,
+  // zippers and buttons (backend/app/similar.py).
+  similarStyles: (id) => request(`/api/styles/${id}/similar`),
+  // Styles built like this one, with their pieces per box (SimilarPacking).
+  similarPacking: (id) => request(`/api/styles/${id}/similar-packing`),
+  // Every base body with the styles built on it, for the Base Bodies page.
+  baseBodies: ({ q = '', season = '' } = {}) => {
+    const qs = new URLSearchParams();
+    if (q) qs.set('q', q);
+    if (season) qs.set('season', season);
+    const tail = qs.toString();
+    return request(`/api/base-bodies${tail ? `?${tail}` : ''}`);
+  },
+  // ProtoTap: a style entered while it is still a prototype. A save sends
+  // what was changed (prototap.js, `changes`).
+  prototypes: (season = '') =>
+    request(`/api/prototap${season ? `?season=${encodeURIComponent(season)}` : ''}`),
+  prototapOptions: () => request('/api/prototap/options'),
+  // Every style of the seasons before this one, as "F26 - NAME".
+  pastStyles: (season) =>
+    request(`/api/prototap/past-styles?season=${encodeURIComponent(season)}`),
+  // The past styles closest to what is on ProtoTap's form (SuggestSimilar).
+  // A box left empty is not sent; the machines go one by one.
+  suggestSimilar: ({ gauge, ...form }) => {
+    const q = new URLSearchParams(Object.entries(form).filter(([, v]) => v || v === 0));
+    gauge.forEach((m) => q.append('gauge', m));
+    return request(`/api/prototap/similar?${q}`);
+  },
+  // The styles of two years that were made on a base body, with what each is
+  // knitted in and on: prototap.js, baseBodies.
+  baseBodiesFor: (season) =>
+    request(`/api/prototap/base-bodies?season=${encodeURIComponent(season)}`),
+  prototype: (id) => request(`/api/prototap/${id}`),
+  createProto: (body) =>
+    request('/api/prototap', { method: 'POST', body: JSON.stringify(body) }),
+  saveProto: (id, body) =>
+    request(`/api/prototap/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  finalProto: (id, final) =>
+    request(`/api/prototap/${id}/final`, { method: 'POST', body: JSON.stringify({ final }) }),
   linkStyle: (id, styleId) =>
     request(`/api/styles/${id}/link`, {
       method: 'POST', body: JSON.stringify({ style_id: styleId }),
     }),
   unlinkStyle: (id) => request(`/api/styles/${id}/unlink`, { method: 'POST' }),
+  // Which colour of an earlier season each of a style's colours is:
+  // `{links, candidates}`. Matched on the name by default — the Matrix's
+  // own rule, answered once on the server so the editor and the sheet
+  // cannot disagree — and overridden by what anyone said by hand.
+  fieldMarks: (id) => request(`/api/styles/${id}/field-marks`),
+  // value null takes a confirmation off. Who confirmed it is read from the
+  // token at the server; there is nothing to send and nothing to forge.
+  setFieldMark: (id, section, field, value) =>
+    request(`/api/styles/${id}/field-mark`, {
+      method: 'POST',
+      body: JSON.stringify({ section, field, value }),
+    }),
+  colorwayHistory: (id) => request(`/api/styles/${id}/colorway-history`),
+  // Join two colours, or break a name match. `linked` null takes the
+  // ruling away rather than saying no: the pair goes back to its names.
+  setColorwayLink: (id, colorway, otherStyleId, otherColorway, linked) =>
+    request(`/api/styles/${id}/colorway-link`, {
+      method: 'POST',
+      body: JSON.stringify({
+        colorway, other_style_id: otherStyleId, other_colorway: otherColorway, linked,
+      }),
+    }),
   // Copy an existing style into a season as the same garment. `id` is the
   // style being imported FROM; the copy comes back.
   importStyle: (id, data) =>
     request(`/api/styles/${id}/import`, {
       method: 'POST', body: JSON.stringify(data),
     }),
+  // A season's styles for the front door's import, each saying whether
+  // `into` has the same garment already; and several copied at once, all
+  // of them or none (repo.import_styles).
+  importableStyles: (source, into) =>
+    request(`/api/styles/importable?source=${encodeURIComponent(source)}`
+      + `&into=${encodeURIComponent(into)}`),
+  importStyles: (season, items) =>
+    request('/api/styles/import-many', {
+      method: 'POST', body: JSON.stringify({ season, items }),
+    }),
+  // Make a season as a copy of a past one: its rates, and the styles
+  // ticked (repo.create_season). A fresh season is still addMeta('season').
+  copySeason: (data) =>
+    request('/api/meta/season/copy', { method: 'POST', body: JSON.stringify(data) }),
   createStyle: (data) =>
     request('/api/styles', { method: 'POST', body: JSON.stringify(data) }),
   updateStyle: (id, data) =>
     request(`/api/styles/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  // What a save would change, before it is made: [{ field, was, now }]. The
+  // server runs the save and rolls it back (backend/app/changes.py). And
+  // what was changed before, by whom, the latest first.
+  previewChanges: (id, data) => request(`/api/styles/${id}/changes/preview`, {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  styleChanges: (id) => request(`/api/styles/${id}/changes`),
   deleteStyle: (id) => request(`/api/styles/${id}`, { method: 'DELETE' }),
+  // Bulk edit: several styles moved to a season, or deleted, all or none.
+  moveStyles: (season, style_ids) => request('/api/styles/move', {
+    method: 'POST', body: JSON.stringify({ season, style_ids }),
+  }),
+  deleteStyles: (style_ids) => request('/api/styles/delete', {
+    method: 'POST', body: JSON.stringify({ style_ids }),
+  }),
+  // The style editor's lock switch (22 Dec 2026). While on, the database
+  // refuses every change to the style; answers {locked_at, locked_by}.
+  setStyleLock: (id, locked) => request(`/api/styles/${id}/lock`, {
+    method: 'POST', body: JSON.stringify({ locked }) }),
 
   // Matrix Master: what the garment is, and how the sheet is laid out.
   matrixFields: () => request('/api/matrix/fields'),
   yarnCodes: () => request('/api/matrix/yarn-codes'),
   colorwayTags: () => request('/api/matrix/colorway-tags'),
+  // What this season's hand-applied marks mean, in the team's own words —
+  // the band, its star and the three highlighter colours. Nothing derives
+  // these, so an empty answer is the ordinary one.
+  cxl: (season) => request(`/api/matrix/cxl?season=${encodeURIComponent(season)}`),
+  // `id` is the CXL row's own, not the style's.
+  restoreStyle: (id) => request(`/api/matrix/cxl/${id}/restore`, { method: 'POST' }),
+  markNotes: (season) =>
+    request(`/api/matrix/mark-notes?season=${encodeURIComponent(season || '')}`),
+  // One mark at a time; the answer is the season's whole set, because the
+  // Legend and every card on the sheet read it together.
+  setMarkNote: (season, mark, note) =>
+    request('/api/matrix/mark-notes', {
+      method: 'PUT', body: JSON.stringify({ season, mark, note }),
+    }),
   // The design sheets: which yarn sits in each knit slot, per colourway.
   // Where the C1/C2/C3 markers sit on a style's photo. The whole map goes
   // at once: dragging one is a change to the arrangement, not to a field.
@@ -156,6 +327,16 @@ export const api = {
     request(`/api/matrix/${styleId}`, {
       method: 'PATCH', body: JSON.stringify(fields),
     }),
+  // Lock every style of a season, or open them all: { season, changed }.
+  setSeasonLock: (season, locked) =>
+    request('/api/matrix/season-lock', {
+      method: 'POST', body: JSON.stringify({ season, locked }),
+    }),
+  // Styles repeated from a past season, said yes to: { approved: [ids] }.
+  approveRepeats: (styleIds) =>
+    request('/api/matrix/repeats/approve', {
+      method: 'POST', body: JSON.stringify({ style_ids: styleIds }),
+    }),
   // The whole block is sent, first to last, so the server never has to work
   // out what the screen meant by "third".
   setMatrixOrder: (styleIds, clear = false) =>
@@ -163,9 +344,15 @@ export const api = {
       method: 'POST', body: JSON.stringify({ style_ids: styleIds, clear }),
     }),
 
-  // The same, for one availability sheet's own running order. `sheet` is
+  // The same, for a sheet with a running order of its own. `sheet` is
   // 'syav' or '000av'; clearing puts that sheet back to following the
   // Matrix Master, which is where every block starts.
+  // Placement: the Matrix Master's order and how many each row holds.
+  setPlacement: (season, collection, styleIds, rows) =>
+    request('/api/matrix/placement', {
+      method: 'POST',
+      body: JSON.stringify({ season, collection, style_ids: styleIds, rows }),
+    }),
   setAvOrder: (sheet, styleIds, clear = false) =>
     request('/api/matrix/av-order', {
       method: 'POST',
@@ -340,6 +527,13 @@ export const api = {
       method: 'POST', body: JSON.stringify({ season }),
     }),
 
+  // The part of a photo the sheets show (components/PhotoCrop.jsx).
+  photoCrop: (id, photo) =>
+    request(`/api/styles/${id}/photo-crop?photo=${encodeURIComponent(photo)}`),
+  cropPhoto: (id, { photo, color = null, box = null }) =>
+    request(`/api/styles/${id}/photo-crop`, {
+      method: 'POST', body: JSON.stringify({ photo, color, box }),
+    }),
   uploadImage: (id, file) => {
     const form = new FormData();
     form.append('image', file);
@@ -359,5 +553,30 @@ export const api = {
     return request(
       `/api/styles/${id}/colorway-image?color=${encodeURIComponent(color)}`,
       { method: 'POST', body: form });
+  },
+
+  // The assistant (components/Assistant.jsx). An answer comes a line at a
+  // time while it is written; `onEvent` gets each as it arrives.
+  assistant: () => request('/api/assistant'),
+  assistantModels: () => request('/api/assistant/models'),
+  assistantGraph: (season) => request(`/api/assistant/graph?season=${encodeURIComponent(season)}`),
+  assistantChat: (id) => request(`/api/assistant/chats/${id}`),
+  deleteAssistantChat: (id) => request(`/api/assistant/chats/${id}`, { method: 'DELETE' }),
+  saveCard: (id) => request(`/api/assistant/cards/${id}/save`, { method: 'POST' }),
+  declineCard: (id) => request(`/api/assistant/cards/${id}/decline`, { method: 'POST' }),
+  askAssistant: async (body, onEvent, signal) => {
+    const res = await send('/api/assistant/ask',
+      { method: 'POST', body: JSON.stringify(body), signal });
+    const reader = res.body.getReader();
+    const words = new TextDecoder();
+    const whole = lineReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      const events = whole(done ? `${words.decode()}\n` : words.decode(value, { stream: true }));
+      for (const e of events) {
+        onEvent(e.type === 'error' ? { ...e, message: serverText(e.message) } : e);
+      }
+      if (done) return;
+    }
   },
 };

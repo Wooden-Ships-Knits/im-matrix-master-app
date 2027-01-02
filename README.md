@@ -145,7 +145,8 @@ cloudflared tunnel --url http://localhost:5174
 
 It prints a `https://….trycloudflare.com` address, new every time.
 **Public** — but the login page still stands in front of it, so they need the
-password or the guest link. `allowedHosts: ['.trycloudflare.com']` is already
+password or the guest link — and a guest reads everything, prices and sales
+included. `allowedHosts: ['.trycloudflare.com']` is already
 in `vite.config.js`; without it Vite refuses the request outright.
 
 ### Ports
@@ -163,7 +164,7 @@ taken on the development machine.
 ### Getting in
 
 Every page but the login needs a session. One team password, set as
-`APP_PASSWORD`; **Continue as guest** gives a read-only Browse. The check is
+`APP_PASSWORD`; **Continue as guest** opens every page read-only. The check is
 on the server — guests are refused by the API, not by a hidden button.
 
 

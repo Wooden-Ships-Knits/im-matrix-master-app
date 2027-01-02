@@ -22,13 +22,14 @@ Two exceptions, and only two: `/api/auth/*`, because there would
 be no way to sign in, and `GET /api/health`, which the dev banner
 reads before anybody has (main.py, OPEN_PATHS / OPEN_EXACT).
 
-Three kinds of token, all sent as `Authorization: Bearer <token>`:
+Four kinds of token, all sent as `Authorization: Bearer <token>`:
 
 | | |
 |---|---|
 | operator | `POST /api/auth/login` with the team password. Reads and writes. Expires in `SESSION_HOURS`. |
 | guest | `POST /api/auth/guest`, no password. Reads; every write is 403. Expires the same way. |
 | read-only | an entry in `READ_TOKENS`, for another system that syncs. Reads; every write is 403. Never expires — revoked by removing the entry and restarting. |
+| time test | `TIME_TEST_TOKEN`. Writes Actual minutes and weights through `/api/time-test`, and opens nothing else, reads included. No other token opens that path. |
 
 Without one, a read is `401 {"error": "Sign in to read this"}`.
 
@@ -68,6 +69,18 @@ Without one, a read is `401 {"error": "Sign in to read this"}`.
 | `GET` | `/api/styles/{style_id}/related` | Related | — |
 | `POST` | `/api/styles/{style_id}/unlink` | Unlink | — |
 
+## time-test
+
+| | Endpoint | What it does | Takes |
+|---|---|---|---|
+| `PUT` | `/api/time-test/styles/{style_id}/actuals` | Put Actuals | body |
+
+`{"panels": {"penel_depan": 16.5}, "operations": {"LINK": 28.25, "SOSOK": null}, "weights": {"S/M": 0.25}}`:
+minutes for one garment, and what it weighed finished, in kg by size. The
+weight stands beside the one the style is costed on and does not touch it. A
+key left out stays as it is, null takes the figure away. Answers `{"id", "changed", "unknown"}`; `unknown` lists operation codes
+this app does not have. A locked style is 423.
+
 ## matrix
 
 | | Endpoint | What it does | Takes |
@@ -82,6 +95,9 @@ Without one, a read is `401 {"error": "Sign in to read this"}`.
 | `PUT` | `/api/matrix/design/{style_id}/marks` | Design Marks | body |
 | `GET` | `/api/matrix/fields` | Fields | — |
 | `GET` | `/api/matrix/highlights` | Highlights | — |
+| `GET` | `/api/matrix/mark-notes` | Read Mark Notes | season |
+| `PUT` | `/api/matrix/mark-notes` | Write Mark Note | body |
+| `GET` | `/api/matrix/marks` | Marks | — |
 | `POST` | `/api/matrix/order` | Order | body |
 | `GET` | `/api/matrix/ring-marks` | Ring Marks | — |
 | `GET` | `/api/matrix/yarn-codes` | Yarn Codes | — |

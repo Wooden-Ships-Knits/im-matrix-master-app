@@ -1,27 +1,57 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Wordmark from '../components/Wordmark.jsx';
 import { api } from '../api.js';
-import { useSeason, writeSeason, readSeason, seasonName } from '../season.js';
+import { useSeason, writeSeason, readSeason, seasonName, openingSeason } from '../season.js';
 // The boards and the words that find them. Each card is a name and a
 // picture of the sheet, nothing else — the front door is a set of doors,
 // not a page to read — so what somebody types has to be matched against
 // words that are not on it.
 import {
-  MATRICES, COLOUR, INDEXES, COLOR_BOARD, matchBoards, orderBoards, moveBoard,
+  MATRICES, DESIGN, INDEXES, COLOR_BOARD,
+  matchBoards, orderBoards, moveBoard,
 } from '../boards.js';
 import SheetThumb from '../components/SheetThumb.jsx';
-import SignOut from '../components/SignOut.jsx';
-import { CirclePlus, ClipboardList, TextSearch, ListChecks, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays } from 'lucide-react';
+import BandRight from '../components/BandRight.jsx';
+import ViewSwitch from '../components/ViewSwitch.jsx';
+import AddStyleButton from '../sections/AddStyleButton.jsx';
+import NewSeason from '../sections/NewSeason.jsx';
+import { canWrite, readSession } from '../session.js';
+import { useToast } from '../components/ui.jsx';
+import { CirclePlus, ClipboardList, TextSearch, Palette, SwatchBook, Plus, Search, RotateCcw, CalendarDays, DraftingCompass, CloudUpload, Sheet, SlidersHorizontal, Shirt, Timer, Shapes, FlaskConical, Database } from 'lucide-react';
 
-// The indexes are look-ups and share the magnifier, except the release
-// plan, which is a calendar.
-const INDEX_ICON = { 'Release Plan': CalendarDays };
+// The panel and its counts are fetched when it is opened and not before:
+// most visits never open it.
+const SeasonSummary = lazy(() => import('../sections/SeasonSummary.jsx'));
+
+// One picture each. They shared the magnifier on the reasoning that they
+// are all look-ups, which is true and useless: four identical icons in a
+// row of four is a row with no icons at all, and the eye reads the words
+// instead — which is what the picture was there to save it doing.
+//
+// So: what each one is ABOUT. The release plan is a calendar of drops, Spec
+// & Pola is drawn with a compass and a ruler, the IM Sheet is a spreadsheet.
+const INDEX_ICON = {
+  'Release Plan': CalendarDays,
+  'Master Data': Database,
+  'Spec & Pola': DraftingCompass,
+  'Salesforce Sync': CloudUpload,
+  IM: Sheet,
+  Parameter: SlidersHorizontal,
+  // A body is the garment's shape before anything is put on it.
+  'Base Bodies': Shirt,
+  // The time testing app, off site like the colour board.
+  'Time Test': Timer,
+  // The design sheets: slots marked out on the garment.
+  'Color Sequence': Shapes,
+  // A style still being tried out.
+  ProtoTap: FlaskConical,
+};
 const IndexIcon = ({ label }) => {
   const Icon = INDEX_ICON[label] || TextSearch;
   return <Icon size={46} strokeWidth={1.6} />;
 };
-
 
 /**
  * The front door, and the season gate.
@@ -45,7 +75,7 @@ const IndexIcon = ({ label }) => {
  * which door you reach for first is personal. Nobody else should find
  * their front door rearranged because somebody tidied theirs.
  *
- * Shaped { matrices: [label…], colour: […], indexes: […] } — labels,
+ * Shaped { matrices: [label…], design: […], indexes: […] } — labels,
  * because that is what a board is known by in boards.js. Every read is
  * guarded: storage throws in a private window and comes back empty
  * after a clear, and a front door that cannot remember an order must
@@ -71,14 +101,13 @@ const writeOrder = (value) => {
   } catch { /* a door that cannot remember an order still opens */ }
 };
 
-// Which row of the picker the page opens on, counting from the newest.
-// See the note where it is used: the top two are seasons made ahead of
-// the work.
-const DEFAULT_SEASON_FROM_TOP = 2;
-
 export default function Home() {
   const season = useSeason();
   const navigate = useNavigate();
+  const showToast = useToast();
+  // The Summary card is a link to this page with ?open=summary, so it drags
+  // and answers to Enter like every other card, and Back closes the panel.
+  const [params, setParams] = useSearchParams();
   // What was typed into the search box. It narrows the cards rather than
   // searching the data — the boards are the things being chosen between,
   // and there are ten of them, not ten thousand.
@@ -94,11 +123,15 @@ export default function Home() {
   const sorting = find.trim() === '';
 
   const matrices = orderBoards(matchBoards(MATRICES, find), order.matrices);
-  const colour = orderBoards(matchBoards(COLOUR, find), order.colour);
+  // `design` was `colour` until 9 Dec 2026. The key is renamed with the
+  // row, unlike `indexes`, which keeps its old name because people have
+  // dragged four cards into an order there: this row held ONE card, so
+  // there was no order to throw away.
+  const design = orderBoards(matchBoards(DESIGN, find), order.design);
   const indexes = orderBoards(matchBoards(INDEXES, find), order.indexes);
-  const shown = { matrices, colour, indexes };
+  const shown = { matrices, design, indexes };
 
-  // Within a section only. Dragging Shoot into Indexes would make the
+  // Within a section only. Dragging Shoot into Misc. would make the
   // headings lie, and the headings are what the sections are for.
   const dropOn = (section, label) => {
     const held = dragging;
@@ -154,13 +187,12 @@ export default function Home() {
   // picker can say which of the two it is.
   const [seasons, setSeasons] = useState(null);
   const [failed, setFailed] = useState(false);
-  // Adding a season. It used to live beside the Matrix's own picker; with
+  // Making a season. It used to live beside the Matrix's own picker; with
   // the season chosen here instead, this is the only place left that lists
-  // them, so it is the only place a new one can be made.
+  // them, so it is the only place a new one can be made. A dialog since 15
+  // Dec 2026, which asks whether it starts empty or as a copy of a past
+  // season (sections/NewSeason.jsx).
   const [adding, setAdding] = useState(false);
-  const [code, setCode] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState('');
 
   useEffect(() => {
     api.meta()
@@ -171,17 +203,13 @@ export default function Home() {
         // the front door to pick S25; they come to get into the season
         // the team is in, and until now that was two clicks every time.
         //
-        // THE THIRD one, not the first. The newest codes are made
-        // before the work reaches them — F28 and S28 exist while the
-        // sheets being filled in are F27's — so the newest season is
-        // the least likely to be wanted. Third from the top is the one
-        // in hand. Fewer than three seasons: the oldest of them.
+        // The newest one with real work in it, not the newest: codes
+        // are made before the work reaches them (season.js).
         //
         // Only when nothing is chosen yet. A season picked on purpose
         // outlives a page load; this is the opening offer, not a reset.
         if (!readSeason() && codes.length) {
-          writeSeason(codes[Math.min(DEFAULT_SEASON_FROM_TOP, codes.length - 1)],
-            { fade: false });
+          writeSeason(openingSeason(m.seasons), { fade: false });
         }
       })
       // No toast: this page has no band to put one under, and the failure
@@ -195,28 +223,18 @@ export default function Home() {
     page || (`/matrix?season=${encodeURIComponent(season)}`
       + (sheet ? `&sheet=${sheet}` : '')));
 
-  const addSeason = async () => {
-    const want = code.trim().toUpperCase();
-    // The server generates season_number and the code's own columns from
-    // this, so a code it cannot parse is refused here rather than there.
-    if (!/^[SF]\d{2}$/.test(want)) {
-      setProblem('A season code is S or F and two digits, like F29.');
-      return;
-    }
-    setSaving(true);
-    setProblem('');
+  // A season made in the dialog: the list again, and the app pointed at it.
+  const madeSeason = async (want, made) => {
+    setAdding(false);
     try {
-      await api.addMeta('season', want);
       const fresh = await api.meta();
       setSeasons((fresh?.seasons || []).map((x) => x.code));
-      setCode('');
-      setAdding(false);
-      writeSeason(want);        // land in the season that was just made
-    } catch (err) {
-      setProblem(err.message || 'Could not add that season.');
-    } finally {
-      setSaving(false);
-    }
+    } catch { /* the list is stale until a reload; the season is made */ }
+    writeSeason(want);
+    showToast?.(made?.source
+      ? `${want} made with ${made.styles} ${made.styles === 1 ? 'style' : 'styles'} from ${made.source}`
+      : `${want} made`, 'success');
+    if (made?.styles) navigate(`/matrix?season=${encodeURIComponent(want)}`);
   };
 
   // Newest first, which is the order the server sends: F28, S28, F27…
@@ -246,58 +264,64 @@ export default function Home() {
           <Wordmark to={null} />
 
           <div className="home-bar-pick">
-            {adding ? (
-              <>
-                <input className="input" autoFocus value={code}
-                  placeholder="e.g. F29" aria-label="New season code"
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); addSeason(); }
-                    if (e.key === 'Escape') { setCode(''); setAdding(false); setProblem(''); }
-                  }} />
-                <button type="button" className="btn-chip"
-                  disabled={saving} onClick={addSeason}>
-                  {saving ? 'Adding…' : 'Add'}
-                </button>
-                <button type="button" className="btn-chip ghost"
-                  onClick={() => { setCode(''); setAdding(false); setProblem(''); }}>
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <>
-                {/* The season, named in full — FALL 27, not F27. It is the
-                    one thing on this bar that says where the whole app is
-                    pointed, and the panel it replaced said it in 2.6rem
-                    type. */}
-                <select className="input home-bar-season" value={season}
-                  disabled={seasons === null}
-                  aria-label="Season"
-                  onChange={(e) => writeSeason(e.target.value)}>
-                  <option value="">
-                    {seasons === null ? 'Loading seasons…' : 'Choose a season…'}
-                  </option>
-                  {options.map((c) => (
-                    <option key={c} value={c}>{seasonName(c)}</option>
-                  ))}
-                </select>
-                {/* Beside the picker, not an entry inside it — an "add"
-                    option in a select reads as a season right up until
-                    somebody picks it by mistake. */}
-                <button type="button" className="mx-season-add"
-                  title="Add a season" aria-label="Add a season"
-                  onClick={() => setAdding(true)}>
-                  <Plus size={15} strokeWidth={2.6} />
-                </button>
-              </>
+            {/* The season, named in full — FALL 27, not F27. It is the
+                one thing on this bar that says where the whole app is
+                pointed, and the panel it replaced said it in 2.6rem
+                type. */}
+            <select className="input home-bar-season" value={season}
+              disabled={seasons === null}
+              aria-label="Season"
+              onChange={(e) => writeSeason(e.target.value)}>
+              <option value="">
+                {seasons === null ? 'Loading seasons…' : 'Choose a season…'}
+              </option>
+              {options.map((c) => (
+                <option key={c} value={c}>{seasonName(c)}</option>
+              ))}
+            </select>
+            {/* Beside the picker, not an entry inside it — an "add"
+                option in a select reads as a season right up until
+                somebody picks it by mistake. */}
+            {canWrite(readSession()) && (
+              <button type="button" className="mx-season-add"
+                title="Make a new season, empty or as a copy of a past one"
+                aria-label="New season"
+                disabled={seasons === null}
+                onClick={() => setAdding(true)}>
+                <Plus size={15} strokeWidth={2.6} />
+              </button>
             )}
           </div>
+          {adding && createPortal(
+            <NewSeason codes={seasons || []} onClose={() => setAdding(false)}
+              onMade={madeSeason} />,
+            document.body,
+          )}
+
+          {/* Windows View / Tablet View (view.js). Beside the season
+              because it is the same kind of answer: given once, here, and
+              carried to every screen behind this one. */}
+          <ViewSwitch />
+
+          {/* A new style, from the front door. Asked for on 12 Dec 2026,
+              with this stretch of the bar framed in red: "let's add
+              button 'Add a new style to IM (Database)' at the header in
+              homepage. only Checker and superadmin can click that for
+              now."
+
+              The button, who may press it and the dialog it opens are one
+              component, because the IM Sheet's bar carries the same one
+              (sections/AddStyleButton.jsx). */}
+          <AddStyleButton />
 
           {/* Enter opens the board when only one is left, so a board can
               be reached by typing its name and nothing else. */}
           <form className="home-find" onSubmit={(e) => {
             e.preventDefault();
-            const only = [...matrices, ...colour, ...indexes];
+            // Every row on the page. This read `...colour` until 12 Dec
+            // 2026 — the name `design` had before 9 Dec — which is not
+            // defined, so Enter threw and opened nothing at all.
+            const only = [...matrices, ...design, ...indexes];
             if (only.length !== 1) return;
             if (only[0].href) window.location.href = only[0].href;
             else navigate(hrefFor(only[0]));
@@ -310,15 +334,17 @@ export default function Home() {
             </span>
           </form>
 
-          <SignOut />
+          {/* No switch in this corner: the one above, with its words, is
+              this bar's. Every other screen gets it from the corner. */}
+          <BandRight viewSwitch={false} />
         </div>
       </header>
 
       {/* The two things the panel used to say when they happen, and
           nothing when they do not. */}
-      {(problem || failed) && (
+      {failed && (
         <p className="result-count home-note">
-          {problem || 'The season list did not load. Reload the page — '
+          {'The season list did not load. Reload the page — '
             + 'without it there is nothing to choose from.'}
         </p>
       )}
@@ -336,39 +362,64 @@ export default function Home() {
               Matrices{resetFor('matrices')}
             </h2>
             <div className="home-wrap">
-              {matrices.map(({ art, sheet, page, label }) => (
-                <Link key={label} {...dragFor('matrices', label)}
-                  to={hrefFor({ sheet, page })}>
-                  <span className="thumb-frame"><SheetThumb sheet={art} /></span>
-                  <span className="label">{label}</span>
-                </Link>
-              ))}
+              {matrices.map(({ art, sheet, page, label, soon }) => {
+                const drag = dragFor('matrices', label);
+                return (
+                  <Link key={label} {...drag} to={hrefFor({ sheet, page })}
+                    className={`${drag.className}${soon ? ' is-soon' : ''}`}>
+                    <span className="thumb-frame"><SheetThumb sheet={art} /></span>
+                    <span className="label">{label}</span>
+                    {soon && <span className="home-soon">Not built yet</span>}
+                  </Link>
+                );
+              })}
             </div>
           </section>
           )}
 
-          {colour.length > 0 && (
+          {design.length > 0 && (
           <section className="home-section">
             <h2 className="home-section-title">
-              Colour{resetFor('colour')}
+              Design{resetFor('design')}
             </h2>
             <div className="home-wrap">
-              {/* Called Color Board, and it leaves PDM.
+              {/* The one row that mixes a board inside PDM with one
+                  outside it, so the card is drawn from what the board
+                  carries rather than written out twice.
 
                   The colour work lives in its own app at
                   color-board.pt-infashion.com for now. PDM's own /colors
                   screen is still here and still works if you type the
-                  address — this card simply is not the way to it, so an
+                  address — that card simply is not the way to it, so an
                   <a>, not a <Link>: a router link to an address the router
-                  does not own goes nowhere.
-
-                  Same tab, not a new one. It is a destination, not a
-                  reference looked up beside what you were doing, and the
-                  front door has no unsaved work to come back to. */}
-              <a href={COLOR_BOARD} {...dragFor('colour', 'Color Board')}>
-                <span className="icon-frame"><SwatchBook size={46} strokeWidth={1.6} /></span>
-                <span className="label">Color Board</span>
-              </a>
+                  does not own goes nowhere. Same tab, not a new one: it is
+                  a destination, not a reference looked up beside what you
+                  were doing, and the front door has no unsaved work to
+                  come back to. */}
+              {design.map(({ href, page, label }) => (
+                href ? (
+                  <a key={label} href={href} {...dragFor('design', label)}>
+                    <span className="icon-frame">
+                      {label === 'Color Board'
+                        ? <SwatchBook size={46} strokeWidth={1.6} />
+                        : <IndexIcon label={label} />}
+                    </span>
+                    {/* The card says Yarn and the board is called Color
+                        Board. The label is what the order is keyed on and
+                        what the search matches, so it stays as it is.
+                        Every other board that leaves PDM (Time Test) says
+                        its own name. */}
+                    {label === 'Color Board'
+                      ? <span className="label">Yarn</span>
+                      : <span className="label">{label}</span>}
+                  </a>
+                ) : (
+                  <Link key={label} {...dragFor('design', label)} to={page}>
+                    <span className="icon-frame"><IndexIcon label={label} /></span>
+                    <span className="label">{label}</span>
+                  </Link>
+                )
+              ))}
             </div>
           </section>
           )}
@@ -376,20 +427,27 @@ export default function Home() {
           {indexes.length > 0 && (
           <section className="home-section">
             <h2 className="home-section-title">
-              Indexes{resetFor('indexes')}
+              {/* "Indexes", then "Misc.". The code keeps the first name;
+                  see boards.js for why. */}
+              IM{resetFor('indexes')}
             </h2>
             <div className="home-wrap">
-              {indexes.map(({ page, label }) => (
-                <Link key={label} {...dragFor('indexes', label)} to={page}>
-                  <span className="icon-frame"><IndexIcon label={label} /></span>
-                  <span className="label">{label}</span>
-                </Link>
-              ))}
+              {indexes.map(({ page, label, soon }) => {
+                const drag = dragFor('indexes', label);
+                return (
+                  <Link key={label} {...drag} to={page}
+                    className={`${drag.className}${soon ? ' is-soon' : ''}`}>
+                    <span className="icon-frame"><IndexIcon label={label} /></span>
+                    <span className="label">{label}</span>
+                    {soon && <span className="home-soon">Not built yet</span>}
+                  </Link>
+                );
+              })}
             </div>
           </section>
           )}
 
-          {matrices.length + colour.length + indexes.length === 0 && (
+          {matrices.length + design.length + indexes.length === 0 && (
             <p className="home-section result-count">
               No board called &ldquo;{find.trim()}&rdquo;.
             </p>
@@ -401,7 +459,7 @@ export default function Home() {
               the matrices, the colour board and Browse, and nothing else
               for now.
               Nothing is removed: the routes all still work, so /new,
-              /design, /colors, /checklist and /report open if you type the
+              /design, /colors and /report open if you type the
               address, and the top band of every other page still
               links to them.
 
@@ -409,9 +467,9 @@ export default function Home() {
               pointing at the separate colour app rather than at /colors.
 
               Each of these wants a section of its own when it comes back:
-              Add beside the matrices, Checklist and Report in a "Preparing"
-              section, Design wherever the team puts it. Browse came back on
-              30 Nov, under Indexes.
+              Add beside the matrices, Report wherever the team puts it,
+              Design likewise. Browse, Margins and Tracking Admin were on
+              the front door until 29 Dec; they are hidden in boards.js.
 
               Uncomment a card to put it back.
               --------------------------------------------------------------- */}
@@ -421,14 +479,11 @@ export default function Home() {
             <span className="label">Add</span>
           </Link> */}
 
+          {/* Design came back on 23 Dec 2026 as Diagram, in the Design row
+              (boards.js). This card is kept as it was. */}
           {/* <Link to="/design" className="home-card">
             <span className="icon-frame"><Palette size={46} strokeWidth={1.6} /></span>
             <span className="label">Design</span>
-          </Link> */}
-
-          {/* <Link to="/checklist" className="home-card">
-            <span className="icon-frame"><ListChecks size={46} strokeWidth={1.6} /></span>
-            <span className="label">Checklist</span>
           </Link> */}
 
           {/* <Link to="/report" className="home-card">
@@ -447,6 +502,13 @@ export default function Home() {
           already carries it. */}
       {!season && (
         <p className="result-count home-note">Choose a season in the bar.</p>
+      )}
+
+      {params.get('open') === 'summary' && createPortal(
+        <Suspense fallback={null}>
+          <SeasonSummary onClose={() => setParams({}, { replace: true })} />
+        </Suspense>,
+        document.body,
       )}
 
     </>

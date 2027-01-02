@@ -68,6 +68,103 @@ export const sellsOnSy = (channel) => channel === 'SY ONLY' || channel === 'BOTH
 /** And the other way: whether it goes to wholesale at all. */
 export const sellsOn000 = (channel) => channel === '000 ONLY' || channel === 'BOTH';
 
+/**
+ * What the Warehouse filter offers: the team's own four terms, in the short
+ * form they asked for (29 Dec 2026). "AV", available, is that warehouse
+ * whether or not the garment sells on the other one too, so BOTH is an
+ * answer to two of them and never a choice of its own. `keeps` is the
+ * stored words each one lets through.
+ */
+export const WAREHOUSE_FILTERS = [
+  { key: 'sy-only', label: 'SY - Only', keeps: ['SY ONLY'],
+    title: 'Styles sold on Shopify (SY) and nowhere else' },
+  { key: '000-only', label: '000 - Only', keeps: ['000 ONLY'],
+    title: 'Styles sold from warehouse 000 and nowhere else' },
+  { key: 'sy', label: 'SY - AV', keeps: ['SY ONLY', 'BOTH'],
+    title: 'Every style sold on Shopify (SY), also when warehouse 000 sells it too' },
+  { key: '000', label: '000 - AV', keeps: ['000 ONLY', 'BOTH'],
+    title: 'Every style sold from warehouse 000, also when Shopify sells it too' },
+];
+
+/**
+ * The styles any of the picked filters lets through.
+ *
+ * The STYLE's channel, not its colours': a garment on BOTH with one colour
+ * that only goes to Shopify is not a Shopify-only garment. Nothing picked
+ * is everything, blank channels included, like yarnKept.
+ */
+export const warehouseKept = (items, picked) => {
+  if (!picked?.length) return items || [];
+  const words = new Set(WAREHOUSE_FILTERS
+    .filter((w) => picked.includes(w.key)).flatMap((w) => w.keeps));
+  return (items || []).filter((r) => words.has(r?.whs_channel));
+};
+
+/**
+ * What a colour becomes when it is dragged OUT of the SY band and the
+ * garment sells both ways. See channelForZone.
+ *
+ * Kept in step with OUT_OF_SY in backend/app/repo.py, which is what
+ * actually writes it; frontend/test/sheet.test.mjs fails if the two drift.
+ */
+export const OUT_OF_SY = 'BOTH';
+
+/**
+ * The channel a colourway sells on, read off the band it has been put in.
+ *
+ * The card's three bands ARE the channel question — see the numbered
+ * headings in LegendKey.jsx:
+ *
+ *   above the black rule    sample   the sample colour  | sells on 000
+ *   between the two rules   main     the 000 list       |
+ *   below the red rule      extra    headed "SY-ONLY"   | SY, nothing else
+ *
+ * So a band answers one question, does this colour go to 000, and crossing
+ * the red rule is the only move that answers it differently.
+ *
+ * Downward is certain: all 1,347 colourways stored below the rule are
+ * SY ONLY. Upward is two channels and the band cannot tell them apart —
+ * 2,281 colours above the rule are 000 ONLY and 783 are BOTH — so the
+ * STYLE answers what it can and OUT_OF_SY answers the rest.
+ *
+ * This is the SAME rule the server applies; it is mirrored here only so the
+ * pen on the name changes as the row is dropped rather than a round trip
+ * later. The server's answer is what is kept.
+ */
+export const channelForZone = (zone, styleChannel) => {
+  if (zone === 'extra') return 'SY ONLY';
+  if (styleChannel === '000 ONLY' || styleChannel === 'SY ONLY') return styleChannel;
+  return OUT_OF_SY;
+};
+
+/**
+ * The colours of an arrangement that cross the red rule, and what each one
+ * sells on afterwards. Everything that stayed one side of the rule is
+ * absent — sliding a colour between the sample band and the list below it
+ * is not a change of channel, and treating it as one would flatten the
+ * 000-ONLY and BOTH colours above the rule into a single answer.
+ *
+ * `zones` is the bands AS STORED (style.colorway_zones), not as the card
+ * draws them: a one-channel style folds a hidden band into the one left
+ * standing, and that folding is a way of showing the data, not a move.
+ */
+export const channelCrossings = (items, zones, styleChannel) => {
+  const out = {};
+  for (const { color, zone } of items || []) {
+    // A colour the style does not hold yet is being added, not moved — the
+    // server says the same (`was is not None` in repo.arrange_colorways).
+    // Every stored colourway is in this map; matrix_rows aggregates the
+    // bands without a FILTER, so an absent key means an absent colour.
+    if (!zones || !Object.hasOwn(zones, color)) continue;
+    // A stored colour with no band recorded reads as 'main', the same
+    // default zoneOf applies when the card draws it.
+    const was = zones[color] || 'main';
+    if ((was === 'extra') === (zone === 'extra')) continue;
+    out[color] = channelForZone(zone, styleChannel);
+  }
+  return out;
+};
+
 /** The channels the availability sheets ask about. 'all' is not one —
     it is the shoot sheet, which asks about none of them. */
 export const AV_CHANNELS = ['sy', '000'];
@@ -82,17 +179,14 @@ export const AV_CHANNELS = ['sy', '000'];
  * not on SY; it is on 000-AV instead. The two sheets are not halves of one
  * list, either: a colour on BOTH is on both of them.
  *
- * `withUnset` is the honest escape hatch rather than a guess. A colour with
- * no channel recorded has not been said to be on SY, so it is left off by
- * default — but every one of the 3,582 imported colourways is in that state
- * until somebody fills them in, which would make the sheet empty and look
- * broken. The toggle shows them, and the sheet marks them as unrecorded
- * rather than passing them off as SY.
+ * A colour with no channel recorded has not been said to sell anywhere, so
+ * it is on neither. There was a box to show those anyway, from when none of
+ * the imported colours had one; five are left, and it went on 30 Dec 2026.
  *
  * Takes a Matrix row, where the channels arrive as a colour -> word map
  * with the unset colours simply absent (repo.matrix_rows).
  */
-export const avColorways = (row, which, withUnset = false) => (
+export const avColorways = (row, which) => (
   (row?.colorways || []).filter((c) => {
     // 'all' is the shoot sheet: a garment is photographed in a colour
     // whoever it is going to be sold to, so no channel comes into it.
@@ -102,14 +196,13 @@ export const avColorways = (row, which, withUnset = false) => (
     // already, without anybody having filled the column in.
     const channel = effectiveChannel(
       row?.colorway_channels?.[c], row?.whs_channel);
-    if (!channel) return withUnset;
+    if (!channel) return false;
     return which === 'sy' ? sellsOnSy(channel) : sellsOn000(channel);
   }));
 
 /** The SY sheet's own filter. 000-AV is the same question of the other
     channel, which is why they are one function and two sheets. */
-export const syColorways = (row, withUnset = false) => (
-  avColorways(row, 'sy', withUnset));
+export const syColorways = (row) => avColorways(row, 'sy');
 
 /**
  * A style narrowed to one channel takes its colours with it — and widening

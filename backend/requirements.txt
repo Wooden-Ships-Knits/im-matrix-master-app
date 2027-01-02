@@ -15,3 +15,5 @@ pillow==11.3.0
 # Style photos in Cloud Storage, with signed links (app/photos.py).
 # Unused — and never imported — on a machine with no GCS_BUCKET set.
 google-cloud-storage==2.19.0
+# The assistant asks Claude (app/assistant). Not imported without a key.
+anthropic==2.25.0

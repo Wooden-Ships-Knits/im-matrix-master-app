@@ -2,9 +2,14 @@ import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState } from 
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
-import { readSession, isOperator, SESSION_EXPIRED } from './session.js';
+import NoSuchPage from './pages/NoSuchPage.jsx';
+import { readSession, canWrite, SESSION_EXPIRED } from './session.js';
 import DevBanner from './components/DevBanner.jsx';
+import UndoKeys from './components/UndoKeys.jsx';
+import Assistant from './components/Assistant.jsx';
 import { useSeason, applySeasonTheme } from './season.js';
+import { useView, applyView } from './view.js';
+import { useLang } from './i18n/index.js';
 
 /**
  * Each page is its own chunk, fetched on first visit and then held for ever
@@ -56,6 +61,15 @@ const PrintSheet = lazyPage(() => import('./pages/PrintSheet.jsx'));
 const ReleasePlan = lazyPage(() => import('./pages/ReleasePlan.jsx'));
 const Margins = lazyPage(() => import('./pages/Margins.jsx'));
 const Spec = lazyPage(() => import('./pages/Spec.jsx'));
+const SalesforceSync = lazyPage(() => import('./pages/SalesforceSync.jsx'));
+const PlaygroundBoard = lazyPage(() => import('./pages/PlaygroundBoard.jsx'));
+const ImSheet = lazyPage(() => import('./pages/ImSheet.jsx'));
+const Parameter = lazyPage(() => import('./pages/Parameter.jsx'));
+const BaseBodies = lazyPage(() => import('./pages/BaseBodies.jsx'));
+const ProtoTap = lazyPage(() => import('./pages/ProtoTap.jsx'));
+const MasterData = lazyPage(() => import('./pages/MasterData.jsx'));
+const Graph = lazyPage(() => import('./pages/Graph.jsx'));
+const ComingSoon = lazyPage(() => import('./pages/ComingSoon.jsx'));
 
 /**
  * The floor under lazy(): without a boundary, a chunk that cannot be
@@ -102,6 +116,15 @@ export default function App() {
   // which is a flash of the wrong season on every page load.
   const season = useSeason();
   useLayoutEffect(() => { applySeasonTheme(season); }, [season]);
+  // And the cut: Windows View or Tablet View (view.js). On <html> for the
+  // same reason the season is, and in a layout effect for the same reason —
+  // a tablet that paints one frame of the desk layout has already jumped
+  // by the time it can be read.
+  const view = useView();
+  useLayoutEffect(() => { applyView(view); }, [view]);
+  // English or Bahasa Indonesia. Read here so a switch redraws every screen
+  // where it stands, without a reload that would lose unsaved work.
+  useLang();
 
   // The token can die while the tab is open — it is good for twelve hours and
   // nobody closes a tab. api.js clears it and fires this; without it the page
@@ -123,35 +146,29 @@ export default function App() {
     );
   }
 
-  // A guest gets the browse screen and nothing else. The API refuses guest
-  // writes regardless; this is so the app does not offer what it cannot do.
-  if (!isOperator(session)) {
-    return (
-      <ToastProvider>
-        <DevBanner />
-        <ChunkBoundary>
-          {/* fallback={null}: the page keeps its background while a chunk
-              loads, which on a LAN is a handful of milliseconds. */}
-          <Suspense fallback={null}>
-            <Routes>
-              <Route path="/browse" element={<Browse readOnly />} />
-              <Route path="*" element={<Navigate to="/browse" replace />} />
-            </Routes>
-          </Suspense>
-        </ChunkBoundary>
-      </ToastProvider>
-    );
-  }
+  // A guest opens every page and changes nothing (30 Dec 2026). The API
+  // refuses a guest's writes regardless; each page asks canWrite, or the
+  // narrower question its own controls ask, so it does not offer what it
+  // cannot do. The two pages that are only a form for making something have
+  // nothing on them to read, so a guest is sent to the front door instead.
+  //
+  // canWrite, not "is the operator": there are several signed-in roles and
+  // most of them are not called operator.
+  const orHome = (page) => (canWrite(session) ? page : <Navigate to="/" replace />);
 
   return (
     <ToastProvider>
       <DevBanner />
+      {/* ⌘Z. One binding for every screen that can name its own opposite. */}
+      <UndoKeys />
       <ChunkBoundary>
+        {/* fallback={null}: the page keeps its background while a chunk
+            loads, which on a LAN is a handful of milliseconds. */}
         <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/browse" element={<Browse />} />
-            <Route path="/new" element={<StyleEditor key="new" />} />
+            <Route path="/new" element={orHome(<StyleEditor key="new" />)} />
             <Route path="/report" element={<Report />} />
             <Route path="/checklist" element={<Checklist />} />
             <Route path="/matrix" element={<Matrix />} />
@@ -162,11 +179,28 @@ export default function App() {
             <Route path="/edit/:id" element={<StyleEditor />} />
             <Route path="/margins" element={<Margins />} />
             <Route path="/spec" element={<Spec />} />
+            <Route path="/salesforce" element={<SalesforceSync />} />
+            <Route path="/playground" element={<PlaygroundBoard />} />
+            <Route path="/im-sheet" element={<ImSheet />} />
+            <Route path="/parameters" element={<Parameter />} />
+            <Route path="/base-bodies" element={<BaseBodies />} />
+            <Route path="/prototap" element={<ProtoTap list />} />
+            <Route path="/prototap/new" element={orHome(<ProtoTap />)} />
+            <Route path="/prototap/:id" element={<ProtoTap />} />
+            <Route path="/line-sheet" element={<ComingSoon board="line-sheet" />} />
+            <Route path="/shoot-matrix" element={<ComingSoon board="shoot-matrix" />} />
+            <Route path="/master-data" element={<MasterData />} />
+            <Route path="/graph" element={orHome(<Graph />)} />
             <Route path="/spec/style/:styleId" element={<Spec />} />
             <Route path="/spec/sheet/:sheetId" element={<Spec />} />
+            <Route path="*" element={<NoSuchPage />} />
           </Routes>
         </Suspense>
       </ChunkBoundary>
+      {/* Beside the pages and not on one, so an answer goes on being written
+          while its asker walks through the app. Not for guests: a guest has
+          no password, and every question is paid for. */}
+      {canWrite(session) && <Assistant />}
     </ToastProvider>
   );
 }
