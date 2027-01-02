@@ -192,8 +192,11 @@ def _free(key: str, v) -> str | None:
 
 
 def _words(v, what: str) -> str | None:
-    """Free text as it was typed: the style editor keeps its case too."""
+    """Free text as it was typed, but a base body is a name and names are in
+    capitals (migration 0075), here too: the two are compared."""
     words = _text(v)
+    if what == TEXTS["based_body"]:
+        words = words.upper()
     if len(words) > MAX_NAME:
         raise ValueError(f"The {what} is too long")
     return words or None

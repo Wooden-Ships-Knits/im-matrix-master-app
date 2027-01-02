@@ -131,12 +131,13 @@ def similar_said(name: str) -> str:
 
 
 def similar_list(value) -> str | None:
-    """The similar styles as they are stored: one to a line, none twice."""
+    """The similar styles as they are stored: one to a line, in capitals,
+    none twice."""
     lines = value if isinstance(value, (list, tuple)) else str(value or "").split("\n")
     out, seen = [], set()
     for line in lines:
-        name = " ".join(str(line or "").split())
-        key = similar_said(name).upper()
+        name = " ".join(str(line or "").split()).upper()
+        key = similar_said(name)
         if name and key not in seen:
             seen.add(key)
             out.append(name)

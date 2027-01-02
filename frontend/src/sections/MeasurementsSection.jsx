@@ -97,7 +97,8 @@ export default function MeasurementsSection({ form, update, meta, temporary = {}
         ) : (
           <Field key={key} label={label} wanted={ask(form[key], why)}
             className={held(key, form[key])}>
-            <Combo value={form[key]} onChange={field(key)}
+            <Combo value={form[key]}
+              onChange={key === 'based_body' ? (v) => update({ based_body: v.toUpperCase() }) : field(key)}
               options={opts[key] || []} />
           </Field>
         )))}

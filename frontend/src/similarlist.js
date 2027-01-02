@@ -7,13 +7,14 @@
  */
 export const SIMILAR_MAX = 20;
 
-const tidy = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
+// In capitals, as every name is (2 Jan 2027).
+const tidy = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
 
 /** A name as it is written out: "F26 CHUNKY CREW COTTON". The ones stored
  *  before 30 Dec 2026 have a dash after the season. */
 export const similarSaid = (name) => tidy(name)
-  .replace(/^([SF]\d{2})\s*-\s*(?=\S)/i, (_, season) => `${season.toUpperCase()} `);
-const keyOf = (name) => similarSaid(name).toUpperCase();
+  .replace(/^([SF]\d{2})\s*-\s*(?=\S)/i, '$1 ');
+const keyOf = similarSaid;
 /** A dash, an N or a question mark: somebody saying there is none. */
 const isNone = (name) => ['-', 'N', '?'].includes(keyOf(name));
 
