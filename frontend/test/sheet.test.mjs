@@ -1278,6 +1278,8 @@ const PAGE_ROUTE = {
   'ProtoTap.jsx': '/prototap',
   // Photo Station (22 Dec): its installers, from its card under HD Automations.
   'PhotoStation.jsx': '/photo-station',
+  // And the question it asks here to connect a computer (2 Jan 2027).
+  'PhotoStationConnect.jsx': '/photo-station/connect',
   // An address with nothing at it (28 Dec): no route of its own to point at.
   'NoSuchPage.jsx': null,
   // Master Data (31 Dec): the MASTER DATA PLANNING sheet, in two views.
@@ -1306,6 +1308,7 @@ const BARE_BAND = {
   // Its band holds its own two tabs (Margins | Data checks), not links.
   'Margins.jsx': [],
   'PhotoStation.jsx': [],
+  'PhotoStationConnect.jsx': [],
   // Its band names the sheet open in it; the way back is the wordmark.
   'Spec.jsx': [],
   // Same: the board's own head names it, and the wordmark goes back.
@@ -2844,7 +2847,7 @@ console.log('\n-- code splitting --');
 const auApp = fs.readFileSync('frontend/src/App.jsx', 'utf8');
 is(/import Login from '\.\/pages\/Login\.jsx'/.test(auApp), true,
    'the login screen is eager — it must never depend on a second request');
-is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 22, true,
+is((auApp.match(/lazyPage\(\(\) => import\(/g) || []).length === 23, true,
    'and every other page is its own chunk');
 // A redeploy 404s the old chunk names on purpose (nginx.conf), so a tab
 // that outlives a deploy gets one reload — and the flag must clear on
@@ -4276,7 +4279,7 @@ is(/guarded = \(path\.startswith\("\/api\/"\)\n\s*and not path\.startswith\(OPEN
    'every path under /api/ is guarded, and only the two lists are exempt');
 is(/if request\.method in WRITE_METHODS and request\.url\.path\.startswith\("\/api\/"\)/
   .test(gdMain), false, 'and the old write-only test is gone');
-// Exactly three ways in, because each one is a hole somebody has to justify.
+// Exactly four ways in, because each one is a hole somebody has to justify.
 // The third is an installer: the browser saves it itself and sends no token,
 // so its address carries a ticket only an operator can be given.
 is(/OPEN_PATHS = \("\/api\/auth\/", "\/api\/downloads\/file\/"\)/.test(gdMain), true,
@@ -4287,8 +4290,19 @@ is(/def file\(name: str, ticket: str = ""\):\n\s*"""[^"]*"""\n\s*if not auth\.ti
 is((gdDown.match(/@router\.get\(/g) || []).length, 3, 'and of its three routes');
 is((gdDown.match(/Depends\(auth\.require_operator\)/g) || []).length, 2,
    'the other two, which hand the ticket out, are for operators');
-is(/OPEN_EXACT = \("\/api\/health",\)/.test(gdMain), true,
+// The fourth is Photo Station's server asking whose ticket it was handed.
+is(/OPEN_EXACT = \("\/api\/health", "\/api\/computers\/check"\)/.test(gdMain), true,
    'and the health check, which the dev banner reads before anybody signs in');
+const gdPcs = fs.readFileSync('backend/app/routers/computers.py', 'utf8');
+is((gdPcs.match(/@router\.\w+\(/g) || []).length, 2, 'connecting a computer is two routes');
+is(/def connect\(payload: dict = Body\(\.\.\.\), who: dict = Depends\(auth\.require_writer\)\)/.test(gdPcs), true,
+   'the yes is for somebody with an account, never a guest');
+is(/auth\.unsealed\("connect", ticket\)[^]*hmac\.compare_digest\(challenge, said\["challenge"\]\)[^]*return \{"computer"/
+  .test(gdPcs), true, 'and the open one answers only a ticket with its verifier');
+const gdYes = fs.readFileSync('frontend/src/pages/PhotoStationConnect.jsx', 'utf8');
+is((gdYes.match(/window\.location/g) || []).length, 1, 'the page sends the browser to one place');
+is(/window\.location\.replace\(`http:\/\/127\.0\.0\.1:\$\{asked\.port\}\/connect\?/.test(gdYes), true,
+   'which is this computer, whatever the address it was opened with says');
 // A GET with no token is refused, which is the whole point.
 is(/"Sign in to make changes" if writing\n\s*else "Sign in to read this"/
   .test(gdMain), true, 'a read with no token is refused like a write');
@@ -10685,8 +10699,8 @@ const vsInner = vsPages.filter((f) => f !== 'Login.jsx' && f !== 'Home.jsx');
 // Nineteen since 28 Dec 2026: the one for an address with nothing at it, and
 // the one for a matrix not built yet.
 // Twenty since 29 Dec: Master Data. Twenty-one since 31 Dec: the graph.
-// Twenty-two since 2 Jan 2027: Photo Station's downloads.
-is(vsInner.length, 22, 'twenty-two screens behind the door');
+// Twenty-three since 2 Jan 2027: Photo Station's downloads, and connecting it.
+is(vsInner.length, 23, 'twenty-three screens behind the door');
 for (const f of vsInner) {
   const src = vsLive(fs.readFileSync(`frontend/src/pages/${f}`, 'utf8'));
   is((src.match(/<BandRight \/>/g) || []).length >= 1, true,

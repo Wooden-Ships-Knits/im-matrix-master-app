@@ -982,6 +982,22 @@ export default {
   'You see what will happen before anything changes.': 'Yang akan terjadi terlihat dulu sebelum ada yang berubah.',
   'Could not load the downloads.': 'Daftar unduhan tidak termuat.',
   'The download did not start. Try again.': 'Unduhan tidak mulai. Coba lagi.',
+  'Connect this computer?': 'Hubungkan komputer ini?',
+  'Photo Station on {0} will be able to read the season’s lists, and to add and move photos in the company’s Dropbox.':
+    'Photo Station di {0} akan bisa membaca daftar season, serta menambah dan memindahkan foto di Dropbox perusahaan.',
+  'Yes, connect it': 'Ya, hubungkan',
+  'Connecting…': 'Menghubungkan…',
+  'Say yes only if you just pressed {0} in Photo Station on this computer.':
+    'Klik Ya hanya kalau baru saja menekan {0} di Photo Station di komputer ini.',
+  'Connect': 'Hubungkan',
+  'Guests cannot connect a computer. Sign in with your own account.':
+    'Tamu tidak bisa menghubungkan komputer. Masuk dengan akun sendiri.',
+  'Not connected': 'Tidak dihubungkan',
+  'Nothing was changed. You can close this page.': 'Tidak ada yang diubah. Halaman ini bisa ditutup.',
+  'Connect a computer': 'Hubungkan komputer',
+  'Open Photo Station on that computer, go to Settings and press {0}. It brings you back here.':
+    'Buka Photo Station di komputer itu, masuk ke Pengaturan, lalu klik {0}. Halaman ini akan terbuka lagi.',
+  'That did not work. Try again.': 'Belum berhasil. Coba lagi.',
   'Takes a shoot from the SSD to sorted folders in Dropbox, one task at a time.':
     'Membawa hasil pemotretan dari SSD ke folder yang rapi di Dropbox, satu tugas demi satu tugas.',
   'Starting…': 'Memulai…',
@@ -2481,6 +2497,13 @@ export const SERVER = {
   'This download link has expired. Go back and press Download again.':
     'Link unduhan ini sudah kedaluwarsa. Kembali, lalu klik Unduh lagi.',
   'That installer is not here any more': 'Installer itu sudah tidak ada di sini',
+  // and connecting one
+  'Open this page from Photo Station: press Connect there.':
+    'Buka halaman ini dari Photo Station: klik Hubungkan di sana.',
+  'This account cannot connect a computer. Sign in with your own.':
+    'Akun ini tidak bisa menghubungkan komputer. Masuk dengan akun sendiri.',
+  'Connecting is off until this site has its own APP_PASSWORD.':
+    'Belum bisa menghubungkan komputer: APP_PASSWORD situs ini belum diganti.',
   // the assistant's
   'Claude did not accept the app\'s API key. Ask a superadmin to check it.':
     'Claude tidak menerima API key aplikasi. Minta superadmin memeriksanya.',

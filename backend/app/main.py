@@ -22,7 +22,7 @@ from .repo import StyleLocked
 from .release_plan import auto as release_plan_auto
 from .db import ping, pool
 from .routers import auth as auth_routes
-from .routers import (assistant, base_bodies, checklist, colors, costing, downloads, im_sheet, master_data, matrix, meta, parameters, prototap, release_plan, reports, sales, spec,
+from .routers import (assistant, base_bodies, checklist, colors, computers, costing, downloads, im_sheet, master_data, matrix, meta, parameters, prototap, release_plan, reports, sales, spec,
                       styles, time_test, uploads)
 from .settings import settings
 
@@ -112,15 +112,18 @@ app.include_router(base_bodies.router)
 app.include_router(prototap.router)
 app.include_router(time_test.router)
 app.include_router(downloads.router)
+app.include_router(computers.router)
 
 
-# Three ways in, and only three. Signing in cannot need a token, or there
+# Four ways in, and only four. Signing in cannot need a token, or there
 # would be no way to start; the health check is read by the dev banner before
 # anybody has signed in, and by whatever is watching the container; and an
 # installer is saved by the browser itself, which sends no token, so its
 # address carries a signed ticket that the route checks (routers/downloads.py).
+# The fourth is Photo Station's server asking about a ticket: the ticket and
+# its verifier are what it shows instead (routers/computers.py).
 OPEN_PATHS = ("/api/auth/", "/api/downloads/file/")
-OPEN_EXACT = ("/api/health",)
+OPEN_EXACT = ("/api/health", "/api/computers/check")
 
 
 @app.middleware("http")

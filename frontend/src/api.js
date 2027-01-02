@@ -67,6 +67,10 @@ export const api = {
   photoStation: () => request('/api/downloads/photo-station'),
   photoStationLink: (platform) =>
     request(`/api/downloads/photo-station/${platform}/link`),
+  // Yes, connect this computer: the ticket its Photo Station waits for.
+  connectComputer: (challenge, computer) =>
+    request('/api/computers/connect',
+      { method: 'POST', body: JSON.stringify({ challenge, computer }) }),
 
   meta: () => request('/api/meta'),
   // `season` is only read when type is 'collection': a collection belongs to a

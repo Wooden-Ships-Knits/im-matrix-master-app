@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import Wordmark from '../components/Wordmark.jsx';
 import BandRight from '../components/BandRight.jsx';
+import PhotoStationIcon from '../components/PhotoStationIcon.jsx';
 import { api } from '../api.js';
 
 /**
@@ -45,16 +46,6 @@ const JOBS = [
   { icon: ShieldCheck, name: 'Checks with you first',
     text: 'You see what will happen before anything changes.' },
 ];
-
-/** The app's own mark, as it looks in the Dock and the taskbar. */
-const AppIcon = () => (
-  <svg className="ps-icon" viewBox="0 0 64 64" aria-hidden="true">
-    <rect width="64" height="64" rx="15" fill="#1b1a18" />
-    <circle cx="32" cy="33" r="14.5" fill="none" stroke="#fff" strokeWidth="5" />
-    <circle cx="32" cy="33" r="5" fill="#86a4ff" />
-    <rect x="40" y="12" width="10" height="5" rx="2.5" fill="#fff" opacity=".85" />
-  </svg>
-);
 
 /** Whose computer a button is for. Drawn here: lucide has no brand marks. */
 const LOGOS = {
@@ -118,7 +109,7 @@ export default function PhotoStation() {
       </header>
       <main className="page ps-page">
         <section className="ps-hero">
-          <AppIcon />
+          <PhotoStationIcon />
           <h1>Photo Station</h1>
           <p className="ps-lead">Takes a shoot from the SSD to sorted folders in Dropbox,
             one task at a time.</p>

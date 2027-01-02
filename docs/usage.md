@@ -110,6 +110,7 @@ confirms a gauge.
 | Spec & Pola · Checklist · Reports · Salesforce list | ✓ | ✓ | ✓ | ✓ | read only |
 | Color Sequence labels · Colors · a new season or collection | ✓ | ✓ | ✓ | ✓ | read only |
 | Download the Photo Station app | ✓ | ✓ | ✓ | ✓ | — |
+| Connect a computer's Photo Station | ✓ | ✓ | ✓ | ✓ | — |
 | Change own password | ✓ | ✓ | ✓ | ✓ | — |
 | Create or change other accounts | — | — | — | — | — |
 
