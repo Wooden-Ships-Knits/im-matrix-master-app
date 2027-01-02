@@ -355,6 +355,9 @@ The same bar on every sheet. Left to right along the second line:
   **Other** opens a box for a word of your own, such as *poncho*: it shows
   every style with that word in its name. Left empty, Other is the styles
   that fit none of the categories.
+- **New / Repeat** — the word on the card: *NEW* is the styles that did not
+  run in any earlier season, *REPEAT* the ones marked EXACT REPEAT, also when
+  they come back with a new colour. Nothing ticked means both.
 - **Other** — the tags on the Other row of the cards: tick *FLAG* and every
   style with that tag stays, whatever its name says. *(Blank)* is the styles
   with no tag yet.

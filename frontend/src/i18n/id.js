@@ -826,6 +826,10 @@ export default {
   'Every style sold from warehouse 000, also when Shopify sells it too':
     'Semua style yang dijual dari warehouse 000, termasuk yang juga dijual di Shopify',
   'Categories': 'Kategori',
+  'New / Repeat': 'Baru / Repeat',
+  'Styles that did not run in any earlier season': 'Style yang belum pernah ada di season sebelumnya',
+  'Styles that ran in an earlier season, also with new colours':
+    'Style yang pernah ada di season sebelumnya, termasuk yang punya warna baru',
   'Read from the style name': 'Dibaca dari nama style',
   'Not accurate yet: read from the style name, so a collared cardigan can be missing':
     'Belum akurat: dibaca dari nama style, jadi kardigan berkerah bisa terlewat',
@@ -3189,6 +3193,7 @@ export const KEEP = [
   '{0} NEED NEW PHOTO',
   'EXACT REPEAT · {0}',
   'NEW',
+  'REPEAT',
   'ROLLOVER · {0}',
   'Style-000',
   'Style-SY',

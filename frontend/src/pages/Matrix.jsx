@@ -71,6 +71,7 @@ import TickPill from '../components/FilterPill.jsx';
 import WarehousePill from '../components/WarehousePill.jsx';
 import BodyTypePill from '../components/BodyTypePill.jsx';
 import { bodyKept } from '../bodytype.js';
+import { NEW_REPEAT, newRepeatKept } from '../newrepeat.js';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
 
 /**
@@ -395,6 +396,8 @@ export default function Matrix() {
   const whsAsked = channelSheet ? null : warehouses;
   // And which garments: cardigans, crewnecks, V-necks. On every sheet.
   const [bodies, setBodies] = useState([]);
+  // And whether it ran before: the NEW or EXACT REPEAT on its card.
+  const [runs, setRuns] = useState([]);
   // One file input for the whole sheet, and the cell that opened it.
   // One per frame would be a thousand hidden inputs on a full season.
   const syFileRef = useRef(null);
@@ -567,9 +570,9 @@ export default function Matrix() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const placed = yarnKept((rows || []).filter((r) => !r.matrix_parked), yarns);
-    const here = bodyKept(warehouseKept(placed, whsAsked), bodies);
+    const here = newRepeatKept(bodyKept(warehouseKept(placed, whsAsked), bodies), runs);
     return q ? here.filter((r) => matches(r, q)) : here;
-  }, [rows, query, yarns, whsAsked, bodies]);
+  }, [rows, query, yarns, whsAsked, bodies, runs]);
 
   // The tray narrows with the sheet. A yarn filter that emptied the
   // grid and left forty cotton styles waiting beside it would be the
@@ -577,9 +580,9 @@ export default function Matrix() {
   const parked = useMemo(() => {
     const q = query.trim().toLowerCase();
     const waiting = yarnKept((rows || []).filter((r) => r.matrix_parked), yarns);
-    const here = bodyKept(warehouseKept(waiting, whsAsked), bodies);
+    const here = newRepeatKept(bodyKept(warehouseKept(waiting, whsAsked), bodies), runs);
     return q ? here.filter((r) => matches(r, q)) : here;
-  }, [rows, query, yarns, whsAsked, bodies]);
+  }, [rows, query, yarns, whsAsked, bodies, runs]);
 
   const columns = useMemo(
     () => [
@@ -610,7 +613,8 @@ export default function Matrix() {
   // The X at the end of the pills: every pill on the row, not the columns
   // alone. The search beside them is not one of them and stays.
   const clearFilters = () => {
-    clearColumns(); setYarns([]); setWarehouses([]); setBodies([]); setShootFilter(NO_SHOOT_ASKED);
+    clearColumns(); setYarns([]); setWarehouses([]); setBodies([]); setRuns([]);
+    setShootFilter(NO_SHOOT_ASKED);
   };
 
   const setColumnFilter = (key, kept) => setColFilters((was) => {
@@ -1936,7 +1940,7 @@ export default function Matrix() {
               orders.
 
               WAREHOUSE, everywhere but SY-AV and 000-AV, which are the
-              answer to it. CATEGORIES, on all of them.
+              answer to it. CATEGORIES and NEW / REPEAT, on all of them.
 
               Then a pill for each column narrowed on the Attributes grid, so
               the two views of Matrix Master never disagree about which
@@ -1967,13 +1971,14 @@ export default function Matrix() {
                 <WarehousePill picked={warehouses} onPick={setWarehouses} />
               )}
               <BodyTypePill picked={bodies} onPick={setBodies} />
+              <TickPill label="New / Repeat" picked={runs} onPick={setRuns} items={NEW_REPEAT} />
               <AttrFilter
                 columns={columns}
                 filters={colFilters}
                 setFilters={setColFilters}
                 always={['other_tags']}
                 options={colOptions}
-                others={yarns.length + (whsAsked?.length || 0) + bodies.length
+                others={yarns.length + (whsAsked?.length || 0) + bodies.length + runs.length
                   + (shoot ? shootAsked(shootFilter) : 0)}
                 onClear={clearFilters}
               />
@@ -1992,6 +1997,7 @@ export default function Matrix() {
                   onChange={(e) => setQuery(e.target.value)} />
                 <span className="result-count">
                   {query.trim() || filterCount || yarns.length || whsAsked?.length || bodies.length
+                    || runs.length
                     ? `${kept.length} of ${rows.length}`
                     : `${rows.length} styles`}
                 </span>
