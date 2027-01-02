@@ -2474,8 +2474,8 @@ is(/\.\.\.order\.filter\(\(k\) => !fixed\.includes\(k\) && \(filters\[k\] \|\| k
    'a pill stands while it is answered, or while it is open');
 // The count beside the search says what is ON SCREEN — which, since the
 // yarn chips went on the bar beside them, is what survived
-// all three, and the warehouses and body types since 28 Dec 2026.
-is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length \|\| whsAsked\?\.length \|\| bodies\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
+// all three, and the warehouses and body types since 28 Dec 2026, New / Repeat since 2 Jan 2027.
+is(/\{query\.trim\(\) \|\| filterCount \|\| yarns\.length \|\| whsAsked\?\.length \|\| bodies\.length\n\s*\|\| runs\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/
    .test(barPage), true, 'and the count counts what survived all of them');
 
 // The rules themselves, run rather than read. passesFilters is what
@@ -4914,9 +4914,9 @@ is(/const placed = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => !r\.matrix_par
    .test(yarnMx), true, 'the chips narrow the sheet');
 is(/const waiting = yarnKept\(\(rows \|\| \[\]\)\.filter\(\(r\) => r\.matrix_parked\), yarns\);/
    .test(yarnMx), true, 'and the tray beside it, which is the same season');
-is(/\}, \[rows, query, yarns, whsAsked, bodies\]\);/.test(yarnMx), true,
+is(/\}, \[rows, query, yarns, whsAsked, bodies, runs\]\);/.test(yarnMx), true,
    'both recomputed when a chip is pressed');
-is((yarnMx.match(/\}, \[rows, query, yarns, whsAsked, bodies\]\);/g) || []).length, 2,
+is((yarnMx.match(/\}, \[rows, query, yarns, whsAsked, bodies, runs\]\);/g) || []).length, 2,
    'the sheet and the tray, and nothing else reading rows this way');
 is(/<TickPill label="Yarn" picked=\{yarns\} onPick=\{setYarns\}/.test(yarnMx), true,
    'each yarn is a tick of its own, any number at once');
@@ -13319,8 +13319,8 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
      && /const whsAsked = channelSheet \? null : warehouses;/.test(mxSrc), true,
      'not on SY-AV and 000-AV, where a filter nobody can see would be narrowing the sheet');
 
-  is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\) \+ bodies\.length\n\s*\+ \(shoot \? shootAsked\(shootFilter\) : 0\)\}/.test(mxSrc)
-     && /const clearFilters = \(\) => \{\n\s*clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); setBodies\(\[\]\); setShootFilter\(NO_SHOOT_ASKED\);\n\s*\};/.test(mxSrc), true,
+  is(/others=\{yarns\.length \+ \(whsAsked\?\.length \|\| 0\) \+ bodies\.length \+ runs\.length\n\s*\+ \(shoot \? shootAsked\(shootFilter\) : 0\)\}/.test(mxSrc)
+     && /const clearFilters = \(\) => \{\n\s*clearColumns\(\); setYarns\(\[\]\); setWarehouses\(\[\]\); setBodies\(\[\]\); setRuns\(\[\]\);\n\s*setShootFilter\(NO_SHOOT_ASKED\);\n\s*\};/.test(mxSrc), true,
      'and the X clears the yarns and the warehouses with the attributes');
 
   // Color Sequence & Diagram has it as well, over rows that have to carry
@@ -13356,6 +13356,37 @@ console.log('\n-- the warehouse filter, and a drag on a filtered sheet --');
   is(/!incoming\?\.matrix_parked/.test(mover), true, 'and a card of another collection is refused');
   is(/const was = blockOf\(group\.name\)/.test(cut(mxSrc, 'const resetOrder = async', 'const live = useRef')), true,
      'Reset order clears the hidden cards as well');
+}
+
+// ---- New or Repeat ----
+// "filter new and repeat styles", in every season (Paola, 2 Jan 2027).
+console.log('\n-- the New / Repeat filter --');
+{
+  const { NEW_REPEAT, isRepeat, newRepeatKept } = await import('../src/newrepeat.js');
+  const book = [
+    { id: 1, last_season: null }, { id: 2, last_season: 'F26' },
+    // Linked only to a LATER season: its card says NEW.
+    { id: 3, last_season: null, is_repeat: true },
+    // A repeat with a colour it did not have before.
+    { id: 4, last_season: 'S26', is_repeat: true, new_colorways: ['FLAG'] },
+    { id: 5 },
+  ];
+  const ids = (picked) => newRepeatKept(book, picked).map((r) => r.id);
+  is(NEW_REPEAT.map((x) => x.label), ['NEW', 'REPEAT'], 'two choices, in the words of the card');
+  is([ids(['new']), ids(['repeat'])], [[1, 3, 5], [2, 4]], 'each is the styles whose card says so, a repeat in a new colour being a repeat');
+  is([ids([]), ids(null), ids(['new', 'repeat']), ids(['repeat', 'new'])], Array(4).fill([1, 2, 3, 4, 5]),
+     'neither and both are every style, in the order they came');
+  is([newRepeatKept(null, ['new']), newRepeatKept(undefined, [])], [[], []], 'and a sheet that has not arrived is empty');
+  is(/\{s\.last_season \? 'EXACT REPEAT' : 'NEW'\}/.test(card) && isRepeat({ last_season: 'F26' }) && !isRepeat({ is_repeat: true }), true,
+     'the card and the filter go by the same field');
+
+  const mx = fs.readFileSync('frontend/src/pages/Matrix.jsx', 'utf8');
+  is((mx.match(/newRepeatKept\(bodyKept\(warehouseKept\(/g) || []).length, 2, 'over the sheet and the tray');
+  is((mx.match(/whsAsked, bodies, runs\]/g) || []).length, 2, 'both worked out again when a tick changes');
+  is(/<BodyTypePill [^\n]*\n\s*<TickPill label="New \/ Repeat" picked=\{runs\} onPick=\{setRuns\} items=\{NEW_REPEAT\} \/>/.test(mx), true,
+     'a pill after Categories, on every sheet');
+  is(/bodies\.length\n\s*\|\| runs\.length\n\s*\? `\$\{kept\.length\} of \$\{rows\.length\}`/.test(mx), true,
+     'and the count beside the search follows it');
 }
 
 // ---- the body type, and the Checklist's order ----
