@@ -18,9 +18,11 @@ ssh -N -L 8180:127.0.0.1:8180 reports-vm   # then /docs on :8180
 ```
 
 **Every endpoint below needs a bearer token**, reads included.
-Two exceptions, and only two: `/api/auth/*`, because there would
-be no way to sign in, and `GET /api/health`, which the dev banner
-reads before anybody has (main.py, OPEN_PATHS / OPEN_EXACT).
+Three exceptions, and only three: `/api/auth/*`, because there would
+be no way to sign in; `GET /api/health`, which the dev banner reads
+before anybody has; and `GET /api/downloads/file/*`, which a browser
+saves by itself, so its address carries a signed ticket instead
+(main.py, OPEN_PATHS / OPEN_EXACT).
 
 Four kinds of token, all sent as `Authorization: Bearer <token>`:
 
@@ -157,6 +159,14 @@ this app does not have. A locked style is 423.
 | `DELETE` | `/api/reports/{report_id}` | Delete Report | — |
 | `PUT` | `/api/reports/{report_id}` | Update Report | body |
 | `POST` | `/api/reports/{report_id}/status` | Set Status | body |
+
+## downloads
+
+| | Endpoint | What it does | Takes |
+|---|---|---|---|
+| `GET` | `/api/downloads/file/{name}` | File | ticket |
+| `GET` | `/api/downloads/photo-station` | Photo Station | — |
+| `GET` | `/api/downloads/photo-station/{platform}/link` | Link | — |
 
 ## other
 

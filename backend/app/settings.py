@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     max_upload_mb: int = 8
     upload_dir: str = "/app/data/uploads"
 
+    # Photo Station's installers (routers/downloads.py). A folder on the
+    # machine, mounted read-only; empty, and the page says there are none yet.
+    downloads_dir: str = "/app/downloads"
+
     # Photos in Cloud Storage instead of the uploads volume. Empty and
     # nothing changes: the app keeps the files on disk and serves them
     # itself, which is what a machine with no credentials should do.

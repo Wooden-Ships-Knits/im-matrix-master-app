@@ -161,6 +161,21 @@ taken on the development machine.
 | 8085 | the API — loopback only |
 | 8086 | the built site behind nginx |
 
+### Photo Station's download page
+
+The **Photo Station** card opens a page with its Mac and Windows installers,
+for people without a GitHub account. The files are not in git: copy them from
+Photo Station's GitHub release into `downloads/` (or the folder `DOWNLOADS_DIR`
+names), names unchanged:
+
+```
+downloads/Photo-Station-0.20.0-Mac.dmg
+downloads/Photo-Station-0.20.0-Windows-Setup.exe
+```
+
+The newest of each is offered at once, with nothing to restart. Not for guests,
+because a guest needs no password.
+
 ### Getting in
 
 Every page but the login needs a session. One team password, set as

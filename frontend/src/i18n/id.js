@@ -955,6 +955,45 @@ export default {
   '{0}. This changes the cost of {1}.': '{0}. Ini mengubah biaya {1}.',
   'Yes, save': 'Ya, simpan',
 
+  // pages/PhotoStation.jsx
+  'Open the downloaded file and drag {0} into {1}.': 'Buka file yang sudah diunduh, lalu seret {0} ke {1}.',
+  'Open Photo Station. At the warning, choose {0}.': 'Buka Photo Station. Di peringatan yang muncul, pilih {0}.',
+  'Go to {0}, scroll down and click {1}.': 'Buka {0}, gulir ke bawah, lalu klik {1}.',
+  'If it asks to read removable volumes, choose {0}. That is the shoot SSD.':
+    'Kalau ditanya soal izin membaca removable volumes, pilih {0}. Itu SSD pemotretan.',
+  'Open the downloaded file.': 'Buka file yang sudah diunduh.',
+  'At “Windows protected your PC”, click {0}, then {1}.': 'Di “Windows protected your PC”, klik {0}, lalu {1}.',
+  'Follow the installer. It does not need an administrator.':
+    'Ikuti langkah pemasangannya. Tidak perlu administrator.',
+  'Names the photos': 'Memberi nama foto',
+  'It reads the sticker in each photo and names the file from it.':
+    'Stiker di setiap foto dibaca, lalu file diberi nama sesuai stikernya.',
+  'Turns RAW into JPEG': 'Mengubah RAW jadi JPEG',
+  'No Photoshop or Lightroom needed.': 'Tidak perlu Photoshop atau Lightroom.',
+  'Uploads to Dropbox': 'Upload ke Dropbox',
+  'Every photo goes into its own style’s folder.': 'Setiap foto masuk ke folder style-nya sendiri.',
+  'Brings in repeat styles': 'Memasukkan repeat style',
+  'It moves their photos over from the earlier season and renames them.':
+    'Fotonya dipindahkan dari season sebelumnya dan diganti namanya.',
+  'Sorts the season': 'Merapikan season',
+  'It sets apart the photos to edit and the colours that were cancelled.':
+    'Foto yang perlu diedit dan warna yang dibatalkan dipisahkan.',
+  'Checks with you first': 'Bertanya dulu',
+  'You see what will happen before anything changes.': 'Yang akan terjadi terlihat dulu sebelum ada yang berubah.',
+  'Could not load the downloads.': 'Daftar unduhan tidak termuat.',
+  'The download did not start. Try again.': 'Unduhan tidak mulai. Coba lagi.',
+  'Takes a shoot from the SSD to sorted folders in Dropbox, one task at a time.':
+    'Membawa hasil pemotretan dari SSD ke folder yang rapi di Dropbox, satu tugas demi satu tugas.',
+  'Starting…': 'Memulai…',
+  'Download for {0}': 'Unduh untuk {0}',
+  'Downloading. Look in your Downloads folder.': 'Sedang diunduh. Lihat di folder Downloads.',
+  'Version {0} · {1}': 'Versi {0} · {1}',
+  'Not available yet.': 'Belum tersedia.',
+  'Install it on {0}': 'Pasang di {0}',
+  'You only download it once. When there is a new version, Photo Station tells you: click {0}.':
+    'Cukup diunduh sekali. Kalau ada versi baru, Photo Station memberi tahu: klik {0}.',
+  'Update now': 'Update sekarang',
+
   // pages/PlaygroundBoard.jsx
   'Choose a season on the {0}. The board is kept per season, so there is nothing to open without one.':
     'Pilih season di {0}. Papan ini disimpan per season, jadi tidak ada yang bisa dibuka tanpa season.',
@@ -2437,6 +2476,11 @@ export default {
  * Matched whole, with {0} standing for any text.
  */
 export const SERVER = {
+  // Photo Station's download page
+  'That installer is not here yet': 'Installer itu belum ada di sini',
+  'This download link has expired. Go back and press Download again.':
+    'Link unduhan ini sudah kedaluwarsa. Kembali, lalu klik Unduh lagi.',
+  'That installer is not here any more': 'Installer itu sudah tidak ada di sini',
   // the assistant's
   'Claude did not accept the app\'s API key. Ask a superadmin to check it.':
     'Claude tidak menerima API key aplikasi. Minta superadmin memeriksanya.',
@@ -2881,6 +2925,16 @@ export const SERVER = {
  * ("Lebar / Width" is what a measurement is stored under), and a few styles.
  */
 export const KEEP = [
+  // Photo Station's page: the app's name, and the computer's own buttons.
+  'Photo Station',
+  'HD Automations{0}',
+  'Applications',
+  'System Settings › Privacy & Security',
+  'Open Anyway',
+  'Allow',
+  'More info',
+  'Run anyway',
+  '{0} MB',
   '{0} Excel',
   '{0} CSV',
   'STYLE CODE',

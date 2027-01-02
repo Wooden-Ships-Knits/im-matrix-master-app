@@ -54,6 +54,9 @@ services:
       # read. It lives in credentials/, which is gitignored.
       GCS_BUCKET: ${GCS_BUCKET:-}
       GCS_CREDENTIALS: ${GCS_CREDENTIALS:-}
+      # Where the folder below is mounted. .env has the machine's own path
+      # under the same name, and env_file would hand that one to the app.
+      DOWNLOADS_DIR: /app/downloads
     volumes:
       # The signing key, read-only. An empty folder on a machine with
       # no bucket, which is why nothing breaks without one.
@@ -67,6 +70,10 @@ services:
       # live data. The default is the project folder; YARN_ANALYSIS_DIR
       # points it at the Drive's YARN ANALYSIS folder on the VM.
       - ${YARN_ANALYSIS_DIR:-.}:/app/source:ro
+      # Photo Station's installers for its download page, READ-ONLY
+      # (app/routers/downloads.py). Copy a new one in and it is offered;
+      # nothing to restart. Gitignored: this repository is public.
+      - ${DOWNLOADS_DIR:-./downloads}:/app/downloads:ro
       # Extract artifacts (jsonl + meta). A named volume: the production
       # container has no bind-mounted source tree to write them into, and
       # they are the audit trail of what was read.

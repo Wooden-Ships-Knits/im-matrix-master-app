@@ -169,6 +169,17 @@ export const DESIGN = [
 ];
 
 /**
+ * The photo team's row, HD Automations on the front door. One card so far:
+ * Photo Station, an app installed on a computer rather than opened here. The
+ * card opens a page with the installers and how to use them, not GitHub,
+ * where they are made: most of the company has no account there.
+ */
+export const PHOTO_ROW = [
+  { page: '/photo-station', label: 'Photo Station',
+    find: 'download downloads install installer app desktop mac windows upload raw jpeg repeat ssd unduh aplikasi pasang komputer foto' },
+];
+
+/**
  * Whether one board answers to what was typed.
  *
  * Matched against the label and the hidden words together, so "av" finds
