@@ -12,8 +12,9 @@ import { BLANK, BLANK_LABEL } from './ColumnFilter.jsx';
  * draw a column of colours per style, Placement draws what the reps carry
  * and Sales Historical draws figures; all are the same styles.
  *
- * No attribute stands here unasked: GG (machine) and Construction did until
- * 30 Dec 2026. A pill is a column narrowed on the Attributes grid. Between
+ * GG (machine) and Construction stood here unasked until 30 Dec 2026. Only
+ * what the page names in `always` does now: Other, on the Matrix. Any other
+ * pill is a column narrowed on the Attributes grid. Between
  * pills it is AND; inside one the ticks are OR — 7GG or 9GG — and a word typed
  * can be asked for or left out.
  *
@@ -30,6 +31,8 @@ export default function AttrFilter({
   filters = {},
   // Takes an updater, like a useState setter.
   setFilters,
+  // The keys whose pill is always on the bar.
+  always = [],
   // { [key]: string[] } — what each attribute still has to offer.
   options = {},
   // How many of the page's OTHER pills are answered, so the X at the end
@@ -46,7 +49,9 @@ export default function AttrFilter({
 
   const order = [...asked,
     ...Object.keys(filters).filter((k) => filters[k] && !asked.includes(k))];
-  const pills = order.filter((k) => filters[k] || k === openKey);
+  const fixed = always.filter((k) => columns.some((c) => c.key === k));
+  const pills = [...fixed,
+    ...order.filter((k) => !fixed.includes(k) && (filters[k] || k === openKey))];
   const count = Object.values(filters).filter(Boolean).length + others;
 
   const toggled = (key) => (is) => {

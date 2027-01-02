@@ -157,8 +157,6 @@ export default {
   'This page is not built yet. It will show each style in its rep sample color, with prices and swatches, in the order arranged on Placement.':
     'Halaman ini belum dibuat. Nanti isinya setiap style dalam warna sample rep, dengan harga dan swatch, menurut urutan yang disusun di Placement.',
   'Open Placement': 'Buka Placement',
-  'This page is not built yet. It will list the colors to photograph for a shoot.':
-    'Halaman ini belum dibuat. Nanti isinya daftar warna yang perlu difoto saat photoshoot.',
   'There is no page here': 'Tidak ada halaman di sini',
   'The address may be old or mistyped.': 'Alamatnya mungkin sudah lama atau salah ketik.',
   'Go to the main menu': 'Ke menu utama',
@@ -803,8 +801,8 @@ export default {
   'Attributes': 'Atribut',
   'The prepared-steps chips: P, S, C-PB, SW-S/P, SW-R':
     'Chip langkah persiapan: P, S, C-PB, SW-S/P, SW-R',
-  'The attribute rows at the foot of the card: gauge, construction, base body, sleeve, ply, yarn':
-    'Baris atribut di bagian bawah kartu: gauge, konstruksi, base body, lengan, ply, benang',
+  'The attribute rows at the foot of the card: armhole, other, Tinggi, Lebar, similar styles':
+    'Baris atribut di bagian bawah kartu: armhole, lainnya, Tinggi, Lebar, style mirip',
   'Colorways': 'Colorway',
   'The tag and the color names on each card': 'Tag dan nama warna di setiap kartu',
   'Notes': 'Catatan',
@@ -812,9 +810,6 @@ export default {
   'Editing': 'Pengeditan',
   'The controls on each colourway — the pen, the highlighter, remove — and the + that adds one':
     'Kontrol di setiap colorway — pena, highlighter, hapus — dan tanda + untuk menambah',
-  'Only the ones still to shoot': 'Hanya yang belum difoto',
-  'A colour with no photograph of its own. The first colour of a style counts the style photo as its own, because that is the one the team shoots.':
-    'Warna yang belum punya foto sendiri. Warna pertama sebuah style memakai foto style, karena itulah yang difoto tim.',
   'Show held and discontinued': 'Tampilkan yang ditahan dan dihentikan',
   'Colours pencilled blue (discontinued for SY) or red (held for SY). Off this sheet by default — they are not for sale. Shown here so a hold can be released.':
     'Warna yang ditandai biru (dihentikan untuk SY) atau merah (ditahan untuk SY). Biasanya tidak tampil di sheet ini karena tidak dijual. Ditampilkan supaya yang ditahan bisa dilepas.',
@@ -860,8 +855,6 @@ export default {
   'Add a style{0}to {1}': 'Tambah style{0}ke {1}',
   '{0} of {1} styles{2}': '{0} dari {1} style{2}',
   '{0} colour{1}{2} · {3} of {4} styles{5}': '{0} warna{2} · {3} dari {4} style{5}',
-  'to shoot': 'belum difoto',
-  'in all': 'semuanya',
   'on {0}': 'di {0}',
   '· arranged': '· disusun',
   'Matrix Master order': 'Urutan Matrix Master',
@@ -882,7 +875,6 @@ export default {
   'One less': 'Kurangi satu',
   'Undo the last move in {0} — ⌘Z, and only while this page is open':
     'Undo pemindahan terakhir di {0} — ⌘Z, hanya selama halaman ini terbuka',
-  'Every colour in {0} has been shot.': 'Semua warna di {0} sudah difoto.',
   'No colour in {0} is above the black line yet. Drag one there on the Matrix Master card.':
     'Belum ada warna di atas garis hitam di {0}. Seret satu ke sana di kartu Matrix Master.',
   'No colour in {0} is recorded as selling on {1}.':
@@ -1019,9 +1011,23 @@ export default {
   'Final name': 'Nama final',
   'Test color': 'Warna test',
   'Body': 'Badan',
-  'Sleeve category': 'Kategori lengan',
   '{0} Yarn': '{0} Benang',
   'Input first': 'Input dulu',
+
+  // sections/OtherTags.jsx, and the Other row of a card
+  '“{0}” is not added yet. Press Add, or pick a tag.':
+    '“{0}” belum ditambahkan. Tekan Tambah, atau pilih tag.',
+  'Type a tag': 'Ketik tag',
+  'Type a tag, or pick below': 'Ketik tag, atau pilih di bawah',
+  'Tags': 'Tag',
+  'Other tags of {0}': 'Tag lain untuk {0}',
+  'Other tags of {0}: {1}': 'Tag lain untuk {0}: {1}',
+  'What the name does not say, like FAIR ISLE or FLAG. The Other filter finds the style by it.':
+    'Yang tidak disebut di namanya, seperti FAIR ISLE atau FLAG. Filter Lainnya menemukan style lewat tag ini.',
+  'Other': 'Lainnya',
+  'Other: {0}': 'Lainnya: {0}',
+  '+ Other': '+ Lainnya',
+  'Add a tag, like FAIR ISLE or FLAG': 'Tambah tag, seperti FAIR ISLE atau FLAG',
 
   // sections/SuggestSimilar.jsx
   'Suggest': 'Sarankan',
@@ -1030,8 +1036,8 @@ export default {
   'Suggested similar styles': 'Saran style yang mirip',
   'The past styles closest to what you entered. Tick any you want, or none.':
     'Style lama yang paling mirip dengan yang Anda isi. Centang yang Anda mau, atau tidak sama sekali.',
-  'No past style is close enough yet. Fill in the base body, or the yarn, gauge and sleeve, and try again.':
-    'Belum ada style lama yang cukup mirip. Isi base body, atau benang, gauge dan lengan, lalu coba lagi.',
+  'No past style is close enough yet. Fill in the base body, or the yarn, gauge and armhole, and try again.':
+    'Belum ada style lama yang cukup mirip. Isi base body, atau benang, gauge dan armhole, lalu coba lagi.',
   'Input': 'Input',
   'Leave without Input?': 'Keluar tanpa Input?',
   'What you changed here is not in the IM yet.': 'Yang diubah di sini belum masuk ke IM.',
@@ -1698,7 +1704,6 @@ export default {
   'Similar style from past season': 'Style mirip dari season lalu',
   'The garment this one was built from, if there was one':
     'Garmen yang menjadi dasar style ini, kalau ada',
-  'Sleeve length': 'Panjang lengan',
   'Length category': 'Kategori panjang',
   'Point of measure': 'Titik ukur',
   '{0} at {1} — every size is measured, and the Matrix sheet prints them':
@@ -2386,6 +2391,45 @@ export default {
   '{0} Clear filters and sort': '{0} Hapus filter dan urutan',
   '{0} of {1} rows': '{0} dari {1} baris',
   'Click a cell to read all of it here': 'Klik sel untuk membaca isinya di sini',
+  // Shoot Matrix
+  'Shoot': 'Shoot',
+  'Marks': 'Tanda',
+  'Note': 'Catatan',
+  'Print': 'Cetak',
+  'No colors here yet.': 'Belum ada warna di sini.',
+  'Getting the photos…': 'Mengambil foto…',
+  'the shoot marks on {0}': 'tanda shoot di {0}',
+  'NEED NEW PHOTO on {0}': 'NEED NEW PHOTO di {0}',
+  'Could not save the shoot marks': 'Tanda shoot tidak bisa disimpan',
+  'Already have image': 'Sudah ada foto',
+  'Best for CC': 'Terbaik untuk CC',
+  'Video only': 'Video saja',
+  'No photos, unless there is extra time': 'Tanpa foto, kecuali ada waktu lebih',
+  'Quick shoot': 'Shoot cepat',
+  'Regular shoot': 'Shoot biasa',
+  'Quick shot': 'Foto cepat',
+  'Planning for another season': 'Direncanakan untuk season lain',
+  'Another season': 'Season lain',
+  'Reshoot': 'Foto ulang',
+  'To reshoot': 'Perlu foto ulang',
+  'Color correct': 'Koreksi warna (CC)',
+  'Plan for AI': 'Rencana pakai AI',
+  'Nothing planned yet': 'Belum ada rencana',
+  'Repeat in SY': 'Repeat di SY',
+  'Repeat in 000': 'Repeat di 000',
+  'No repeat in SY / 000': 'Tidak repeat di SY / 000',
+  'New color': 'Warna baru',
+  'Repeat color': 'Warna repeat',
+  '000 new color': 'Warna baru 000',
+  '000 repeat color': 'Warna repeat 000',
+  'What the marks mean': 'Arti tanda',
+  'No color answers the filter.': 'Tidak ada warna yang cocok dengan filter.',
+  '{0} color{1} · {2} quick shoot · {3} regular shoot · {4} with nothing planned':
+    '{0} warna · {2} shoot cepat · {3} shoot biasa · {4} belum ada rencana',
+  'Mark {0} in {1}': 'Tandai {0} warna {1}',
+  'Shoot marks of {0} in {1}': 'Tanda shoot {0} warna {1}',
+  'See the photo': 'Lihat foto',
+  'Need new photo': 'Perlu foto baru',
 };
 
 /**
@@ -2850,6 +2894,15 @@ export const KEEP = [
   'Placement',
   'Line Sheet',
   'Shoot Matrix',
+  '– Shoot Matrix',
+  'HOLLY',
+  'ILENE',
+  'MIEKE',
+  'ANASTASIA',
+  'CC',
+  'AI',
+  'Aa',
+  'e.g. CC FROM MINK',
   'Historical',
   'Summary',
   'Playground',
@@ -2858,6 +2911,8 @@ export const KEEP = [
   'IM',
   'Parameter',
   'Base Bodies',
+  'Armhole',
+  'FAIR ISLE',
   'ProtoTap',
   'Release Plan',
   'Master Data',

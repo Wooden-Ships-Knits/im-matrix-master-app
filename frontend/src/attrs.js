@@ -12,6 +12,7 @@
  * second answer waiting to disagree with the first.
  */
 import { commaDecimal, roundFixed } from './format.js';
+import { tagList, tagText } from './othertags.js';
 
 /**
  * A cell's value on the Attributes grid, as the text the cell SHOWS.
@@ -22,8 +23,19 @@ import { commaDecimal, roundFixed } from './format.js';
  */
 export const cellText = (r, key) => {
   if (key === 'name') return r.name || '';
+  if (key === 'other_tags') return tagText(r.other_tags);
   if (key === 'weight_sm') return commaDecimal(roundFixed(r.weight_sm, 3));
   return String(r[key] ?? '');
+};
+
+/**
+ * The values a list of ticks is held against. One to a cell, but a style has
+ * several tags under Other: ticking FLAG keeps every style with that tag,
+ * whatever else is on it.
+ */
+const valuesOf = (r, key, textOf) => {
+  const tags = key === 'other_tags' && textOf === cellText ? tagList(r.other_tags) : [];
+  return tags.length ? tags : [textOf(r, key)];
 };
 
 /**
@@ -106,8 +118,8 @@ export const fromWords = ({ has, not }) => {
 export const passesFilters = (r, filters, except = null, textOf = cellText) => (
   Object.entries(filters).every(([key, f]) => {
     if (key === except || !f) return true;
+    if (Array.isArray(f)) return valuesOf(r, key, textOf).some((v) => f.includes(v));
     const cell = textOf(r, key);
-    if (Array.isArray(f)) return f.includes(cell);
     // Case-folded both ways: the sheet shouts its values in capitals
     // and nobody types that way. A blank cell has nothing in it, so a
     // WITHOUT keeps it.
@@ -132,7 +144,7 @@ export const valuesFor = (rows, columns, filters, textOf = cellText) => {
     // CONTAINS filter has no values of its own to put in.
     const seen = new Set(Array.isArray(filters[c.key]) ? filters[c.key] : []);
     for (const r of rows) {
-      if (passesFilters(r, filters, c.key, textOf)) seen.add(textOf(r, c.key));
+      if (passesFilters(r, filters, c.key, textOf)) valuesOf(r, c.key, textOf).forEach((v) => seen.add(v));
     }
     out[c.key] = [...seen].sort((a, b) => compare(a, b));
   }

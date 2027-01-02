@@ -30,6 +30,7 @@ LABELS = {
     "gauge": "Gauge in the code", "gauge_detail": "GG (machine)",
     "matrix_construction": "Construction", "based_body": "Base body",
     "similar_style_past": "Similar style", "yarn_type": "Yarn",
+    "sleeve_category": "Armhole", "other_tags": "Other",
     "no_xl": "No X/L", "needs_photo": "Need new photo", "photo_tbd": "Photo TBD",
     "photo_extend": "Extended photo",
     "photo_url": "Photo", "matrix_band": "Purple band",
@@ -66,7 +67,7 @@ SELECT s.style_name, se.code AS season, c.name AS collection,
 """
 _COLOURS = """
 SELECT cw.ws_tag_color AS name, cw.whs_channel, cw.zone, cw.mark, cw.highlight,
-       cw.sub_reason, cw.needs_photo,
+       cw.sub_reason, cw.needs_photo, cw.shoot,
        (SELECT string_agg(concat_ws(' ', yc.name,
                    CASE WHEN y.percent IS NOT NULL THEN trim_scale(y.percent)::text || '%%' END,
                    CASE WHEN y.ends IS NOT NULL THEN y.ends::text || ' ends' END,
@@ -98,7 +99,7 @@ SELECT o.name, COALESCE(so.minutes, CASE WHEN o.applies_by_default
 """
 # What is said about a colour besides its yarns, one line each.
 _SAID = (", warehouse", ", place", ", pen", ", highlight", ", substitution",
-         ", need new photo")
+         ", need new photo", ", shoot")
 # The bands of a Matrix card, by what they are called there.
 _BANDS = {"sample": "above the black line", "main": "between the lines",
           "extra": "below the red line"}
@@ -118,6 +119,8 @@ def text(value) -> str:
 
 def read(cur, style_id: int) -> dict | None:
     """The style as {label: text}, on the cursor given. Empty ones left out."""
+    from . import repo  # noqa: PLC0415 — as in the save below
+
     cur.execute(_ROW, (style_id,))
     head = cur.fetchone()
     if not head:
@@ -132,8 +135,9 @@ def read(cur, style_id: int) -> dict | None:
             continue
         value = cols[col]
         if col == "similar_style_past" and value:
-            from . import repo  # noqa: PLC0415 — as in the save below
             value = ", ".join(repo.similar_said(n) for n in value.split("\n"))
+        if col == "other_tags" and value:
+            value = value.replace("\n", ", ")
         out[LABELS.get(col) or col.replace("_", " ").capitalize()] = (
             bool(value) if col == "locked_at" else value)
     # Nothing written there means both, and a save writes the word.
@@ -144,7 +148,8 @@ def read(cur, style_id: int) -> dict | None:
         out[name] = cw["yarns"] or "no yarn"
         for end, value in zip(_SAID, (
                 cw["whs_channel"], _BANDS.get(cw["zone"], cw["zone"]), cw["mark"],
-                cw["highlight"], cw["sub_reason"], cw["needs_photo"])):
+                cw["highlight"], cw["sub_reason"], cw["needs_photo"],
+                repo.shoot_said(cw["shoot"]))):
             out[f"{name}{end}"] = value
     cur.execute(_SIZES, (style_id,))
     for z in cur.fetchall():

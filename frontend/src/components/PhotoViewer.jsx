@@ -271,6 +271,8 @@ export function usePhotoPeek() {
   return {
     shot,
     close: () => setShot(null),
+    /** Open one at once, for a frame whose click is already something else. */
+    show: setShot,
     /**
      * @param {{src: string, label?: string}|null|false} photo
      *   what to show, or nothing when the frame is empty

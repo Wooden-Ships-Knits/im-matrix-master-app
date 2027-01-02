@@ -1,6 +1,7 @@
 import { Fragment, memo, useEffect, useId, useRef, useState } from 'react';
 import { Camera, GripVertical, Shirt, ImagePlus, Star, Plus, X, Check, StickyNote, Lock, LockOpen, FlaskConical } from 'lucide-react';
 import PhotoViewer, { usePhotoPeek } from '../components/PhotoViewer.jsx';
+import { tagText } from '../othertags.js';
 import TagMore, { TAG_ROOM, oneLine, tagIsLong } from './TagMore.jsx';
 import { commaDecimal } from '../format.js';
 import { serverText } from '../i18n/index.js';
@@ -17,8 +18,8 @@ import { similarShort, similarText } from '../similarlist.js';
  *
  * Editing is the only difference between the two: pass onEdit and the band,
  * the highlight, the note, the colourway tag and the photo can be changed
- * from the card. The eleven attribute rows cannot, in either place — they are
- * typed in the style editor's Index Matrix section, which is their one home.
+ * from the card. The attribute rows cannot, but for Other — they are typed in the
+ * style editor.
  * Everything else — the photo, the name, the colourways, the step chips, the
  * sales table, the repeat colouring — is the same code in both places.
  */
@@ -562,7 +563,9 @@ export const numberCards = (items) => {
 };
 
 /**
- * The attribute block under the photo, in the order the workbook lists it.
+ * The attribute block under the photo: five rows since 2 Jan 2027, when the
+ * gauge, construction, base body, length category, ply and yarn came off.
+ * Those are still on the Attributes grid, and typed where they were.
  *
  * Every row prints whether or not the style has a value, blank where it
  * does not. That is what the workbook does, and it is what keeps the block a
@@ -572,23 +575,17 @@ export const numberCards = (items) => {
  * Weight and Printed came off on 29 Dec 2026. The weight is still entered in
  * the style editor, for the IM.
  *
- * Read only, here and on the Attributes grid. They are typed in the style
- * editor's Index Matrix section and nowhere else: the sheet is for arranging
+ * Read only, here and on the Attributes grid, but for Other. They are typed
+ * in the style editor's Index Matrix section and nowhere else: the sheet is for arranging
  * and reading, and while the same fields had two editable homes two
  * people filled in whichever one they happened to be looking at.
  */
 export const ATTRIBUTES = [
-  // gauge_detail, not gauge: gauge is the character inside the style code.
-  // The values already read "3GG", "3B + 3GG", "3GP", so nothing is
-  // appended to them.
-  { key: 'gauge_detail', label: 'GG (machine)', fmt: String },
-  // The Matrix construction — a stitch pattern like "Sido Bolong" — not
-  // the knit construction on the Yarn screen, which is MACHINE KNIT on
-  // nearly every style and says nothing about this one.
-  { key: 'matrix_construction', label: 'Construction', fmt: String },
-  { key: 'based_body', label: 'Base body', fmt: String },
-  { key: 'sleeve_category', label: 'Sleeve category', fmt: String },
-  { key: 'sleeve_length', label: 'Sleeve length', fmt: String },
+  // Inset, drop or raglan: Armhole since 31 Dec 2026. Sleeve length went the
+  // same day, since the name says TANK or SHORT SLEEVE when it is one.
+  { key: 'sleeve_category', label: 'Armhole', fmt: String },
+  // FAIR ISLE, FLAG, CAR … The one row typed on the card (othertags.js).
+  { key: 'other_tags', label: 'Other', fmt: tagText },
   // The two dimensions at S/M (28 Dec 2026). Each says which it is, since
   // two figures in centimetres under each other do not. `typed` marks the
   // two that are entered under Packaging.
@@ -596,21 +593,6 @@ export const ATTRIBUTES = [
     fmt: (v) => `Tinggi ${commaDecimal(Number(v))} cm` },
   { key: 'width_sm', label: 'Lebar S/M', typed: true,
     fmt: (v) => `Lebar ${commaDecimal(Number(v))} cm` },
-  // Four values — Cropped, Super Cropped, Biasa, Long — each with a colour
-  // of its own on the sheet. The colour is on the row rather than on a chip
-  // inside it, so it prints as well as showing on screen.
-  { key: 'length_category', label: 'Length category', fmt: String,
-    swatch: true },
-  // Seeded from the ends count and changeable. `from` is the fallback: left
-  // empty the sheet shows total_ends, and clearing the field puts it back to
-  // that rather than to nothing — so the two cannot quietly disagree while
-  // still allowing a style whose ply is not simply its ends.
-  //
-  // total_ends is text and carries things like "1+2" on 45 styles, which the
-  // smallint ply column cannot hold. Those show as they stand until someone
-  // overrides them with a number.
-  { key: 'ply', label: 'Ply', from: 'total_ends', fmt: (v) => `${v} Ply` },
-  { key: 'yarn_type', label: 'Yarn', fmt: String },
   // The first of them and how many more, so a card keeps one line for it
   // (29 Dec 2026). All of them are in the row's title.
   { key: 'similar_style_past', label: 'Similar styles', fmt: similarShort },
@@ -619,23 +601,11 @@ export const ATTRIBUTES = [
 const blank = (v) => v === null || v === undefined || v === '';
 
 /** The rows the Matrix opens with, until somebody picks others: asked for on
- *  28 Dec 2026. The rest are a tick away, under Attributes. */
-export const DEFAULT_ROWS = ['sleeve_category', 'sleeve_length', 'length_sm', 'width_sm'];
+ *  28 and 31 Dec 2026. The rest are a tick away, under Attributes. */
+export const DEFAULT_ROWS = ['sleeve_category', 'other_tags', 'length_sm', 'width_sm'];
 
-export const slug = (value) => String(value ?? '')
-  .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-export const attributesOf = (s) => ATTRIBUTES.map((a) => {
-  // The field's own value wins; `from` names where to look when it is empty.
-  const own = s[a.key];
-  const raw = blank(own) && a.from ? s[a.from] : own;
-  return {
-    ...a,
-    value: blank(raw) ? '' : a.fmt(raw),
-    // The colour a value carries, for the fields that have one.
-    swatchClass: a.swatch && !blank(raw) ? `swatch-${slug(raw)}` : '',
-  };
-});
+export const attributesOf = (s) => ATTRIBUTES.map((a) => (
+  { ...a, value: blank(s[a.key]) ? '' : a.fmt(s[a.key]) }));
 
 /**
  * The two circles: which channels last season's version of this style sold
@@ -712,7 +682,7 @@ function SheetCard({
   style: s,
   view = 'matrix',
   steps = [],
-  // The eleven attribute rows at the foot of the card. The printed sheet can
+  // The attribute rows at the foot of the card. The printed sheet can
   // go without them — a sheet read for what is prepared does not need the
   // gauge and the ply — so the print toolbar turns them off. The checklist
   // above them switches off by being handed an empty `steps`.
@@ -821,6 +791,8 @@ function SheetCard({
   // Present alongside onPhoto: onCrop(style, colour, photo, box, was), the
   // part of the photo to show. The colour is null for the style's own.
   onCrop = null,
+  // The Matrix's own: a press on the Other row opens its tags, onTags(style).
+  onTags = null,
 }) {
   // A half card does not rearrange colours between the bands: the bands
   // it is handed are a slice, and a rebuilt list from a slice would drop
@@ -1828,20 +1800,29 @@ function SheetCard({
 
         {attrs.length > 0 && (
         <dl className="sheet-attrs">
-          {attrs.map((a) => (
+          {attrs.map((a) => (a.key === 'other_tags' && onTags && !s.locked ? (
+            <dd key={a.key} className="is-tags">
+              <button type="button" aria-haspopup="dialog"
+                aria-label={`Other tags of ${s.name}: ${a.value || 'none'}`}
+                title={a.value ? `Other: ${a.value}` : 'Add a tag, like FAIR ISLE or FLAG'}
+                onClick={(e) => { e.stopPropagation(); onTags(s); }}
+                onDoubleClick={(e) => e.stopPropagation()}>
+                {a.value || <span className="is-none">+ Other</span>}
+              </button>
+            </dd>
+          ) : (
             <dd key={a.key}
-              className={[a.value ? '' : 'empty', a.swatchClass]
-                .filter(Boolean).join(' ') || undefined}
+              className={a.value ? undefined : 'empty'}
               title={a.key === 'similar_style_past' && a.value
                 ? `${similarText(s.similar_style_past)}${s.similar_pending ? ' (waiting for approval)' : ''}`
+                : a.key === 'other_tags' && a.value ? `${a.label}: ${a.value}`
                 : a.typed ? `${a.label} — typed in the style editor, Pieces per Box`
                 : `${a.label} — typed in the style editor, Index Matrix`}>
-              {/* Yellow while it is still what ProtoTap brought in. */}
-              {(a.key === 'based_body' && s.body_temporary)
-                || (a.key === 'similar_style_past' && s.similar_pending)
+              {/* Yellow until it is approved. */}
+              {a.key === 'similar_style_past' && s.similar_pending
                 ? <span className="is-temporary-name">{a.value}</span> : a.value}
             </dd>
-          ))}
+          )))}
         </dl>
         )}
       </>)}

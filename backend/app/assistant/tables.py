@@ -35,10 +35,11 @@ FIELDS = {
     "styles": "style_id name season code product_id garment collection smaller_collection"
               " collection_sy sy_name warehouse base_body yarn material gauge construction ends"
               " ply print_placement sleeve_category sleeve_length length_category bottom_type"
+              " other_tags"
               " distressed tag wholesale_price retail_price sy_price sy_sale_price sample_price"
               " similar_styles notes has_photo needs_photo locked repeat_waiting updated colours"
               " new seasons_run",
-    "colours": "colour warehouse rep_sample pen has_photo needs_photo",
+    "colours": "colour warehouse rep_sample pen has_photo needs_photo shoot",
     "yarn_lines": "colour line yarn percent ends",
     "sizes": "size weight_kg pre_weight_kg pcs_per_box",
     "measurements": "point size cm",

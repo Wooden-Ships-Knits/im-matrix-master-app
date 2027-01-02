@@ -31,6 +31,7 @@ import { canWrite, readSession } from '../session.js';
 const MATRICES = [
   ['', 'Matrix Master'], ['pricing', 'Pricing Matrix'],
   ['syav', 'SY-AV Matrix'], ['000av', 'Rep Color'], ['rep', 'Placement'],
+  ['shoot', 'Shoot Matrix'],
 ];
 
 // The one kind this page makes and the only kind it lists. The reports

@@ -200,7 +200,7 @@ def colorway(style_id: int, payload: dict = Body(...),
     """Set or clear one thing about a colourway.
 
     The pen on the name, the background behind it, the name itself and
-    NEED NEW PHOTO are separate, so a request carries whichever it is
+    NEED NEW PHOTO and the Shoot Matrix's plan are separate, so a request carries whichever it is
     changing and the key present says which.
     """
     try:
@@ -217,6 +217,9 @@ def colorway(style_id: int, payload: dict = Body(...),
             if "needs_photo" in payload:
                 return repo.set_colorway_needs_photo(
                     style_id, payload.get("color"), payload.get("needs_photo"))
+            if "shoot" in payload:
+                return repo.set_colorway_shoot(
+                    style_id, payload.get("color"), payload.get("shoot"))
             return repo.set_colorway_mark(
                 style_id, payload.get("color"), payload.get("mark"))
     except ValueError as exc:

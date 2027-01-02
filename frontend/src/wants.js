@@ -50,7 +50,7 @@ export const ASKED = {
   // on every style (fixed.js) and are never empty.
   measurements: ['gauge', 'matrix_construction',
     'based_body', 'bottom_type', 'bottom_rib',
-    'similar_style_past', 'distressed', 'sleeve_category', 'sleeve_length',
+    'similar_style_past', 'distressed', 'sleeve_category',
     'length_category', 'ply', 'yarn_type'],
   // Packaging asks for the dimensions, the weight and the pieces per box
   // (MORE, below): the rest of it is set automatically (fixed.js).

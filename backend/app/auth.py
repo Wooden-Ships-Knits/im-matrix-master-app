@@ -416,7 +416,7 @@ SECTION_FIELDS = frozenset({
     "measurements", "gauge", "matrix_construction", "ply",
     "yarn_type", "print_placement", "based_body", "bottom_type", "bottom_rib",
     "similar_style_past", "distressed", "sleeve_category", "sleeve_length",
-    "length_category",
+    "length_category", "other_tags",
     # Yarn
     "color_sequence", "composition_care", "details",
     "logo_label", "material", "total_ends",

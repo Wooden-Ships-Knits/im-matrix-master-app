@@ -7,7 +7,7 @@ import { ConfirmDialog, useToast } from '../components/ui.jsx';
 
 // What a suggestion shares with the form (backend/app/suggest.py, WEIGHT).
 const SHARED = {
-  base_body: 'Base body', yarn: 'Yarn', gauge: 'Gauge', sleeve: 'Sleeve category', size: 'Size',
+  base_body: 'Base body', yarn: 'Yarn', gauge: 'Gauge', sleeve: 'Armhole', size: 'Size',
 };
 const labelOf = (m) => `${m.season} ${m.name}`;
 
@@ -61,7 +61,7 @@ export default function SuggestSimilar({ form, onChange, disabled }) {
       <ConfirmDialog open={!!found} wide title="Suggested similar styles"
         message={found?.length
           ? 'The past styles closest to what you entered. Tick any you want, or none.'
-          : 'No past style is close enough yet. Fill in the base body, or the yarn, gauge and sleeve, and try again.'}
+          : 'No past style is close enough yet. Fill in the base body, or the yarn, gauge and armhole, and try again.'}
         confirmLabel="Done" cancelLabel="Cancel" onConfirm={done} onCancel={() => setFound(null)}>
         {found?.length > 0 && (
           <ul className="sims-list">

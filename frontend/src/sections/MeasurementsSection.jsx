@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { ask, Field, NumberInput, Combo } from '../components/ui.jsx';
 import { Check } from 'lucide-react';
 import { heldIn } from '../held.js';
 import { similarNames } from '../similarlist.js';
 import { similarWaits } from '../wants.js';
 import SimilarBoxes from './SimilarBoxes.jsx';
+import OtherTags from './OtherTags.jsx';
 
 // Collected here, stored on the style. Free text with suggestions rather than
 // fixed lists — the workbooks never state the vocabulary, so it learns it.
@@ -19,8 +21,7 @@ const ATTRIBUTES = [
   ['similar_style_past', 'Similar style from past season',
     'The garment this one was built from, if there was one'],
   ['distressed', 'Distressed', 'Printed on the Matrix sheet'],
-  ['sleeve_category', 'Sleeve category', 'Printed on the Matrix sheet'],
-  ['sleeve_length', 'Sleeve length', 'Printed on the Matrix sheet'],
+  ['sleeve_category', 'Armhole', 'Printed on the Matrix sheet'],
   ['length_category', 'Length category', 'Printed on the Matrix sheet'],
 ];
 
@@ -34,7 +35,7 @@ const ATTRIBUTES = [
  *
  * The attributes live on the style, and this is where they are entered — the
  * rows at the foot of a Matrix card, and the Attributes grid beside it, read
- * them and no longer write them. Two editable homes for one field meant two
+ * them and no longer write them, all but the tags under Other. Two editable homes for one field meant two
  * people filling in whichever they were looking at.
  *
  * The width and length, and the S/M weight, were typed here until 25 Dec
@@ -50,6 +51,7 @@ export default function MeasurementsSection({ form, update, meta, temporary = {}
   const held = heldIn(temporary);
   const field = (k) => (v) => update({ [k]: v });
   const opts = meta?.options || {};
+  const [tag, setTag] = useState('');
   const waits = marks !== null && similarWaits(form, marks);
 
   return (
@@ -110,6 +112,14 @@ export default function MeasurementsSection({ form, update, meta, temporary = {}
             + ' from \u2014 printed on the Matrix sheet')}>
           <Combo value={form.yarn_type} onChange={field('yarn_type')}
             options={meta?.yarnTypes || []} placeholder="e.g. YCA" />
+        </Field>
+        {/* Never yellow: most styles have nothing to say here. */}
+        <Field label="Other" className="tags-field">
+          <OtherTags value={form.other_tags} onChange={field('other_tags')}
+            offered={opts.other_tags || []} typed={tag} onTyped={setTag} />
+          {tag.trim() && (
+            <p className="sim-unadded">“{tag.trim()}” is not added yet. Press Add, or pick a tag.</p>
+          )}
         </Field>
       </div>
     </div>
